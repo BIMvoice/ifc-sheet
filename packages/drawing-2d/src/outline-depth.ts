@@ -33,9 +33,9 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import type { Bounds2D, DrawingLine, MeshOutline2D, SectionPlaneConfig } from './types.js';
-import { outlineToProjectionLines, type ProjectionBandDepths } from './projection-bands.js';
+import type { Bounds2D, DrawingLine, Line2D, SectionPlaneConfig } from './types.js';
 import { EDGE, FaceGrid, SPAN, STRIDE, clipToEdge, clipToFace, projectMesh } from './face-grid.js';
+import { clampToCut, simplify, withFallback, type Points } from './depth-points.js';
 import { localDepth, type LocalSurface } from './local-surface.js';
 import { getVertex } from './raster-core.js';
 import { signedDepth } from './projection-bands.js';
@@ -67,22 +67,60 @@ interface OutlineSource {
   nearest?: number;
 }
 
-/** Lines `outlineLinesWithDepth` produced, mapped to the mesh their depth is read from. */
+/** Lines `withOwnSurfaceDepth` was given, mapped to the mesh their depth is read from. */
 const sources = new WeakMap<DrawingLine, OutlineSource>();
 
 /**
- * `outlineToProjectionLines`, remembering `mesh` for each line so
- * `refineOutlineDepths` can give it the depth of the element's own surface.
+ * The outline of a body several meshes are copies of (`body-outlines.ts`): its segments and, worked out once per
+ * segment, the depth of the first mesh's own surface along it, as read and (`simple`) as it comes out simplified.
  */
-export function outlineLinesWithDepth(
-  outline: MeshOutline2D,
-  meta: { entityId: number; ifcType: string; modelIndex: number },
-  plane: SectionPlaneConfig,
-  depths: ProjectionBandDepths,
-  mesh: MeshData,
-  band?: 'visible' | 'overhead',
-): DrawingLine[] {
-  return withOwnSurfaceDepth(outlineToProjectionLines(outline, meta, plane, depths, band), plane, mesh);
+export interface SharedOutline {
+  readonly source: OutlineSource;
+  readonly segments: readonly Line2D[];
+  readonly depths: Points[];
+  readonly simple: { points: Points; nearest: number }[];
+}
+
+/**
+ * A line of a copy: segment `segment` of the body's outline, moved, and how much deeper than the body's first mesh the
+ * copy stands. Where its depth comes from is a private field, not an entry in a `WeakMap` as in `sources`: hundreds of
+ * thousands of those kept the collector busier than the lines' own depth (#913). A line spread from it has none.
+ */
+export class CopiedLine implements DrawingLine {
+  readonly category = 'projection';
+  readonly #outline: SharedOutline;
+  readonly #segment: number;
+  readonly #deeper: number;
+
+  constructor(
+    outline: SharedOutline, segment: number, deeper: number,
+    readonly line: Line2D, readonly visibility: 'visible' | 'hidden', readonly depth: number,
+    readonly entityId: number, readonly ifcType: string, readonly modelIndex: number,
+  ) {
+    this.#outline = outline;
+    this.#segment = segment;
+    this.#deeper = deeper;
+  }
+
+  static is(line: DrawingLine): line is CopiedLine { return #outline in line; }
+
+  get source(): OutlineSource { return this.#outline.source; }
+
+  /** The view depth of this copy's nearest vertex. */
+  nearest(): number { return nearestDepth(this.#outline.source) + this.#deeper; }
+
+  /** `depthAlong` for a copy: the body's depth along the segment, worked out for the first copy, as much deeper as this one stands. */
+  depths(reach: number): Points {
+    const { source, segments, depths, simple } = this.#outline;
+    const i = this.#segment;
+    const own = (depths[i] ??= surfaceDepths(source, reach, segments[i]));
+    const whole = (simple[i] ??= { points: simplify(own), nearest: own.reduce((least, [, d]) => Math.min(least, d), Infinity) });
+    // In front of the cut somewhere, or no face to read in places (a NaN): this copy's own cut and depth decide there.
+    if (!(whole.nearest + this.#deeper >= 0)) return simplify(clampToCut(withFallback(this.#moved(own), this.depth)));
+    return this.#moved(whole.points);
+  }
+
+  #moved(points: Points): Points { return points.map(([t, d]) => [t, d + this.#deeper]); }
 }
 
 /**
@@ -124,13 +162,14 @@ export function refineOutlineDepths(
   const out: DrawingLine[] = [];
   for (const line of lines) {
     tick?.();
-    const source = sources.get(line);
+    const copy = CopiedLine.is(line) ? line : undefined;
+    const source = copy?.source ?? sources.get(line);
     if (!source || (source.near && coveredByItself && !coveredByItself(line))) { out.push(line); continue; }
     // No piece of the line can come nearer than its element's nearest vertex, nor than its own depth where no face
     // meets it, nor than the cut: hidden behind other elements at that depth all along, it is hidden whatever depth its
     // own surface gives it, and passes through to be classified hidden as it is (#863).
-    if (!source.near && hiddenAtOrBehind && hiddenAtOrBehind(line, Math.max(0, Math.min(line.depth, line.depthEnd ?? line.depth, nearestDepth(source))))) { out.push(line); continue; }
-    const pieces = depthAlong(source, reach, line);
+    if (!source.near && hiddenAtOrBehind && hiddenAtOrBehind(line, Math.max(0, Math.min(line.depth, line.depthEnd ?? line.depth, copy ? copy.nearest() : nearestDepth(source))))) { out.push(line); continue; }
+    const pieces = copy ? copy.depths(reach) : depthAlong(source, reach, line);
     const { start, end } = line.line;
     const at = (t: number) => (t === 0 ? start : t === 1 ? end : { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
     for (let i = 0; i + 1 < pieces.length; i++) {
@@ -153,16 +192,19 @@ export function refineOutlineDepths(
 let spanBuf = new Float64Array(5 * 256);
 let tBuf = new Float64Array(3 * 256 + 2);
 
-/** Breakpoints `[t, depth]` along `line` (t from 0 to 1), its depth linear between them. */
-function depthAlong(source: OutlineSource, reach: number, line: DrawingLine): Array<[number, number]> {
-  const ax = line.line.start.x, ay = line.line.start.y;
-  const dx = line.line.end.x - ax, dy = line.line.end.y - ay;
-  const fallback = line.depth;
+/** The depth of `source`'s own surface along `line`. */
+function depthAlong(source: OutlineSource, reach: number, line: DrawingLine): Points {
+  if (source.near) return simplify(clampToCut(localDepth(source.mesh, source.near, reach, line)), NEAR_TOLERANCE);
+  return simplify(clampToCut(withFallback(surfaceDepths(source, reach, line.line), line.depth)));
+}
+
+/** The depth of `source`'s faces along the segment, neither clamped nor simplified; NaN where none meets it. */
+function surfaceDepths(source: OutlineSource, reach: number, { start, end }: Line2D): Points {
+  const ax = start.x, ay = start.y;
+  const dx = end.x - ax, dy = end.y - ay;
   // A line longer than two end zones takes no depth from a face that reaches it only within one of them.
   const length = Math.hypot(dx, dy);
   const endZone = length > 2 * END_REACH * reach ? (END_REACH * reach) / length : -Infinity;
-
-  if (source.near) return simplify(clampToCut(localDepth(source.mesh, source.near, reach, line)), NEAR_TOLERANCE);
 
   // Each face near the line, nearest first: its t interval and its lowered depth alpha + beta·t, floored at its
   // nearest vertex. Once the faces taken put the whole line at or in front of the next face's nearest vertex, no face
@@ -199,7 +241,7 @@ function depthAlong(source: OutlineSource, reach: number, line: DrawingLine): Ar
 
   // Numeric order; no t is NaN, and +0 and -0 give the same point.
   const sorted = ts.subarray(0, nt).sort();
-  const points: Array<[number, number]> = [];
+  const points: Points = [];
   // The depth at each t is the nearest of the spans over it. The t are read in order, so the spans are swept: each joins
   // the spans over t when t reaches its start and leaves when t passes its end, and a t reads only the spans over it, not
   // every span of the line (#863: a long outline over a finely meshed element met thousands, for each of thousands of t).
@@ -220,10 +262,10 @@ function depthAlong(source: OutlineSource, reach: number, line: DrawingLine): Ar
       depth = Math.min(depth, Math.max(spans[s + 2] + spans[s + 3] * t, spans[s + 4]));
     }
     nActive = kept;
-    points.push([t, Number.isFinite(depth) ? depth : fallback]);
+    points.push([t, Number.isFinite(depth) ? depth : NaN]);
   }
   if (points[points.length - 1][0] < 1) points[points.length - 1][0] = 1;
-  return simplify(clampToCut(points));
+  return points;
 }
 
 let sweepStart = new Float64Array(256);
@@ -274,74 +316,6 @@ function coveredBy(spans: Float64Array, ns: number, level: number): boolean {
     reached = Math.max(reached, parts[i * 2 + 1]);
   }
   return reached >= 1;
-}
-
-/**
- * View depth is never negative (0 is the cut plane): clamp, inserting the
- * point where a piece crosses 0 so the clamped chord stays in front.
- */
-function clampToCut(points: Array<[number, number]>): Array<[number, number]> {
-  const out: Array<[number, number]> = [];
-  for (let i = 0; i < points.length; i++) {
-    const [t, d] = points[i];
-    if (i > 0) {
-      const [tp, dp] = points[i - 1];
-      if ((dp < 0) !== (d < 0) && dp !== d) out.push([tp + (t - tp) * (dp / (dp - d)), 0]);
-    }
-    out.push([t, Math.max(0, d)]);
-  }
-  return out;
-}
-
-/**
- * Drop breakpoints while the longer chord stays at or in front of every point it skips.
- *
- * The chord from point i may take any slope that keeps each point it skips: at most `(dk + slack - di) / (tk - ti)` for
- * each, and with a `tolerance` at least `(dk - tolerance - di) / (tk - ti)`. Those bounds grow by one point per longer
- * chord, so a chord whose slope is inside them, by more than the rounding of {@link chordKeeps}, keeps every point
- * without reading them again; only a chord at or past a bound is read point by point, by `chordKeeps` as before. The
- * same points are dropped, and a run of n points costs n steps, not n² (#863: a long outline's depth has thousands).
- */
-function simplify(points: Array<[number, number]>, tolerance?: number): Array<[number, number]> {
-  const out: Array<[number, number]> = [points[0]];
-  let most = 0;
-  for (const p of points) most = Math.max(most, Math.abs(p[1]));
-  // More than `chordKeeps` and the bounds below can round by, between them, on depths of this size.
-  const rounding = 64 * Number.EPSILON * (most + 1);
-  const slack = tolerance ?? CHORD_SLACK;
-  let i = 0;
-  while (i < points.length - 1) {
-    const [ti, di] = points[i];
-    let j = i + 1;
-    let below = Infinity, above = -Infinity;
-    while (j + 1 < points.length) {
-      const [tk, dk] = points[j];
-      below = Math.min(below, (dk + slack - di - rounding) / (tk - ti));
-      if (tolerance !== undefined) above = Math.max(above, (dk - tolerance - di + rounding) / (tk - ti));
-      const [tj, dj] = points[j + 1];
-      const slope = (dj - di) / (tj - ti);
-      if (!((slope <= below && slope >= above) || chordKeeps(points, i, j + 1, tolerance))) break;
-      j++;
-    }
-    out.push(points[j]);
-    i = j;
-  }
-  return out;
-}
-
-/** How far behind a point a chord may pass and still keep it, without a tolerance. */
-const CHORD_SLACK = 1e-9;
-
-/** Whether the chord from point i to point j stays in front of every point between, or with `tolerance` within it either way. */
-function chordKeeps(points: Array<[number, number]>, i: number, j: number, tolerance?: number): boolean {
-  const [ti, di] = points[i];
-  const [tj, dj] = points[j];
-  for (let k = i + 1; k < j; k++) {
-    const [tk, dk] = points[k];
-    const chord = di + (dj - di) * ((tk - ti) / (tj - ti));
-    if (tolerance === undefined ? chord > dk + CHORD_SLACK : Math.abs(chord - dk) > tolerance) return false;
-  }
-  return true;
 }
 
 /** The view depth of `source`'s nearest vertex: at or in front of the floor of every face `projectMesh` takes from it. */

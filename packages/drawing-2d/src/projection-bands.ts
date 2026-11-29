@@ -41,7 +41,7 @@
  * cutter and `MeshData.positions` use (WASM applies `unit_scale` upstream).
  */
 
-import type { SectionConfig, SectionPlaneConfig, Vec3, DrawingLine, MeshOutline2D } from './types.js';
+import type { SectionConfig, SectionPlaneConfig, Vec3, DrawingLine, Line2D, MeshOutline2D } from './types.js';
 import { projectTo2D, projectTo2DBasis } from './math.js';
 import type { Point2D } from './types.js';
 
@@ -279,6 +279,23 @@ export function outlineToProjectionLines(
    */
   band?: 'visible' | 'overhead',
 ): DrawingLine[] {
+  const drawn = outlineBand(outline.axisMin, outline.axisMax, plane, depths, band);
+  if (drawn === null) return [];
+  return outlineSegments(outline).map((line): DrawingLine => ({
+    line,
+    category: 'projection',
+    visibility: drawn.visibility,
+    entityId: meta.entityId,
+    ifcType: meta.ifcType,
+    modelIndex: meta.modelIndex,
+    depth: drawn.depth,
+  }));
+}
+
+/** How the outline of an element that reaches from `axisMin` to `axisMax` along the cut axis is drawn, and its depth; null when it is not. */
+export function outlineBand(
+  axisMin: number, axisMax: number, plane: SectionPlaneConfig, depths: ProjectionBandDepths, band?: 'visible' | 'overhead',
+): { visibility: 'visible' | 'hidden'; depth: number } | null {
   // The outline provider itself is cardinal-only: `axisMin`/`axisMax` are
   // coordinates along the cardinal cut axis, and the contours are in cardinal
   // projection space (the Rust `meshOutline2d` binding knows nothing of
@@ -288,14 +305,14 @@ export function outlineToProjectionLines(
   // custom-plane `distance` is only the best-available offset if a direct
   // caller ever passes one despite that.
   const pos = plane.customPlane ? plane.customPlane.distance : plane.position;
-  const dMin = signedAxisDepth(outline.axisMin, pos, looksUp(plane));
-  const dMax = signedAxisDepth(outline.axisMax, pos, looksUp(plane));
+  const dMin = signedAxisDepth(axisMin, pos, looksUp(plane));
+  const dMax = signedAxisDepth(axisMax, pos, looksUp(plane));
   const classified = classifyDepthRange(dMin, dMax, depths);
   // A piece clipped above the cut is dashed whatever its rounded range says; whether a piece is drawn at all is still
   // its range's call, so a piece below keeps the classification it always had (a slab top read in f32 just past the
   // band's bottom stays out: drawing it would draw every joint between two slabs across the rooms).
   const visibility = band === 'overhead' && classified !== 'cull' ? 'hidden' : bandVisibility(classified);
-  if (visibility === null) return [];
+  if (visibility === null) return null;
 
   // Contours are 2D-only, so a scalar depth is all the geometry supports:
   // use the element's nearest in-band extent as VIEW depth (issue #2639).
@@ -303,8 +320,12 @@ export function outlineToProjectionLines(
   // an element's own raster from hiding its own footprint outline. Accepted
   // trade-off: base edges of tall elements are slightly under-hidden.
   const depth = Math.max(0, -Math.max(dMin, dMax));
+  return { visibility, depth };
+}
 
-  const lines: DrawingLine[] = [];
+/** The segments of an outline's rings, closed, without zero-length ones. */
+export function outlineSegments(outline: MeshOutline2D): Line2D[] {
+  const lines: Line2D[] = [];
   for (const ring of outline.contours) {
     const n = Math.floor(ring.length / 2);
     if (n < 3) continue; // a closed ring needs ≥3 vertices (matches the Rust source)
@@ -315,15 +336,7 @@ export function outlineToProjectionLines(
       const ex = ring[j * 2];
       const ey = ring[j * 2 + 1];
       if (Math.abs(sx - ex) < 1e-7 && Math.abs(sy - ey) < 1e-7) continue;
-      lines.push({
-        line: { start: { x: sx, y: sy }, end: { x: ex, y: ey } },
-        category: 'projection',
-        visibility,
-        entityId: meta.entityId,
-        ifcType: meta.ifcType,
-        modelIndex: meta.modelIndex,
-        depth,
-      });
+      lines.push({ start: { x: sx, y: sy }, end: { x: ex, y: ey } });
     }
   }
   return lines;

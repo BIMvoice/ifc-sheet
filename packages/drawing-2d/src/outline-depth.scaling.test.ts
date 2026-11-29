@@ -17,7 +17,8 @@
 
 import { describe, it, expect } from 'vitest';
 import type { MeshData } from '@ifc-lite/geometry';
-import { outlineLinesWithDepth, refineOutlineDepths } from './outline-depth.js';
+import { outlineLinesWithDepth } from './body-outlines.js';
+import { refineOutlineDepths } from './outline-depth.js';
 import type { Bounds2D, DrawingLine, SectionPlaneConfig } from './types.js';
 
 const PLANE: SectionPlaneConfig = { axis: 'z', position: 0, flipped: false };

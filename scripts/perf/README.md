@@ -3689,3 +3689,28 @@ them (the FZK golden's HIDDEN pen hash, same paths and points). Lessons:
   triangle; the same per-pixel test keeps the same pixels.
 - Not reproduced: the user's 62 s silence. On our fixtures the longest stretch without a tick is under 3 s, also on
   Holter (4.5 M vertices); the sliver mesh is the one measured way a single step outlasts the watchdog.
+
+## Repeated bodies: a copy's outline, clip and own depth come from the first one (IfcSheet #913)
+
+A model of mapped parts (65 bodies, 65,000 meshes) draws every copy on its own. The report read the cost as silhouettes
+and creases; the profile of a plan and an elevation over 4,000 copies of four bodies did not bear that out. The plans
+and cardinal elevations of the set take the Rust outline, so no crease is extracted at all, and that outline was 11% of
+an elevation and 6% of a plan. `refineOutlineDepths` was 56% of both: it clips each outline line to every face of its
+element within a raster pixel, and a part smaller than a pixel has all its faces there, so the cost is lines times
+faces per copy. Next were the depth raster (22% of an elevation) and the band clip (11% of a plan).
+
+Now copies that differ by a move only (`repeated-bodies.ts`: same triangles, every vertex moved alike to within f32
+rounding) share the outline and the depth read along each of its segments (`body-outlines.ts`), copies at the same depth
+also share the clip to the bands, and the raster projects each vertex once and skips a triangle whose box holds no
+pixel centre. Numbers in the PR. Live memory after a forced collection at each stage end peaks lower. Every FZK and
+bloc-p4 view has the same lines, coordinates and cut polygons to the bit. Lessons:
+
+- Profile before taking an issue's reading: sharing creases would have gained nothing in these views.
+- A moved outline is not the copy's own to the last bit, and a plan notices: `removeCoveredOverhead` tells covered
+  lines by 1e-7, so moving the first copy's ends drew 1.8 m of extra dashes on FZK's Dachgeschoss, and the creases of a
+  moved wall piece 23 more dashes on bloc-p4's plans. A copied line ends at the copy's own vertex rounded as its own outline rounds it, and where meshes are clipped
+  a copy is taken only when its vertices round alike, a cut piece only when its ends are vertices, and elements of
+  several meshes, walls and roofs are drawn on their own. The golden sheets (bloc-p4) caught it; the test fixture had not.
+- Hundreds of thousands of `WeakMap` entries cost the collector more than the work they saved; the copied lines carry
+  their source in a private field, which a spread and a structured clone drop.
+- Not shared: copies turned differently to the view, the silhouette path (a custom plane, a vector 3D view), the cut.
