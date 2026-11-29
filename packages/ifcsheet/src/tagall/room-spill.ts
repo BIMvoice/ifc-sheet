@@ -33,7 +33,7 @@ export function roomLabelSpill(
   ring: readonly Pt[], w: number, h: number, deepest: Pt,
   texts: RectIndex, clear: number, limits: SpillLimits = {},
 ): RoomSpill | null {
-  // A tag over a door's swing reads as the door's own: a place clear of the symbols too, else the nearest clear of the texts (#935 follow-up).
+  // A tag over a door's swing reads as the door's own: a place clear of the symbols too, else the nearest clear of the texts.
   return (limits.symbols ? spillClear(ring, w, h, deepest, texts, clear, limits, limits.symbols) : null) ?? spillClear(ring, w, h, deepest, texts, clear, limits);
 }
 
