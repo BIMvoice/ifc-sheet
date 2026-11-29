@@ -59,11 +59,13 @@ export function setSheetInBook(id: string, sheetId: string, on: boolean): void {
   }));
 }
 
-/** Moves a sheet of the book one place up (`-1`) or down (`1`) in the book's order. */
+/** Moves a sheet of the book one place up (`-1`) or down (`1`) among the sheets the book shows: past an id whose sheet was deleted. */
 export function moveSheetInBook(id: string, sheetId: string, by: -1 | 1): void {
+  const live = new Set(useProjectStore.getState().sheets.map((s) => s.id));
   setBooks(patch(id, (b) => {
     const at = b.sheetIds.indexOf(sheetId);
-    const to = at + by;
+    let to = at + by;
+    while (to >= 0 && to < b.sheetIds.length && !live.has(b.sheetIds[to])) to += by;
     if (at < 0 || to < 0 || to >= b.sheetIds.length) return b;
     const ids = [...b.sheetIds];
     [ids[at], ids[to]] = [ids[to], ids[at]];

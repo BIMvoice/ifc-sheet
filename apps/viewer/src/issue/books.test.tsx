@@ -153,6 +153,14 @@ describe('the books of a project', () => {
     assert.equal(parseProjectFile(serializeProject(projectDocument())).books?.[0].sheetIds.length, 3);
   });
 
+  it('move a sheet past a deleted one in one step', () => {
+    const id = addBook('Three');
+    for (const s of ['s1', 's3', 's2']) setSheetInBook(id, s, true);
+    removeProjectItem('s3');
+    moveSheetInBook(id, 's1', 1);
+    assert.deepEqual(planFor({ book: id, listFirst: true }).sheets.map((s) => s.sheet.id), ['s2', 's1']);
+  });
+
   it('print nothing for a book that does not exist, never the whole set', () => {
     assert.equal(planFor({ book: 'gone', listFirst: true }).sheets.length, 0);
   });
