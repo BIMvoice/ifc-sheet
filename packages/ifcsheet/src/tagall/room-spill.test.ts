@@ -70,4 +70,21 @@ describe('roomLabelSpill', () => {
       if (!texts.any(rectAround({ x, y }, 0.54, 0.24))) expect(Math.hypot(x - deepest.x, y - deepest.y)).toBeGreaterThanOrEqual(d - 0.05);
     }
   });
+
+  // A tag that spills keeps off the door swings and window frames of the plan when a place clear of them exists (bloc-p4, Parter: "Baie ap.1").
+  it('takes the nearest place clear of the symbols too, and the nearest clear of the texts when none is', () => {
+    const texts = new RectIndex(1);
+    texts.add(rectAround(deepest, 0.6, 0.15));
+    const plain = roomLabelSpill(room, 0.5, 0.2, deepest, texts, 0.02);
+    const symbols = new RectIndex(1);
+    symbols.add(rectAround(plain!.centre, 0.5, 0.05));
+    const clear = roomLabelSpill(room, 0.5, 0.2, deepest, texts, 0.02, { symbols });
+    expect(clear).not.toBeNull();
+    expect(symbols.any(rectAround(clear!.centre, 0.5, 0.2)), 'without the symbols the nearest place is over one').toBe(false);
+    expect(texts.any(rectAround(clear!.centre, 0.5, 0.2))).toBe(false);
+    // Symbols all over the room: no place is clear of them, so the place clear of the texts is taken as before.
+    const everywhere = new RectIndex(1);
+    everywhere.add({ x0: -5, y0: -5, x1: 5, y1: 5 });
+    expect(roomLabelSpill(room, 0.5, 0.2, deepest, texts, 0.02, { symbols: everywhere })).toEqual(plain);
+  });
 });

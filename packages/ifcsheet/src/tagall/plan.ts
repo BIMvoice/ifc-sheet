@@ -144,6 +144,9 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   for (const r of base) textIndex.add(r);
   // The same texts as a list: what a room tag must not lie over (`room-fit.ts`).
   const roomTexts: Rect[] = [...base];
+  // The door leaves, swings and window frames of the plan (not the dashed grid and roof lines, which a tag may lie over): a tag that spills keeps off them when it can.
+  const symbolIndex = new RectIndex(4 * at.textHeight);
+  for (const r of input.obstacles ?? []) if (!(r as { dashed?: boolean }).dashed) symbolIndex.add(r);
   const walls = new RectIndex<readonly Pt[]>(4 * at.textHeight);
   for (const t of input.targets) if (/^ifc(wall|curtainwall|column)/i.test(t.className)) walls.add(ringBounds(t.ring), t.ring);
   for (const t of todo) {
@@ -222,7 +225,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     }
     // Too big for its room, with no place inside: it still keeps off the texts already drawn, beside its deepest point with a leader to it; none free keeps the deepest point.
     if (!spot.fits && !tip) {
-      const spill = roomLabelSpill(shown, size.w, size.h, spot.centre, textIndex, Math.max(clear, SPILL_GAP * at.textHeight), { crop: input.crop, walls });
+      const spill = roomLabelSpill(shown, size.w, size.h, spot.centre, textIndex, Math.max(clear, SPILL_GAP * at.textHeight), { crop: input.crop, walls, symbols: symbolIndex });
       if (spill) { spot = { centre: spill.centre, fits: false }; tip = spill.tip; }
     }
     // Over a cut piece (measured on FZK's ground floor: the living room's tag on a flight of the stair, the floor slab below
