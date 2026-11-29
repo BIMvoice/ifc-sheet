@@ -34,6 +34,7 @@ const dir = mkdtempSync(join(tmpdir(), 'cli-books-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** How many pages the PDF holds. */
+// @source-text-assertion-ok counts the pages of the PDF the command wrote, no source is read
 const pagesIn = (pdf: Uint8Array): number => (Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
 
 describe.skipIf(missing !== null)('ifcsheet build --book on AC20-FZK-Haus', () => {
@@ -72,9 +73,12 @@ describe.skipIf(missing !== null)('ifcsheet build --book on AC20-FZK-Haus', () =
     expect(pagesIn(pdf as Uint8Array)).toBe(4);
     expect(printed.sheets.map((s) => s.number)).toEqual(['R-001', numbers[2], numbers[0], numbers[1]]);
     const register = printed.sheets[0].texts.map((t) => t.text);
+    // @source-text-assertion-ok the text of the sheets handed to exportPdf, no source is read
     for (const n of [numbers[0], numbers[1], numbers[2]]) expect(register).toContain(n);
+    // @source-text-assertion-ok as above, the printed register
     expect(register).not.toContain(numbers[3]);
     // The title block says "page n of m" of the book (the register is page 1 of 4).
+    // @source-text-assertion-ok as above, the printed title blocks
     expect(printed.sheets.map((s) => s.texts.some((t) => t.text === `Page ${printed.sheets.indexOf(s) + 1}/4`))).toEqual([true, true, true, true]);
   }, 300_000);
 
@@ -83,6 +87,7 @@ describe.skipIf(missing !== null)('ifcsheet build --book on AC20-FZK-Haus', () =
     const { code, err } = await build(file, 'b2', join(dir, 'finishes.pdf'));
     expect(code, err).toBe(EXIT.ok);
     expect(printed.sheets.map((s) => s.number)).toEqual(['R-001', numbers[1], numbers[3]]);
+    // @source-text-assertion-ok as above, the printed register
     expect(printed.sheets[0].texts.map((t) => t.text)).not.toContain(numbers[0]);
   }, 300_000);
 
@@ -97,7 +102,9 @@ describe.skipIf(missing !== null)('ifcsheet build --book on AC20-FZK-Haus', () =
     const { file } = await project();
     const { code, err } = await build(file, 'Plumber', join(dir, 'none.pdf'));
     expect(code).toBe(EXIT.usage);
+    // @source-text-assertion-ok what the command wrote to stderr
     expect(err).toContain('no book "Plumber"');
+    // @source-text-assertion-ok what the command wrote to stderr
     expect(err).toContain('"Electrician", "Finishes", "Stale"');
   }, 300_000);
 });
