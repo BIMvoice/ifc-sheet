@@ -22,6 +22,7 @@ import { layoutSchedule, type ScheduleLabels, type ScheduleLayout, type Schedule
 import { collectTakeoffElements } from '@/joinery/material-takeoff-models';
 import { layoutUrban } from '@/urban/urban-layout';
 import { joineryLabelsOf, layoutRoomSchedule, takeoffRows, type TakeoffRow, layoutMaterialTakeoff, type TakeoffLabels, takeoffLabelsOf, typeLabelsOf } from '@bimvoice/ifcsheet';
+import { printedSheets, useBookPrint } from '@/project/books';
 import { registerFitOn, registerPaper, sharedRegisterRows, type RegisterRow } from '@/project/drawing-register';
 import { layoutRegisterPage, registerLabelsOf, type RegisterLabels } from '@bimvoice/ifcsheet';
 import { finishLabelsOf, layoutRoomFinishes, roomFinishes, type RoomFinishes, type RoomFinishLabels } from '@bimvoice/ifcsheet';
@@ -84,9 +85,11 @@ export function useRegisterRows(wanted = true): RegisterRow[] {
   const revisions = useProjectStore((s) => s.revisions);
   const drafts = useProjectStore((s) => s.drafts);
   const asIndicated = t('sheets.asIndicated');
+  // While a book is printed the register lists the book's sheets only.
+  const bookSheetIds = useBookPrint((s) => s.sheetIds);
   return useMemo(
-    () => (wanted ? sharedRegisterRows({ sheets, titleBlock, issues, asIndicated, schedules, revisions, drafts }) : NO_ROWS),
-    [wanted, sheets, titleBlock, issues, schedules, asIndicated, revisions, drafts],
+    () => (wanted ? sharedRegisterRows({ sheets: printedSheets(sheets, bookSheetIds) as typeof sheets, titleBlock, issues, asIndicated, schedules, revisions, drafts }) : NO_ROWS),
+    [wanted, sheets, bookSheetIds, titleBlock, issues, schedules, asIndicated, revisions, drafts],
   );
 }
 

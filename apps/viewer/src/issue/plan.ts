@@ -73,12 +73,12 @@ export function sheetIsEmpty(sheet: ProjectSheet, sources: FingerprintSources): 
  */
 export function planIssue(
   sheets: readonly ProjectSheet[], sources: FingerprintSources, input: IssueInput, projectTitleBlock?: Record<string, string>,
-  { model, ...context }: { issues?: readonly ProjectIssue[]; schedules?: RegisterInput['schedules']; /** What the model says of the sheets (`model-state.ts`); absent: not asked. */ model?: ModelImpact } = {},
+  { model, keepOrder, ...context }: { /** The sheets are already in the order they print (a book's own): not put by number, the register first. */ keepOrder?: boolean; issues?: readonly ProjectIssue[]; schedules?: RegisterInput['schedules']; /** What the model says of the sheets (`model-state.ts`); absent: not asked. */ model?: ModelImpact } = {},
 ): IssuePlan {
   const out: IssuePlan = { ...input, sheets: [], leftOut: [], changes: issueChanges([], undefined) };
   // The register opens the set, then the sheets by number.
   const first = (s: ProjectSheet) => (holdsRegister(s, context.schedules) ? 0 : 1);
-  for (const sheet of [...sheets].sort((a, b) => first(a) - first(b) || bySheetNumber(a, b))) {
+  for (const sheet of keepOrder ? sheets : [...sheets].sort((a, b) => first(a) - first(b) || bySheetNumber(a, b))) {
     if (sheetIsEmpty(sheet, sources)) {
       out.leftOut.push({ number: sheet.number, title: sheet.name, reason: { key: 'issue.reason.empty', params: { number: sheet.number } } });
       continue;

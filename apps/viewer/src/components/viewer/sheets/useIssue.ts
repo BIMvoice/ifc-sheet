@@ -18,7 +18,7 @@ export interface IssueState {
   /** The one star reminder is due under the result: a first successful issue in this browser (#655). */
   star: boolean;
   closeStar: () => void;
-  issue: (format: IssueFormat, options: { name: string; date?: string; listFirst: boolean; archival: boolean; currentCloudsOnly?: boolean }) => Promise<void>;
+  issue: (format: IssueFormat, options: { name: string; date?: string; listFirst: boolean; archival: boolean; currentCloudsOnly?: boolean; book?: string }) => Promise<void>;
 }
 
 export function useIssue(): IssueState {

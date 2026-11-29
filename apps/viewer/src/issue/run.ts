@@ -29,6 +29,9 @@ import { fingerprintSources } from '@/project/sheet-fingerprint';
 import { modelFindings, modelImpact, modelRecord, readModel, withIssuedModel, type ModelImpact } from './model-state';
 import type { ModelSnapshot } from '@/whatchanged/snapshot';
 import type { ProjectSheet, ProjectView } from '@/project/types';
+import { sheetsOfBook } from '@bimvoice/ifcsheet';
+import { useBookPrint } from '@/project/books';
+import { issueChanges } from './changes';
 
 /** `handover`: the issued PDF, a DXF per sheet, the IFC, the schedules and the drawing list in one ZIP (#83). */
 export type IssueFormat = 'pdf' | 'svg' | 'dxf' | 'handover';
@@ -38,6 +41,8 @@ export interface IssueOptions {
   name?: string;
   date?: string;
   listFirst?: boolean;
+  /** The id of a book (`project/books.ts`): only its sheets go out, in its order, as one PDF named for the book; the drawing list and the page numbers are the book's, and nothing is recorded as an issue. */
+  book?: string;
   /** The permit project's submission (#364): the PDF opens with the PAC opis (Anexa 2, Legea 169/2026) in `locale`, then the sheets; no drawing list page. */
   pac?: { locale: string };
   /** Draw only the clouds of each sheet's current revision; those of older revisions are left off the paper. */
@@ -83,14 +88,17 @@ export function pdfLabels(): PdfLabels {
 }
 
 /** The plan for the project as it stands (nothing is drawn or recorded). */
-export function planFor(options: Pick<IssueOptions, 'name' | 'date' | 'listFirst' | 'pac'>, model?: ModelImpact): IssuePlan {
+export function planFor(options: Pick<IssueOptions, 'name' | 'date' | 'listFirst' | 'pac' | 'book'>, model?: ModelImpact): IssuePlan {
   const project = useProjectStore.getState();
-  return planIssue(project.sheets, fingerprintSources(project), {
-    name: options.name?.trim() || nextIssueName(project.issues ?? [], (n) => resolve('names.issue.default', { n }), registeredTranslations('names.issue.default')),
+  const book = options.book ? project.books?.find((b) => b.id === options.book) : undefined;
+  const plan = planIssue(options.book ? (book ? sheetsOfBook(project.sheets, book) : []) : project.sheets, fingerprintSources(project), {
+    name: options.name?.trim() || book?.name || nextIssueName(project.issues ?? [], (n) => resolve('names.issue.default', { n }), registeredTranslations('names.issue.default')),
     date: validDate(options.date, todayText()),
     listFirst: options.pac ? false : (options.listFirst ?? true),
     asIndicated: resolve('sheets.asIndicated'),
-  }, effectiveTitleBlock(), { issues: project.issues, schedules: project.schedules, model });
+  }, effectiveTitleBlock(), { issues: project.issues, schedules: project.schedules, model, keepOrder: book !== undefined });
+  // A book is a print for one recipient: it is not compared with the issue before.
+  return book ? { ...plan, changes: issueChanges([], undefined) } : plan;
 }
 
 /** What a DXF issue leaves out: each sheet's views that print as images, which DXF cannot carry. */
@@ -113,7 +121,15 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   if (missing > 0) lines.unshift({ key: 'check.msg.unfinished', params: { count: missing } });
   if (plan.sheets.length === 0) return { plan, pdf: null, csv, zip: null, lines: [...lines, { key: 'issue.msg.nothing', params: {} }] };
   if (options.format === 'dxf' || options.format === 'handover') lines.push(...dxfRasterLines(plan.sheets.map((s) => s.sheet), useProjectStore.getState().views));
-  const { svgs, dxfs, failed } = await captureSheets(plan.sheets.map((s) => s.sheet), { dxf: options.format === 'dxf' || options.format === 'handover', currentCloudsOnly: options.currentCloudsOnly, issueDate: plan.date });
+  // A book is drawn with the book's own page numbers and register: the sheets read the book while they are drawn.
+  useBookPrint.setState({ sheetIds: options.book ? plan.sheets.map((s) => s.sheet.id) : null });
+  let captured: Awaited<ReturnType<typeof captureSheets>>;
+  try {
+    captured = await captureSheets(plan.sheets.map((s) => s.sheet), { dxf: options.format === 'dxf' || options.format === 'handover', currentCloudsOnly: options.currentCloudsOnly, issueDate: plan.date });
+  } finally {
+    useBookPrint.setState({ sheetIds: null });
+  }
+  const { svgs, dxfs, failed } = captured;
   if (failed.length > 0) return { plan, pdf: null, csv, zip: null, lines: [...lines, ...failed.map((f) => failureLine(f)), { key: 'issue.msg.notIssued', params: {} }] };
   const project = useProjectStore.getState();
   let pdf: Uint8Array | null = null;
@@ -142,6 +158,11 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
       if (data) files[names[i]] = data;
     });
     zip = zipSync(files);
+  }
+  // A book is a print for one recipient, not an issue of the set: nothing is recorded, so the next issue is compared with the last real one.
+  if (options.book) {
+    lines.push({ key: 'issue.msg.done', params: { name: plan.name, date: plan.date, count: plan.sheets.length, format: options.format.toUpperCase() } });
+    return { plan, pdf, csv, zip, files, lines };
   }
   const id = freshProjectId('issue');
   const issues = [...(project.issues ?? []), issueRecord(plan, id, Date.now(), current ? modelRecord(current) : undefined)];

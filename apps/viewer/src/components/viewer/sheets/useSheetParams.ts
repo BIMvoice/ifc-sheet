@@ -18,6 +18,7 @@ import { useEffectiveTitleBlock } from '@/project/title-block-model';
 import { fieldBuiltins, sheetScaleLine } from '@bimvoice/ifcsheet';
 import { paramLookup } from '@/project/title-block-params';
 import { currentRevisionOf } from '@/project/revisions';
+import { printedSheets, useBookPrint } from '@/project/books';
 import type { ProjectSheet } from '@/project/types';
 
 /** The scale the sheet states: a sheet of schedules and tables only has none, and a perspective has none to state. */
@@ -41,16 +42,19 @@ export interface SheetParamContext {
   issueDate?: string;
   /** The interface language: the title block's dates are written as it writes them (`formatTitleBlockDate`, the engine's one formatter). */
   language?: string;
+  /** While a book is printed (`useBookPrint`): its sheets in its order; the page is read among them and counted out of them. */
+  bookSheetIds?: readonly string[] | null;
 }
 
 export function sheetParamLookup(sheet: ProjectSheet, c: SheetParamContext): (name: string) => string | undefined {
   const fields = titleBlockOf(sheet, c.projectFields, c.projectName);
   // An issue dates its sheets: its date is the sheet's date on the paper it issues.
   if (c.issueDate) fields.date = c.issueDate;
-  const page = inSetOrder(c.sheets, c.schedules).findIndex((s) => s.id === sheet.id) + 1;
+  const book = c.bookSheetIds ? printedSheets(c.sheets, c.bookSheetIds) : null;
+  const page = (book ?? inSetOrder(c.sheets, c.schedules)).findIndex((s) => s.id === sheet.id) + 1;
   return paramLookup(sheet, c.params, {
     ...fieldBuiltins(fields, c.language), // the title block fields, by the engine's one table (`FIELD_PARAMS`), so the PDF names them alike
-    SheetNumber: sheet.number, SheetName: sheet.name, Scale: c.scale, Page: `${page}/${c.sheets.length}`,
+    SheetNumber: sheet.number, SheetName: sheet.name, Scale: c.scale, Page: `${page}/${(book ?? c.sheets).length}`,
     // The revision is never typed: it is the latest the sheet has (`revisions.ts`).
     Revision: currentRevisionOf(sheet, { revisions: c.revisions, drafts: c.drafts })?.code ?? '',
   });
@@ -65,8 +69,9 @@ export function useSheetParamLookup(sheet: ProjectSheet, projectName: string, is
   const drafts = useProjectStore((s) => s.drafts);
   const scale = useSheetScaleText(sheet);
   const { locale } = useTranslation();
+  const bookSheetIds = useBookPrint((s) => s.sheetIds);
   return useMemo(
-    () => sheetParamLookup(sheet, { projectFields, projectName, params, sheets, schedules, revisions, drafts, scale, issueDate, language: locale }),
-    [sheet, projectFields, projectName, params, sheets, schedules, scale, revisions, drafts, issueDate, locale],
+    () => sheetParamLookup(sheet, { projectFields, projectName, params, sheets, schedules, revisions, drafts, scale, issueDate, language: locale, bookSheetIds }),
+    [sheet, projectFields, projectName, params, sheets, schedules, scale, revisions, drafts, issueDate, locale, bookSheetIds],
   );
 }

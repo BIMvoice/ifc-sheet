@@ -67,6 +67,7 @@ ScheduleLayout: type (type-only)
 SchedulePrim: type (type-only)
 ScreenFrame: type (type-only)
 SectionAxisName: type (type-only)
+SheetBook: type (type-only)
 SiteFrame: type (type-only)
 SnapHit: type (type-only)
 SnapMode: type (type-only)
@@ -106,6 +107,7 @@ entityPen: value
 fail: value
 figureUp: value
 findPattern: value
+findSheetBook: value
 findSymbol: value
 flattenShape: value
 formatDimension: value
@@ -162,6 +164,7 @@ readPhaseSource: value
 readProjectSet: value
 readShape: value
 readSheet: value
+readSheetBooks: value
 readStandards: value
 readSymbol: value
 readTextStyles: value
@@ -183,6 +186,7 @@ screenSigns: value
 serializePat: value
 setSymbolLibrary: value
 sheetDrawingArea: value
+sheetsOfBook: value
 siteFrameOf: value
 sweepOf: value
 symbolDrawingScale: value
@@ -201,6 +205,7 @@ turnedPlane: value
 turnedPoint: value
 unitFactor: value
 unitVector: value
+unknownBookMessage: value
 unturnedPoint: value
 viewNormal: value
 viewportPaperUnit: value
