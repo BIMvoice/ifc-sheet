@@ -25,12 +25,23 @@ export interface SpillLimits {
   crop?: { min: Pt; max: Pt };
   /** The cut walls: a moved tag does not stand over one. */
   walls?: RectIndex<readonly Pt[]>;
+  /** The door leaves and swings and window frames the plan draws: a place clear of them is taken first, the nearest clear of the texts alone only when none is. */
+  symbols?: RectIndex;
 }
 
 export function roomLabelSpill(
   ring: readonly Pt[], w: number, h: number, deepest: Pt,
   texts: RectIndex, clear: number, limits: SpillLimits = {},
 ): RoomSpill | null {
+  // A tag over a door's swing reads as the door's own: a place clear of the symbols too, else the nearest clear of the texts (#935 follow-up).
+  return (limits.symbols ? spillClear(ring, w, h, deepest, texts, clear, limits, limits.symbols) : null) ?? spillClear(ring, w, h, deepest, texts, clear, limits);
+}
+
+function spillClear(
+  ring: readonly Pt[], w: number, h: number, deepest: Pt,
+  texts: RectIndex, clear: number, limits: SpillLimits, symbols?: RectIndex,
+): RoomSpill | null {
+  const taken = (c: Pt): boolean => texts.any(rectAround(c, w + 2 * clear, h + 2 * clear)) || !!symbols?.any(rectAround(c, w + 2 * clear, h + 2 * clear));
   const box = ringBounds(ring);
   const reach = Math.max(w, h);
   const step = Math.max(Math.min(w, h) / 6, (box.x1 - box.x0 + box.y1 - box.y0) / 240, 0.02);
@@ -42,7 +53,7 @@ export function roomLabelSpill(
   const ok = (c: Pt): boolean => {
     const tag = rectAround(c, w, h);
     if (!inCrop(c)) return false;
-    if (texts.any(rectAround(c, w + 2 * clear, h + 2 * clear))) return false;
+    if (taken(c)) return false;
     // The tag must touch the room, or its leader would run through other rooms.
     if (!pointInRing(ring, c) && !rectHitsRing(tag, ring)) return false;
     let onWall = false;
@@ -51,7 +62,7 @@ export function roomLabelSpill(
   };
   const found = (c: Pt): RoomSpill => ({ centre: c, tip: tipFor(ring, c, w, h, deepest, texts, step) });
   // The deepest point itself when nothing is drawn there, as before.
-  if (!texts.any(rectAround(deepest, w + 2 * clear, h + 2 * clear)) && inCrop(deepest)) return found(deepest);
+  if (!taken(deepest) && inCrop(deepest)) return found(deepest);
   // Else the nearest clear place, searched in square rings of growing distance round the deepest point; a ring nearer than the best
   // found so far is still searched (a corner of a ring is farther than the middle of the next), and ties go to the lower y, then the lower x.
   const last = Math.ceil((Math.max(box.x1 - box.x0, box.y1 - box.y0) + 2 * reach) / step);
