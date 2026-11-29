@@ -34,6 +34,11 @@ export {
   categoryIdOf, elementShown, hasElementGraphics, hiddenElementIds, hiddenLineElement, hiddenLineEntry, lineHidden, lineKey, lineOverride, orphanElements, resolveElementGraphics, withoutElements,
   type ElementStyle, type OrphanElement,
 } from '../element-graphics.js';
+// A view limited to spatial containers (#933): the one rule of what a container shows, and every edit of it
+export {
+  containerShows, hasContainerFilter, isolateContainer, orphanContainers, readContainers, setContainerShown,
+  type ContainerNode, type ViewContainers,
+} from '../container-filter.js';
 // The style of every face and line of a view (#34): one styler and one pen table for the drafting view, the sheets and every export
 export {
   CENTRE_DASH_MM, DASH_MM, DEFAULT_FACE_FILL, DEFAULT_INK, DEFAULT_VIEW_PRESET, HIDDEN_DASH_MM, PEN_TABLE, elementProperties, presetRules, rulesReadProperties, viewOverrideRules, viewStyler,

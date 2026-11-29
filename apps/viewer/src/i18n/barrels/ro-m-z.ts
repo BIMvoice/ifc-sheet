@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { viewContainersRo } from '../catalogues/view-containers.ro';
 import { polylineCardRo } from '../catalogues/polyline-card.ro';
 import { penRo } from '../catalogues/pen.ro';
 import { repeatToolRo } from '../catalogues/repeat-tool.ro';
@@ -184,6 +185,7 @@ export const roMZ = {
   ...wallBatchRo,
   ...wallStartRo,
   ...wallRo,
+  ...viewContainersRo,
   ...whatChangedRo,
   ...polylineCardRo,
   ...penRo,

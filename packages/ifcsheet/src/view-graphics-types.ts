@@ -9,6 +9,7 @@
  */
 
 import type { ColourScheme } from './colour-scheme.js';
+import type { ViewContainers } from './container-filter.js';
 
 export type CategoryLineWeight = 'heavy' | 'medium' | 'light' | 'hairline';
 
@@ -151,6 +152,8 @@ export interface ViewGraphics {
   usePlanSymbols?: boolean;
   /** Elements hidden in this view, by GlobalId (#33). The 3D view's hide / isolate state is not followed. */
   hiddenElements?: GlobalId[];
+  /** The spatial containers the view is limited to or leaves out, by GlobalId (#933). Applied before the drawing is generated, so what is left out occludes nothing. */
+  containers?: ViewContainers;
   /** Per-element overrides, by GlobalId (#32): the most specific layer, over the category's. */
   elements?: Record<GlobalId, ElementGraphics>;
   /** Single lines of the model drawing hidden in this view (#33): `<GlobalId>|<key>` (`lineKey`), never an index into the drawing. */

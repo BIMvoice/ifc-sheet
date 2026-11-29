@@ -28,6 +28,7 @@ import { renderIdGlobalId } from '@/project/element-guid';
 import { withoutHiddenElements } from '@/project/view-element-filter';
 import { partHostType } from '@/project/part-host';
 import { viewOmits } from '@/project/discipline-facts';
+import { containerHiddenIds } from '@/project/view-containers';
 import { drawnBySymbol } from '@/project/view-symbols';
 import type { ProjectLevel, ProjectView } from '@/project/types';
 
@@ -39,12 +40,13 @@ export interface LoadedPlanModel {
   /** `IfcWall`… of a model element. */
   classOf: (id: number) => string;
   /**
+   * `containers`: a view limited to spatial containers leaves the rest out of the generator's input, as `ViewDrawingHost` does (the default, `before`), or `ignore` draws the whole model.
    * The view as it draws: with its own omit predicate (`viewOmits`, the default), with the one a view had before
    * discipline plans existed (`main`: a plan leaves out what a symbol draws), or with none. `references`: the drawing the drafting
    * tools snap to and find elements in (the drafting view hands them the generated drawing, not the styled one, whose like cut
    * faces are joined, #349).
    */
-  planOf: (view: ProjectView, options?: { omits?: 'view' | 'main' | 'none'; references?: boolean }) => Promise<Drawing2D>;
+  planOf: (view: ProjectView, options?: { omits?: 'view' | 'main' | 'none'; references?: boolean; containers?: 'before' | 'ignore' }) => Promise<Drawing2D>;
   /** Names of the model elements that have a cut face or a line in `drawing`. */
   drawnNames: (drawing: Drawing2D) => Set<string>;
   /** Classes of the model elements that have a cut face or a line in `drawing`. */
@@ -120,7 +122,9 @@ export async function loadPlanModel(path: string, options: { geometryHashes?: bo
       projectionDepth: below, clipProjectionBands: true, projectionBelowDepth: below, projectionAboveDepth: above, includeHiddenLines: true, scale: 100,
     });
     config.plane.flipped = resolved.flipped;
-    const raw = await generator.generate(geometry.meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true });
+    const hiddenByContainer = options?.containers === 'ignore' ? null : containerHiddenIds(geometry.meshes, view.graphics);
+    const meshes = hiddenByContainer ? geometry.meshes.filter((mesh) => !hiddenByContainer.has(mesh.expressId)) : geometry.meshes;
+    const raw = await generator.generate(meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true });
     const omits = options?.omits ?? 'view';
     const omit = omits === 'none' ? undefined : omits === 'main' ? (view.kind === 'plan' ? drawnBySymbol : undefined) : viewOmits(view);
     // What a drawing tab and a sheet do: the elements and lines the view hides are left out first (#33), the rest styled by GlobalId (#32).

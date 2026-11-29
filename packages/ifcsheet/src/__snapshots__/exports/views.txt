@@ -20,6 +20,7 @@ ClassificationRule: type (type-only)
 ClassificationSystem: type (type-only)
 ClassifiedElement: type (type-only)
 ClassifiedType: type (type-only)
+ContainerNode: type (type-only)
 ContourLabel: type (type-only)
 ContourLine: type (type-only)
 ContourText: type (type-only)
@@ -93,6 +94,7 @@ ThreeDProjection: type (type-only)
 TitleBlockPosition: type (type-only)
 VIEW_CATEGORY_CLASSES: value
 VIEW_TEMPLATE_KINDS: value
+ViewContainers: type (type-only)
 ViewDetail: type (type-only)
 ViewGraphics: type (type-only)
 ViewGridGraphics: type (type-only)
@@ -109,6 +111,7 @@ classKey: value
 classificationOf: value
 classificationRuleOf: value
 classifiedTypes: value
+containerShows: value
 contourIntervalOf: value
 contourLabelsOf: value
 contourLevels: value
@@ -120,6 +123,7 @@ elementProperties: value
 elementShown: value
 fillColourOf: value
 fillLoopsOf: value
+hasContainerFilter: value
 hasElementGraphics: value
 hiddenClassesOf: value
 hiddenElementIds: value
@@ -127,6 +131,7 @@ hiddenLineElement: value
 hiddenLineEntry: value
 inDrawOrder: value
 isTerrainMesh: value
+isolateContainer: value
 itemRules: value
 joinLikeCuts: value
 layerOrder: value
@@ -141,6 +146,7 @@ maskingFill: value
 matchKey: value
 materialKey: value
 movedInOrder: value
+orphanContainers: value
 orphanElements: value
 ownGraphicsOf: value
 parseClassificationRows: value
@@ -151,12 +157,14 @@ presetRules: value
 readClassificationMapping: value
 readClassificationMappings: value
 readClassificationRule: value
+readContainers: value
 resolveDetailLevel: value
 resolveElementGraphics: value
 resolveViewGraphics: value
 resolveViewport: value
 ruleStyleFor: value
 rulesReadProperties: value
+setContainerShown: value
 systemLabel: value
 templateGraphicsOf: value
 templateKindOf: value

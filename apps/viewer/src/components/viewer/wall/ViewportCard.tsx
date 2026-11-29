@@ -42,6 +42,7 @@ import { canBeColoured, ColourSchemeCard } from './ColourSchemeCard';
 import { canBePhased, PhaseCard } from './PhaseCard';
 import { GraphicsCard } from './GraphicsCard';
 import { HiddenElementsSection } from './HiddenElementsSection';
+import { ContainersSection } from './ContainersSection';
 import { startWhenAttached } from './wall-actions';
 import { addKeyPlan, drawPlotBoundary } from '@/siteplan/site-actions';
 import { WALL_CARD, WALL_FIELD, WALL_PILL } from './wall-type';
@@ -136,6 +137,7 @@ export function ViewportCard({ sheet, slot, onOpen, onChoose, drawingBounds = nu
             </div>
           ) : null}
           {view ? <GraphicsCard key={`${view.id}:${slot.id}`} sheet={sheet} slot={slot} view={view} /> : null}
+          {view && templateKindOf(view) !== null ? <ContainersSection key={`${view.id}:containers`} view={view} /> : null}
           {view && templateKindOf(view) !== null ? <HiddenElementsSection key={`${view.id}:hidden`} view={view} /> : null}
           {canBeColoured(view) ? <ColourSchemeCard key={view.id} sheet={sheet} view={view} /> : null}
           {canBePhased(view) ? <PhaseCard key={`${view.id}:phases`} view={view} /> : null}

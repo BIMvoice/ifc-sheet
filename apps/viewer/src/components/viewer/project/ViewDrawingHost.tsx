@@ -23,6 +23,7 @@ import { useDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { useProjectStore } from '@/project/project-store';
 import { phaseHiddenIds, phaseViewOf } from '@/project/phase-view';
+import { containerHiddenIds } from '@/project/view-containers';
 import { sectionPlaneForView } from '@/project/view-plane';
 import { drawingShownBy } from '@/project/view-shown';
 import { dropViewDrawing, generatesFromModel, patchViewDrawing, planeKey, useViewDrawings, viewDisplayOverrides } from '@/project/view-drawings';
@@ -69,6 +70,19 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
     [geometryResult, phases?.show.join(), phaseSource, mutationVersion],
   );
 
+  // A view limited to spatial containers (#933) leaves the rest out the same way: before the generator, so what is left out hides no line of what stays.
+  const containers = view.graphics?.containers;
+  const hiddenByContainer = useMemo(
+    () => containerHiddenIds(geometryResult?.meshes, containers ? { containers } : undefined),
+    // `containers` is read by its lists; a model edit (mutationVersion) can move an element to another container
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [geometryResult, containers?.only?.join(), containers?.hidden?.join(), mutationVersion, models],
+  );
+  const hiddenIds = useMemo(
+    () => (hiddenByContainer ? new Set([...hiddenByPhase, ...hiddenByContainer]) : hiddenByPhase),
+    [hiddenByPhase, hiddenByContainer],
+  );
+
   const { showConstructionProjection, constructionProjectionDepth, overheadHeight } = viewDisplayOverrides(view);
   const displayOptions = useMemo(
     () => ({ ...sharedOptions, showConstructionProjection, constructionProjectionDepth, overheadHeight }),
@@ -102,7 +116,7 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
     sectionPlane,
     displayOptions,
     typeVisibility,
-    combinedHiddenIds: hiddenByPhase,
+    combinedHiddenIds: hiddenIds,
     combinedIsolatedIds: null,
     computedIsolatedIds: null,
     models,
