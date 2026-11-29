@@ -12,7 +12,6 @@
 import '@/test/setup-dom.js';
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import * as jspdf from 'jspdf';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { undoDrafts } from '@/drafting/draft-store';
@@ -73,7 +72,7 @@ function electrician(): string {
 beforeEach(project);
 
 describe('a book, printed', () => {
-  it('is one PDF with the drawing list first, then the book\'s three sheets in its order, the register listing only them, pages n/m of the book, numbers unchanged', async () => {
+  it('is one PDF with the drawing list first, then the book\'s three sheets in its order, the register listing only them, pages n/m of the book, numbers unchanged', { timeout: 120_000 }, async () => {
     const book = electrician();
     const window = globalThis.window as unknown as { jspdf?: typeof jspdf };
     const prior = window.jspdf;
@@ -98,9 +97,9 @@ describe('a book, printed', () => {
     } finally {
       window.jspdf = prior;
     }
-  }, 120_000);
+  });
 
-  it('leaves the page numbers of the whole set as they were once the book is printed', async () => {
+  it('leaves the page numbers of the whole set as they were once the book is printed', { timeout: 120_000 }, async () => {
     const book = electrician();
     const window = globalThis.window as unknown as { jspdf?: typeof jspdf };
     const prior = window.jspdf;
@@ -114,7 +113,7 @@ describe('a book, printed', () => {
     } finally {
       window.jspdf = prior;
     }
-  }, 120_000);
+  });
 });
 
 describe('the books of a project', () => {
