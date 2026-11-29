@@ -17,6 +17,7 @@ export const viewContainersEn = {
   'wall.containers.onlyLabel': 'Draw only {name} in this drawing',
   'wall.containers.newDrawing': 'New drawing from this container',
   'wall.containers.newDrawingLabel': 'New drawing of {name}',
+  'wall.containers.placed': 'Placed on this sheet: {name}. Its drawing is limited to that container.',
   'wall.containers.showAll': 'Show everything',
   'wall.containers.none': 'The model has no spatial containers to choose from.',
   'wall.containers.missing': 'No longer in the model',

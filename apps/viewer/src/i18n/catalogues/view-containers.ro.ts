@@ -18,6 +18,7 @@ export const viewContainersRo = {
   'wall.containers.onlyLabel': 'Desenează doar {name} în acest desen',
   'wall.containers.newDrawing': 'Desen nou din acest container',
   'wall.containers.newDrawingLabel': 'Desen nou din {name}',
+  'wall.containers.placed': 'Pus pe această planșă: {name}. Desenul lui e limitat la acel container.',
   'wall.containers.showAll': 'Arată tot',
   'wall.containers.none': 'Modelul nu are containere spațiale din care să alegeți.',
   'wall.containers.missing': 'Nu mai sunt în model',

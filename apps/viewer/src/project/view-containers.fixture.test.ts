@@ -21,6 +21,10 @@ import { containerShows } from '@bimvoice/ifcsheet';
 import { clearDraftHistory, undoDrafts, redoDrafts } from '@/drafting/draft-store';
 import { useViewerStore } from '@/store';
 import { loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { geometryOfView, withoutHiddenElementMeshes } from './view-element-filter';
+import { renderIdGlobalId } from './element-guid';
+import { containerCommand } from '@/drafting/commands/container.command';
+import type { DraftContext } from '@/drafting/commands/types';
 import { parseProjectFile, serializeProject } from './project-file';
 import { projectDocument, resetProject, useProjectStore } from './project-store';
 import { isolateViewContainer, missingContainers, newViewFromContainer, setViewContainerShown, showAllContainers } from './view-container-actions';
@@ -166,6 +170,37 @@ describe('a drawing limited to a spatial container (#933)', { skip: planModelMis
     assert.equal(viewOf(plan.id).graphics, undefined, 'the drawing it came from is untouched');
     assert.equal(undoDrafts(), true);
     assert.equal(state().views.length, 1, 'one undo takes the new drawing back');
+  });
+
+  it('leaves the symbols, rooms, obstacles and contours of the excluded containers out too: everything read from the model rather than the drawing', () => {
+    const plan = limited(planAt('Upper floor'), 'Upper floor');
+    const geometry = useViewerStore.getState().models.get('m')!.geometryResult!;
+    const names = (meshes: readonly { expressId: number }[] | undefined) => new Set((meshes ?? []).map((x) => m.nameOf(x.expressId)));
+    assert.ok(names(geometry.meshes).has('Door'), 'the model has the door of the Ground floor');
+    // The door and window symbols (OpeningSymbolsLayer, planOverlays, the sheet) read this.
+    const symbols = names(withoutHiddenElementMeshes(geometry.meshes, plan.graphics, renderIdGlobalId));
+    assert.ok(!symbols.has('Door') && !symbols.has('Door opening'), 'no swing for a door outside the container');
+    assert.ok(symbols.has('Upper wall'));
+    // Rooms, obstacles and contours read this.
+    assert.deepEqual([...names(geometryOfView(geometry, plan.graphics)?.meshes)].sort(), ['Upper wall', 'Wall layer']);
+    assert.equal(geometryOfView(geometry, undefined), geometry, 'a view that limits nothing reads the model as it is');
+  });
+
+  it('CONTAINER limits the view to the container of a clicked element (a door that only fills an opening too), one undo step', () => {
+    const plan = planAt('Ground floor');
+    const said: string[] = [];
+    const command = containerCommand.create({ viewId: plan.id, layerId: 'x', say: (key: string) => said.push(key) } as unknown as DraftContext);
+    const gid = (name: string) => useViewerStore.getState().models.get('m')!.ifcDataStore!.entities.getGlobalId(idOf(name));
+    const pick = (name: string) => ({ globalId: gid(name), a: { x: 0, y: 0 }, b: { x: 1, y: 0 } });
+    assert.equal(command.onPickModelLine?.(pick('Wall layer'), { x: 0, y: 0 }), 'continue');
+    assert.deepEqual(viewOf(plan.id).graphics?.containers, { only: [upper()] });
+    command.onPickModelLine?.(pick('Door'), { x: 0, y: 0 });
+    assert.deepEqual(viewOf(plan.id).graphics?.containers, { only: [ground()] });
+    assert.deepEqual(said, ['drafting.msg.containerDone', 'drafting.msg.containerDone']);
+    assert.equal(undoDrafts(), true);
+    assert.deepEqual(viewOf(plan.id).graphics?.containers, { only: [upper()] });
+    command.onPickModelLine?.({ globalId: 'not-in-the-model', a: { x: 0, y: 0 }, b: { x: 1, y: 0 } }, { x: 0, y: 0 });
+    assert.equal(said.at(-1), 'drafting.msg.containerNone');
   });
 
   it('draws the whole model, as before, when the view limits nothing', async () => {
