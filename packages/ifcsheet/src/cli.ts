@@ -59,6 +59,7 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
         locale: { type: 'string' },
         'include-far-elements': { type: 'boolean' },
         annotate: { type: 'string' },
+        book: { type: 'string' },
         pac: { type: 'boolean' },
         intervention: { type: 'string' },
         'pac-mode': { type: 'string' },

@@ -30,6 +30,7 @@ import type { ProjectRevision } from './revisions.js';
 import { readSymbol } from './symbol-read.js';
 import type { DraftSymbol } from './symbols.js';
 import { readNumberingScheme } from './numbering.js';
+import { readSheetBooks, type SheetBook } from './sheet-books.js';
 import { listAt, readSheet, readView, type Json } from './set-read.js';
 import { readDimStyles, readLayerGroups, readTextStyles } from './standards-read.js';
 import { levelsFromStoreys } from './view-defaults.js';
@@ -58,6 +59,8 @@ export interface ProjectSet {
   /** The symbols the project holds (`symbols`); a symbol instance names one, or a built-in (`symbols.ts`). */
   symbols: DraftSymbol[];
   sheetNumbering?: NumberingScheme;
+  /** The project's books (`books`): named selections of sheets, each printed as one PDF; empty when it has none. */
+  books?: SheetBook[];
 }
 
 /** The drawing set of a project file's (parsed, version-checked) object. Throws, with the path, on a view, sheet or draft the app would refuse. */
@@ -68,6 +71,7 @@ export function readProjectSet(raw: Json): ProjectSet {
   const drafts = at('drafts', readDraft);
   const draftLayers = at('draftLayers', readDraftLayer);
   const cadLayers = at('cadLayers', readCadLayerRule);
+  const books = readSheetBooks(raw.books);
   const sheetNumbering = raw.sheetNumbering !== undefined ? readNumberingScheme(raw.sheetNumbering) : undefined;
   return {
     views, sheets, drafts, draftLayers, lineTypes: at('lineTypes', readLineType),
@@ -76,6 +80,7 @@ export function readProjectSet(raw: Json): ProjectSet {
     viewTemplates: readViewTemplates(raw.viewTemplates),
     hatchPatterns: typeof raw.hatchPatterns === 'string' ? parsePat(raw.hatchPatterns).patterns : [],
     symbols: at('symbols', readSymbol),
+    ...(books.length > 0 ? { books } : {}),
     ...(cadLayers.length > 0 ? { cadLayers } : {}),
     ...(sheetNumbering ? { sheetNumbering } : {}),
   };

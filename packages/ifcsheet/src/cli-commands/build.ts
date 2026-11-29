@@ -23,6 +23,7 @@ import { sheetFormat } from '../units-and-numbers.js';
 import { buildStandard, unknownStandardMessage, withTitleBlock } from '../cli-standard.js';
 import { DEFAULT_DXF_EXPORT, DXF_LAYER_SCHEMES, DXF_UNITS, type DxfExportOptions } from '../dxf-export-options.js';
 import { underlayNotes } from '../cli-underlays.js';
+import { findSheetBook, sheetsOfBook, unknownBookMessage } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
 import { type CliIo } from '../cli-command.js';
 import { EXIT, type CliCommand } from '../cli-command.js';
@@ -51,6 +52,8 @@ interface BuildArgs {
   standard?: string;
   /** What to annotate before writing (`--annotate=`): all, commands, or a preset of the project. */
   annotate?: string;
+  /** A book of the --project (`sheet-books.ts`): only its sheets are printed, in its order. */
+  book?: string;
 }
 
 async function build(args: BuildArgs, io: CliIo): Promise<number> {
@@ -90,6 +93,24 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
       io.stderr(`ifcsheet: ${args.project} cannot be used as a project: ${(error as Error).message}\n`);
       return EXIT.failed;
     }
+  }
+  // A book (`--book`) prints the project's own set cut down to the book's sheets, so the register, the page numbers and the PDF all read only those.
+  if (args.book !== undefined) {
+    if (!project || args.pac || setTemplate) {
+      io.stderr('ifcsheet build --book prints a book of the --project\'s own drawing set; it needs --project and cannot be combined with --pac or --template.\n');
+      return EXIT.usage;
+    }
+    const found = findSheetBook(project.set.books ?? [], args.book);
+    if (!found) {
+      io.stderr(`ifcsheet build --book: ${unknownBookMessage(args.book, project.set.books ?? [])}\n`);
+      return EXIT.usage;
+    }
+    const sheets = sheetsOfBook(project.set.sheets, found, { registerFirst: project.schedules });
+    if (sheets.length === 0) {
+      io.stderr(`ifcsheet build --book: the book "${found.name}" holds no sheet of the project.\n`);
+      return EXIT.failed;
+    }
+    project = { ...project, set: { ...project.set, sheets } };
   }
   // The one language of the run: the project's recorded language, else --locale, else Romanian for a PAC submission and English otherwise. It names the sheets and views, and with --pac the PAC words and the opis.
   let annotate: AnnotateSpec | undefined;
@@ -196,7 +217,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
 export const buildCommand: CliCommand = {
   name: 'build',
   usageRank: 100,
-  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]]`,
+  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--book <name>]`,
   helpRank: 100,
   help: `  build   Lay out the starting drawing set of the model (a plan per level, the
           elevations, the proposed sections) and write it as one PDF, a page per
@@ -265,7 +286,7 @@ export const buildCommand: CliCommand = {
       return EXIT.usage;
     }
     try {
-      return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
+      return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.book !== undefined ? { book: values.book } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
     } catch (error) {
       io.stderr(`ifcsheet: build of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
       return EXIT.failed;

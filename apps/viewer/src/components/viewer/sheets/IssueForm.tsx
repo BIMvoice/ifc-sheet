@@ -17,6 +17,7 @@ import type { SetSkin } from './set-skin';
 import { IssueChanges } from './IssueChanges';
 import { StarReminder } from './StarReminder';
 import { useIssue } from './useIssue';
+import { SheetBooks } from './SheetBooks';
 import { todayText, validDate } from '@/issue/plan';
 
 /** The project's file name pattern for the handover package, with the name it gives an example sheet. */
@@ -48,6 +49,7 @@ export function IssueForm({ skin }: { skin: SetSkin }) {
   const [archival, setArchival] = useState(false);
   const { busy, lines, issue, star, closeStar } = useIssue();
   const [currentOnly, setCurrentOnly] = useState(false);
+  const [bookId, setBookId] = useState('');
   // An empty or half-typed date is today, as the issue itself reads it.
   const issueDate = validDate(date, todayText());
   const options = { name, date: issueDate, listFirst, archival, currentCloudsOnly: currentOnly };
@@ -71,6 +73,7 @@ export function IssueForm({ skin }: { skin: SetSkin }) {
       </div>
       <p className={skin.note}>{t('handover.hint')}</p>
       <HandoverPattern skin={skin} date={issueDate} />
+      <SheetBooks skin={skin} bookId={bookId} onBook={setBookId} busy={busy} onPrint={() => void issue('pdf', { ...options, name: '', listFirst: true, book: bookId })} />
       <AnnotatedIfcButton skin={skin} />
       {lines.map((l, i) => <p key={i} className={skin.note}>{l}</p>)}
       {star ? <StarReminder skin={skin} onClose={closeStar} /> : null}
