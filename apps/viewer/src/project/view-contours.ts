@@ -12,6 +12,7 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { GeometryResult, MeshData } from '@ifc-lite/geometry';
 import { layoutContourLabels, withContours } from '@bimvoice/ifcsheet';
+import { geometryOfView } from './view-element-filter';
 import { terrainTester } from './terrain-elements';
 import type { SheetLocale } from '@bimvoice/ifcsheet/names';
 import type { ProjectView } from './types';
@@ -37,6 +38,7 @@ export function withViewContours<T extends Drawing2D>(
   shown?: { scale: number; locale: SheetLocale },
 ): T {
   if (view?.kind !== 'plan') return drawing;
-  const out = withContours(drawing, view, terrainMeshes(models, geometry?.meshes), geometry?.coordinateInfo?.originShift?.y ?? 0);
+  // An IFC terrain follows the view's containers; a LandXML surface has none and is always drawn.
+  const out = withContours(drawing, view, terrainMeshes(models, geometryOfView(geometry, view?.graphics)?.meshes), geometry?.coordinateInfo?.originShift?.y ?? 0);
   return shown && out !== drawing ? layoutContourLabels(out, shown.scale, shown.locale).drawing : out;
 }

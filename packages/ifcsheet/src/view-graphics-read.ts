@@ -9,6 +9,7 @@
  */
 
 import { readColourScheme } from './colour-scheme.js';
+import { readContainers } from './container-filter.js';
 import { PHASES, type CategoryGraphics, type ElementGraphics, type LineStyleOverride, type PhaseId, type PhaseSource, type PhaseStyle, type StyleRule, type StyleRuleStyle, type ViewGraphics, type ViewGridGraphics } from './view-graphics-types.js';
 
 type Json = Record<string, unknown>;
@@ -89,6 +90,8 @@ export function readGraphics(raw: Record<string, unknown>): ViewGraphics {
   if (scheme) out.colourScheme = scheme;
   if (raw.usePlanSymbols === false) out.usePlanSymbols = false;
   Object.assign(out, readElementGraphics(raw));
+  const containers = readContainers(raw.containers);
+  if (containers) out.containers = containers;
   if (isObject(raw.grid)) {
     const grid: ViewGridGraphics = {};
     if (typeof raw.grid.visible === 'boolean') grid.visible = raw.grid.visible;

@@ -13,6 +13,7 @@
  * sheet components; that styling has not moved here yet.
  */
 
+import { hasContainerFilter } from './container-filter.js';
 import { createSectionConfig, Drawing2DGenerator, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
@@ -122,6 +123,13 @@ export function sectionConfigFor(view: ProjectView, levels: readonly ProjectLeve
   }
 }
 
+/**
+ * What the engine says of a view that is limited to spatial containers (#933): the headless drawing does not apply the limit yet (only the
+ * app does), so it draws the whole model for that view, and the person is told instead of getting a drawing that looks like the limited one.
+ */
+export const containerFilterWarning = (viewName: string): string =>
+  `The view "${viewName}" is limited to spatial containers, which this command does not apply yet: it is drawn with the whole model.`;
+
 /** Whether a drawing holds nothing at all: no line, no cut face, no projected face. */
 export const isEmptyDrawing = (d: Drawing2D): boolean => d.lines.length === 0 && d.cutPolygons.length === 0 && d.projectionPolygons.length === 0;
 
@@ -145,6 +153,7 @@ export async function generateViewDrawings(
   onEmpty: (view: ProjectView) => void = () => {},
   floors: readonly number[] | null = null,
   terrain: readonly MeshData[] = [],
+  onWarning: (view: ProjectView, message: string) => void = () => {},
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
@@ -164,6 +173,7 @@ export async function generateViewDrawings(
       }
       const config = sectionConfigFor(view, levels, extent, floors);
       if (!config) continue;
+      if (hasContainerFilter(view.graphics)) onWarning(view, containerFilterWarning(view.name));
       try {
         const projection = config.projectionDepth > 0;
         // Every view is cut as the app cuts it (`viewCutOptions`): hidden edges classified (an opaque wall hides what is behind

@@ -41,6 +41,8 @@ export interface SheetGraphicsOptions {
   onDrawingError?: (view: ProjectView, error: unknown) => void;
   /** A plan whose drawing holds nothing at all, even as the app draws it; the sheet prints its frame and title only. */
   onEmptyView?: (view: ProjectView) => void;
+  /** A view the engine draws differently from the app (a view limited to spatial containers, #933), in plain words. */
+  onViewWarning?: (view: ProjectView, message: string) => void;
   /** The pens the drawings are drawn with (a graphic standard's, #365); default: `PEN_TABLE`, the pens the sheets have always printed with. */
   pens?: PenTable;
   /** The language the scale bars' figures are written in (default `en`); the project's "Units and numbers" setting (`doc.unitsAndNumbers`) applies on top. */
@@ -85,7 +87,7 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
   const terrain = terrainMeshesOf(model.meshes, model.dataStore);
   const hung = new Set(doc.sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawings = options.drawings === false || !model.extent ? new Map()
-    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain);
+    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, options.onViewWarning);
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's.
   for (const view of terrain.length > 0 ? doc.views : []) {
     const drawing = drawings.get(view.id);

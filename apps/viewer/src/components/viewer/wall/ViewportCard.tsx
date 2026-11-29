@@ -11,6 +11,7 @@
 
 import { drawingNumbers, templateKindOf } from '@bimvoice/ifcsheet';
 import { useTranslation } from '@/i18n';
+import { toast } from '@/components/ui/toast';
 import { placeLegend } from '@/legend/legend-actions';
 import { renameProjectItem, useProjectStore } from '@/project/project-store';
 import { addViewport, editViewport, removeViewport } from '@/project/sheets';
@@ -42,6 +43,7 @@ import { canBeColoured, ColourSchemeCard } from './ColourSchemeCard';
 import { canBePhased, PhaseCard } from './PhaseCard';
 import { GraphicsCard } from './GraphicsCard';
 import { HiddenElementsSection } from './HiddenElementsSection';
+import { ContainersSection } from './ContainersSection';
 import { startWhenAttached } from './wall-actions';
 import { addKeyPlan, drawPlotBoundary } from '@/siteplan/site-actions';
 import { WALL_CARD, WALL_FIELD, WALL_PILL } from './wall-type';
@@ -136,6 +138,7 @@ export function ViewportCard({ sheet, slot, onOpen, onChoose, drawingBounds = nu
             </div>
           ) : null}
           {view ? <GraphicsCard key={`${view.id}:${slot.id}`} sheet={sheet} slot={slot} view={view} /> : null}
+          {view && templateKindOf(view) !== null ? <ContainersSection key={`${view.id}:containers`} view={view} onNewDrawing={(id) => { place(id); toast.success(t('wall.containers.placed', { name: useProjectStore.getState().views.find((v) => v.id === id)?.name ?? '' })); }} /> : null}
           {view && templateKindOf(view) !== null ? <HiddenElementsSection key={`${view.id}:hidden`} view={view} /> : null}
           {canBeColoured(view) ? <ColourSchemeCard key={view.id} sheet={sheet} view={view} /> : null}
           {canBePhased(view) ? <PhaseCard key={`${view.id}:phases`} view={view} /> : null}

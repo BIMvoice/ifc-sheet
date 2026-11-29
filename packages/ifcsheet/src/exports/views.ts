@@ -34,6 +34,11 @@ export {
   categoryIdOf, elementShown, hasElementGraphics, hiddenElementIds, hiddenLineElement, hiddenLineEntry, lineHidden, lineKey, lineOverride, orphanElements, resolveElementGraphics, withoutElements,
   type ElementStyle, type OrphanElement,
 } from '../element-graphics.js';
+// A view limited to spatial containers (#933): the one rule of what a container shows, and every edit of it
+export {
+  containerShows, hasContainerFilter, isolateContainer, orphanContainers, readContainers, setContainerShown,
+  type ContainerNode, type ViewContainers,
+} from '../container-filter.js';
 // The style of every face and line of a view (#34): one styler and one pen table for the drafting view, the sheets and every export
 export {
   CENTRE_DASH_MM, DASH_MM, DEFAULT_FACE_FILL, DEFAULT_INK, DEFAULT_VIEW_PRESET, HIDDEN_DASH_MM, PEN_TABLE, elementProperties, presetRules, rulesReadProperties, viewOverrideRules, viewStyler,
@@ -49,7 +54,7 @@ export type { MakeDraftOptions } from '../make-draft.js';
 // Terrain contours on a site plan (#182): marching triangles over a TIN, and the one function that puts them on a plan drawing
 export { CONTOUR_DEFAULT_INTERVAL, CONTOUR_MAJOR_EVERY, MAX_CONTOUR_LEVELS, contourLevels, contourLines, isTerrainMesh, type ContourLine } from '../contours.js';
 export { predefinedTypeReader } from '../terrain.js';
-export { terrainMeshesOf } from '../view-drawings.js';
+export { containerFilterWarning, terrainMeshesOf } from '../view-drawings.js';
 // The ground of an elevation and a section (#683): one heavy line at the top of the terrain, the cut ground in an earth tone; the app and the engine draw it with this
 export { EARTH_TONE, GROUND_OVERHANG_M, drawingWithGround } from '../ground.js';
 export { contourIntervalOf, withContours } from '../contour-drawing.js';

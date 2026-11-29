@@ -13,6 +13,7 @@
 
 import { hasElementGraphics, hiddenLineEntry, lineHidden, resolveElementGraphics } from '@bimvoice/ifcsheet';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { containerHiddenIds } from './view-containers';
 import type { ViewGraphics } from './types';
 
 type GlobalIdOf = (entityId: number) => string | null | undefined;
@@ -28,11 +29,25 @@ export function withoutHiddenElements<D extends Drawing2D>(drawing: D, graphics:
   return lines.length === drawing.lines.length && cutPolygons.length === drawing.cutPolygons.length ? drawing : { ...drawing, lines, cutPolygons };
 }
 
-/** The meshes of the elements the view shows: door and window symbols are drawn from these (a hidden door has no swing). */
+/**
+ * The meshes of the elements the view shows: door and window symbols are drawn from these (a hidden door has no swing), and so is
+ * everything else read from the model rather than from the generated drawing. The elements a view leaves out because of its spatial
+ * containers (#933) are left out here too: ONE place, so a symbol, a room or a contour never outlives the element's container.
+ */
 export function withoutHiddenElementMeshes<T extends { expressId: number; ifcType?: string }>(meshes: readonly T[] | undefined, graphics: ViewGraphics | undefined, globalIdOf: GlobalIdOf): readonly T[] | undefined {
-  if (!meshes || !hasElementGraphics(graphics)) return meshes;
-  const shown = meshes.filter((m) => resolveElementGraphics(graphics, globalIdOf(m.expressId), m.ifcType)?.visible !== false);
+  if (!meshes) return meshes;
+  const outside = containerHiddenIds(meshes, graphics);
+  const inside = outside ? meshes.filter((m) => !outside.has(m.expressId)) : meshes;
+  if (!hasElementGraphics(graphics)) return inside;
+  const shown = inside.filter((m) => resolveElementGraphics(graphics, globalIdOf(m.expressId), m.ifcType)?.visible !== false);
   return shown.length === meshes.length ? meshes : shown;
+}
+
+/** `geometry` with only the meshes of what the view's containers keep (the same object when it limits nothing): what rooms, obstacles and contours are read from. */
+export function geometryOfView<G extends { meshes: readonly { expressId: number }[] }>(geometry: G | null | undefined, graphics: ViewGraphics | undefined): G | null | undefined {
+  if (!geometry) return geometry;
+  const outside = containerHiddenIds(geometry.meshes, graphics);
+  return outside ? { ...geometry, meshes: geometry.meshes.filter((m) => !outside.has(m.expressId)) } : geometry;
 }
 
 interface P2 { x: number; y: number }
