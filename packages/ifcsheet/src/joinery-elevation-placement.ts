@@ -122,9 +122,14 @@ export function statedDoorElevationSymbol(
     op.motion === 'sliding' ? `door-sliding-${side}` : op.motion === 'folding' ? `folding-${side}` : op.doubleActing ? `double-acting-${side}` : `swing-${side}`
   );
   const xm = (x0 + x1) / 2;
+  // SWING_FIXED_*: the leaf takes the half of the opening on its hinge side (the enum's figure, as the plan symbol draws it); the fixed panel
+  // beside it opens nowhere, so it has no opening lines.
+  const leafSide = seen(named ?? 'left');
   const cells = op.leaves === 2
     ? [{ x0, x1: xm, z0: y0, z1: y1, side: 'left' as const }, { x0: xm, x1, z0: y0, z1: y1, side: 'right' as const }]
-    : [{ x0, x1, z0: y0, z1: y1, side: seen(named ?? 'left') }];
+    : op.fixedPanel
+      ? [{ x0: leafSide === 'left' ? x0 : xm, x1: leafSide === 'left' ? xm : x1, z0: y0, z1: y1, side: leafSide }]
+      : [{ x0, x1, z0: y0, z1: y1, side: leafSide }];
   const out = { thin: [] as DraftShape[], dashed: [] as DraftShape[] };
   for (const { side, ...cell } of cells) {
     for (const s of openingMarks(markOf(side), cell, dashed, options.convention)) {
