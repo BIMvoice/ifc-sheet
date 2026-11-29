@@ -15,7 +15,8 @@
 
 import { describe, it, expect } from 'vitest';
 import type { MeshData } from '@ifc-lite/geometry';
-import { outlineLinesWithDepth, refineOutlineDepths } from './outline-depth.js';
+import { outlineLinesWithDepth } from './body-outlines.js';
+import { refineOutlineDepths } from './outline-depth.js';
 import type { Bounds2D, DrawingLine, SectionPlaneConfig } from './types.js';
 
 // The view looks along -z from z = 0, so a point at z = -d is at depth d, and (x, y) is where it is drawn.

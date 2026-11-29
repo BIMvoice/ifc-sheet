@@ -37,7 +37,8 @@ import type { SVGExportOptions } from './svg-exporter.js';
 import { GPUSectionCutter } from './gpu-section-cutter.js';
 import { projectProfiles } from './profile-projector.js';
 import { bandsWithEdgeTolerance, getViewDirectionForPlane } from './projection-bands.js';
-import { HIDDEN_LINE_RESOLUTION, outlineLinesWithDepth, refineOutlineDepths } from './outline-depth.js';
+import { HIDDEN_LINE_RESOLUTION, refineOutlineDepths } from './outline-depth.js';
+import { BodyOutlines } from './body-outlines.js';
 import { meshSilhouetteLines } from './silhouette-lines.js';
 import { obliqueCreaseLines } from './oblique-creases.js';
 import { roofBands, roofCreaseLines } from './roof-plan.js';
@@ -168,7 +169,7 @@ export class Drawing2DGenerator {
     //   • everything else      → mesh SILHOUETTE outline (NOT crease edges,
     //     which draw every tessellation facet). Runs only when `includeEdges`.
     // ─────────────────────────────────────────────────────────────────────────
-    let projectionLines: DrawingLine[] = [];
+    let projectionLines: DrawingLine[] = [], bodies: BodyOutlines | undefined;
 
     if (opts.includeProjection) {
       report('edges', 0);
@@ -225,16 +226,16 @@ export class Drawing2DGenerator {
         // aware.
         const outlineProvider = config.plane.customPlane ? undefined : opts.outlineProvider;
 
+        bodies = outlineProvider && new BodyOutlines(config.plane, outlineProvider, meshesForSilhouette, config.clipProjectionBands); // a body mapped thousands of times is outlined once (#913)
         for (const source of meshesForSilhouette) {
           tick?.();
           const reach = roofBands(source, config.plane, bands); // a roof the plan sees is drawn to its eaves (#490)
-          const pieces: { mesh: MeshData; band?: ProjectionBandPiece['band'] }[] = config.clipProjectionBands ? projectionBandPieces(source, config.plane, reach.below, reach.above) : [{ mesh: source }];
+          const pieces: { mesh: MeshData; band?: ProjectionBandPiece['band'] }[] = !config.clipProjectionBands ? [{ mesh: source }]
+            : bodies ? bodies.piecesOf(source, reach) : projectionBandPieces(source, config.plane, reach.below, reach.above);
           for (const { mesh, band } of pieces) { // each piece says its band: its f32 outline range cannot (#917)
-            const outline = outlineProvider
-              ? outlineProvider(mesh, config.plane.axis, config.plane.flipped)
-              : null;
+            const outline = bodies?.outlineOf(mesh);
             const owner = { entityId: mesh.expressId, ifcType: mesh.ifcType ?? 'Unknown', modelIndex: mesh.modelIndex ?? 0 };
-            const drawn = outline && outline.contours.length > 0 ? outlineLinesWithDepth(outline, owner, config.plane, reach, mesh, band)
+            const drawn = bodies && outline ? bodies.lines(outline, owner, reach, mesh, band)
               : meshSilhouetteLines(this.edgeExtractor, mesh, config.plane, reach, viewDir, {
                 includeFeatureEdges: opts.includeFeatureEdges, clipPlanes: opts.clipPlanes, curvedOutlines: !opts.cameraView });
             // A wall's corners seen at an angle are inside its outline (#831); a view drawing every crease has them already.
@@ -276,7 +277,7 @@ export class Drawing2DGenerator {
         : Math.max(config.projectionDepth, config.projectionBelowDepth ?? config.projectionDepth,
           config.projectionAboveDepth ?? config.projectionDepth);
       const occluders = config.clipProjectionBands
-        ? meshes.map((mesh) => { tick?.(); return clipMeshToProjectionWindow(mesh, config.plane, 0, occluderDepth); })
+        ? meshes.map((mesh) => { tick?.(); return bodies ? bodies.occluderOf(mesh, occluderDepth) : clipMeshToProjectionWindow(mesh, config.plane, 0, occluderDepth); })
           .filter((mesh): mesh is MeshData => mesh !== null)
         : meshes;
       this.hiddenLineClassifier.buildDepthBuffer(opts.extraOccluders?.length ? [...occluders, ...opts.extraOccluders] : occluders, config.plane, occluderDepth, bounds, opts.hiddenLineEdgeTolerancePx ?? 0, tick);

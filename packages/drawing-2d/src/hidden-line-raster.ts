@@ -141,39 +141,53 @@ function rasterizeMesh(
   const { positions, indices, origin } = mesh;
   const triangleCount = indices.length / 3;
   const owner = ownerKey(mesh.expressId, mesh.modelIndex ?? 0);
+  const { width, height, bounds } = raster;
 
   const inWindow = (viewDepth: number) => viewDepth >= 0 && viewDepth <= occluderDepth;
+
+  // Each vertex in pixels, with its depth, once: a mesh's triangles share them.
+  const n = Math.floor(positions.length / 3);
+  if (PIXELS.length < n * 3) PIXELS = new Float64Array(n * 6);
+  const at = PIXELS;
+  for (let i = 0; i < n; i++) {
+    const v = getVertex(positions, i, origin);
+    const uv = projectPointForPlane(v, plane);
+    at[i * 3] = ((uv.x - bounds.min.x) / (bounds.max.x - bounds.min.x)) * (width - 1);
+    at[i * 3 + 1] = ((uv.y - bounds.min.y) / (bounds.max.y - bounds.min.y)) * (height - 1);
+    at[i * 3 + 2] = -signedDepth(v, plane);
+  }
+  const corner = (o: number): RasterVertex => ({ x: at[o], y: at[o + 1], depth: at[o + 2] });
 
   for (let t = 0; t < triangleCount; t++) {
     // One mesh's triangles can each fill most of the raster (long slivers across a whole elevation), so the worker
     // hears from here within a mesh too, not only between meshes (#863).
     if ((t & (TICK_TRIANGLES - 1)) === TICK_TRIANGLES - 1) tick?.();
-    const v0 = getVertex(positions, indices[t * 3], origin);
-    const v1 = getVertex(positions, indices[t * 3 + 1], origin);
-    const v2 = getVertex(positions, indices[t * 3 + 2], origin);
-
-    const depth0 = -signedDepth(v0, plane);
-    const depth1 = -signedDepth(v1, plane);
-    const depth2 = -signedDepth(v2, plane);
+    const a = indices[t * 3] * 3, b = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3;
+    if (!(Math.max(a, b, c) < n * 3)) continue; // a corner the mesh does not have
 
     // Skip triangles entirely outside the kept-half window.
-    if (!inWindow(depth0) && !inWindow(depth1) && !inWindow(depth2)) {
+    if (!inWindow(at[a + 2]) && !inWindow(at[b + 2]) && !inWindow(at[c + 2])) {
       continue;
     }
+    // A finely meshed part is drawn by triangles far smaller than a pixel, most of which hold no pixel's centre (#913).
+    if (missesCentres(at[a], at[b], at[c]) || missesCentres(at[a + 1], at[b + 1], at[c + 1])) continue;
 
-    const uv0 = projectPointForPlane(v0, plane);
-    const uv1 = projectPointForPlane(v1, plane);
-    const uv2 = projectPointForPlane(v2, plane);
-
-    rasterizeTriangle(
-      raster,
-      { x: uv0.x, y: uv0.y, depth: depth0 },
-      { x: uv1.x, y: uv1.y, depth: depth1 },
-      { x: uv2.x, y: uv2.y, depth: depth2 },
-      depthBias,
-      owner,
-    );
+    rasterizeTriangle(raster, corner(a), corner(b), corner(c), depthBias, owner);
   }
+}
+
+/** The vertices of the mesh being rasterized: pixel x, pixel y, view depth. Reused, so a mesh allocates none. */
+let PIXELS = new Float64Array(3 * 1024);
+
+/**
+ * Whether no pixel centre (a whole number and a half) lies between the least and the greatest of a triangle's three
+ * coordinates along one axis, widened by far more than the test of a centre rounds by (that grows with the triangle):
+ * the triangle then fills no pixel.
+ */
+function missesCentres(p: number, q: number, r: number): boolean {
+  const lo = Math.min(p, q, r), hi = Math.max(p, q, r);
+  const margin = 0.01 + 0.01 * (hi - lo);
+  return Math.floor(hi + margin - 0.5) < lo - margin - 0.5;
 }
 
 /** Pixels around a row's centre within which the triangle is looked for (`rowExtent`): far more than its test rounds by. */
@@ -205,21 +219,13 @@ function edgeAt(p: RasterVertex, q: RasterVertex, y: number): void {
 
 function rasterizeTriangle(
   raster: DepthRaster,
-  p0: RasterVertex,
-  p1: RasterVertex,
-  p2: RasterVertex,
+  px0: RasterVertex,
+  px1: RasterVertex,
+  px2: RasterVertex,
   depthBias: number,
   owner: number,
 ): void {
-  const { buffer, owners, gradX, gradY, width, height, bounds } = raster;
-
-  const toPixelX = (x: number) => ((x - bounds.min.x) / (bounds.max.x - bounds.min.x)) * (width - 1);
-  const toPixelY = (y: number) =>
-    ((y - bounds.min.y) / (bounds.max.y - bounds.min.y)) * (height - 1);
-
-  const px0 = { x: toPixelX(p0.x), y: toPixelY(p0.y), depth: p0.depth };
-  const px1 = { x: toPixelX(p1.x), y: toPixelY(p1.y), depth: p1.depth };
-  const px2 = { x: toPixelX(p2.x), y: toPixelY(p2.y), depth: p2.depth };
+  const { buffer, owners, gradX, gradY, width, height } = raster;
 
   // A face seen edge-on covers no area. Its Gram determinant below is a
   // difference of two equal products of pixel coordinates, so it came out as
