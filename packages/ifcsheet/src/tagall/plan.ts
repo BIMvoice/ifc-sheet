@@ -22,8 +22,9 @@ import { clipLoop } from '../clip-loop.js';
 import { textBoxOf } from '../text-leader.js';
 import { labelDraft, labelSize, type ElementReader, type LabelEnv, type LabelPlacement } from '../labels/label-draft.js';
 import type { LabelExtras } from '../labels/label-extras.js';
-import { growRect, rectAround, rectHitsRing, ringBounds, type Rect } from '../labels/label-geometry.js';
-import { labelSpacing, layoutElementOf, layoutLabels, solidPieces, type LayoutElement } from '../labels/label-layout.js';
+import { growRect, rectAround, rectHitsRing, rectsOverlap, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { DEFAULT_LEADER, DISPLACED_MM } from '../labels/label-leader.js';
+import { labelSpacing, layoutElementOf, layoutLabels, solidHits, solidPieces, type LayoutElement, type SolidHits } from '../labels/label-layout.js';
 import type { LabelTarget } from '../labels/label-place.js';
 import { readFieldValue } from '../labels/label-resolve.js';
 import { RectIndex } from '../labels/rect-index.js';
@@ -31,6 +32,7 @@ import { parseFieldRef } from '../labels/label-template.js';
 import type { ViewElement } from '../labels/view-elements.js';
 
 import { ringArea, type RoomOfPlan } from './footprint.js';
+import { fitMarks, MARK_LEADER_MAX_MM, type FitMark, type FitTag } from './mark-fit.js';
 import { fitRoomTags, ROOM_LEADER_MAX_MM, type PlacedRoomTag } from './room-fit.js';
 import { roomLabelPoint } from './room-point.js';
 import { roomLabelPointLeast } from './room-point-least.js';
@@ -130,7 +132,10 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   const base = [...placed, ...sections];
   const index = new RectIndex(4 * at.textHeight);
   for (const r of base) index.add(r);
-  const scene = { elements: [...input.elements.map(layoutElementOf), ...swings], annotations: index, paperUnit: at.paperUnit, ...(markGap === undefined ? {} : { gapMm: markGap }) };
+  const outlines = input.elements.map(layoutElementOf);
+  const elements = [...outlines, ...swings];
+  const markClear = labelSpacing(markGap).clear * at.paperUnit;
+  const scene = { elements, annotations: index, paperUnit: at.paperUnit, ...(markGap === undefined ? {} : { gapMm: markGap }) };
   const spots = layoutLabels(items, scene);
   // What the rooms keep clear of: the same boxes and the marks drawn (a mark that was placed but not drawn, outside a detail's crop, is not one).
   const roomIndex = new RectIndex(4 * at.textHeight);
@@ -142,23 +147,24 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   // What a room tag that does not fit moves clear of: real texts only (the notes, tags and labels drawn, never a door swing or a frame), and not over a cut wall.
   const textIndex = new RectIndex(4 * at.textHeight);
   for (const r of base) textIndex.add(r);
-  // The same texts as a list: what a room tag must not lie over (`room-fit.ts`).
-  const roomTexts: Rect[] = [...base];
+  // The same texts without the marks: what a mark moved keeps clear of (`mark-fit.ts`).
+  const noteIndex = new RectIndex(4 * at.textHeight);
+  for (const r of base) noteIndex.add(r);
   // The door leaves, swings and window frames of the plan (not the dashed grid and roof lines, which a tag may lie over): a tag that spills keeps off them when it can.
   const symbolIndex = new RectIndex(4 * at.textHeight);
   for (const r of input.obstacles ?? []) if (!(r as { dashed?: boolean }).dashed) symbolIndex.add(r);
   const walls = new RectIndex<readonly Pt[]>(4 * at.textHeight);
   for (const t of input.targets) if (/^ifc(wall|curtainwall|column)/i.test(t.className)) walls.add(ringBounds(t.ring), t.ring);
+  const markTags: (FitMark & { target: LabelTarget; draftAt: number })[] = [];
   for (const t of todo) {
     const spot = spots.get(String(t.renderId));
     const extras = extrasOf.get(t.guid) ?? {};
     const draft = spot ? labelDraft(env, input.types.mark, t.guid, spot.centre, at, t.ring, extras) : null;
     if (!draft || !spot || !within(input.crop, spot.centre)) continue;
+    markTags.push({ id: String(t.renderId), ring: t.ring, box: rectAround(spot.centre, ...sizeOf(items, t)), ...leaderTipOf(draft), target: t, draftAt: drafts.length });
     drafts.push(draft);
     roomIndex.add(rectAround(spot.centre, ...sizeOf(items, t)));
-    roomObstacles.push(rectAround(spot.centre, ...sizeOf(items, t)));
     textIndex.add(rectAround(spot.centre, ...sizeOf(items, t)));
-    roomTexts.push(rectAround(spot.centre, ...sizeOf(items, t)));
     summary.marks++;
     if (extras.numbered !== undefined) summary.numbered++;
   }
@@ -249,10 +255,31 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   }
   // A tag still over the cut or over another text, or with a long or crossing leader: inside whole or compact, else beside the room
   // with a short leader, else its number alone, else as it is (`room-fit.ts`).
-  const fitted = fitRoomTags(roomTags, {
-    env, type: input.types.room, at, clear, obstacles: roomObstacles, texts: roomTexts, solid: [...offCut, ringsOn(pieces)], cut, overCut: drawnOverCut,
+  const moved = new Set<number>(), roomSolid = [...offCut, ringsOn(pieces)];
+  const fitRooms = (marks: readonly Rect[]) => fitRoomTags(roomTags, {
+    env, type: input.types.room, at, clear, obstacles: [...roomObstacles, ...marks], texts: [...base, ...marks], solid: roomSolid, cut, overCut: drawnOverCut,
     leaderMax: ROOM_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
+  }, moved);
+  let fitted = fitRooms(markTags.map((m) => m.box));
+  // A mark a room tag was put over, or whose leader runs over a tag, goes where it is clear (`mark-fit.ts`); a room tag still over one looks again at the place the marks left.
+  // The door leaves and swings as the plan draws them (the grounds its doors may sweep, when the caller gives no drawn ones).
+  let solid: SolidHits | undefined;
+  const solidHere = (): SolidHits => (solid ??= solidHits(input.obstacles?.length ? outlines : elements, markClear, Math.max(1e-6, ...items.map((i) => Math.max(i.w, i.h)))));
+  const marksMoved = fitMarks(markTags, roomTags.map(fitTagOf), {
+    clearOfDrawing: (id, c, w, h) => {
+      const box = rectAround(c, w, h);
+      return !noteIndex.any(growRect(box, markClear)) && !symbolIndex.any(box) && solidHere()(id, c, w, h).n === 0;
+    },
+    gap, clear: markClear, leader: input.types.mark.label?.leader ?? DEFAULT_LEADER, displaced: DISPLACED_MM * at.paperUnit, leaderMax: MARK_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
   });
+  for (const [i, centre] of marksMoved) {
+    const m = markTags[i];
+    const draft = labelDraft(env, input.types.mark, m.target.guid, centre, at, m.ring, extrasOf.get(m.target.guid) ?? {});
+    if (!draft) continue;
+    drafts[m.draftAt] = { ...draft, id: drafts[m.draftAt].id };
+    m.box = rectAround(centre, m.box.x1 - m.box.x0, m.box.y1 - m.box.y0);
+  }
+  if (marksMoved.size && roomTags.some((t) => markTags.some((m) => rectsOverlap(fitTagOf(t).box, m.box)))) fitted = fitRooms(markTags.map((m) => m.box));
   if (fitted.compact) summary.roomsCompact = fitted.compact;
   if (fitted.leader) summary.roomsLeader = fitted.leader;
   for (const t of roomTags) {
@@ -286,6 +313,10 @@ function swingOf(ring: readonly Pt[]): Pt[] {
   const [gx, gy] = w >= h ? [0, reach] : [reach, 0];
   return [{ x: b.x0 - gx, y: b.y0 - gy }, { x: b.x1 + gx, y: b.y0 - gy }, { x: b.x1 + gx, y: b.y1 + gy }, { x: b.x0 - gx, y: b.y1 + gy }];
 }
+
+const fitTagOf = (t: PlacedRoomTag): FitTag => ({ box: rectAround(t.centre, t.w, t.h), ...(t.tip ? { tip: t.tip } : {}) });
+
+const leaderTipOf = (d: DraftEntity): { tip?: Pt } => (d.shape.type === 'text' && d.shape.leader ? { tip: d.shape.leader } : {});
 
 const sizeOf = (items: readonly { id: string; w: number; h: number }[], t: LabelTarget): [number, number] => {
   const i = items.find((x) => x.id === String(t.renderId));

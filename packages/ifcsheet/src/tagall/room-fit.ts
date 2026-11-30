@@ -95,10 +95,9 @@ function leaderCrossesCut(cut: RectIndex<readonly Pt[]>, room: readonly Pt[], a:
   return bad;
 }
 
-/** `tags` with each one in trouble moved where it is clear, as the header says; the same entries otherwise. */
-export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene): RoomFitCount {
+/** `tags` with each one in trouble moved where it is clear, as the header says; the same entries otherwise. `moved` holds the tags an earlier run moved, counted with this one's. */
+export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = new Set<number>()): RoomFitCount {
   const { env, type, at, clear } = scene;
-  const moved = new Set<number>();
   const tiny = tags.map((t) => {
     const b = ringBounds(t.shown);
     return t.w > b.x1 - b.x0 - 2 * clear || t.h > b.y1 - b.y0 - 2 * clear;
