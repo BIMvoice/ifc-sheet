@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { blur, cleanup, click, render } from '@/test/render.js';
 import { setEditionForTests } from '@/edition';
+import { resetSectionChoices, setSectionOpen } from '../wall/card-section-state';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import type { ProjectSheet } from '@/project/types';
 import { useViewerStore } from '@/store';
@@ -27,6 +28,7 @@ const SHEETS: ProjectSheet[] = [{ id: 's1', number: 'A-101', name: 'Plans', crea
 beforeEach(() => {
   setEditionForTests('docs');
   resetProject();
+  resetSectionChoices();
   useProjectStore.setState({ sheets: SHEETS });
   useViewerStore.setState({ isMobile: false, models: new Map() });
   useWallNav.setState({ stepped: null, focus: null, visit: 0, panel: null, review: null });
@@ -49,14 +51,13 @@ const controls = (root: Element): string[] => [...root.querySelectorAll('button,
   .map((e) => `${e.tagName.toLowerCase()}:${e.getAttribute('aria-label') ?? e.getAttribute('accept') ?? e.textContent?.trim() ?? ''}`);
 const panel = (ui: HTMLElement, label: string): HTMLElement | null => ui.querySelector<HTMLElement>(`aside[aria-label="${label}"]`);
 
-/** The drawer's section of that title: the schedules' group, or the title block's collapsible, without its heading. */
+/** The drawer's section of that title: its panel, without the heading that opens and closes it. */
 function drawerSection(ui: HTMLElement, title: string): Element {
   act(() => click(button(header(ui), 'Project')));
   const drawer = panel(ui, 'Project');
   assert.ok(drawer, 'the Project drawer opens');
-  const group = [...drawer.querySelectorAll('section')].find((s) => s.querySelector('h3')?.textContent === title);
-  const details = [...drawer.querySelectorAll('details')].find((d) => d.querySelector('summary')?.textContent === title);
-  const found = group ?? details;
+  const heading = [...drawer.querySelectorAll('[data-drawer-section] h3 button')].find((b) => b.textContent?.endsWith(title));
+  const found = heading?.closest('[data-drawer-section]')?.lastElementChild;
   assert.ok(found, `the drawer has a "${title}" section`);
   return found;
 }
@@ -80,6 +81,16 @@ describe('the schedules and the title block, one click from the top bar (#923)',
 
     act(() => click(button(header(ui), 'Schedules')));
     assert.equal(panel(ui, 'Schedules'), null);
+  });
+
+  it('shows the schedules in the top bar\'s panel even when the section is closed in the drawer (#945)', () => {
+    setSectionOpen('drawer.schedules', false);
+    const ui = render(<IfcSheetShell />);
+    act(() => click(button(header(ui), 'Schedules')));
+    const opened = panel(ui, 'Schedules');
+    assert.ok(opened);
+    assert.equal(opened.querySelectorAll('[data-state="closed"]').length, 0, 'nothing in the panel is closed');
+    assert.ok(controls(opened).includes('button:+ Door and window schedule'));
   });
 
   it('opens the drawer\'s title block, with its .dxf/.svg layout import, from "Title block", and what is typed there is the project\'s', () => {

@@ -17,6 +17,7 @@ import { FindingList } from '../sheets/FindingList';
 import { IssueForm } from '../sheets/IssueForm';
 import { WALL_SKIN } from '../sheets/set-skin';
 import { wallNav } from './finding-actions';
+import { SectionAlwaysOpen } from './drawer-sections/parts';
 import { schedulesSection } from './drawer-sections/schedules';
 import { TitleBlockBody } from './drawer-sections/title-block';
 import type { DrawerContext } from './drawer-sections/types';
@@ -76,7 +77,7 @@ export function SchedulesPanel({ extent }: { extent: ModelExtent | null }) {
     <aside aria-label={t('wall.group.schedules')} className={frame}>
       <Header title={t('wall.group.schedules')} />
       <div className="min-h-0 flex-1 overflow-y-auto pb-6 text-sm">
-        <Section {...context} />
+        <SectionAlwaysOpen.Provider value><Section {...context} /></SectionAlwaysOpen.Provider>
       </div>
     </aside>
   );

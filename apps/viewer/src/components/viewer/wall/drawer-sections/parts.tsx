@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Collapsible as CollapsibleRoot, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { setSectionOpen, useSectionChoice } from '../card-section-state';
@@ -16,6 +16,9 @@ import { WALL_PILL } from '../wall-type';
 export const action = WALL_PILL;
 /** A schedule's CSV and XLSX in the list: small, quiet, shown on every row. */
 export const EXPORT_BUTTON = 'rounded px-1.5 py-1 text-2xs font-medium uppercase tracking-wider text-sky-200 hover:bg-sky-400/20 hover:text-white disabled:opacity-50';
+
+/** True where one section is a panel of its own (the top bar's Schedules, #923): it is always open there, whatever was chosen in the drawer. */
+export const SectionAlwaysOpen = createContext(false);
 
 interface DisclosureProps {
   /** Stable name of the section: its open or closed choice is kept under `drawer.<id>`. */
@@ -40,11 +43,19 @@ interface DisclosureProps {
 export function Disclosure({ id, title, defaultOpen = true, keepMounted = true, ownsKeys = false, label, children }: DisclosureProps) {
   const key = `drawer.${id}`;
   const open = useSectionChoice(key) ?? defaultOpen;
+  if (useContext(SectionAlwaysOpen)) {
+    return (
+      <section className="border-t border-sky-300/10 px-4 py-3" aria-label={label} data-owns-keys={ownsKeys ? '' : undefined}>
+        <h3 className="m-0 flex items-center gap-2 text-2xs font-medium uppercase tracking-widest text-cyan-400">{title}</h3>
+        {children}
+      </section>
+    );
+  }
   return (
     <CollapsibleRoot open={open} onOpenChange={(next) => setSectionOpen(key, next)} asChild>
       <section className="border-t border-sky-300/10 px-4 py-3" aria-label={label} data-owns-keys={ownsKeys ? '' : undefined} data-drawer-section={id}>
         <h3 className="m-0 font-normal">
-          <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-md border-0 bg-transparent p-0 text-left text-2xs font-medium uppercase tracking-widest text-cyan-400">
+          <CollapsibleTrigger data-owns-keys className="flex w-full items-center gap-2 rounded-md border-0 bg-transparent p-0 text-left text-2xs font-medium uppercase tracking-widest text-cyan-400">
             <span aria-hidden className={`text-xs text-sky-200 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
             <span className="flex min-w-0 flex-1 items-center gap-2">{title}</span>
           </CollapsibleTrigger>

@@ -150,7 +150,7 @@ describe('switching to A01, A02', () => {
 
   it('every field and button of the form keeps its own keys, so typing in it never reaches a drawing tool', () => {
     const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
-    const form = [...ui.querySelectorAll('details')].find((d) => d.textContent?.includes('Sheet numbering'))!;
+    const form = ui.querySelector('[data-drawer-section="numbering"]')!;
     const controls = [...form.querySelectorAll('input, button')];
     assert.ok(controls.length > 8);
     for (const c of controls) assert.ok(c.closest('[data-owns-keys]'), `${c.outerHTML.slice(0, 60)} owns its keys`);
