@@ -15,6 +15,7 @@ import { annotateSetHeadless, annotationsOf, exportPdf, openModel, projectSheetO
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from '../exports/annotate.js';
 import { projectTagAllTypes } from '../labels/label-spec-read.js';
 import { withTypedProjectName } from '../title-block-fields.js';
+import { DEFAULT_TITLE_BLOCK_METRICS, standardCaptionsFor, standardTitleBlock } from '../title-block-standard.js';
 import { projectSetOf } from '../project-set.js';
 import { listSchedulesOn, listTableText } from '../cli-list.js';
 import { PAC_INTERVENTIONS, PAC_MODES, type PacIntervention, type PacMode } from '../pac-set.js';
@@ -154,7 +155,9 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   // --name is the project's name in the title blocks too (#614): typed, so it wins over the model's.
   const typedTitleBlock = withTypedProjectName(set.document.titleBlock, args.name);
   const named = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;
-  const document = underlays.length > 0 ? { ...named, underlays } : named;
+  // A book's sheets carry their page of the book ("Page 2/5") in the built-in title block; a layout of the project's own is left as it is.
+  const booked = args.book !== undefined && !named.titleBlockTemplate ? { ...named, titleBlockTemplate: standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: true }) } : named;
+  const document = underlays.length > 0 ? { ...booked, underlays } : booked;
   const underlayWarnings = underlayNotes(document, { dxf: Boolean(args.dxf || args.handover) });
   for (const note of underlayWarnings) io.stderr(`${note}\n`);
   // What the project's sheets hold that the engine does not print yet is said, sheet by sheet.

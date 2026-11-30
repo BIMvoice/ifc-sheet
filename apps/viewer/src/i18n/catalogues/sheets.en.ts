@@ -19,6 +19,7 @@ export const sheetsEn = {
   'sheets.tb.revision': 'Revision',
   'sheets.tb.date': 'Date',
   'sheets.tb.scale': 'Scale',
+  'sheets.tb.page': 'Page',
   'sheets.asIndicated': 'As indicated',
   'sheets.viewport': 'Viewport · {name}',
   'sheets.viewportLabel': '{name}  1:{scale}',
