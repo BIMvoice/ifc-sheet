@@ -20,6 +20,7 @@ ClassificationRule: type (type-only)
 ClassificationSystem: type (type-only)
 ClassifiedElement: type (type-only)
 ClassifiedType: type (type-only)
+ContainerIndex: type (type-only)
 ContainerNode: type (type-only)
 ContourLabel: type (type-only)
 ContourLine: type (type-only)
@@ -111,7 +112,8 @@ classKey: value
 classificationOf: value
 classificationRuleOf: value
 classifiedTypes: value
-containerFilterWarning: value
+containerHiddenMeshIds: value
+containerIndexOf: value
 containerShows: value
 contourIntervalOf: value
 contourLabelsOf: value
@@ -146,6 +148,7 @@ mappingsFor: value
 maskingFill: value
 matchKey: value
 materialKey: value
+meshesOfView: value
 movedInOrder: value
 orphanContainers: value
 orphanElements: value

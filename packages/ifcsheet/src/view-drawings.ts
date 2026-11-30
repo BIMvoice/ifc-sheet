@@ -13,7 +13,7 @@
  * sheet components; that styling has not moved here yet.
  */
 
-import { hasContainerFilter } from './container-filter.js';
+import { containerIndexOf, meshesOfView } from './container-index.js';
 import { createSectionConfig, Drawing2DGenerator, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
@@ -123,13 +123,6 @@ export function sectionConfigFor(view: ProjectView, levels: readonly ProjectLeve
   }
 }
 
-/**
- * What the engine says of a view that is limited to spatial containers (#933): the headless drawing does not apply the limit yet (only the
- * app does), so it draws the whole model for that view, and the person is told instead of getting a drawing that looks like the limited one.
- */
-export const containerFilterWarning = (viewName: string): string =>
-  `The view "${viewName}" is limited to spatial containers, which this command does not apply yet: it is drawn with the whole model.`;
-
 /** Whether a drawing holds nothing at all: no line, no cut face, no projected face. */
 export const isEmptyDrawing = (d: Drawing2D): boolean => d.lines.length === 0 && d.cutPolygons.length === 0 && d.projectionPolygons.length === 0;
 
@@ -153,10 +146,12 @@ export async function generateViewDrawings(
   onEmpty: (view: ProjectView) => void = () => {},
   floors: readonly number[] | null = null,
   terrain: readonly MeshData[] = [],
-  onWarning: (view: ProjectView, message: string) => void = () => {},
+  dataStore: IfcDataStore | null = null,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
+  // A view limited to spatial containers (#933) is cut from what they keep, before the generator, so what is left out occludes nothing (as the app).
+  const containers = dataStore ? containerIndexOf(dataStore) : undefined;
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
@@ -164,7 +159,7 @@ export async function generateViewDrawings(
       if (isVectorAxonometric(view)) {
         try {
           // Hidden lines are classified and left out unless the view asks, as the app shows a 3D view (`view-appearance.ts`).
-          const drawing = await drawAxonometricView(meshes, view, levels);
+          const drawing = await drawAxonometricView([...meshesOfView(meshes, view.graphics, containers)], view, levels);
           out.set(view.id, view.showHidden ? drawing : { ...drawing, lines: drawing.lines.filter((l) => l.visibility !== 'hidden' && l.category !== 'hidden') });
         } catch (err) {
           onError(view, err);
@@ -173,15 +168,16 @@ export async function generateViewDrawings(
       }
       const config = sectionConfigFor(view, levels, extent, floors);
       if (!config) continue;
-      if (hasContainerFilter(view.graphics)) onWarning(view, containerFilterWarning(view.name));
       try {
         const projection = config.projectionDepth > 0;
         // Every view is cut as the app cuts it (`viewCutOptions`): hidden edges classified (an opaque wall hides what is behind
         // it and splits the lines it crosses, #6615) and the Rust outline of non-extruded geometry (#623, #627).
         const cut = viewCutOptions(projection, typeof meshOutline2dFn === 'function');
         // The ground is drawn in a section and a facade elevation (an interior elevation looks at a wall from inside).
-        const grounded = terrain.length > 0 && (view.kind === 'section' || (view.kind === 'elevation' && !view.interior));
-        const cutFrom = grounded ? [...meshes, ...terrain] : meshes;
+        const viewMeshes = [...meshesOfView(meshes, view.graphics, containers)];
+        const viewTerrain = [...meshesOfView(terrain, view.graphics, containers)];
+        const grounded = viewTerrain.length > 0 && (view.kind === 'section' || (view.kind === 'elevation' && !view.interior));
+        const cutFrom = grounded ? [...viewMeshes, ...viewTerrain] : viewMeshes;
         const raw = await generator.generate(cutFrom, config, {
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
           outlineProvider: cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined,

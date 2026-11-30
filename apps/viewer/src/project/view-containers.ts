@@ -12,10 +12,9 @@
  * of its own. A spatial element drawn itself (an IfcSpace) is in the container it is.
  */
 
-import { RelationshipType } from '@ifc-lite/data';
 import type { SpatialNode } from '@ifc-lite/data';
 import type { IfcDataStore } from '@ifc-lite/parser';
-import { containerShows, hasContainerFilter, type ContainerNode, type GlobalId, type ViewContainers } from '@bimvoice/ifcsheet';
+import { containerHiddenMeshIds, containerIndexOf, type ContainerIndex, type ContainerNode, type GlobalId, type ViewContainers } from '@bimvoice/ifcsheet';
 import { useViewerStore } from '@/store';
 import { modelGlobalIds } from './model-guids';
 import type { ViewGraphics } from './types';
@@ -41,25 +40,24 @@ export interface ContainerTree {
   byId: ReadonlyMap<GlobalId, ContainerEntry>;
 }
 
-interface Built { models: unknown; version: number; tree: ContainerTree; ofExpress: Map<string, GlobalId>; chains: Map<number, readonly GlobalId[]>; all: Set<GlobalId> }
+interface Built { models: unknown; version: number; tree: ContainerTree; indexes: Map<string, ContainerIndex>; chains: Map<number, readonly GlobalId[]>; all: Set<GlobalId> }
 let built: Built | null = null;
 
 /** Spaces and zones carry geometry of their own, so they stay in the tree when nothing is contained in them. */
 const DRAWN_ITSELF = new Set(['IFCSPACE', 'IFCSPATIALZONE', 'IFCEXTERNALSPATIALELEMENT']);
 
-function addNode(node: SpatialNode, store: IfcDataStore, modelId: string, parent: GlobalId | null, into: Map<GlobalId, ContainerEntry>, ofExpress: Map<string, GlobalId>, all: Set<GlobalId>): ContainerEntry | null {
+function addNode(node: SpatialNode, store: IfcDataStore, modelId: string, parent: GlobalId | null, into: Map<GlobalId, ContainerEntry>, all: Set<GlobalId>): ContainerEntry | null {
   const globalId = store.entities.getGlobalId(node.expressId);
   if (!globalId) return null;
   all.add(globalId);
   const type = store.entities.getTypeName(node.expressId);
-  const kids = node.children.map((c) => addNode(c, store, modelId, globalId, into, ofExpress, all)).filter((c): c is ContainerEntry => c !== null);
+  const kids = node.children.map((c) => addNode(c, store, modelId, globalId, into, all)).filter((c): c is ContainerEntry => c !== null);
   const direct = node.elements.length;
   const total = direct + kids.reduce((n, k) => n + k.total, 0);
   // An empty branch (a storey nobody put anything in) is not offered; a space is its own drawing, so it stays.
   if (total === 0 && !DRAWN_ITSELF.has(type.toUpperCase())) return null;
   const entry: ContainerEntry = { globalId, modelId, expressId: node.expressId, type, name: node.name || node.longName || globalId, parent, children: kids.map((k) => k.globalId), direct, total };
   into.set(globalId, entry);
-  ofExpress.set(`${modelId}:${node.expressId}`, globalId);
   return entry;
 }
 
@@ -67,7 +65,6 @@ function build(): Built {
   const s = useViewerStore.getState();
   if (built && built.models === s.models && built.version === s.mutationVersion) return built;
   const byId = new Map<GlobalId, ContainerEntry>();
-  const ofExpress = new Map<string, GlobalId>();
   const roots: GlobalId[] = [];
   const all = new Set<GlobalId>();
   for (const [modelId, model] of s.models) {
@@ -76,11 +73,11 @@ function build(): Built {
     if (!store || !project) continue;
     // The IfcProject is the model, not a container to limit a drawing to: its children are the top.
     for (const child of project.children) {
-      const entry = addNode(child, store, modelId, null, byId, ofExpress, all);
+      const entry = addNode(child, store, modelId, null, byId, all);
       if (entry) roots.push(entry.globalId);
     }
   }
-  built = { models: s.models, version: s.mutationVersion, tree: { roots, byId }, ofExpress, chains: new Map(), all };
+  built = { models: s.models, version: s.mutationVersion, tree: { roots, byId }, indexes: new Map(), chains: new Map(), all };
   return built;
 }
 
@@ -102,37 +99,20 @@ export function containerNodeOf(globalId: GlobalId): ContainerNode | null {
   return { id: globalId, chain, below };
 }
 
-const MAX_HOPS = 8;
-
-/** The express id of the container `expressId` is in: its own, its host's (a part, a filling) or itself (a space). */
-function containerOf(store: IfcDataStore, expressId: number, seen = new Set<number>(), hops = 0): number | null {
-  if (seen.has(expressId) || hops > MAX_HOPS) return null;
-  seen.add(expressId);
-  const h = store.spatialHierarchy;
-  const own = h?.elementToContainer?.get(expressId) ?? h?.elementToStorey.get(expressId);
-  if (own !== undefined) return own;
-  const rel = store.relationships;
-  const hosts = [
-    ...rel.getRelated(expressId, RelationshipType.Aggregates, 'inverse'),
-    // A filling is in the container of the element its opening cuts; an opening, in the one of its host.
-    ...rel.getRelated(expressId, RelationshipType.FillsElement, 'inverse'),
-    ...rel.getRelated(expressId, RelationshipType.VoidsElement, 'inverse'),
-  ];
-  for (const host of hosts) {
-    const found = containerOf(store, host, seen, hops + 1);
-    if (found !== null) return found;
-  }
-  return null;
+/** The engine's reading of a model's containers (`containerIndexOf`), made once per model while the tree stands. */
+function indexOfModel(b: Built, modelId: string): ContainerIndex | null {
+  const known = b.indexes.get(modelId);
+  if (known) return known;
+  const store = useViewerStore.getState().models.get(modelId)?.ifcDataStore;
+  if (!store) return null;
+  const index = containerIndexOf(store);
+  b.indexes.set(modelId, index);
+  return index;
 }
 
 /** The containers the element `modelId`:`expressId` is in, the nearest first up to the top (empty when it is in none). */
 function chainOfElement(b: Built, modelId: string, expressId: number): readonly GlobalId[] {
-  const store = useViewerStore.getState().models.get(modelId)?.ifcDataStore;
-  if (!store) return [];
-  const own = b.ofExpress.get(`${modelId}:${expressId}`);
-  const containerExpress = own ? null : containerOf(store, expressId);
-  const start = own ?? (containerExpress === null ? undefined : b.ofExpress.get(`${modelId}:${containerExpress}`));
-  return start ? containerNodeOf(start)?.chain ?? [] : [];
+  return indexOfModel(b, modelId)?.chainOf(expressId) ?? [];
 }
 
 /** The containers a renderer id is in, the nearest first up to the top (empty when it is in none). */
@@ -156,10 +136,7 @@ export function containerOfGlobalId(globalId: GlobalId): ContainerEntry | null {
 
 /** The renderer ids `containers` leaves out of the drawing, for the generator to leave out of its input. Null when the view limits nothing. */
 export function containerHiddenIds(meshes: readonly { expressId: number }[] | undefined, graphics: ViewGraphics | undefined): Set<number> | null {
-  if (!meshes || !hasContainerFilter(graphics)) return null;
-  const hidden = new Set<number>();
-  for (const m of meshes) if (!containerShows(graphics.containers, containerChainOfRenderId(m.expressId))) hidden.add(m.expressId);
-  return hidden.size ? hidden : null;
+  return containerHiddenMeshIds(meshes, graphics, containerChainOfRenderId);
 }
 
 /** Every spatial container of the loaded models, empty ones too. Before a model loads it is empty, and none of a view's containers is gone. */
