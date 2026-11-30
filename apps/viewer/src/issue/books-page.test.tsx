@@ -16,6 +16,7 @@ import { addBook, setSheetInBook } from '@/project/books';
 import { addProjectView, resetProject, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
+import type { TitleBlockTemplate } from '@/project/title-block-template';
 import { openPdf } from '@/test/pdf-read.js';
 import { runIssue } from './run.js';
 
@@ -34,7 +35,7 @@ const DRAWING = {
 } as unknown as Drawing2D;
 
 /** The project's sheets: the register, three plans and an elevation; the built-in title block unless `template` is set. */
-let template: { items: unknown[] } | null = null;
+let template: TitleBlockTemplate | undefined;
 function project(): void {
   resetProject();
   const views = ['Ground', 'Second', 'Roof', 'South'].map((name) => addProjectView({ kind: 'plan', name, level: { name: 'L0', elevation: 0 }, cutHeight: 1.2, scale: 100 } as never));
@@ -80,7 +81,7 @@ async function print(book: boolean): Promise<string[]> {
   } finally { window.jspdf = prior; }
 }
 
-beforeEach(() => { template = null; project(); });
+beforeEach(() => { template = undefined; project(); });
 
 describe('the page of a book in the built-in title block', () => {
   it('is written on each sheet of the book, small beside the number, and on none outside a book', { timeout: 120_000 }, async () => {
