@@ -93,13 +93,25 @@ describe('fitCell on the Romanian layout', () => {
     expect(fitCell(item, 'X'.repeat(200)).fits).toBe(false);
   });
 
-  it('leaves an item without lines to the old rule, so the standard layout prints as before', () => {
-    for (const item of standardTitleBlock().items.filter((i): i is TemplateText => i.kind === 'text')) {
-      for (const shown of ['', 'Villa', LONG.Project, 'W'.repeat(120)]) {
-        const old = fitText(item, shown);
-        expect(fitCell(item, shown)).toEqual({ size: old.size, lines: [{ text: old.text, dy: 0 }], fits: old.text === shown });
-      }
+  it('leaves an item without lines to the old rule (shrink to the minimum, then cut)', () => {
+    const item: TemplateText = { id: 'x', kind: 'text', x: 2, y: 8, size: 3.5, text: '{Client}', fit: 61 };
+    for (const shown of ['', 'Villa', LONG.Project, 'W'.repeat(120)]) {
+      const old = fitText(item, shown);
+      expect(fitCell(item, shown)).toEqual({ size: old.size, lines: [{ text: old.text, dy: 0 }], fits: old.text === shown });
     }
+  });
+
+  it('prints the standard layout\'s value cells as before when the value fits, wraps one that does not, and cuts only beyond two lines', () => {
+    const cells = standardTitleBlock().items.filter((i): i is TemplateText => i.kind === 'text' && !i.muted);
+    for (const item of cells) {
+      for (const shown of ['', 'Villa']) expect(fitCell(item, shown), `${item.text} ${shown}`).toEqual({ size: item.size, lines: [{ text: shown, dy: 0 }], fits: true });
+    }
+    const client = cells.find((c) => c.text === '{Client}') as TemplateText;
+    expect(fitCell(client, LONG.Client).lines).toHaveLength(2);
+    expect(fitCell(client, LONG.Client).fits).toBe(true);
+    const absurd = fitCell(client, 'W'.repeat(120));
+    expect(absurd.fits).toBe(false);
+    expect(absurd.lines.some((l) => l.text.endsWith('…'))).toBe(true);
   });
 });
 
@@ -129,7 +141,10 @@ describe('the finding for a value that does not fit', () => {
     expect(titleBlockMisfits(layout, sheets(LONG.Client))).toEqual([]);
     const misfits = titleBlockMisfits(layout, sheets(Array.from({ length: 12 }, () => LONG.Client).join(' ')));
     expect(misfits).toEqual([{ sheet: 'A-101 Plan parter', field: 'Beneficiar' }]);
-    expect(titleBlockMisfits(standardTitleBlock(), sheets('x '.repeat(300)))).toEqual([]);
+    // An item without `lines` keeps the old rule: it is cut, but not said.
+    expect(titleBlockMisfits({ items: [{ id: 'x', kind: 'text', x: 2, y: 8, size: 3.5, text: '{Client}', fit: 61 }] }, sheets('x '.repeat(300)))).toEqual([]);
+    // The standard layout wraps, so what it cuts beyond two lines is said: the cell holding the long value (here the client), and no other.
+    expect(titleBlockMisfits(standardTitleBlock(), sheets('x '.repeat(300))).map((m) => m.field)).toEqual(['Client']);
   });
 
   it('is a readiness finding, said even when the model is empty', () => {
