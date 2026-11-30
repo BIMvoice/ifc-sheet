@@ -23,6 +23,7 @@ export const sheetsRo = {
   'sheets.tb.revision': 'Revizie',
   'sheets.tb.date': 'Data',
   'sheets.tb.scale': 'Scara',
+  'sheets.tb.page': 'Pagina',
   'sheets.asIndicated': 'Conform indicațiilor',
   'sheets.viewport': 'Vedere · {name}',
   'sheets.viewportLabel': '{name}  1:{scale}',

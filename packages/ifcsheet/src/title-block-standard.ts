@@ -39,6 +39,7 @@ export const STANDARD_CAPTIONS_EN = {
   'sheets.tb.revision': 'Revision',
   'sheets.tb.number': 'Sheet no.',
   'sheets.tb.scale': 'Scale',
+  'sheets.tb.page': 'Page',
 } as const;
 export type StandardCaption = keyof typeof STANDARD_CAPTIONS_EN;
 
@@ -55,6 +56,7 @@ export const STANDARD_CAPTIONS_RO: Record<StandardCaption, string> = {
   'sheets.tb.revision': 'Revizie',
   'sheets.tb.number': 'Nr. planșă',
   'sheets.tb.scale': 'Scara',
+  'sheets.tb.page': 'Pagina',
 };
 
 /** The standard layout's captions in `language` (`ro`, else English): what a project without a layout of its own prints. */
@@ -67,9 +69,10 @@ export function standardCaptionsFor(language: string | undefined): (key: Standar
  * The standard layout: project and address, client and organisation in halves,
  * the sheet title across, drawn and checked by, date and revision in halves; at
  * the right the logo, the sheet number and its scale. Captions are written by
- * `t`; pens and letter heights are the graphic standard's.
+ * `t`; pens and letter heights are the graphic standard's. With `bookPage` (a book is printed, never outside one) the page of the
+ * book ("Page 2/5") is written small in the sheet number's cell, to the right of its caption; nothing else moves.
  */
-export function standardTitleBlock(t: (key: StandardCaption) => string = (key) => STANDARD_CAPTIONS_EN[key], standard: TitleBlockMetrics = DEFAULT_TITLE_BLOCK_METRICS): TitleBlockTemplate {
+export function standardTitleBlock(t: (key: StandardCaption) => string = (key) => STANDARD_CAPTIONS_EN[key], standard: TitleBlockMetrics = DEFAULT_TITLE_BLOCK_METRICS, options: { bookPage?: boolean } = {}): TitleBlockTemplate {
   const { titleOuter, titleDivider, titleRule } = standard.sheet;
   const type = standard.type;
   const { w, h } = TITLE_BLOCK_MM;
@@ -106,5 +109,6 @@ export function standardTitleBlock(t: (key: StandardCaption) => string = (key) =
   items.push({ id: id(), kind: 'text', x: left + 2, y: 29.5, size: type.number, text: '{SheetNumber}', bold: true });
   items.push({ id: id(), kind: 'text', x: left + 2, y: 37.2, size: type.caption, text: t('sheets.tb.scale'), muted: true });
   items.push({ id: id(), kind: 'text', x: left + 2, y: 45.5, size: type.scale, text: '{Scale}' });
+  if (options.bookPage) items.push({ id: id(), kind: 'text', x: left + 24, y: 17.2, size: type.caption, text: `${t('sheets.tb.page')} {Page}`, muted: true, fit: side - 24 - 2 });
   return { items };
 }

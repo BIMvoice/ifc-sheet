@@ -20,6 +20,7 @@ import { useEffectiveTitleBlock } from '@/project/title-block-model';
 import { resolveParamText } from '@/project/title-block-params';
 import { fitCell, standardTitleBlock, type TemplateItem } from '@/project/title-block-template';
 import type { ProjectSheet } from '@/project/types';
+import { useBookPrint } from '@/project/books';
 import { penTags } from './dxf-tags';
 import { useSheetParamLookup } from './useSheetParams';
 
@@ -47,7 +48,9 @@ export function TitleBlockGraphic({ sheet, projectName, w, h, issueDate }: { she
   const edited = useProjectStore((s) => s.titleBlockTemplate);
   const lookup = useSheetParamLookup(sheet, projectName, issueDate);
   const standard = useGraphicStandard();
-  const template = useMemo(() => edited ?? standardTitleBlock(t, standard), [edited, t, standard]);
+  // While a book is printed the built-in layout also carries the page of the book (a layout of the project's own is as it is).
+  const inBook = useBookPrint((s) => s.sheetIds !== null);
+  const template = useMemo(() => edited ?? standardTitleBlock(t, standard, { bookPage: inBook }), [edited, t, standard, inBook]);
   const frame = frameOf(sheet);
   const box = titleBlockRect({ w, h }, frame);
   // Drawn at its own origin, then set in place (turned a quarter when it is a strip).
