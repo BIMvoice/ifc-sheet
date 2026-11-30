@@ -162,11 +162,18 @@ describe('the title block that does not fit: the app and the command line list t
     assert.deepEqual(headless, inApp);
   });
 
-  it('say nothing for a project whose values fit, or whose layout is the standard one', () => {
-    for (const extra of [{ titleBlockTemplate: ro, titleBlock: { client: LONG } }, { titleBlockTemplate: standardTitleBlock(), titleBlock: { client: ABSURD } }]) {
+  it('say nothing for a project whose values fit, in its own layout or the standard one', () => {
+    for (const extra of [{ titleBlockTemplate: ro, titleBlock: { client: LONG } }, { titleBlockTemplate: standardTitleBlock(), titleBlock: { client: LONG } }]) {
       const { inApp, headless } = both(extra);
       assert.deepEqual([inApp, headless], [[], []]);
     }
+  });
+
+  it('say the same for a value the standard layout cuts with an ellipsis, on each sheet that shows it', () => {
+    // The standard layout wraps a value to two lines, so only one beyond that is cut on the sheet, and then the check says so.
+    const { inApp, headless } = both({ titleBlockTemplate: standardTitleBlock(), titleBlock: { client: ABSURD } });
+    assert.deepEqual(inApp.map((f) => (f[1] as { sheet: string }).sheet), ['A-101 Plan parter', 'A-103 Sectiune']);
+    assert.deepEqual(headless, inApp);
   });
 });
 

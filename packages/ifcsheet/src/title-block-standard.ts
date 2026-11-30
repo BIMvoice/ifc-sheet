@@ -11,7 +11,10 @@
  */
 
 import { TITLE_BLOCK_MM } from './sheet-frame.js';
-import type { TemplateItem, TitleBlockTemplate } from './title-block-template.js';
+import { MAX_CELL_LINES, type TemplateItem, type TitleBlockTemplate } from './title-block-template.js';
+
+/** Under the caption of a cell, mm from the cell's top: a wrapped value's letters reach no higher, clear of the caption's descenders. */
+const CAPTION_BOTTOM = 4.2;
 
 /** The graphic standard's sheet line weights, paper mm (`GraphicStandard.sheet` in the app). */
 export const DEFAULT_SHEET_WEIGHTS = { frame: 0.7, titleOuter: 0.5, titleDivider: 0.35, titleRule: 0.18 } as const;
@@ -99,16 +102,16 @@ export function standardTitleBlock(t: (key: StandardCaption) => string = (key) =
   for (const [caption, param, row, col] of cells) {
     const x = (col === 1 ? left / 2 : 0) + 2;
     items.push({ id: id(), kind: 'text', x, y: rowH * row + 3.2, size: type.caption, text: t(caption), muted: true });
-    items.push({ id: id(), kind: 'text', x, y: rowH * row + 8, size: type.value, text: `{${param}}`, ...(col < 0 ? {} : { fit: 61 }) });
+    items.push({ id: id(), kind: 'text', x, y: rowH * row + 8, size: type.value, text: `{${param}}`, fit: col < 0 ? left - 4 : 61, lines: MAX_CELL_LINES, top: rowH * row + CAPTION_BOTTOM });
   }
   items.push({ id: id(), kind: 'line', x1: left, y1: 0, x2: left, y2: h, weight: titleDivider });
   items.push({ id: id(), kind: 'line', x1: left, y1: 14, x2: w, y2: 14, weight: titleRule });
   items.push({ id: id(), kind: 'line', x1: left, y1: 34, x2: w, y2: 34, weight: titleRule });
   items.push({ id: id(), kind: 'logo', x: left + 2, y: 1.5, w: side - 4, h: 11 });
   items.push({ id: id(), kind: 'text', x: left + 2, y: 17.2, size: type.caption, text: t('sheets.tb.number'), muted: true });
-  items.push({ id: id(), kind: 'text', x: left + 2, y: 29.5, size: type.number, text: '{SheetNumber}', bold: true });
+  items.push({ id: id(), kind: 'text', x: left + 2, y: 29.5, size: type.number, text: '{SheetNumber}', bold: true, fit: side - 4 });
   items.push({ id: id(), kind: 'text', x: left + 2, y: 37.2, size: type.caption, text: t('sheets.tb.scale'), muted: true });
-  items.push({ id: id(), kind: 'text', x: left + 2, y: 45.5, size: type.scale, text: '{Scale}' });
+  items.push({ id: id(), kind: 'text', x: left + 2, y: 45.5, size: type.scale, text: '{Scale}', fit: side - 4 });
   if (options.bookPage) items.push({ id: id(), kind: 'text', x: left + 24, y: 17.2, size: type.caption, text: `${t('sheets.tb.page')} {Page}`, muted: true, fit: side - 24 - 2 });
   return { items };
 }

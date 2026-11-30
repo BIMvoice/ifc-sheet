@@ -72,12 +72,18 @@ describe.skipIf(!existsSync(FZK))('ifcsheet check --project: title block fit, on
     expect((await findingsOf(file)).fits.map((f) => f.params.sheet)).toEqual(['A-102 Plan etaj']);
   }, 120_000);
 
-  it('is no finding for a value that wraps to fit, for the standard layout, or for a project without sheets', async () => {
+  it('is no finding for a value that wraps to fit (own layout or the standard one), or for a project without sheets', async () => {
     const sheets = [sheet('a', 'A-101', 'Plan parter')];
     expect((await findingsOf(write({ titleBlockTemplate: ro, titleBlock: { client: LONG_CLIENT }, sheets }))).fits).toEqual([]);
-    expect((await findingsOf(write({ titleBlockTemplate: standardTitleBlock(), titleBlock: { client: ABSURD_CLIENT }, sheets }))).fits).toEqual([]);
+    expect((await findingsOf(write({ titleBlockTemplate: standardTitleBlock(), titleBlock: { client: LONG_CLIENT }, sheets }))).fits).toEqual([]);
     expect((await findingsOf(write({ titleBlock: { client: ABSURD_CLIENT }, sheets }))).fits).toEqual([]);
     expect((await findingsOf(write({ titleBlockTemplate: ro, titleBlock: { client: ABSURD_CLIENT } }))).fits).toEqual([]);
+  }, 120_000);
+
+  it('reports, for the standard layout, exactly the value it cuts with an ellipsis (beyond two lines), on each sheet that shows it', async () => {
+    const sheets = [sheet('a', 'A-101', 'Plan parter'), sheet('b', 'A-102', 'Plan etaj', { client: 'Alfa SRL' })];
+    const { fits } = await findingsOf(write({ titleBlockTemplate: standardTitleBlock(), titleBlock: { client: ABSURD_CLIENT }, sheets }));
+    expect(fits.map((f) => f.params)).toEqual([{ field: 'Client', sheet: 'A-101 Plan parter' }]);
   }, 120_000);
 
   it('prints the finding in the plain report too', async () => {

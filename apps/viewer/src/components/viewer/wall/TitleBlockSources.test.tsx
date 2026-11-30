@@ -168,7 +168,9 @@ describe('the sheets follow the mapping', () => {
     for (const s of [a, b]) {
       const svg = svgOf(s);
       assert.ok(svg.includes(`>${typed}<`), 'the typed client is in the SVG verbatim');
-      assert.ok(svg.includes('>Strada Împăcării 12, 400000 Cluj-Napoca, România<'), 'the model\'s address is in the SVG verbatim');
+      // The address may wrap to two lines of its cell: its letters are the joined lines, every one of them.
+      const printed = [...svg.matchAll(/>([^<>]+)</g)].map((m) => m[1]).join(' ');
+      assert.ok(printed.includes('Strada Împăcării 12, 400000 Cluj-Napoca, România') || printed.replace(/\s+/g, ' ').includes('Strada Împăcării 12, 400000 Cluj-Napoca, România'), 'the model\'s address is in the SVG verbatim');
     }
   });
 });
