@@ -23,6 +23,7 @@ import type { ToolGroup } from './ifcsheet-tool-group.js';
 import { okResult } from './util.js';
 import { ToolErrorCode, ToolExecutionError } from '../errors.js';
 import { resolveSafePath } from '../safe-path.js';
+import { bookedEntry } from './ifcsheet-book.js';
 import { drawSet } from './ifcsheet-draw.js';
 import { assertWithinLimit, outputPath } from './ifcsheet-shared.js';
 import { hostedModelCache } from './hosted-model-cache.js';
@@ -178,13 +179,15 @@ export const ifcsheetExportPdf: Tool = {
     type: 'object',
     properties: {
       document_id: { type: 'string', description: 'The document_id returned by ifcsheet_generate_set.' },
+      book: { type: 'string', description: 'The name (or id) of a book of the loaded project (ifcsheet_load_project; the project\'s "books"): print only the book\'s sheets, in its order, the drawing register first, each with its page of the book ("Page 2/5") in the built-in title block and its sheet number unchanged, as `ifcsheet build --book` does. Refused when the set has no such book or the book holds no sheet.' },
       file_path: { type: 'string', description: 'Where to write the .pdf (must be inside the allowed paths; missing folders are created). Omit to receive base64 bytes in pdf_base64.' },
     },
     required: ['document_id'],
     additionalProperties: false,
   },
   async handler(input, ctx) {
-    const entry = getSheetSet(ctx, input.document_id as string);
+    const stored = getSheetSet(ctx, input.document_id as string);
+    const entry = typeof input.book === 'string' ? bookedEntry(stored, input.book) : stored;
     const { set, model, id } = entry;
     const { exportPdf } = await import('@bimvoice/ifcsheet/headless');
     const { sheets, notes } = await drawSet(entry, model);

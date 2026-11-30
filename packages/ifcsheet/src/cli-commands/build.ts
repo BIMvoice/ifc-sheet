@@ -15,7 +15,6 @@ import { annotateSetHeadless, annotationsOf, exportPdf, openModel, projectSheetO
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from '../exports/annotate.js';
 import { projectTagAllTypes } from '../labels/label-spec-read.js';
 import { withTypedProjectName } from '../title-block-fields.js';
-import { DEFAULT_TITLE_BLOCK_METRICS, standardCaptionsFor, standardTitleBlock } from '../title-block-standard.js';
 import { projectSetOf } from '../project-set.js';
 import { listSchedulesOn, listTableText } from '../cli-list.js';
 import { PAC_INTERVENTIONS, PAC_MODES, type PacIntervention, type PacMode } from '../pac-set.js';
@@ -24,7 +23,7 @@ import { sheetFormat } from '../units-and-numbers.js';
 import { buildStandard, unknownStandardMessage, withTitleBlock } from '../cli-standard.js';
 import { DEFAULT_DXF_EXPORT, DXF_LAYER_SCHEMES, DXF_UNITS, type DxfExportOptions } from '../dxf-export-options.js';
 import { underlayNotes } from '../cli-underlays.js';
-import { findSheetBook, sheetsOfBook, unknownBookMessage } from '../sheet-books.js';
+import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
 import { type CliIo } from '../cli-command.js';
 import { EXIT, type CliCommand } from '../cli-command.js';
@@ -101,16 +100,12 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
       io.stderr('ifcsheet build --book prints a book of the --project\'s own drawing set; it needs --project and cannot be combined with --pac or --template.\n');
       return EXIT.usage;
     }
-    const found = findSheetBook(project.set.books ?? [], args.book);
-    if (!found) {
-      io.stderr(`ifcsheet build --book: ${unknownBookMessage(args.book, project.set.books ?? [])}\n`);
-      return EXIT.usage;
+    const cut = cutToBook(project.set.sheets, project.set.books ?? [], args.book, { registerFirst: project.schedules });
+    if (!cut.ok) {
+      io.stderr(`ifcsheet build --book: ${cut.message}\n`);
+      return cut.reason === 'unknown' ? EXIT.usage : EXIT.failed;
     }
-    const sheets = sheetsOfBook(project.set.sheets, found, { registerFirst: project.schedules });
-    if (sheets.length === 0) {
-      io.stderr(`ifcsheet build --book: the book "${found.name}" holds no sheet of the project.\n`);
-      return EXIT.failed;
-    }
+    const sheets = cut.sheets;
     project = { ...project, set: { ...project.set, sheets } };
   }
   // The one language of the run: the project's recorded language, else --locale, else Romanian for a PAC submission and English otherwise. It names the sheets and views, and with --pac the PAC words and the opis.
@@ -156,7 +151,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const typedTitleBlock = withTypedProjectName(set.document.titleBlock, args.name);
   const named = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;
   // A book's sheets carry their page of the book ("Page 2/5") in the built-in title block; a layout of the project's own is left as it is.
-  const booked = args.book !== undefined && !named.titleBlockTemplate ? { ...named, titleBlockTemplate: standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: true }) } : named;
+  const booked = args.book !== undefined ? withBookPages(named, language) : named;
   const document = underlays.length > 0 ? { ...booked, underlays } : booked;
   const underlayWarnings = underlayNotes(document, { dxf: Boolean(args.dxf || args.handover) });
   for (const note of underlayWarnings) io.stderr(`${note}\n`);

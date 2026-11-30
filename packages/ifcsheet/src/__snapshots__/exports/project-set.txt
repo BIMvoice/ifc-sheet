@@ -4,6 +4,7 @@ ArrowMark: type (type-only)
 AxisEnds: type (type-only)
 AxisShape: type (type-only)
 BUILT_IN_SYMBOLS: value
+BookCut: type (type-only)
 COORDINATE_LABELS: value
 COORDINATE_POINT_ID: value
 CoordinateLabeller: type (type-only)
@@ -97,6 +98,7 @@ asTextFrame: value
 axisLayout: value
 builtInPatterns: value
 clampToRect: value
+cutToBook: value
 dashFor: value
 dashOf: value
 dimStyleOf: value
@@ -209,6 +211,7 @@ unknownBookMessage: value
 unturnedPoint: value
 viewNormal: value
 viewportPaperUnit: value
+withBookPages: value
 withSquareFrame: value
 worldToDrawing: value
 wrapNote: value
