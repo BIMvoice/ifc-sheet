@@ -277,7 +277,7 @@ export const wallEn = {
   'wall.project.addSheet': '+ Sheet',
   'wall.project.newSheet': 'New sheet',
   'wall.project.rename': 'Name',
-  'wall.project.renameHint': 'Click to go there, double-click to rename',
+  'wall.project.renameHint': 'Click to go there, F2 or the pencil to rename',
   'wall.project.joinerySchedule': 'Door and window schedule',
   'wall.project.addJoinery': '+ Door and window schedule',
   'wall.project.addTakeoff': '+ Material takeoff',

@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight, Pencil, X } from 'lucide-react';
 import { Collapsible as CollapsibleRoot, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { setSectionOpen, useSectionChoice } from '../card-section-state';
 import { useTranslation } from '@/i18n';
@@ -56,7 +56,7 @@ export function Disclosure({ id, title, defaultOpen = true, keepMounted = true, 
       <section className="border-t border-sky-300/10 px-4 py-3" aria-label={label} data-owns-keys={ownsKeys ? '' : undefined} data-drawer-section={id}>
         <h3 className="m-0 font-normal">
           <CollapsibleTrigger data-owns-keys className="flex w-full items-center gap-2 rounded-md border-0 bg-transparent p-0 text-left text-2xs font-medium uppercase tracking-widest text-cyan-400">
-            <span aria-hidden className={`text-xs text-sky-200 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
+            <ChevronRight aria-hidden className={`size-3.5 shrink-0 text-sky-200 transition-transform ${open ? 'rotate-90' : ''}`} />
             <span className="flex min-w-0 flex-1 items-center gap-2">{title}</span>
           </CollapsibleTrigger>
         </h3>
@@ -81,37 +81,84 @@ export function Collapsible({ id, title, children, keepMounted }: { id: string; 
   return <Disclosure id={id} title={title} defaultOpen={false} keepMounted={keepMounted}>{children}</Disclosure>;
 }
 
+/** Visible on hover and on keyboard focus, like the cross: the small quiet buttons at the end of a row. */
+const ROW_ICON = 'rounded p-1 text-sky-200 opacity-0 hover:bg-sky-400/20 group-hover:opacity-100 focus-visible:opacity-100';
+
+/**
+ * One row of a drawer list. A click opens it at once (the drawer closes with it, so a second click of a double-click would land on
+ * what is under the drawer: rename is not a double-click). The pencil and F2 on the row's button open the name field instead; Enter
+ * keeps the name, Escape leaves it as it was. The row owns its keys, so typing a name reaches no drawing tool.
+ */
 export function Row({ id, label, sub, state, onOpen, extra }: { id: string; label: string; sub?: string; state?: ViewportStateValue; onOpen: () => void; extra?: ReactNode }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  const byKey = useRef(false);
+  const edit = (): void => {
+    cancelled.current = false;
+    byKey.current = false;
+    setEditing(true);
+  };
+  // Back to the row's button when Enter or Escape closed the field, so the keyboard keeps its place. A click elsewhere keeps the focus it took.
+  useEffect(() => {
+    if (!editing && byKey.current) opener.current?.focus();
+    byKey.current = false;
+  }, [editing]);
   return (
-    <li className="group flex items-center gap-1 rounded-md hover:bg-sky-400/10">
+    <li className="group flex items-center gap-1 rounded-md hover:bg-sky-400/10" data-owns-keys>
       {editing ? (
         <input
-          // A rename is what the double-click asked for: the field takes the keys at once.
+          // The pencil or F2 asked for a rename: the field takes the keys at once.
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
           defaultValue={label}
           aria-label={t('wall.project.rename')}
           className="m-0.5 min-w-0 flex-1 rounded border border-sky-300/40 bg-[#061a36] px-1.5 py-1 text-sm text-white"
+          onFocus={(e) => e.currentTarget.select()}
           onBlur={(e) => {
-            renameProjectItem(id, e.target.value);
+            if (!cancelled.current) renameProjectItem(id, e.target.value);
             setEditing(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-            if (e.key === 'Escape') setEditing(false);
+            if (e.key === 'Enter') {
+              byKey.current = true;
+              (e.target as HTMLInputElement).blur();
+            }
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              byKey.current = true;
+              cancelled.current = true;
+              setEditing(false);
+            }
           }}
         />
       ) : (
-        <button type="button" onClick={onOpen} onDoubleClick={() => setEditing(true)} title={t('wall.project.renameHint')} className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm text-sky-50">
+        <button
+          ref={opener}
+          type="button"
+          onClick={onOpen}
+          onKeyDown={(e) => {
+            if (e.key === 'F2') {
+              e.preventDefault();
+              edit();
+            }
+          }}
+          title={t('wall.project.renameHint')}
+          className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm text-sky-50"
+        >
           {sub ? <span className="mr-2 font-semibold text-white">{sub}</span> : null}
           {label}
         </button>
       )}
       {state ? <ViewportState state={state} compact /> : null}
       {extra}
-      <button type="button" aria-label={t('wall.remove', { name: label })} onClick={() => removeProjectItem(id)} className="mr-1 rounded p-1 text-sky-200 opacity-0 hover:bg-sky-400/20 group-hover:opacity-100 focus-visible:opacity-100">
+      {editing ? null : (
+        <button type="button" aria-label={t('wall.project.renameItem', { name: label })} onClick={edit} className={ROW_ICON}>
+          <Pencil className="size-3.5" />
+        </button>
+      )}
+      <button type="button" aria-label={t('wall.remove', { name: label })} onClick={() => removeProjectItem(id)} className={`mr-1 ${ROW_ICON}`}>
         <X className="size-3.5" />
       </button>
     </li>

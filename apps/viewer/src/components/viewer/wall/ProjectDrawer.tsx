@@ -7,12 +7,13 @@
  * listing the sheets (by series), the drawings (plans, sections, elevations),
  * the schedules and the legends. A click goes there: a sheet is stepped into, a drawing
  * is brought forward on the sheet it hangs on (hung first if it is not), a
- * schedule likewise. Double-click renames, the cross deletes. New, open and
+ * schedule likewise. The pencil (or F2) renames, the cross deletes. New, open and
  * save the project file are at the top; the title block every sheet prints
  * is filled under the sheets.
  *
- * The drawer is the frame (header, the project file buttons, the recovery offer); everything under them is a
- * section registered from its own file in `./drawer-sections/` (#144).
+ * The drawer is the frame: only the title and its close cross stay put. Everything under them scrolls together (the project file
+ * buttons, the recovery offer, the sections registered from their own files in `./drawer-sections/`, #144), so on a short window
+ * an offer on top cannot squeeze the list to nothing.
  */
 
 import { useRef } from 'react';
@@ -50,19 +51,19 @@ export function ProjectDrawer({ extent, onClose }: { extent: ModelExtent | null;
         </div>
         <button type="button" aria-label={t('wall.add.close')} onClick={onClose} className="rounded p-1 text-sky-200 hover:bg-sky-400/20"><X className="size-4" /></button>
       </header>
-      <div className="flex flex-wrap gap-1.5 px-4 pb-3">
-        <button type="button" className={action} onClick={requestNewProject}>{t('wall.project.new')}</button>
-        <button type="button" className={action} onClick={() => fileInput.current?.click()}>{t('wall.project.open')}</button>
-        <button type="button" className={action} onClick={() => { exportProjectFile(projectDocument()); useProjectStore.setState({ dirty: false }); }}>{t('wall.shell.saveProject')}</button>
-        <input ref={fileInput} type="file" accept={`${PROJECT_FILE_SUFFIX},application/json`} className="hidden" onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) void importProjectFile(file).then((doc) => openProjectDocument(doc, { dirty: false })).catch((err: unknown) => { console.warn('[ifcsheet] could not open the project file', err); toast.error(projectOpenErrorText(err, t)); });
-        }} />
-      </div>
-      <div className="px-4"><RecoveryOffer /></div>
-      <DrawerSections slot="top" context={context} />
-      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+      <div data-drawer-scroll className="min-h-0 flex-1 overflow-y-auto pb-6">
+        <div className="flex flex-wrap gap-1.5 px-4 pb-3">
+          <button type="button" className={action} onClick={requestNewProject}>{t('wall.project.new')}</button>
+          <button type="button" className={action} onClick={() => fileInput.current?.click()}>{t('wall.project.open')}</button>
+          <button type="button" className={action} onClick={() => { exportProjectFile(projectDocument()); useProjectStore.setState({ dirty: false }); }}>{t('wall.shell.saveProject')}</button>
+          <input ref={fileInput} type="file" accept={`${PROJECT_FILE_SUFFIX},application/json`} className="hidden" onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void importProjectFile(file).then((doc) => openProjectDocument(doc, { dirty: false })).catch((err: unknown) => { console.warn('[ifcsheet] could not open the project file', err); toast.error(projectOpenErrorText(err, t)); });
+          }} />
+        </div>
+        <div className="px-4"><RecoveryOffer /></div>
+        <DrawerSections slot="top" context={context} />
         <DrawerSections slot="body" context={context} />
       </div>
     </aside>

@@ -92,6 +92,7 @@ import { wallIntroActionsRo } from '../catalogues/wall-intro-actions.ro';
 import { wallIntroSheetsRo } from '../catalogues/wall-intro-sheets.ro';
 import { wallBatchRo } from '../catalogues/wall-batch.ro';
 import { wallStartRo } from '../catalogues/wall-start.ro';
+import { wallRenameRo } from '../catalogues/wall-rename.ro';
 import { wallRo } from '../catalogues/wall.ro';
 import { plainHintsRo } from '../catalogues/plain-hints.ro';
 import { whatChangedRo } from '../catalogues/whatchanged.ro';
@@ -186,6 +187,7 @@ export const roMZ = {
   ...wallIntroSheetsRo,
   ...wallBatchRo,
   ...wallStartRo,
+  ...wallRenameRo,
   ...wallRo,
   ...viewContainersRo,
   ...whatChangedRo,
