@@ -168,8 +168,8 @@ The folder `issue/` holds the PDF, `dxf/` with a DXF per sheet, `register.csv` (
 | `ifcsheet_add_schedule` | Adds a schedule sheet: rooms, bill of quantities or a list. |
 | `ifcsheet_undo`, `ifcsheet_redo` | Take back or repeat the last edit. |
 | `ifcsheet_export_pdf` | The PDF, a page per sheet; with `book` (a name from the loaded project's books) only that book's sheets, drawing register first, each with its "Page n/m". |
-| `ifcsheet_export_dxf` | A DXF per sheet. |
-| `ifcsheet_issue_set` | PDF, DXFs, drawing register, schedules and, on request, a handover ZIP. |
+| `ifcsheet_export_dxf` | A DXF per sheet; with `book` only that book's sheets (drawing register included), as `ifcsheet build --book --dxf`. |
+| `ifcsheet_issue_set` | PDF, DXFs, drawing register, schedules and, on request, a handover ZIP; with `book` the PDF, DXFs, register and handover hold that book's sheets only (the set itself is not changed). |
 | `ifcsheet_save_project` | Writes the set as a project file. |
 
 Lengths are in metres, paper sizes in millimetres. A scale is its denominator: 100 means 1:100. The server also offers three ready-made prompts, `prepare_permit_set`, `update_set_for_new_model` and `check_readiness_and_fix`. They run a good order of the tools for you.

@@ -10,7 +10,7 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -136,6 +136,55 @@ describe.skipIf(missing !== null)('ifcsheet_export_pdf with a book prints it as 
     expect(refused).toContain(unknown);
   }, 300_000);
 
+  it('ifcsheet_export_dxf and ifcsheet_issue_set with a book write the book\'s sheets only, as the build does with --book --dxf and --handover', async () => {
+    const document_id = (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
+    const saved = join(tmp, 'saved-dxf.ifclite-project.json');
+    await ok('ifcsheet_save_project', { document_id, file_path: saved });
+    const doc = JSON.parse(await readFile(saved, 'utf8'));
+    doc.sheets.unshift({ id: 'sheet-register', number: 'R-001', name: 'Drawing register', createdAt: 0, paper: 'A3', orientation: 'landscape', viewports: [{ id: 'vp-register', viewId: 'register', x: 200, y: 140, scale: 50, width: 0, height: 0, center: null }] });
+    doc.schedules = [{ id: 'register', name: 'Drawing register', kind: 'register', createdAt: 0 }];
+    delete doc.titleBlockTemplate;
+    const [first, second] = [doc.sheets[2], doc.sheets[1]];
+    doc.books = [{ id: 'b1', name: 'Electrician', sheetIds: [first.id, second.id] }, { id: 'b2', name: 'Gone', sheetIds: ['no-such-sheet'] }];
+    const project = join(tmp, 'pd.ifclite-project.json');
+    await writeFile(project, JSON.stringify(doc));
+
+    const cliDxf = join(tmp, 'cli-dxf');
+    await cli('build', FZK, '--project', project, '--book', 'electrician', '--dxf', cliDxf, '--handover', join(tmp, 'cli.zip'), '--out', join(tmp, 'cli-book.pdf'));
+    const want = (await readdir(cliDxf)).sort();
+    expect(want).toHaveLength(3);
+
+    const loaded = await ok('ifcsheet_load_project', { model_id: modelId, project_path: project });
+    const dxf = await ok('ifcsheet_export_dxf', { document_id: loaded.document_id, book: 'electrician', directory: join(tmp, 'mcp-dxf') });
+    expect((await readdir(join(tmp, 'mcp-dxf'))).sort()).toEqual(want);
+    for (const f of want) expect(await readFile(join(tmp, 'mcp-dxf', f), 'utf8'), f).toEqual(await readFile(join(cliDxf, f), 'utf8'));
+    expect((dxf.files as { sheet: string }[]).map((f) => f.sheet)).toEqual(['R-001', first.number, second.number]);
+
+    // One sheet of the book; a sheet outside it is refused.
+    await ok('ifcsheet_export_dxf', { document_id: loaded.document_id, book: 'electrician', sheet: first.number, directory: join(tmp, 'mcp-dxf-one') });
+    expect(await readdir(join(tmp, 'mcp-dxf-one'))).toHaveLength(1);
+    expect(await mcpError('ifcsheet_export_dxf', { document_id: loaded.document_id, book: 'electrician', sheet: doc.sheets[3].number, directory: join(tmp, 'mcp-dxf-out') })).toBeTruthy();
+
+    // The issue: the book's PDF page for page as the build's, its DXFs, a register of the book's sheets, the handover with the same.
+    const issued = await ok('ifcsheet_issue_set', { document_id: loaded.document_id, book: 'electrician', directory: join(tmp, 'issue'), handover: true });
+    expect(issued.sheets).toEqual(['R-001', first.number, second.number]);
+    expect((await readdir(join(tmp, 'issue', 'dxf'))).sort()).toEqual(want);
+    for (const f of want) expect(await readFile(join(tmp, 'issue', 'dxf', f), 'utf8'), f).toEqual(await readFile(join(cliDxf, f), 'utf8'));
+    const pdfFile = (issued.files as { kind: string; file: string }[]).find((f) => f.kind === 'pdf')!.file;
+    expect(await pageTexts(pdfFile)).toEqual(await pageTexts(join(tmp, 'cli-book.pdf')));
+    const register = (await readFile(join(tmp, 'issue', 'register.csv'), 'utf8')).trim().split('\r\n');
+    expect(register.map((r) => r.split(',')[0])).toEqual(['Number', 'R-001', first.number, second.number]);
+    expect((issued.handover as { files: string[] }).files.filter((n) => n.endsWith('.dxf') || n.endsWith('.pdf'))).toHaveLength(4);
+
+    // The stored set is untouched: without a book the whole set is written.
+    expect((await ok('ifcsheet_issue_set', { document_id: loaded.document_id, directory: join(tmp, 'issue-whole') })).pages).toBe(doc.sheets.length);
+
+    // Both refuse as the build does.
+    const unknown = 'no book "Plumber"; the project\'s books are: "Electrician", "Gone".';
+    expect(await mcpError('ifcsheet_export_dxf', { document_id: loaded.document_id, book: 'Plumber', directory: join(tmp, 'n1') })).toContain(unknown);
+    expect(await mcpError('ifcsheet_issue_set', { document_id: loaded.document_id, book: 'Plumber', directory: join(tmp, 'n2') })).toContain(unknown);
+  }, 600_000);
+
   it('a book that holds no sheet of a project with no register is refused as the build refuses it', async () => {
     const document_id = (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
     const saved = join(tmp, 'saved-gone.ifclite-project.json');
@@ -146,6 +195,8 @@ describe.skipIf(missing !== null)('ifcsheet_export_pdf with a book prints it as 
     const loaded = await ok('ifcsheet_load_project', { model_id: modelId, project_path: saved });
     const empty = 'the book "Gone" holds no sheet of the project.';
     expect(await mcpError('ifcsheet_export_pdf', { document_id: loaded.document_id, book: 'Gone' })).toContain(empty);
+    expect(await mcpError('ifcsheet_export_dxf', { document_id: loaded.document_id, book: 'Gone', directory: join(tmp, 'n3') })).toContain(empty);
+    expect(await mcpError('ifcsheet_issue_set', { document_id: loaded.document_id, book: 'Gone', directory: join(tmp, 'n4') })).toContain(empty);
     const refused = await cli('build', FZK, '--project', saved, '--book', 'Gone', '--out', join(tmp, 'y.pdf')).then(() => '', (e: { stderr: string }) => e.stderr);
     expect(refused).toContain(empty);
   }, 300_000);
