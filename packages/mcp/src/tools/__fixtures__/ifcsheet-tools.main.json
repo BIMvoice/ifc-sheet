@@ -503,7 +503,11 @@
     },
     "sheet": {
      "type": "string",
-     "description": "One sheet's id or number. Default: every sheet."
+     "description": "One sheet's id or number (with book: one of the book's). Default: every sheet."
+    },
+    "book": {
+     "type": "string",
+     "description": "The name (or id) of a book of the loaded project (ifcsheet_load_project; the project's \"books\"): write only the book's sheets, in its order, the drawing register first, as `ifcsheet build --book` does. Refused when the set has no such book or the book holds no sheet. The stored set is not changed."
     },
     "layers": {
      "type": "string",
@@ -544,6 +548,10 @@
     "directory": {
      "type": "string",
      "description": "The directory to write into."
+    },
+    "book": {
+     "type": "string",
+     "description": "The name (or id) of a book of the loaded project (ifcsheet_load_project; the project's \"books\"): write only the book's sheets, in its order, the drawing register first, as `ifcsheet build --book` does. Refused when the set has no such book or the book holds no sheet. The stored set is not changed."
     },
     "handover": {
      "type": "boolean",
