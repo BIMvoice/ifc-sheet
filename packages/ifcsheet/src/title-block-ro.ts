@@ -83,6 +83,7 @@ export const TITLE_BLOCK_CAPTIONS_RO: Record<RoCaption, string> = {
   'sheets.tb.revision': 'Revizie',
   'sheets.tb.number': 'Nr. planșă',
   'sheets.tb.scale': 'Scara',
+  'sheets.tb.page': 'Pagina',
 };
 
 /** The columns' left edges and the right edge, mm: left (firm, project), middle (who signs, who verifies), right (numbers, sheet). */

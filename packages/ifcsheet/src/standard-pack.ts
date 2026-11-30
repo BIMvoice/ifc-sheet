@@ -123,6 +123,7 @@ export const TITLE_BLOCK_CAPTIONS_DE: Record<StandardCaption, string> = {
   'sheets.tb.revision': 'Index',
   'sheets.tb.number': 'Plan-Nr.',
   'sheets.tb.scale': 'Maßstab',
+  'sheets.tb.page': 'Seite',
 };
 
 /**

@@ -98,6 +98,34 @@ export function solidPieces(elements: readonly LayoutElement[]): SolidPiece[] {
     .flatMap(({ e }) => (e.pieces ?? [e.ring]).map((ring) => ({ id: e.id, ring, b: ringBounds(ring), piece: ring !== e.ring })));
 }
 
+/** How many of a view's elements a place comes nearer than the clear space, and whether the label would lie over a cut piece (`over`). With `first` it stops at the first one met: whether the place is clear, not how far from it. */
+export type SolidHits = (id: string, c: Pt, w: number, h: number, first?: boolean) => { n: number; over: boolean };
+
+/**
+ * What a place of a label meets among the view's elements, read off a grid of step `cell`: an element's outline is kept its
+ * clear space from; its other cut pieces (a wall its openings cut in four, a window's frame beside its glass) are kept off: a
+ * label never lies over one. Measured on FZK at a 6 mm gap: two window marks sat on the wall piece beside their window, the
+ * biggest piece being the only one looked at. Off, not the clear space from them, so a label that already lay clear of the cut
+ * stays where it was.
+ */
+export function solidHits(elements: readonly LayoutElement[], clear: number, cell: number): SolidHits {
+  const index = new RectIndex<SolidPiece>(cell);
+  for (const o of solidPieces(elements)) index.add(o.b, o);
+  return (id, c, w, h, first = false) => {
+    const bare = rectAround(c, w, h);
+    const r = growRect(bare, clear);
+    let n = 0, over = false;
+    index.query(r, (_, o) => {
+      // A piece, its own element's included: kept off. Its own outline: the label stands its gap from it already.
+      if (o.piece) {
+        if (rectHitsRing(bare, o.ring)) { n++; over = true; }
+      } else if (o.id !== id && rectHitsRing(r, o.ring)) n++;
+      return first && n > 0;
+    });
+    return { n, over };
+  };
+}
+
 export function layoutLabels(items: readonly LayoutItem[], scene: LayoutScene): Map<string, Placed> {
   const spacing = labelSpacing(scene.gapMm);
   const gap = spacing.gap * scene.paperUnit, clear = spacing.clear * scene.paperUnit;
@@ -108,32 +136,18 @@ export function layoutLabels(items: readonly LayoutItem[], scene: LayoutScene): 
     const l = Math.hypot(d.x, d.y);
     return l < 1e-9 ? { x: 0, y: 0 } : { x: d.x / l, y: d.y / l };
   };
-  // An element's outline is kept its clear space from; its other cut pieces (a wall its openings cut in four, a window's frame beside its glass) are
-  // kept off: a label never lies over one. Measured on FZK at a 6 mm gap: two window marks sat on the wall piece beside their window, the biggest
-  // piece being the only one looked at. Off, not the clear space from them, so a label that already lay clear of the cut stays where it was.
-  const solid = solidPieces(scene.elements);
   // What a place is tested against sits on a grid as coarse as the biggest label: a place meets the few boxes near it, not all of them.
   const cell = Math.max(1e-6, ...items.map((i) => Math.max(i.w, i.h)));
   const taken = scene.annotations instanceof RectIndex ? scene.annotations : new RectIndex(cell);
   if (!(scene.annotations instanceof RectIndex)) for (const a of scene.annotations) taken.add(a);
-  const solidIndex = new RectIndex<(typeof solid)[number]>(cell);
-  for (const o of solid) solidIndex.add(o.b, o);
+  const solid = solidHits(scene.elements, clear, cell);
   const out = new Map<string, Placed>();
   for (const item of items) {
     const box = orientedBox(item.ring);
     const centres = [...(item.preferred ?? []), ...candidateCentres({ box, w: item.w, h: item.h, gap, away: away(box.c) }), ...(item.fallback ?? [])];
-    // How many things the place comes nearer than the clear space, and whether the label would lie over a cut piece (`over`).
     const hits = (c: Pt): { n: number; over: boolean } => {
-      const bare = rectAround(c, item.w, item.h);
-      const r = growRect(bare, clear);
-      let n = taken.count(r), over = false;
-      solidIndex.query(r, (_, o) => {
-        // A piece, its own element's included: kept off. Its own outline: the label stands its gap from it already.
-        if (o.piece) {
-          if (rectHitsRing(bare, o.ring)) { n++; over = true; }
-        } else if (o.id !== item.id && rectHitsRing(r, o.ring)) n++;
-      });
-      return { n, over };
+      const { n, over } = solid(item.id, c, item.w, item.h);
+      return { n: n + taken.count(growRect(rectAround(c, item.w, item.h), clear)), over };
     };
     let pick: Placed | null = null;
     // With no free place, the least bad: one off every cut piece before one over it, then the fewest things too near.
