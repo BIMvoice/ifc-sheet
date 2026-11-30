@@ -52,7 +52,7 @@ export function IssuePanel() {
   return (
     <aside aria-label={t('issue.section')} className={frame}>
       <Header title={t('issue.section')} />
-      <div className="px-4 pb-6 text-sm">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 text-sm">
         <IssueForm skin={WALL_SKIN} />
       </div>
     </aside>
