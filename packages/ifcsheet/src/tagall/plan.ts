@@ -186,7 +186,13 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   // Whether a tag lies over the cut is read from the cut as drawn (`cutOutlines`), not from the hulls the search keeps clear of.
   const cut = ringsOn(input.elements.flatMap((e) => (e.cut ? (e.cutOutlines ?? e.pieces ?? [e.ring]) : [])).map((ring) => ({ b: ringBounds(ring), ring })));
   // Where an off-the-cut tag may go: clear of everything drawn, else clear of the cut and the swings only.
-  const offCut = [ringsOn([...solidPieces(input.elements.map(layoutElementOf)), ...swingRings]), ringsOn([...pieces, ...swingRings])];
+  const drawn = solidPieces(input.elements.map(layoutElementOf));
+  const offCut = [ringsOn([...drawn, ...swingRings]), ringsOn([...pieces, ...swingRings])];
+  // Clear of everything drawn, the door swings as the plan draws them (`obstacles`), not the squares their doors may sweep: in a
+  // WC those squares leave no place at all. The squares only when the caller gives no drawn ones.
+  const cutIds = new Set(input.elements.flatMap((e) => (e.cut ? [String(e.renderId)] : [])));
+  const fixtures = new Set(drawn.flatMap((o) => (cutIds.has(o.id) ? [] : [o.ring])));
+  const offDrawn = input.obstacles?.length ? ringsOn(drawn) : offCut[0]!;
   const overCut = (c: Pt, w: number, h: number): boolean => boxOverCut(rectAround(c, w, h));
   const boxOverCut = (tag: Rect): boolean => {
     let over = false;
@@ -257,7 +263,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   // with a short leader, else its number alone, else as it is (`room-fit.ts`).
   const moved = new Set<number>(), roomSolid = [...offCut, ringsOn(pieces)];
   const fitRooms = (marks: readonly Rect[]) => fitRoomTags(roomTags, {
-    env, type: input.types.room, at, clear, obstacles: [...roomObstacles, ...marks], texts: [...base, ...marks], solid: roomSolid, cut, overCut: drawnOverCut,
+    env, type: input.types.room, at, clear, obstacles: [...roomObstacles, ...marks], texts: [...base, ...marks], solid: roomSolid, offDrawn, fixtures, cut, overCut: drawnOverCut,
     leaderMax: ROOM_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
   }, moved);
   let fitted = fitRooms(markTags.map((m) => m.box));

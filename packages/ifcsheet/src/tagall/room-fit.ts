@@ -15,7 +15,10 @@
  *       rooms, in no more);
  *   (4) as it was.
  * The tags are gone through twice, so one left in trouble by its neighbours can take the place they have since freed.
- * A tag in no trouble is never moved, and every tag moved keeps off all the others. Pure.
+ * Then a tag in no trouble but over fixtures (the school's WC 01044: the whole tag on its basin, pan and grab rails, where its
+ * number alone has room) goes where nothing is drawn, when there is such a place: inside its room at its size or larger, else,
+ * over `FIXTURES_COMPACT` fixtures or more, cut down. With none it stays.
+ * A tag in no trouble and over no fixture is never moved, and every tag moved keeps off all the others. Pure.
  */
 
 import type { AnnotationType } from '../annotation-type.js';
@@ -23,9 +26,9 @@ import type { DraftEntity, Pt } from '../draft-types.js';
 import { COMPACT_MODES, type CompactMode } from '../labels/label-compact.js';
 import { labelDraft, labelSize, labelText, type LabelEnv, type LabelPlacement } from '../labels/label-draft.js';
 import type { LabelExtras } from '../labels/label-extras.js';
-import { growRect, nearestOnRing, rectAround, rectsOverlap, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { growRect, nearestOnRing, rectAround, rectHitsRing, rectsOverlap, ringBounds, type Rect } from '../labels/label-geometry.js';
 import { RectIndex } from '../labels/rect-index.js';
-import { leaderStart } from '../text-leader.js';
+import { leaderStart, textBoxOf } from '../text-leader.js';
 import { roomLabelBeside } from './room-beside.js';
 import { crossing, ENTRY_BAND, segmentHitsRect } from './room-outside.js';
 import { roomLabelPoint } from './room-point.js';
@@ -60,6 +63,10 @@ export interface RoomFitScene {
   texts: readonly Rect[];
   /** Where a tag may go, in order: clear of everything drawn, else clear of the cut and the door swings, else of the cut only. */
   solid: readonly RectIndex<readonly Pt[]>[];
+  /** Everything drawn, the door swings left to `obstacles`: what a tag over fixtures looks for a place clear of. */
+  offDrawn: RectIndex<readonly Pt[]>;
+  /** Its outlines seen beyond the cut (furniture, sanitary fixtures): what a tag may lie over when nothing else is free. */
+  fixtures: ReadonlySet<readonly Pt[]>;
   /** The cut as drawn: a leader crosses none of it but the wall it enters its room through. */
   cut: RectIndex<readonly Pt[]>;
   /** Whether a placed tag's text, as drawn, lies over the cut. */
@@ -76,6 +83,17 @@ export interface RoomFitCount {
 
 /** A tag's longest leader on paper, millimetres: past it a leader reads as pointing at another room. */
 export const ROOM_LEADER_MAX_MM = 12;
+
+/** Over this many fixtures or more a tag is cut down to get off them; over fewer its name is worth more than a line or two under it. */
+export const FIXTURES_COMPACT = 4;
+
+/** Whether a tag's text box as drawn lies over one of the texts (a frameless text's is a quarter of its height lower than the box it is placed by). */
+const textBoxOver = (d: DraftEntity, texts: readonly Rect[], env: LabelEnv): boolean => {
+  if (d.shape.type !== 'text') return false;
+  const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf);
+  const box = { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
+  return texts.some((r) => rectsOverlap(box, r));
+};
 
 const boxOf = (t: { centre: Pt; w: number; h: number }): Rect => rectAround(t.centre, t.w, t.h);
 
@@ -135,6 +153,45 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
     return true;
   };
 
+  // Compact only with a number to show, so the room is still named on the plan.
+  const modesOf = (tag: PlacedRoomTag): (CompactMode | undefined)[] => [undefined, ...(labelText(env, type, tag.guid, at.locale, { ...tag.extras, compact: 'number' }) ? COMPACT_MODES : [])];
+
+  /** The tags in no trouble but over fixtures, as the header says. */
+  const offFixtures = (): void => {
+    const under = (t: PlacedRoomTag): number => {
+      const box = boxOf(t);
+      let n = 0;
+      scene.offDrawn.query(box, (_, ring) => { if (scene.fixtures.has(ring) && rectHitsRing(box, ring)) n++; return false; });
+      return n;
+    };
+    let rectIndex: RectIndex | undefined;
+    tags.forEach((tag, i) => {
+      const n = under(tag);
+      if (n === 0 || trouble(i, tag) > 0) return;
+      if (!rectIndex) {
+        rectIndex = new RectIndex(4 * at.textHeight);
+        for (const r of scene.obstacles) rectIndex.add(r);
+      }
+      const known = moved.has(i);
+      const texts = [...scene.texts, ...others(i)];
+      const modes = modesOf(tag);
+      const sizes = modes.slice(0, n >= FIXTURES_COMPACT ? modes.length : modes.indexOf(tag.extras.compact) + 1).flatMap((m) => sizeOf(tag, m) ?? []);
+      const room = ringBounds(tag.shown);
+      const near = (list: readonly Rect[], by: number): Rect[] => list.map((r) => growRect(r, by)).filter((r) => rectsOverlap(room, r));
+      const spotOf = (s: { w: number; h: number }, space: number) =>
+        roomLabelPoint(tag.shown, s.w, s.h, { rects: [...near(scene.texts, 0), ...near(others(i), clear - space)], rings: [], rectIndex, ringIndex: scene.offDrawn }, space);
+      // The clear space from everything, else half of it from all but the other room tags: a tag closer to a fixture or a mark reads
+      // better than one over it. The half is searched first: a size with no place at half the space has none at the whole of it.
+      const halves = sizes.flatMap((s) => { const spot = spotOf(s, clear / 2); return spot.fits ? [{ s, spot }] : []; });
+      for (const { s, spot } of [...halves.map(({ s }) => ({ s, spot: spotOf(s, clear) })), ...halves]) {
+        if (!spot.fits || !place(i, tag, s, spot.centre)) continue;
+        if (!tags[i]!.over && !textBoxOver(tags[i]!.draft, texts, env)) return;
+        tags[i] = tag;
+        if (!known) moved.delete(i);
+      }
+    });
+  };
+
   // Twice: a tag left in trouble by its neighbours the first time round (a row of WCs) may find its place once they have moved.
   for (let round = 0; round < 2; round++) tags.forEach((tag, i) => {
     const before = trouble(i, tag);
@@ -143,9 +200,8 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
     for (const r of scene.obstacles) taken.add(r);
     const texts = new RectIndex(4 * at.textHeight);
     for (const r of [...scene.texts, ...others(i)]) { taken.add(r); texts.add(r); }
-    // Compact only with a number to show, so the room is still named on the plan.
-    const compactOk = !!labelText(env, type, tag.guid, at.locale, { ...tag.extras, compact: 'number' });
-    const modes: (CompactMode | undefined)[] = [undefined, ...(compactOk ? COMPACT_MODES : [])];
+    const modes = modesOf(tag);
+    const compactOk = modes.length > 1;
     // (1) Inside, no leader: clear of everything, else of the texts only (never of the cut or a door swing).
     for (const mode of modes) {
       const s = sizeOf(tag, mode);
@@ -183,6 +239,7 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
     if (after < before || (inRun[i] && after === before && s.w * s.h < tag.w * tag.h)) place(i, tag, s, spot.centre);
     // (4) As it was.
   });
+  offFixtures();
   const count: RoomFitCount = { compact: 0, leader: 0 };
   for (const i of moved) {
     if (tags[i]!.extras.compact) count.compact++;
