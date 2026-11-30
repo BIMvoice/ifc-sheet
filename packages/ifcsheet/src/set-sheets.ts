@@ -17,6 +17,7 @@ import { readStoreFacts } from './title-block-records.js';
 import { projectTitleFields } from './title-block-sources.js';
 import { northOfStore } from './true-north.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
+import { containerIndexOf, meshesOfView } from './container-index.js';
 import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
@@ -41,8 +42,6 @@ export interface SheetGraphicsOptions {
   onDrawingError?: (view: ProjectView, error: unknown) => void;
   /** A plan whose drawing holds nothing at all, even as the app draws it; the sheet prints its frame and title only. */
   onEmptyView?: (view: ProjectView) => void;
-  /** A view the engine draws differently from the app (a view limited to spatial containers, #933), in plain words. */
-  onViewWarning?: (view: ProjectView, message: string) => void;
   /** The pens the drawings are drawn with (a graphic standard's, #365); default: `PEN_TABLE`, the pens the sheets have always printed with. */
   pens?: PenTable;
   /** The language the scale bars' figures are written in (default `en`); the project's "Units and numbers" setting (`doc.unitsAndNumbers`) applies on top. */
@@ -85,13 +84,15 @@ export function headlessMaterialOf(dataStore: NonNullable<OpenedModel['dataStore
 export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'buildingMeshes' | 'extent'> & Partial<Pick<OpenedModel, 'meshes' | 'dataStore' | 'coordinateInfo'>>, options: SheetGraphicsOptions = {}): Promise<SheetGraphic[]> {
   const { document: doc, levels } = set;
   const terrain = terrainMeshesOf(model.meshes, model.dataStore);
+  // A view limited to spatial containers (#933) reads symbols, contours, rooms and surfaces from what they keep, as the drawing is.
+  const containers = model.dataStore ? containerIndexOf(model.dataStore) : undefined;
   const hung = new Set(doc.sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawings = options.drawings === false || !model.extent ? new Map()
-    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, options.onViewWarning);
+    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, model.dataStore);
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's.
   for (const view of terrain.length > 0 ? doc.views : []) {
     const drawing = drawings.get(view.id);
-    if (drawing) drawings.set(view.id, withContours(drawing, view, terrain, model.coordinateInfo?.originShift?.y ?? 0));
+    if (drawing) drawings.set(view.id, withContours(drawing, view, [...meshesOfView(terrain, view.graphics, containers)], model.coordinateInfo?.originShift?.y ?? 0));
   }
   // A plan draws the 2D symbol of an element that has one in place of its body (#489), as the app's plans do; a view can switch it off.
   const symbols = model.dataStore && drawings.size > 0 ? readPlanSymbols(model.dataStore, model.coordinateInfo).symbols : null;
@@ -108,7 +109,7 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
     const sources = { live: { dataStore: dataStore!, view: null }, project: options.joinery ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }, frame: model.coordinateInfo };
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
     // An elevation or section keeps its drawing, cut included, and the symbols go over it (`elevation-openings.ts`).
-    openings.set(view.id, view.kind === 'plan' ? planOpeningSymbols(model.buildingMeshes, drawing.config.plane, sources, graphics, view.level) : viewOpeningSymbols(model.buildingMeshes, drawing.config.plane, drawing, sources, graphics));
+    openings.set(view.id, view.kind === 'plan' ? planOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, sources, graphics, view.level) : viewOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, drawing, sources, graphics));
   }
   // The views coloured by a property (#92): what each paints, from the same rules the app uses (`colour-fills.ts`).
   const schemes = new Map<string, SchemeResult>();
@@ -118,7 +119,7 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
     const valueOf = scheme && model.dataStore ? propertyValueReader({ dataStore: model.dataStore, view: null }, scheme.property) : null;
     if (!scheme || !drawing || !valueOf) continue;
     // The rooms are the spaces among the model's meshes: the building's own leave them out (a space is aggregated into its storey, not contained).
-    schemes.set(view.id, resolveScheme(scheme, { meshes: model.meshes ?? model.buildingMeshes, cutPolygons: drawing.cutPolygons, plan: planHeights(view, levels), valueOf }));
+    schemes.set(view.id, resolveScheme(scheme, { meshes: meshesOfView(model.meshes ?? model.buildingMeshes, view.graphics, containers), cutPolygons: drawing.cutPolygons, plan: planHeights(view, levels), valueOf }));
   }
   // The drawings carry express ids; a view names its elements by GlobalId (#32, #33).
   const entities = model.dataStore?.entities;
@@ -132,7 +133,7 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
     if (!drawing || (view.kind !== 'elevation' && view.kind !== 'section')) continue;
     const styler = viewStyler({ graphics, pens: options.pens ?? PEN_TABLE, globalIdOf, propertiesOf, materialOf });
-    const fills = viewSurfaceFills(model.buildingMeshes, drawing.config, {
+    const fills = viewSurfaceFills(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config, {
       switch: !!graphics?.colouredSurfaces, table: options.materials ?? [], materialNameOf: (mesh) => (model.dataStore ? meshMaterialName(model.dataStore, mesh.expressId, mesh.materialId) : null),
       shown: (entityId, ifcType) => styler.face({ entityId, ifcType }).visible,
     });

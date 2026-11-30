@@ -37,6 +37,7 @@ import type { OpenedModel } from '../model.js';
 import { storeyFloorsOf } from '../plan-projection.js';
 import type { SheetAnnotations } from '../sheet-annotations.js';
 import { paperUnitFor, styledParamsIn, styleBookOf } from '../style-fit.js';
+import { containerIndexOf, meshesOfView } from '../container-index.js';
 import { roomsOfCut } from '../tagall/cut-rooms.js';
 import { roomsOfPlan } from '../tagall/rooms.js';
 import { TAGALL_TYPES, type TagParts } from '../tagall/types.js';
@@ -137,6 +138,9 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   const book = styleBookOf(undefined, undefined);
   const current = { textStyle: DEFAULT_TEXT_STYLE.id, dimStyle: DEFAULT_DIM_STYLE.id };
   const ds = model.dataStore;
+  // A view limited to spatial containers (#933) is annotated from what they keep, as the app's `viewInputs` reads it (`geometryOfView`).
+  const containers = ds ? containerIndexOf(ds) : undefined;
+  const viewOf = (c: ReadCall<HeadlessView, Drawing2D>) => set.document.views.find((v) => v.id === c.view.id)?.graphics;
   const guidOf = (renderId: number) => ds?.entities.getGlobalId(renderId) || null;
   const byGuid = new Map<string, number>();
   // A door or window carries the mark the joinery schedule gives it (typed mark, its Tag, else its type's D1/W1), as the app's plan tag does.
@@ -166,7 +170,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     if (!plan || !ds) return [];
     const sources = { live: { dataStore: ds, view: null }, project: { joineryTypes: joinery?.joineryTypes ?? [], joineryMapping: joinery?.joineryMapping ?? DEFAULT_JOINERY_MAPPING }, frame: model.coordinateInfo };
     const graphics = resolveViewGraphics(plan, set.document.viewTemplates);
-    const boxes = openingObstacles(planOpeningSymbols(model.buildingMeshes, c.drawing.config.plane, sources, graphics, plan.level));
+    const boxes = openingObstacles(planOpeningSymbols(meshesOfView(model.buildingMeshes, viewOf(c), containers), c.drawing.config.plane, sources, graphics, plan.level));
     // The grid, as the app's `gridOverlays` draws it: on unless the view hides it, its bubbles at the ends the view sets, at the view's scale.
     if (graphics?.grid?.visible ?? true) {
       const scale = plan.scale && plan.scale > 0 ? plan.scale : DEFAULT_VIEW_SCALE;
@@ -178,15 +182,15 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   };
   const roomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => {
     const plan = plans.get(c.view.id);
-    return plan && ds ? roomsOfPlan(plan, set.levels, { meshes: model.meshes }, guidOf, c.drawing.config.plane) : [];
+    return plan && ds ? roomsOfPlan(plan, set.levels, { meshes: [...meshesOfView(model.meshes, viewOf(c), containers)] }, guidOf, c.drawing.config.plane) : [];
   };
   // A section or an elevation tags the rooms its plane cuts, as the app's `viewInputs` reads them (#677).
-  const tagRoomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => (c.view.kind === 'plan' ? roomsOf(c) : roomsOfCut(c.drawing.config.plane, c.drawing, model.meshes, guidOf));
+  const tagRoomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => (c.view.kind === 'plan' ? roomsOf(c) : roomsOfCut(c.drawing.config.plane, c.drawing, [...meshesOfView(model.meshes, viewOf(c), containers)], guidOf));
   const detailOf = (c: ReadCall<HeadlessView, Drawing2D>) => plans.get(c.view.id)?.detail;
   return {
     draftsOf: (view) => existing.filter((d) => d.viewId === view.id),
     dimall: (c) => ({
-      ...placement(c), placed: c.placed, parts: planParts(c.drawing, model.buildingMeshes), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book,
+      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers)), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book,
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
     }),
@@ -229,7 +233,7 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const existing = input.existing ?? [];
   const { all, views } = annotatableViews(set.document, input.viewIds);
   const drawings = model.extent && views.length > 0
-    ? await generateViewDrawings(all, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore))
+    ? await generateViewDrawings(all, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)
     : new Map<string, Drawing2D>();
   const result = await annotateViews<HeadlessView, Drawing2D>({
     views, choices, ...(input.tagParts ? { presets: { tagParts: input.tagParts } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes),
