@@ -22,6 +22,7 @@ function Schedules({ go }: DrawerContext) {
   const siteFromModel = useMemo(() => modelSiteArea(), [models]);
   return (
     <Group
+      id="schedules"
       title={t('wall.group.schedules')}
       add={(
         <>

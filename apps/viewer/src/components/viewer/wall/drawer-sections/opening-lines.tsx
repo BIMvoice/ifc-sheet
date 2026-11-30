@@ -5,6 +5,7 @@
 import { useTranslation } from '@/i18n';
 import { setOpeningConvention, useOpeningConvention } from '@/joinery/opening-convention';
 import type { OpeningConvention } from '@/joinery/symbols';
+import { Disclosure } from './parts';
 import type { DrawerSection } from './types';
 
 /**
@@ -15,16 +16,15 @@ function OpeningLines() {
   const { t } = useTranslation();
   const convention = useOpeningConvention();
   return (
-    <section className="border-t border-sky-300/10 px-4 py-3">
-      <label className="block">
-        <span className="mb-1.5 block text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('joinery.openingLines')}</span>
+    <Disclosure id="opening-lines" title={t('joinery.openingLines')}>
+      <div className="mt-1.5">
         <select data-opening-lines aria-label={t('joinery.openingLines')} title={t(`joinery.openingLines.${convention}.hint`)} className="h-7 w-full rounded-sm border border-sky-300/20 bg-transparent px-1 text-xs text-sky-100"
           value={convention} onChange={(e) => setOpeningConvention(e.target.value as OpeningConvention)}>
           <option value="handle" title={t('joinery.openingLines.handle.hint')}>{t('joinery.openingLines.handle')}</option>
           <option value="hinge" title={t('joinery.openingLines.hinge.hint')}>{t('joinery.openingLines.hinge')}</option>
         </select>
-      </label>
-    </section>
+      </div>
+    </Disclosure>
   );
 }
 

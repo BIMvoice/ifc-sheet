@@ -22,7 +22,7 @@ function Sheets({ go }: { go: (sheetId: string | null) => void }) {
     go(addProjectSheet(t('wall.project.newSheet'), 'other', template || undefined));
   };
   return (
-    <Group title={t('wall.project.sheets')} add={(
+    <Group id="sheets" title={t('wall.project.sheets')} add={(
       <>
         <select aria-label={t('wall.paper.newSheetTemplate')} className={`${action} max-w-[9rem] bg-transparent`} value={template} onChange={(e) => setTemplate(e.target.value)}>
           <option value="">{t('wall.paper.noTemplate')}</option>

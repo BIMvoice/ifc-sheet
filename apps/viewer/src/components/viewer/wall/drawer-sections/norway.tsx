@@ -5,6 +5,7 @@
 import { norwayCoverage } from '@bimvoice/ifcsheet';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { permitPackOf, useProjectStore } from '@/project/project-store';
+import { Disclosure } from './parts';
 import type { DrawerSection } from './types';
 
 /**
@@ -18,8 +19,7 @@ function Norway() {
   const views = useProjectStore((s) => s.views);
   const rows = on ? norwayCoverage(sheets, views) : [];
   return (
-    <section className="border-t border-sky-300/10 px-4 py-3" aria-label={t('norway.title')}>
-      <h3 className="m-0 mb-1.5 text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('norway.title')}</h3>
+    <Disclosure id="norway" title={t('norway.title')} label={t('norway.title')}>
       {on ? (
         <>
           <p className="m-0 mt-2 text-xs text-sky-100/80">{t('norway.intro')}</p>
@@ -37,7 +37,7 @@ function Norway() {
           <p className="m-0 mt-2 text-2xs text-sky-100/60">{t('norway.siteNote')}</p>
         </>
       ) : null}
-    </section>
+    </Disclosure>
   );
 }
 

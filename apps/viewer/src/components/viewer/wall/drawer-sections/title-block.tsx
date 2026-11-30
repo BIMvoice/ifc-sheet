@@ -21,7 +21,7 @@ export function TitleBlockBody() {
 function TitleBlock() {
   const { t } = useTranslation();
   return (
-    <Collapsible title={t('wall.tb.title')}>
+    <Collapsible id="title-block" title={t('wall.tb.title')}>
       <TitleBlockBody />
     </Collapsible>
   );

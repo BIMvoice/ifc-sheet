@@ -10,6 +10,7 @@
 
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { Disclosure } from './drawer-sections/parts';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import {
   addClassificationMapping, importClassificationCsv, removeClassificationMapping, renameClassificationSystem, useClassificationOnTags, type ClassificationImportReport,
@@ -74,8 +75,7 @@ export function ClassificationPanel() {
     setEdition('');
   };
   return (
-    <details className="border-t border-sky-300/10 px-4 py-3" data-owns-keys>
-      <summary className="cursor-pointer text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('class.title')}</summary>
+    <Disclosure id="classification" ownsKeys defaultOpen={false} title={t('class.title')}>
       <p className="m-0 mt-2 text-xs leading-relaxed text-sky-200">{t('class.hint')}</p>
       <p className="m-0 mt-1 text-xs leading-relaxed text-sky-300">{t('class.rule')}</p>
       <ul className="m-0 mt-2 list-none p-0">
@@ -106,6 +106,6 @@ export function ClassificationPanel() {
           <ImportCsv id={current.id} />
         </div>
       ) : <p className="m-0 mt-2 text-xs text-sky-200">{t('class.empty')}</p>}
-    </details>
+    </Disclosure>
   );
 }

@@ -13,6 +13,7 @@
 
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { Disclosure } from './drawer-sections/parts';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { labelElementByGlobalId } from '@/labels/label-element';
 import { useProjectStore } from '@/project/project-store';
@@ -116,8 +117,7 @@ export function TagFieldsPanel() {
   const [picked, setPicked] = useState<Record<string, string>>({});
   const guid = elements.find((e) => e.guid === picked[kind])?.guid ?? elements[0]?.guid ?? null;
   return (
-    <details className="border-t border-sky-300/10 px-4 py-3" data-owns-keys>
-      <summary className="cursor-pointer text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('tagFields.title')}</summary>
+    <Disclosure id="tag-fields" ownsKeys defaultOpen={false} title={t('tagFields.title')}>
       <p className="m-0 mt-2 text-xs leading-relaxed text-sky-200">{t('tagFields.hint')}</p>
       <fieldset className="m-0 mt-2 flex flex-wrap gap-1.5 border-0 p-0">
         <legend className="sr-only">{t('tagFields.kind')}</legend>
@@ -134,6 +134,6 @@ export function TagFieldsPanel() {
         </label>
       ) : <p className="m-0 mt-2 text-xs text-sky-300">{t('tagFields.preview.none')}</p>}
       {TAG_FIELD_IDS.map((id) => <FieldEditor key={`${kind}:${id}`} kind={kind} id={id} guid={guid} />)}
-    </details>
+    </Disclosure>
   );
 }
