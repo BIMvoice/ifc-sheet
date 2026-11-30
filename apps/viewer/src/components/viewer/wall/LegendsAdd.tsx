@@ -5,7 +5,7 @@
 /**
  * The "+ Legend" button of the drawer's Legends group, and the form it opens.
  * The group itself (its title and its rows: a click goes to the sheet the
- * legend is on, or hangs it on a sheet of its own; a double-click renames;
+ * legend is on, or hangs it on a sheet of its own; the pencil or F2 renames;
  * the cross deletes, which takes it off every sheet) is the drawer's, like
  * the others.
  */

@@ -87,6 +87,7 @@ import { wallIntroActionsEn } from '../catalogues/wall-intro-actions.en';
 import { wallIntroSheetsEn } from '../catalogues/wall-intro-sheets.en';
 import { wallBatchEn } from '../catalogues/wall-batch.en';
 import { wallStartEn } from '../catalogues/wall-start.en';
+import { wallRenameEn } from '../catalogues/wall-rename.en';
 import { wallEn } from '../catalogues/wall.en';
 import { viewContainersEn } from '../catalogues/view-containers.en';
 import { webgpuTroubleshootingEn } from '../catalogues/webgpu-troubleshooting.en';
@@ -180,6 +181,7 @@ export const enSZ = {
   ...wallIntroSheetsEn,
   ...wallBatchEn,
   ...wallStartEn,
+  ...wallRenameEn,
   ...wallEn,
   ...viewContainersEn,
   ...webgpuTroubleshootingEn,

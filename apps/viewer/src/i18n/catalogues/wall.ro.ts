@@ -161,7 +161,7 @@ export const wallRo = {
   'wall.project.addSheet': '+ Planșă',
   'wall.project.newSheet': 'Planșă nouă',
   'wall.project.rename': 'Denumire',
-  'wall.project.renameHint': 'Clic pentru a merge acolo, dublu clic pentru a redenumi',
+  'wall.project.renameHint': 'Clic pentru a merge acolo, F2 sau creionul pentru a redenumi',
   'wall.project.joinerySchedule': 'Tabel de tâmplărie (uși și ferestre)',
   'wall.project.addJoinery': '+ Tabel de tâmplărie (uși și ferestre)',
   'wall.project.addTakeoff': '+ Extras de materiale',

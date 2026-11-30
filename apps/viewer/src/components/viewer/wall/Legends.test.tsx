@@ -97,7 +97,7 @@ afterEach(() => cleanup());
 describe('Legends on the Wall: the drawer', () => {
   it('lists the Legends group after Schedules, with a +', () => {
     const ui = render(<WallHarness />);
-    const titles = [...ui.querySelectorAll('h3')].map((h) => h.textContent?.replace('▸', ''));
+    const titles = [...ui.querySelectorAll('h3')].map((h) => h.textContent);
     assert.ok(titles.includes('Schedules'));
     assert.ok(titles.indexOf('Legends') > titles.indexOf('Schedules'));
     button(ui, '+ Legend');
@@ -190,7 +190,7 @@ describe('Legends on the Wall: the drawer', () => {
     assert.ok(ui.querySelector('form')?.closest('[data-owns-keys]'));
   });
 
-  it('goes to the sheet a legend is on, renames on double-click, and deletes with the cross', () => {
+  it('goes to the sheet a legend is on, renames with the pencil, and deletes with the cross', () => {
     const id = addLegend('Key');
     const a101 = sheetNo('A-101');
     placeLegend(a101.id, id, LABELS);
@@ -198,7 +198,7 @@ describe('Legends on the Wall: the drawer', () => {
     click(button(ui, 'Key'));
     assert.equal(useWallNav.getState().stepped, a101.id);
 
-    act(() => { button(ui, 'Key').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })); });
+    click(ui.querySelector<HTMLButtonElement>('button[aria-label="Rename Key"]')!);
     const field = ui.querySelector<HTMLInputElement>('input[aria-label="Name"]');
     assert.ok(field);
     type(field, 'Hatch key');

@@ -6,7 +6,7 @@ import '@/test/setup-dom.js';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { act } from 'react';
-import { cleanup, click, render } from '@/test/render.js';
+import { cleanup, click, press, type, blur, render } from '@/test/render.js';
 import { patchViewDrawing, useViewDrawings } from '@/project/view-drawings';
 import { projectDocument, resetProject, useProjectStore } from '@/project/project-store';
 import { defaultViews } from '@/project/view-defaults';
@@ -130,6 +130,67 @@ describe('ProjectDrawer', () => {
     assert.equal(state?.getAttribute('data-viewport-state'), 'failed');
     assert.match(state?.textContent ?? '', /Its level is not in the loaded models/);
     assert.equal(ui.querySelectorAll('[data-viewport-state]').length, 1, 'on that drawing only');
+  });
+});
+
+describe('renaming a row of the drawer', () => {
+  const nameOf = (id: string) => useProjectStore.getState().views.find((v) => v.id === id)?.name;
+  const east = () => useProjectStore.getState().views.find((v) => v.name === 'East Elevation')!;
+
+  it('opens the name field from the pencil, and Enter renames in the project', () => {
+    const id = east().id;
+    const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
+    click(ui.querySelector<HTMLButtonElement>('button[aria-label="Rename East Elevation"]')!);
+    const field = ui.querySelector<HTMLInputElement>('input[aria-label="Name"]');
+    assert.ok(field, 'the field is open');
+    assert.ok(field.closest('[data-owns-keys]'), 'typing here reaches no drawing tool');
+    type(field, 'Façade East');
+    press(field, 'Enter');
+    blur(field);
+    assert.equal(nameOf(id), 'Façade East');
+    assert.equal(ui.querySelector('input[aria-label="Name"]'), null);
+  });
+
+  it('opens the name field from F2 on the row, and Escape leaves the name', () => {
+    const id = east().id;
+    const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
+    press(button(ui, 'East Elevation'), 'F2');
+    const field = ui.querySelector<HTMLInputElement>('input[aria-label="Name"]');
+    assert.ok(field);
+    type(field, 'Nope');
+    press(field, 'Escape');
+    blur(field);
+    assert.equal(nameOf(id), 'East Elevation');
+    assert.equal(ui.querySelector('input[aria-label="Name"]'), null);
+  });
+
+  it('still opens with a single click, and never closes the drawer for the pencil', () => {
+    let closed = 0;
+    const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => { closed++; }} />);
+    click(ui.querySelector<HTMLButtonElement>('button[aria-label="Rename East Elevation"]')!);
+    assert.equal(closed, 0);
+    press(ui.querySelector('input[aria-label="Name"]')!, 'Escape');
+    click(button(ui, 'East Elevation'));
+    assert.equal(closed, 1);
+  });
+});
+
+describe('a short window (the list must stay reachable)', () => {
+  it('scrolls the project file buttons, the recovery offer, the top sections and the list together under a fixed title', () => {
+    offerRecovery({ key: 'k', doc: projectDocument(), savedAt: 0, modelName: 'house.ifc' });
+    try {
+      const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
+      const scroller = ui.querySelector('[data-drawer-scroll]');
+      assert.ok(scroller);
+      assert.ok(scroller.className.includes('overflow-y-auto'));
+      for (const inside of [button(ui, 'Restore it'), button(ui, 'Open'), button(ui, 'East Elevation')]) assert.ok(scroller.contains(inside));
+      const top = ui.querySelector('aside')!;
+      const fixed = [...top.children].filter((c) => c !== scroller);
+      assert.deepEqual(fixed.map((c) => c.tagName), ['HEADER'], 'only the title stays put');
+      assert.ok(fixed[0].contains(ui.querySelector('button[aria-label="Close"]')));
+    } finally {
+      forgetRecoveryOffer();
+    }
   });
 });
 
