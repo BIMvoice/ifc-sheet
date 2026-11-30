@@ -22,6 +22,7 @@ import { registerLocale, setLocale } from '@/i18n/registry';
 import ro from '@/i18n/locales/ro';
 import { classificationEn } from '@/i18n/catalogues/classification.en';
 import { classificationRo } from '@/i18n/catalogues/classification.ro';
+import { resetSectionChoices } from './card-section-state.js';
 import { ClassificationPanel } from './ClassificationPanel';
 import { TypeClassificationCard } from './TypeClassificationCard';
 
@@ -43,7 +44,7 @@ const row = (ui: HTMLElement, name: string) => [...ui.querySelectorAll('li')].fi
 async function mount() {
   seedModel('fzk', 0, await parseStep(new Uint8Array(readFileSync(new URL('../../../test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)))), 1);
   const ui = render(<ClassificationPanel />);
-  ui.querySelector('details')!.open = true;
+  click(ui.querySelector('[data-drawer-section="classification"] button[aria-expanded="false"]')!);
   type(field(ui, 'New system'), 'Uniclass');
   typeInto(field(ui, 'Edition of the new system'), '2015');
   click(button(ui, 'Add system'));
@@ -53,6 +54,7 @@ const type = typeInto;
 
 beforeEach(() => {
   resetProject();
+  resetSectionChoices();
   registerLocale('ro', checkCatalogue(ro).catalogue);
 });
 afterEach(() => {

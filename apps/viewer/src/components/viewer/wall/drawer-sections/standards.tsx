@@ -11,6 +11,7 @@ import { GERMANY_PACK_ID, PACK_NOT_SET, ROMANIA_PACK_ID, builtInPacks, partsOf, 
 import { parseStandardPack, serializeStandardPack } from '@/standards/standard-pack-file';
 import { installStandard, isApplied, resetStandard } from '@/standards/standard-pack-install';
 import { WALL_PILL } from '../wall-type';
+import { Disclosure } from './parts';
 import type { DrawerSection } from './types';
 
 const PART_LABEL = { pens: 'standards.pack.part.pens', titleBlock: 'standards.pack.part.titleBlock', units: 'standards.pack.part.units', numbering: 'standards.pack.part.numbering', hatches: 'standards.pack.part.hatches' } as const;
@@ -48,8 +49,7 @@ function Standards() {
   const packs = builtInPacks(t);
   const named = [...packs, ...(fromFile ? [fromFile] : [])].find((p) => p.id === installed?.id);
   return (
-    <section className="border-t border-sky-300/10 px-4 py-3">
-      <h3 className="m-0 mb-1.5 text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('standards.pack.title')}</h3>
+    <Disclosure id="standards" title={t('standards.pack.title')}>
       <p className="m-0 mb-2 text-xs text-sky-100/80">{t('standards.pack.intro')}</p>
       <ul className="m-0 list-none p-0">
         {packs.map((p) => <PackCard key={p.id} pack={p} description={p.id === ROMANIA_PACK_ID ? t('standards.pack.ro-stas.description') : p.id === GERMANY_PACK_ID ? t('standards.pack.de-din.description') : p.description} />)}
@@ -75,7 +75,7 @@ function Standards() {
         />
       </div>
       {refused ? <p role="alert" className="m-0 mt-1 text-xs text-amber-300">{t('standards.pack.refused', { reason: refused })}</p> : null}
-    </section>
+    </Disclosure>
   );
 }
 

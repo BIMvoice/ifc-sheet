@@ -12,6 +12,7 @@ import { resetProject, useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { parseStep } from '@/test/properties-panel-harness.js';
 import type { ModelExtent } from '@/project/drawing-set';
+import { resetSectionChoices } from './card-section-state.js';
 import { ProjectDrawer } from './ProjectDrawer.js';
 import { WallIntro } from './WallIntro.js';
 import { useWallNav } from './wall-nav.js';
@@ -22,6 +23,7 @@ const HOUSE: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 6, z: 7
 
 beforeEach(() => {
   resetProject();
+  resetSectionChoices();
   useWallNav.setState({ stepped: null, focus: null, visit: 0, panel: 'drawer' });
 });
 afterEach(() => {
@@ -34,11 +36,12 @@ async function openSample(): Promise<void> {
   useViewerStore.setState({ models: new Map([['m', { ifcDataStore, name: 'building-architecture.ifc' }]]) } as never);
 }
 
-/** Open the drawer's "What the model lacks" section the way a user does, by its summary. */
+/** Open the drawer's "What the model lacks" section the way a user does, by its heading. */
 function openReadiness(root: HTMLElement): void {
-  const summary = [...root.querySelectorAll('summary')].find((el) => el.textContent === 'What the model lacks');
-  assert.ok(summary, 'the drawer has a What the model lacks section');
-  click(summary);
+  const heading = root.querySelector('[data-drawer-section="readiness"] button[aria-expanded="false"]');
+  assert.ok(heading, 'the drawer has a What the model lacks section');
+  assert.match(heading.textContent ?? '', /What the model lacks/);
+  click(heading);
 }
 
 describe('what the model lacks', () => {

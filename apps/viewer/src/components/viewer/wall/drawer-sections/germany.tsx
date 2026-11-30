@@ -7,6 +7,7 @@ import { useTranslation, type TranslationKey } from '@/i18n';
 import type { ModelExtent } from '@/project/drawing-set';
 import { permitPackOf, useProjectStore } from '@/project/project-store';
 import { chooseGermanyLand } from '../germany-land';
+import { Disclosure } from './parts';
 import type { DrawerContext, DrawerSection } from './types';
 
 /** The Land choice: the same control in the drawer and on the empty Wall, both writing the project's one `germanyLand`; the sheets follow it (`chooseGermanyLand`). */
@@ -37,8 +38,7 @@ function Germany({ extent }: DrawerContext) {
   if (!on) return null;
   const rows = germanyCoverage(sheets, views, land);
   return (
-    <section className="border-t border-sky-300/10 px-4 py-3" aria-label={t('germany.title')}>
-      <h3 className="m-0 mb-1.5 text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('germany.title')}</h3>
+    <Disclosure id="germany" title={t('germany.title')} label={t('germany.title')}>
       <p className="m-0 mt-2 text-xs text-sky-100/80">{t('germany.intro')}</p>
       <div className="mt-2"><GermanyLandSelect extent={extent} /></div>
       {land === undefined ? <p className="m-0 mt-1 text-2xs text-amber-200" data-germany-land-note>{t('germany.land.noneNote')}</p> : land === 'other' ? <p className="m-0 mt-1 text-2xs text-amber-200" data-germany-land-note>{t('germany.land.otherNote')}</p> : null}
@@ -54,7 +54,7 @@ function Germany({ extent }: DrawerContext) {
           </li>
         ))}
       </ul>
-    </section>
+    </Disclosure>
   );
 }
 

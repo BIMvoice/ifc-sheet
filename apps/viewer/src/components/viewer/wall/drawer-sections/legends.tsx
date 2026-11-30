@@ -15,7 +15,7 @@ function Legends({ go, onClose }: DrawerContext) {
   const legends = useProjectStore((s) => s.legends ?? []);
   return (
     <div data-owns-keys>
-      <Group title={t('wall.group.legends')} add={<LegendsAdd onClose={onClose} />}>
+      <Group id="legends" title={t('wall.group.legends')} add={<LegendsAdd onClose={onClose} />}>
         {legends.map((l) => <Row key={l.id} id={l.id} label={l.name} onOpen={() => go(sheetsShowing(l.id)[0]?.id ?? hangLegend(l.id))} />)}
       </Group>
     </div>

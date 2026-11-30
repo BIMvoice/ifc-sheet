@@ -10,6 +10,7 @@ import { permitPackOf, setPacIntervention, useProjectStore } from '@/project/pro
 import { ruralScopeFindings } from '@/check/rural-scope';
 import { describeMissing } from '@/check/readiness-say';
 import { useUrbanIndicators } from '../../urban/useUrban';
+import { Disclosure } from './parts';
 import type { DrawerSection } from './types';
 
 const KINDS: readonly PacKind[] = ['drawing', 'written', 'existingBuilding'];
@@ -38,8 +39,7 @@ function Pac() {
     }, (err: unknown) => setStatus(err instanceof Error ? err.message : String(err)));
   };
   return (
-    <section className="border-t border-sky-300/10 px-4 py-3" aria-label={t('pac.title')}>
-      <h3 className="m-0 mb-1.5 text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('pac.title')}</h3>
+    <Disclosure id="pac" title={t('pac.title')} label={t('pac.title')}>
       {outside.length > 0 ? (
         <ul aria-live="polite" data-pac-scope="" className="m-0 mb-2 list-none p-0 text-xs text-amber-200">
           {outside.map((f) => <li key={f.kind}>{describeMissing(f)}</li>)}
@@ -78,7 +78,7 @@ function Pac() {
           {status ? <output className="m-0 mt-1 block text-2xs text-sky-100">{status}</output> : null}
         </>
       )}
-    </section>
+    </Disclosure>
   );
 }
 

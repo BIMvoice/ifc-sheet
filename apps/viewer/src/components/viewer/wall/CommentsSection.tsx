@@ -13,6 +13,7 @@
 import { useRef, useState } from 'react';
 import { readBCF, writeBCF } from '@ifc-lite/bcf';
 import { bcfWorldOffset } from '@/hooks/bcf/viewpoint-world-frame';
+import { Disclosure } from './drawer-sections/parts';
 import { useTranslation } from '@/i18n';
 import { downloadBlob, sanitizeFilename } from '@/lib/export/download';
 import { renderIdGlobalId } from '@/project/element-guid';
@@ -78,11 +79,12 @@ export function CommentsSection({ onGo }: { onGo: (sheetId: string) => void }) {
   };
 
   return (
-    <section className="border-t border-sky-300/10 px-4 py-3" data-owns-keys>
-      <h3 className="m-0 mb-1.5 flex items-center gap-2 text-2xs font-medium uppercase tracking-widest text-cyan-400">
+    <Disclosure id="comments" ownsKeys title={(
+      <>
         {t('review.title')}
         <span className="rounded-full bg-rose-500 px-1.5 text-xs normal-case tracking-normal text-white" data-open-total>{openCount(comments)}</span>
-      </h3>
+      </>
+    )}>
       {shown.length === 0 ? <p className="m-0 text-xs text-sky-200/70">{t('review.empty')}</p> : null}
       {sheets.map((sheet) => {
         const mine = shown.filter((c) => c.sheetId === sheet.id);
@@ -114,6 +116,6 @@ export function CommentsSection({ onGo }: { onGo: (sheetId: string) => void }) {
         }} />
       </div>
       {note ? <output className="m-0 mt-2 block text-xs text-sky-200/80">{note}</output> : null}
-    </section>
+    </Disclosure>
   );
 }

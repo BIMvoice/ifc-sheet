@@ -8,6 +8,7 @@
  */
 
 import { X } from 'lucide-react';
+import { Disclosure } from './drawer-sections/parts';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
 import { deleteViewTemplate, renameViewTemplate, setTemplateCategory, usersOf } from '@/project/view-template-actions';
@@ -23,8 +24,7 @@ export function ViewTemplatesPanel() {
   const templates = useProjectStore((s) => s.viewTemplates) ?? [];
   const views = useProjectStore((s) => s.views);
   return (
-    <details className="border-t border-sky-300/10 px-4 py-3">
-      <summary className="cursor-pointer text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('wall.tpl.title')}</summary>
+    <Disclosure id="view-templates" defaultOpen={false} title={t('wall.tpl.title')}>
       <p className="m-0 mt-2 text-xs leading-relaxed text-sky-200">{t('wall.tpl.hint')}</p>
       {templates.length === 0 ? <p className="m-0 mt-2 text-xs text-sky-200">{t('wall.tpl.empty')}</p> : null}
       <ul className="m-0 mt-2 list-none p-0">
@@ -50,6 +50,6 @@ export function ViewTemplatesPanel() {
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   );
 }

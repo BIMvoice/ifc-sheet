@@ -97,7 +97,8 @@ afterEach(() => cleanup());
 describe('Legends on the Wall: the drawer', () => {
   it('lists the Legends group after Schedules, with a +', () => {
     const ui = render(<WallHarness />);
-    const titles = [...ui.querySelectorAll('h3')].map((h) => h.textContent);
+    const titles = [...ui.querySelectorAll('h3')].map((h) => h.textContent?.replace('▸', ''));
+    assert.ok(titles.includes('Schedules'));
     assert.ok(titles.indexOf('Legends') > titles.indexOf('Schedules'));
     button(ui, '+ Legend');
   });

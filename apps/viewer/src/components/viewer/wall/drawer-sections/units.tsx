@@ -9,7 +9,7 @@ import type { DrawerSection } from './types';
 
 function Units() {
   const { t } = useTranslation();
-  return <Collapsible title={t('wall.units.title')}><UnitsAndNumbersForm /></Collapsible>;
+  return <Collapsible id="units" title={t('wall.units.title')}><UnitsAndNumbersForm /></Collapsible>;
 }
 
 /** The project's units and number format (#88). */

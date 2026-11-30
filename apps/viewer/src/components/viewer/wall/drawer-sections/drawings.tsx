@@ -30,7 +30,7 @@ function Drawings({ go, extent }: DrawerContext) {
   return (
     <>
       {DRAWING_KINDS.map(({ kind, labelKey }) => (
-        <Group key={kind} title={t(labelKey)}>
+        <Group key={kind} id={`drawings.${kind}`} title={t(labelKey)}>
           {views.filter((v) => v.kind === kind).map((v) => <Row key={v.id} id={v.id} label={v.name} state={viewportState(byView[v.id], v.kind)} onOpen={() => openDrawing(v.id)} />)}
         </Group>
       ))}

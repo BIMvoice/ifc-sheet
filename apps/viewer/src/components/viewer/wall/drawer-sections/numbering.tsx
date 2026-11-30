@@ -9,7 +9,7 @@ import type { DrawerSection } from './types';
 
 function Numbering() {
   const { t } = useTranslation();
-  return <Collapsible title={t('wall.num.title')}><SheetNumberingForm /></Collapsible>;
+  return <Collapsible id="numbering" title={t('wall.num.title')}><SheetNumberingForm /></Collapsible>;
 }
 
 /** How sheets are numbered. */
