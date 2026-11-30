@@ -45,7 +45,7 @@ const panelOf = (ui: HTMLElement, button: HTMLButtonElement): HTMLElement | null
   const id = button.getAttribute('aria-controls');
   return id ? ui.ownerDocument.getElementById(id) : null;
 };
-const hidden = (el: HTMLElement | null): boolean => el === null || el.hidden || el.hasAttribute('hidden');
+const hidden = (el: HTMLElement | null): boolean => el === null || Boolean(el.hidden) || el.hasAttribute('hidden');
 
 /** What the drawer opened before it had disclosures everywhere: the forms were closed, the lists open. */
 const CLOSED_BY_DEFAULT = /numbering|units|title block|materials|tag|classification|template|lacks|ready/i;
