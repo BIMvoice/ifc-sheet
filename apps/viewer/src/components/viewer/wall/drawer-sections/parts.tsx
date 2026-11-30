@@ -94,15 +94,16 @@ export function Row({ id, label, sub, state, onOpen, extra }: { id: string; labe
   const [editing, setEditing] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
-  const wasEditing = useRef(false);
+  const byKey = useRef(false);
   const edit = (): void => {
     cancelled.current = false;
+    byKey.current = false;
     setEditing(true);
   };
-  // Back to the row's button when the field closes, so the keyboard keeps its place.
+  // Back to the row's button when Enter or Escape closed the field, so the keyboard keeps its place. A click elsewhere keeps the focus it took.
   useEffect(() => {
-    if (wasEditing.current && !editing) opener.current?.focus();
-    wasEditing.current = editing;
+    if (!editing && byKey.current) opener.current?.focus();
+    byKey.current = false;
   }, [editing]);
   return (
     <li className="group flex items-center gap-1 rounded-md hover:bg-sky-400/10" data-owns-keys>
@@ -120,9 +121,13 @@ export function Row({ id, label, sub, state, onOpen, extra }: { id: string; labe
             setEditing(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key === 'Enter') {
+              byKey.current = true;
+              (e.target as HTMLInputElement).blur();
+            }
             if (e.key === 'Escape') {
               e.stopPropagation();
+              byKey.current = true;
               cancelled.current = true;
               setEditing(false);
             }

@@ -164,6 +164,19 @@ describe('renaming a row of the drawer', () => {
     assert.equal(ui.querySelector('input[aria-label="Name"]'), null);
   });
 
+  it('gives the focus back to the row after Escape, and does not take it from what was clicked instead', () => {
+    const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
+    press(button(ui, 'East Elevation'), 'F2');
+    press(ui.querySelector('input[aria-label="Name"]')!, 'Escape');
+    assert.ok(document.activeElement === button(ui, 'East Elevation'), 'Escape: the row has the focus');
+    press(button(ui, 'East Elevation'), 'F2');
+    const other = button(ui, 'Open');
+    act(() => other.focus());
+    blur(ui.querySelector<HTMLInputElement>('input[aria-label="Name"]') ?? other);
+    assert.equal(ui.querySelectorAll('input[aria-label="Name"]').length, 0);
+    assert.ok(document.activeElement === other, 'a click elsewhere: it keeps the focus');
+  });
+
   it('still opens with a single click, and never closes the drawer for the pencil', () => {
     let closed = 0;
     const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => { closed++; }} />);
