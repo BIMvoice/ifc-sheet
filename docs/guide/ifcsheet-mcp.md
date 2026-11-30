@@ -167,7 +167,7 @@ The folder `issue/` holds the PDF, `dxf/` with a DXF per sheet, `register.csv` (
 | `ifcsheet_renumber` | Renumbers sheets (`default` A-101 or `sequential` A01). |
 | `ifcsheet_add_schedule` | Adds a schedule sheet: rooms, bill of quantities or a list. |
 | `ifcsheet_undo`, `ifcsheet_redo` | Take back or repeat the last edit. |
-| `ifcsheet_export_pdf` | The PDF, a page per sheet. |
+| `ifcsheet_export_pdf` | The PDF, a page per sheet; with `book` (a name from the loaded project's books) only that book's sheets, drawing register first, each with its "Page n/m". |
 | `ifcsheet_export_dxf` | A DXF per sheet. |
 | `ifcsheet_issue_set` | PDF, DXFs, drawing register, schedules and, on request, a handover ZIP. |
 | `ifcsheet_save_project` | Writes the set as a project file. |

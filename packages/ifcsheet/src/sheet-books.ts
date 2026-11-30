@@ -11,6 +11,7 @@
 
 import { holdsRegister, type RegisterInput } from './drawing-register.js';
 import type { ProjectSheet } from './document.js';
+import { DEFAULT_TITLE_BLOCK_METRICS, standardCaptionsFor, standardTitleBlock } from './title-block-standard.js';
 
 export interface SheetBook {
   id: string;
@@ -59,4 +60,26 @@ export function findSheetBook(books: readonly SheetBook[], query: string): Sheet
 /** What the command line says of a book it cannot find: the names it does have. */
 export function unknownBookMessage(query: string, books: readonly SheetBook[]): string {
   return books.length === 0 ? `no book "${query}": the project has no book.` : `no book "${query}"; the project's books are: ${books.map((b) => `"${b.name}"`).join(', ')}.`;
+}
+
+/** The cut of a set to one book: its sheets, or why there is no book to print. */
+export type BookCut<S> = { ok: true; book: SheetBook; sheets: S[] } | { ok: false; reason: 'unknown' | 'empty'; message: string };
+
+/**
+ * The one cut `ifcsheet build --book` and the MCP export make: the book a person named (`findSheetBook`), its sheets in its order with the
+ * drawing register first (`sheetsOfBook`), and the words of the two refusals (no such book, a book that holds no sheet of the project).
+ */
+export function cutToBook<S extends Pick<ProjectSheet, 'id' | 'viewports'>>(
+  sheets: readonly S[], books: readonly SheetBook[], query: string, options: { registerFirst?: RegisterInput['schedules'] } = {},
+): BookCut<S> {
+  const book = findSheetBook(books, query);
+  if (!book) return { ok: false, reason: 'unknown', message: unknownBookMessage(query, books) };
+  const cut = sheetsOfBook(sheets, book, options);
+  if (cut.length === 0) return { ok: false, reason: 'empty', message: `the book "${book.name}" holds no sheet of the project.` };
+  return { ok: true, book, sheets: cut };
+}
+
+/** A book's sheets carry their page of the book ("Page 2/5") in the built-in title block; a layout of the project's own is left as it is. */
+export function withBookPages<D extends { titleBlockTemplate?: unknown }>(document: D, language: Parameters<typeof standardCaptionsFor>[0]): D {
+  return document.titleBlockTemplate ? document : { ...document, titleBlockTemplate: standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: true }) };
 }
