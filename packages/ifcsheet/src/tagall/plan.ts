@@ -268,7 +268,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   const marksMoved = fitMarks(markTags, roomTags.map(fitTagOf), {
     clearOfDrawing: (id, c, w, h) => {
       const box = rectAround(c, w, h);
-      return !noteIndex.any(growRect(box, markClear)) && !symbolIndex.any(box) && solidHere()(id, c, w, h).n === 0;
+      return !noteIndex.any(growRect(box, markClear)) && !symbolIndex.any(box) && solidHere()(id, c, w, h, true).n === 0;
     },
     gap, clear: markClear, leader: input.types.mark.label?.leader ?? DEFAULT_LEADER, displaced: DISPLACED_MM * at.paperUnit, leaderMax: MARK_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
   });

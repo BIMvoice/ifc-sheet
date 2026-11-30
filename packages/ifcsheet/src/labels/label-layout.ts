@@ -98,8 +98,8 @@ export function solidPieces(elements: readonly LayoutElement[]): SolidPiece[] {
     .flatMap(({ e }) => (e.pieces ?? [e.ring]).map((ring) => ({ id: e.id, ring, b: ringBounds(ring), piece: ring !== e.ring })));
 }
 
-/** How many of a view's elements a place comes nearer than the clear space, and whether the label would lie over a cut piece (`over`). */
-export type SolidHits = (id: string, c: Pt, w: number, h: number) => { n: number; over: boolean };
+/** How many of a view's elements a place comes nearer than the clear space, and whether the label would lie over a cut piece (`over`). With `first` it stops at the first one met: whether the place is clear, not how far from it. */
+export type SolidHits = (id: string, c: Pt, w: number, h: number, first?: boolean) => { n: number; over: boolean };
 
 /**
  * What a place of a label meets among the view's elements, read off a grid of step `cell`: an element's outline is kept its
@@ -111,7 +111,7 @@ export type SolidHits = (id: string, c: Pt, w: number, h: number) => { n: number
 export function solidHits(elements: readonly LayoutElement[], clear: number, cell: number): SolidHits {
   const index = new RectIndex<SolidPiece>(cell);
   for (const o of solidPieces(elements)) index.add(o.b, o);
-  return (id, c, w, h) => {
+  return (id, c, w, h, first = false) => {
     const bare = rectAround(c, w, h);
     const r = growRect(bare, clear);
     let n = 0, over = false;
@@ -120,6 +120,7 @@ export function solidHits(elements: readonly LayoutElement[], clear: number, cel
       if (o.piece) {
         if (rectHitsRing(bare, o.ring)) { n++; over = true; }
       } else if (o.id !== id && rectHitsRing(r, o.ring)) n++;
+      return first && n > 0;
     });
     return { n, over };
   };

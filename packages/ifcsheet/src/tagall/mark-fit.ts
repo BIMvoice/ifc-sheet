@@ -14,7 +14,8 @@
 
 import type { Pt } from '../draft-types.js';
 import { leaderTip, type LeaderMode } from '../labels/label-leader.js';
-import { growRect, rectAround, rectsOverlap, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { growRect, rectAround, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { RectIndex } from '../labels/rect-index.js';
 import { leaderStart } from '../text-leader.js';
 import { segmentHitsRect } from './room-outside.js';
 
@@ -60,10 +61,21 @@ export function fitMarks(marks: readonly FitMark[], rooms: readonly FitTag[], sc
   const tags: FitTag[] = [...marks, ...rooms];
   const leaders = tags.map(leaderOf);
   const moved = new Map<number, Pt>();
-  const over = (i: number, box: Rect): boolean => tags.some((t, j) => j !== i && rectsOverlap(box, t.box));
+  // The tags on a grid; a tag that moved is added where it went, and its old box, no longer the tag's, is passed over.
+  const index = new RectIndex<number>(Math.max(1e-6, ...tags.map((t) => Math.max(t.box.x1 - t.box.x0, t.box.y1 - t.box.y0))));
+  tags.forEach((t, j) => index.add(t.box, j));
+  const over = (i: number, box: Rect): boolean => {
+    let hit = false;
+    index.query(box, (r, j) => (hit = j !== i && tags[j].box === r));
+    return hit;
+  };
   const crosses = (i: number, l: Segment | null): boolean => !!l && tags.some((t, j) => j !== i && segmentHitsRect(t.box, l.a, l.b));
   // Twice: a mark with no place the first time may find one once its neighbours have moved.
-  for (let round = 0; round < 2; round++) {
+  // The drawing does not change between the rounds: what it says of a mark's places is asked once.
+  const placesOf = new Map<number, { reach: number; places: { c: Pt; clear?: boolean }[] }>();
+  let again = true;
+  for (let round = 0; round < 2 && again; round++) {
+    again = false;
     // The ones over a tag first, then the longest leader first: it has the most to gain from the nearest place.
     const troubled = marks.map((_, i) => ({ i, isOver: over(i, tags[i].box), length: lengthOf(leaders[i]) })).filter((t) => t.isOver || crosses(t.i, leaders[t.i]))
       .sort((p, q) => Number(q.isOver) - Number(p.isOver) || q.length - p.length || p.i - q.i);
@@ -73,17 +85,22 @@ export function fitMarks(marks: readonly FitMark[], rooms: readonly FitTag[], sc
       if (!isOver && !crosses(i, leaders[i])) continue;
       const w = box.x1 - box.x0, h = box.y1 - box.y0;
       const reach = isOver ? Math.max(scene.leaderMax, lengthOf(leaders[i])) : lengthOf(leaders[i]);
-      for (const c of placesRound(mark.ring, w, h, scene.gap, reach)) {
+      let known = placesOf.get(i);
+      if (known?.reach !== reach) placesOf.set(i, known = { reach, places: placesRound(mark.ring, w, h, scene.gap, reach).map((c) => ({ c })) });
+      for (const place of known.places) {
+        const { c } = place;
         const at = rectAround(c, w, h), { crop } = scene;
         if (crop && (at.x0 < crop.min.x || at.x1 > crop.max.x || at.y0 < crop.min.y || at.y1 > crop.max.y)) continue;
-        if (over(i, growRect(at, scene.clear)) || !scene.clearOfDrawing(mark.id, c, w, h)) continue;
+        if (over(i, growRect(at, scene.clear)) || !(place.clear ??= scene.clearOfDrawing(mark.id, c, w, h))) continue;
         const tip = leaderTip(scene.leader, at, mark.ring, scene.displaced);
         const leader = leaderOf({ box: at, ...(tip ? { tip } : {}) });
         if (lengthOf(leader) > reach + 1e-9 || crosses(i, leader)) continue;
         if (leaders.some((l, j) => j !== i && l && segmentHitsRect(at, l.a, l.b))) continue;
         tags[i] = { box: at, ...(tip ? { tip } : {}) };
+        index.add(at, i);
         leaders[i] = leader;
         moved.set(i, c);
+        again = true;
         break;
       }
     }

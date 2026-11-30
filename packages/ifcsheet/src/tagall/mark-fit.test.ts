@@ -33,7 +33,7 @@ function run(ring: Pt[] | null, notes: readonly Rect[] = []) {
   const corners = [rect(-9, -9, -8.7, -8.7), rect(9, 9, 9.3, 9.3)];
   let n = 0;
   const { drafts } = tagAllDrafts({
-    elements: [door, ...corners].map((r, i) => ({ renderId: i + 1, anchor: r[0]!, ring: r, cut: i > 0 })),
+    elements: [door, ...corners].map((r, i) => ({ renderId: i + 1, anchor: r[0]!, ring: r, ...(i > 0 ? { cut: true as const } : {}) })),
     targets: [{ guid: 'door', className: 'IfcDoor', anchor: { x: 0.5, y: 0.05 }, renderId: 1, ring: door }],
     rooms: ring ? [{ ring, at: 'cut', renderId: 9, guid: 'room' }] : [], existing: [],
     placement: { viewId: 'v', layerId: 'l', textHeight: 0.25, textStyle: 'Standard', dimStyle: 'Standard', paperUnit: 0.1, locale: 'en' },
