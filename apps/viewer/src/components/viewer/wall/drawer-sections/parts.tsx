@@ -122,6 +122,8 @@ export function Row({ id, label, sub, state, onOpen, extra }: { id: string; labe
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
+              // The row's button takes the focus before this key press ends: without this the same Enter clicks it and opens the item.
+              e.preventDefault();
               byKey.current = true;
               (e.target as HTMLInputElement).blur();
             }

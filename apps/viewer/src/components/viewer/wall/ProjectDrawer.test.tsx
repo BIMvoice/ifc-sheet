@@ -164,6 +164,21 @@ describe('renaming a row of the drawer', () => {
     assert.equal(ui.querySelector('input[aria-label="Name"]'), null);
   });
 
+  it('keeps the drawer open after Enter: the key that ends the rename does not click the row it gives the focus to', () => {
+    let closed = 0;
+    const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => { closed++; }} />);
+    press(button(ui, 'East Elevation'), 'F2');
+    const field = ui.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
+    type(field, 'Façade East');
+    field.focus();
+    const enter = new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    act(() => { field.dispatchEvent(enter); });
+    assert.ok(document.activeElement === button(ui, 'Façade East'), 'the row has the focus');
+    // A browser clicks the button that has the focus when the key press was not cancelled.
+    if (!enter.defaultPrevented) click(document.activeElement!);
+    assert.equal(closed, 0);
+  });
+
   it('gives the focus back to the row after Escape, and does not take it from what was clicked instead', () => {
     const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
     press(button(ui, 'East Elevation'), 'F2');
