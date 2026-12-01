@@ -74,7 +74,6 @@ describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Ha
       const over = s.viewports.filter((v) => overlap(box, { x0: v.box.x, y0: v.box.y, x1: v.box.x + v.box.w, y1: v.box.y + v.box.h }));
       expect(over.map((v) => v.viewId), `${t.text} over a drawing`).toEqual([]);
     }
-    // @source-text-assertion-ok asserts the DXF the CLI wrote, not source text
     const dxf = readFileSync(join(dir, 'dxf', `${number}.dxf`), 'latin1');
     for (const f of new Set(figures)) expect(dxf.split(f).length - 1, `${f} in the DXF`).toBe(figures.filter((x) => x === f).length);
   });
