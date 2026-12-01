@@ -133,6 +133,7 @@ hiddenElementIds: value
 hiddenLineElement: value
 hiddenLineEntry: value
 inDrawOrder: value
+inheritOldCoverings: value
 isTerrainMesh: value
 isolateContainer: value
 itemRules: value
@@ -179,5 +180,6 @@ viewOverrideRules: value
 viewStyler: value
 viewportHiddenLayers: value
 withContours: value
+withCoveringsMark: value
 withRule: value
 withoutElements: value

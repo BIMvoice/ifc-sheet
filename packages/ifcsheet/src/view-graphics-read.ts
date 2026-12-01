@@ -9,6 +9,7 @@
  */
 
 import { readColourScheme } from './colour-scheme.js';
+import { inheritOldCoverings } from './category-coverings.js';
 import { readContainers } from './container-filter.js';
 import { PHASES, type CategoryGraphics, type ElementGraphics, type LineStyleOverride, type PhaseId, type PhaseSource, type PhaseStyle, type StyleRule, type StyleRuleStyle, type ViewGraphics, type ViewGridGraphics } from './view-graphics-types.js';
 
@@ -60,7 +61,8 @@ export function readGraphics(raw: Record<string, unknown>): ViewGraphics {
       if (isNumber(value.hatchScale) && value.hatchScale > 0) g.hatchScale = value.hatchScale;
       if (Object.keys(g).length > 0) categories[id] = g;
     }
-    out.categories = categories;
+    // Coverings once sat in `other` (#960): a table from before follows it, a table from after is read as written.
+    out.categories = inheritOldCoverings(categories, isObject(raw.categories.coverings));
   }
   if (raw.detailLevel === 'coarse' || raw.detailLevel === 'medium' || raw.detailLevel === 'fine') out.detailLevel = raw.detailLevel;
   const styleRules = readStyleRules(raw.styleRules);
