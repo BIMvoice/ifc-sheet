@@ -25,6 +25,7 @@ import { storeyFloorY } from './storey-origin.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
 import type { StoreyInput } from './view-defaults.js';
 import { withSquareFrame } from './plan-orientation.js';
+import { isPlaceholder } from './title-block-sources.js';
 
 export interface OpenModelOptions {
   /**
@@ -243,7 +244,8 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
   const extent = squared && ground ? { ...squared, ground } : squared;
   const project = ds.spatialHierarchy?.project;
   return {
-    projectName: project?.longName || project?.name || '',
+    // An exporter's default ("Project Number") is not a name: the set is named by the next source (`isPlaceholder`).
+    projectName: [project?.longName, project?.name].find((n) => n && !isPlaceholder(n)) ?? '',
     storeys,
     meshes,
     buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)),
