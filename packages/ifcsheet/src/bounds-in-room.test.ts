@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectView } from './document.js';
 import { boundsInRoom } from './bounds-in-room.js';
 import { viewCentre, viewExtent, type ModelExtent } from './drawing-set.js';
-import { placer } from './sheet-graphic.js';
+import { placer } from './viewport-room.js';
 import { boundsAbout, fitViewportBox } from './viewport-fit.js';
 
 // A building 90 x 84 m, a storey 70 x 69 m to one side of it, and a marker 161 m south-west.

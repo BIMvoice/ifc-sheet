@@ -13,12 +13,13 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { QuantityType, type QuantitySet } from '@ifc-lite/data';
 import { extractAllEntityAttributes } from '@ifc-lite/parser';
+import { sheetsWithAnnotationRoom, type TightSheet } from '../annotation-layout.js';
 import type { AnnotationType } from '../annotation-type.js';
 import type { DefaultSet } from '../default-set.js';
 import { annotationRects } from '../dimall/annotation-rects.js';
 import { openingObstacles, type ObstacleBox } from '../dimall/plan-obstacles.js';
 import { gridAxesOfModel, gridObstacles, gridShapesOf } from '../grid-overlay.js';
-import { AXIS_NAME, annotationFrameOf } from '../drawing-frame.js';
+import { AXIS_NAME, annotationFrameOf, drawingToWorld } from '../drawing-frame.js';
 import { DEFAULT_VIEW_SCALE } from '../viewport-annotation.js';
 import { planOpeningSymbols } from '../plan-openings.js';
 import { resolveViewGraphics } from '../view-templates.js';
@@ -28,7 +29,7 @@ import { DEFAULT_DIM_STYLE } from '../draft-styles.js';
 import { DEFAULT_TEXT_STYLE } from '../draft-look.js';
 import type { DraftEntity, DraftLayer } from '../draft-types.js';
 import { DEFAULT_DRAFT_LAYER } from '../default-draft-layer.js';
-import type { PlanProjectView, ProjectDocument, ProjectView } from '../document.js';
+import type { PlanProjectView, ProjectDocument, ProjectSheet, ProjectView } from '../document.js';
 import { freshProjectId } from '../ids.js';
 import type { LabelElement, QuantitySetLike } from '../labels/label-resolve.js';
 import { viewElements as viewElementsOf } from '../labels/view-elements.js';
@@ -70,6 +71,8 @@ export interface HeadlessAnnotateInput {
   tagAllTypes?: { mark: AnnotationType; room: AnnotationType };
   /** The set's drafts before the run; a command adds only what is missing from them. */
   existing?: readonly DraftEntity[];
+  /** What the project's sheets print the drafts with (its styles and layers), for the room they take; absent: the standard styles. */
+  annotations?: SheetAnnotations;
   /** Only these views (by id); absent: every plan, elevation and section the choices give a command. */
   viewIds?: ReadonlySet<string>;
   /** The joinery catalogue, symbol mapping and typed marks the schedule numbers the openings by; default: the model's own types and the default mapping. */
@@ -83,6 +86,10 @@ export interface HeadlessAnnotateInput {
 export interface HeadlessAnnotateResult extends AnnotateViewsResult {
   /** The set's drafts after the run: the ones it had (moved ones in their new place) and the ones the run added. */
   all: DraftEntity[];
+  /** The set's sheets with room for the drafts: the drawings of a sheet the layout placed stand apart by what their annotation measures (`sheetsWithAnnotationRoom`). */
+  sheets: ProjectSheet[];
+  /** The sheets whose annotation is larger than their drawing area: it is printed whole, over what is beside it. */
+  tight: TightSheet[];
 }
 
 const withLengths = (set: QuantitySet): QuantitySetLike => ({
@@ -216,6 +223,8 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     },
     levelall: (c) => ({
       kind: c.view.kind, elements: viewElementsOf(c.drawing), levels: set.levels, existing: c.placed, rectsOf: rectsOfView(c.drawing), placement: placement(c),
+      // A section's drawing y is measured from its plane's origin: its levels are read through the plane, as the app's `levelAt` reads them (#675).
+      heightAt: (p) => drawingToWorld(c.drawing.config.plane, p).y,
       styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId,
     }),
   };
@@ -232,8 +241,12 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const { model, set, choices } = input;
   const existing = input.existing ?? [];
   const { all, views } = annotatableViews(set.document, input.viewIds);
+  // A sheet is laid out by all its drawings, so the ones beside an annotated view are drawn too.
+  const ids = new Set(all.map((v) => v.id));
+  const beside = new Set(set.document.sheets.filter((s) => s.viewports?.some((vp) => ids.has(vp.viewId))).flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
+  const drawn = set.document.views.filter((v) => ids.has(v.id) || beside.has(v.id));
   const drawings = model.extent && views.length > 0
-    ? await generateViewDrawings(all, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)
+    ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)
     : new Map<string, Drawing2D>();
   const result = await annotateViews<HeadlessView, Drawing2D>({
     views, choices, ...(input.tagParts ? { presets: { tagParts: input.tagParts } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes),
@@ -245,7 +258,11 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   });
   const moved = [...result.drafts.values()].reduce((m, d) => new Map([...m, ...d.update]), new Map<string, DraftEntity['shape']>());
   const added = [...result.drafts.values()].flatMap((d) => d.add);
-  return { ...result, all: [...existing.map((d) => { const shape = moved.get(d.id); return shape ? { ...d, shape } : d; }), ...added] };
+  const drafts = [...existing.map((d) => { const shape = moved.get(d.id); return shape ? { ...d, shape } : d; }), ...added];
+  const room = model.extent
+    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: input.annotations ? { ...input.annotations, drafts } : annotationsOf(drafts, input.locale ?? 'en'), before: existing })
+    : { sheets: set.document.sheets, tight: [] };
+  return { ...result, all: drafts, ...room };
 }
 
 /** `document` with `drafts` as the set's drafts (and layer "0" when it has no layers), where the sheets' drawing reads them (`readProjectSet`). */

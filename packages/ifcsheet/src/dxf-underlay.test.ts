@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectDocument, ProjectSheet } from './document.js';
 import { DXF_UNDERLAY_PEN_MM, alignDxfByTwoPoints, dxfPointToDrawing, dxfUnderlayFromPaths, dxfUnderlayRuns, withDxfLayerVisible, type ViewDxfUnderlay } from './dxf-underlay.js';
 import { readDxfUnderlays } from './dxf-underlay-read.js';
-import { placer, sheetGraphic } from './sheet-graphic.js';
+import { sheetGraphic } from './sheet-graphic.js';
+import { placer } from './viewport-room.js';
 
 const WALLS = '#ff0000';
 const FURNITURE = '#00aa00';

@@ -30,7 +30,7 @@ import { parsePat } from './hatch.js';
 import { schemeLegend, viewportFills, viewportSurfaceFills, type SheetFill } from './sheet-colours.js';
 import type { SurfaceFill } from './surface-fills.js';
 import type { ProjectDocument, ProjectSheet } from './document.js';
-import { viewCentre, viewExtent, type ModelExtent } from './drawing-set.js';
+import type { ModelExtent } from './drawing-set.js';
 import { drawingAreaIn, frameOf, frameRect, titleBlockRect, type Rect } from './sheet-frame.js';
 export { printableLogo } from './sheet-title-block.js';
 import { titleBlock } from './sheet-title-block.js';
@@ -58,6 +58,7 @@ import type { PlanDirection } from './true-north.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import { printedUnderlays, underlayMatrix, type UnderlayMatrix } from './underlay.js';
 import { printedPaperBoxes, type PaperBox } from './title-clear.js';
+import { paperSigns, placer, viewportRoom } from './viewport-room.js';
 import { stripHeight, viewTitleSheet } from './view-title.js';
 import { drawingNumbers } from './cross-ref/reference.js';
 import { dxfSheetStrokes, dxfSheetTexts } from './dxf-underlay-sheet.js';
@@ -161,32 +162,6 @@ export interface SheetGraphic {
 /** A rectangle as a closed run of points (the first repeated last), so it reads whole in an open-polyline layer. */
 const rect = (r: { x: number; y: number; w: number; h: number }): Polyline => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }, { x: r.x, y: r.y }];
 
-/**
- * Which way each drawing axis runs on the paper, by the axis the drawing is cut
- * along: a plan (`y`) keeps its second axis pointing down the paper (a point
- * further south is lower), an elevation or section (`z`, `x`) points it up; a
- * drawing looking along `x` (east and west elevations) also mirrors its first
- * axis. The sheet in the app reads the same signs (`screenSigns` in
- * `drafting/frame.ts`), so a drawing is on the sheet the way it is in the PDF.
- */
-export function paperSigns(axis: 'x' | 'y' | 'z'): { kx: 1 | -1; ky: 1 | -1 } {
-  return { kx: axis === 'x' ? -1 : 1, ky: axis === 'y' ? 1 : -1 };
-}
-
-/**
- * `drawing` mapped onto the paper: its centre (the viewport's `center`, a plan's
- * extent centre from `viewCentre`, else the middle of its bounds) at the
- * viewport's position, drawing metres to paper mm at the viewport's scale, the
- * axes signed by the cut (`paperSigns`).
- */
-export function placer(drawing: Pick<Drawing2D, 'bounds'> & { config: Pick<Drawing2D['config'], 'plane'> }, vp: NonNullable<ProjectSheet['viewports']>[number], centre: Point2D | null = null): (p: Point2D) => Point2D {
-  const k = 1000 / vp.scale;
-  const { kx, ky } = paperSigns(drawing.config.plane.axis);
-  const cx = vp.center?.x ?? centre?.x ?? (drawing.bounds.min.x + drawing.bounds.max.x) / 2;
-  const cy = vp.center?.y ?? centre?.y ?? (drawing.bounds.min.y + drawing.bounds.max.y) / 2;
-  return (p) => ({ x: vp.x + (p.x - cx) * kx * k, y: vp.y + (p.y - cy) * ky * k });
-}
-
 /** A contour label as sheet text: centred on `at` (the baseline moved down by a third of the height, along the text's own down), turned to follow the contour (the sheet's angle runs counter-clockwise). */
 function contourSheetText(label: ContourText, at: Point2D): SheetText {
   const rad = (label.angle * Math.PI) / 180;
@@ -247,6 +222,8 @@ export function sheetGraphic(
   /** A site plan's marks, placed once every viewport on the sheet is known (`siteMarks`; `own`: its index in `out.viewports`). */
   /** Where each viewport's title ends (paper mm, by index in `out.viewports`): the legends and site marks keep off it, wherever the drop put it. */
   const titleBottoms = new Map<number, number>();
+  /** What each viewport's drafts fill (paper mm): the legends keep off it. */
+  const annotated: Rect[] = [];
   const siteJobs: { box: Rect; own: number; scale: number; arrowDegrees: number | null; bar: boolean; obstacles: Obstacle[] }[] = [];
   for (const vp of vps) {
     // A schedule placed here instead of a view: laid out and placed as the app's sheet does (`sheet-schedules.ts`).
@@ -260,7 +237,6 @@ export function sheetGraphic(
     }
     const view = doc.views.find((v) => v.id === vp.viewId);
     const made = drawings.get(vp.viewId);
-    const k = 1000 / vp.scale;
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
     // The detail level (#444): the viewport's scale decides it unless the view's graphics (or its template's) name one; the app's sheets call the same function.
     const detail = resolveDetailLevel(graphics, vp.scale);
@@ -271,12 +247,10 @@ export function sheetGraphic(
     // The major contours' height labels (#182): the contour lines are broken under each, and the figures printed below.
     const contoured = plain ? layoutContourLabels(plain, vp.scale, marks.locale) : null;
     const drawing = contoured ? contoured.drawing : plain;
-    const size = view && extent ? viewExtent(view, extent)
-      : drawing ? { w: drawing.bounds.max.x - drawing.bounds.min.x, h: drawing.bounds.max.y - drawing.bounds.min.y } : null;
-    const box: Rect | null = size && Number.isFinite(size.w + size.h) ? { x: vp.x - (size.w * k) / 2, y: vp.y - (size.h * k) / 2, w: size.w * k, h: size.h * k } : null;
+    // Where the drawing goes, the room that cuts it, and the view's drafts as they print (`viewport-room.ts`).
+    const { box, at, noted: drafted, notedBox } = viewportRoom(vp, view, drawing, extent, noted);
     if (box) out.viewports.push({ viewId: vp.viewId, box });
-    if (drawing && box && Number.isFinite(drawing.bounds.min.x)) {
-      const at = placer(drawing, vp, view && extent ? viewCentre(view, extent) : null);
+    if (drawing && box && at) {
       // The pictures this sheet prints under the view: the app's transform (`underlayMatrix`) through this viewport's `placer`. Not on a key plan.
       if (vp.keyPlanOf === undefined) {
         for (const u of printedUnderlays(doc.underlays, vp.viewId, sheet.id)) out.underlays.push({ viewId: vp.viewId, src: u.href, widthPx: u.widthPx, heightPx: u.heightPx, matrix: underlayMatrix(u, at), opacity: u.opacity, clip: box });
@@ -330,15 +304,17 @@ export function sheetGraphic(
     // The section references and elevation marks are made here from the sheets (`cross-ref/`), as the app's sheet makes them: never stored.
     const markBoxes: PaperBox[] = [...overhangs];
     const crossRefs = drawing && made ? crossRefAnnotations(project?.annotations, { doc, vp, drawing: made, symbols, locale: marks.locale, extent }) : null;
-    if (drawing && (noted || crossRefs) && Number.isFinite(drawing.bounds.min.x)) {
-      const at = placer(drawing, vp, view && extent ? viewCentre(view, extent) : null);
-      const frame = paperSigns(drawing.config.plane.axis);
-      const printed = [...(noted ? [viewportAnnotations({ view, vp, at, frame, box, plane: drawing.config.plane }, noted)] : []), ...(crossRefs ? [viewportAnnotations({ view, vp, at, frame, box: drawingArea, plane: drawing.config.plane }, crossRefs)] : [])];
-      for (const drafted of printed) {
-        strokes.push(...drafted.strokes);
-        out.texts.push(...drafted.texts);
+    if (drawing && at) {
+      const { plane } = drawing.config;
+      const referred = crossRefs ? viewportAnnotations({ view, vp, at, frame: paperSigns(plane.axis), box: drawingArea, plane }, crossRefs) : null;
+      for (const printed of [drafted, referred]) {
+        if (!printed) continue;
+        strokes.push(...printed.strokes);
+        out.texts.push(...printed.texts);
+        // The title stands under the annotation below the drawing, not across it.
+        markBoxes.push(...printedPaperBoxes(printed));
       }
-      if (crossRefs) markBoxes.push(...printedPaperBoxes(printed[printed.length - 1]));
+      if (notedBox) annotated.push({ x: notedBox.x0, y: notedBox.y0, w: notedBox.x1 - notedBox.x0, h: notedBox.y1 - notedBox.y0 });
     }
     const flags = viewportMarkFlags(vp, view);
     const marksBox = box && drawing ? markBox(vp, box) : null;
@@ -347,7 +323,7 @@ export function sheetGraphic(
     if (drawing && marksBox && (flags.northArrow || flags.scaleBar)) {
       const north = flags.northArrow ? northDegrees(drawing.config.plane, marks.north) : null;
       if (site) {
-        const toPaper = placer(drawing, vp, view && extent ? viewCentre(view, extent) : null);
+        const toPaper = at ?? placer(drawing, vp);
         const obstacles = siteObstacles({ polygons: drawing.cutPolygons, drafts: project?.annotations?.drafts ?? [], viewId: vp.viewId, toPaper, locale: marks.locale });
         siteJobs.push({ box: marksBox, own: out.viewports.length - 1, scale: vp.scale, arrowDegrees: north, bar: flags.scaleBar, obstacles });
       } else {
@@ -377,6 +353,7 @@ export function sheetGraphic(
     out.symbols.solids.push(...shapes.solids);
     out.texts.push(...onLayer(shapes.texts, 'SITE-SYMBOLS'));
   }
+  taken.push(...annotated);
   // The legend of each coloured view, in the free place of the drawing area nearest its bottom-right corner.
   for (const vp of vps) {
     const view = doc.views.find((v) => v.id === vp.viewId);

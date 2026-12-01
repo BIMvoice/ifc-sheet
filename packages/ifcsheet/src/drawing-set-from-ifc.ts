@@ -18,6 +18,7 @@
 
 import { readAnnotateSpec } from './annotate/spec.js';
 import { annotateSetHeadless, annotationsOf } from './annotate/headless.js';
+import type { TightSheet } from './annotation-layout.js';
 import { buildStandard, withTitleBlock } from './cli-standard.js';
 import { generateDefaultSet, type SetNote } from './default-set.js';
 import type { ProjectDocument, ProjectView } from './document.js';
@@ -83,6 +84,8 @@ export interface DrawingSetFromIfc {
   emptyViews: readonly string[];
   /** What annotating drafted, view by view; empty without `annotate`. */
   annotated: readonly AnnotatedView[];
+  /** The sheets whose annotation is larger than their drawing area: printed whole, over what is beside it. */
+  tight: readonly TightSheet[];
   /** The set as one PDF, a page per sheet. In a browser, pass the font bytes (`PdfOptions.font`). */
   pdf(options?: PdfOptions): Promise<Uint8Array>;
   /** One DXF (R2000) per sheet. */
@@ -114,14 +117,17 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
   if (!generated) throw new DrawingSetRefusal('The model has no geometry to lay a drawing set out on.');
   const set = withTitleBlock(generated, standard);
   const typedTitleBlock = withTypedProjectName(set.document.titleBlock, options.name);
-  const document = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;
+  let document = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;
 
   const format = sheetFormat(language, standard.unitsAndNumbers);
   const annotated: AnnotatedView[] = [];
   let annotations: ReturnType<typeof annotationsOf> | undefined;
+  let tight: TightSheet[] = [];
   if (spec) {
     const done = await annotateSetHeadless({ model, set: { document, levels: set.levels }, choices: spec.choices, ...(spec.tagParts ? { tagParts: spec.tagParts } : {}), existing: [], locale: format });
     annotations = annotationsOf(done.all, format);
+    document = { ...document, sheets: done.sheets };
+    tight = done.tight;
     for (const view of done.summary.views) {
       annotated.push({ view: view.name, skipped: Boolean(view.skipped), added: Object.fromEntries(view.results.map((r) => [r.command, r.outcome === 'added' ? r.added : 0])) });
     }
@@ -150,6 +156,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     notes: set.notes,
     emptyViews,
     annotated,
+    tight,
     pdf: (pdfOptions = {}) => exportPdf(sheets, { title: document.name, ...pdfOptions }),
     dxf: () => named('dxf', (sheet) => sheetGraphicToDxf(sheet, { lineTypes: [], ...options.dxf })),
     svg: () => named('svg', (sheet) => exportSvg(sheet)),
