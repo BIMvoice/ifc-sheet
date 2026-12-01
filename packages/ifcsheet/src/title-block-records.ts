@@ -17,7 +17,7 @@
 
 import { EntityExtractor, extractAllEntityAttributes, getAttributeNamesForSchema, type IfcDataStore } from '@ifc-lite/parser';
 import { propertySetsOf } from './joinery-schedule.js';
-import { MODEL_ENTITIES, type ModelEntity, type ModelFacts, type OwnerPart } from './title-block-sources.js';
+import { isPlaceholder, MODEL_ENTITIES, type ModelEntity, type ModelFacts, type OwnerPart } from './title-block-sources.js';
 
 type Raw = string | number | boolean | null | undefined | Raw[];
 
@@ -72,9 +72,11 @@ class Records {
   /** IfcPostalAddress as one line: lines, box, postcode and town, region, country. */
   address(id: number | null): string {
     const a = this.attrs(id);
-    const lines = Array.isArray(a.AddressLines) ? a.AddressLines.map(text) : [];
-    const town = [text(a.PostalCode), text(a.Town)].filter(Boolean).join(' ');
-    return [...lines, text(a.PostalBox), town, text(a.Region), text(a.Country)].filter(Boolean).join(', ');
+    // An exporter's default ("Enter address here", "<Default>") is dropped on its own: the rest of the address still prints.
+    const real = (v: Raw): string => { const t = text(v); return isPlaceholder(t) ? '' : t; };
+    const lines = Array.isArray(a.AddressLines) ? a.AddressLines.map(real) : [];
+    const town = [real(a.PostalCode), real(a.Town)].filter(Boolean).join(' ');
+    return [...lines, real(a.PostalBox), town, real(a.Region), real(a.Country)].filter(Boolean).join(', ');
   }
 }
 

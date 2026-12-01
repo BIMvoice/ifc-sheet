@@ -94,7 +94,22 @@ export const PRESET_SOURCES: readonly TitleSource[] = [
 
 /** Placeholder names authoring tools write where nobody was named; printing them would be wrong. */
 const PLACEHOLDER = /^(nicht definiert|not defined|undefined|unknown|unnamed|n\/a|none|-+)$/i;
-export const isPlaceholder = (value: string): boolean => PLACEHOLDER.test(value.trim());
+
+/**
+ * The values Revit writes into an untouched project and address, read off the models in tests/models (Office_A,
+ * dental_clinic, duplex, advanced_model, issue-604-door, 821_TallBuilding, ISSUE_068, ISSUE_098, 1269,
+ * tested_sample_project, 819_IFC4TessellationComplex). Matched exactly, trimmed and case-sensitive: a closed list,
+ * never a pattern, so a real name that merely resembles one is kept. Revit puts the project number in
+ * IfcProject.Name and the project name in LongName; these are its defaults for both, for the status, the owner
+ * organisation and the address lines (the address default comes in the language of the Revit that wrote it).
+ */
+const EXPORTER_DEFAULTS: ReadonlySet<string> = new Set([
+  'Project Number', 'Project  Number', 'Project Name', 'Project Status', 'Project  Status', 'Organization Name',
+  'Enter address here', '<Default>', 'Introduzca dirección aquí', "Entrer l'adresse ici",
+]);
+
+/** Whether the model says nothing here: a name nobody was given, or an untouched exporter default. Only values read from the model are asked; a typed value is never filtered. */
+export const isPlaceholder = (value: string): boolean => PLACEHOLDER.test(value.trim()) || EXPORTER_DEFAULTS.has(value.trim());
 
 export function sourceText(s: TitleSource): string {
   switch (s.kind) {
