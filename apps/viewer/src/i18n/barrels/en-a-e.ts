@@ -9,6 +9,7 @@ import { alignmentSectionEn } from '../catalogues/alignment-section.en';
 import { analysisPanelEn } from '../catalogues/analysis-panel.en';
 import { annotateAllEn } from '../catalogues/annotate-all.en';
 import { annotateRunEn } from '../catalogues/annotate-run.en';
+import { annotateScopeEn } from '../catalogues/annotate-scope.en';
 import { annotateSetEn } from '../catalogues/annotate-set.en';
 import { annotateWaitEn } from '../catalogues/annotate-wait.en';
 import { annotatedIfcEn } from '../catalogues/annotated-ifc.en';
@@ -100,6 +101,7 @@ export const enAE = {
   ...contoursEn,
   ...annotateAllEn,
   ...annotateRunEn,
+  ...annotateScopeEn,
   ...annotateSetEn,
   ...annotateWaitEn,
   ...annotatedIfcEn,

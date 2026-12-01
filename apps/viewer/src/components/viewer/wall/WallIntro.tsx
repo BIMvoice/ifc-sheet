@@ -47,7 +47,7 @@ function IntroActions() {
     // Its buttons keep their own Enter: the intro's Enter hangs the set.
     <div className="mt-4 max-w-lg" data-owns-keys data-testid="intro-actions">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={quiet} disabled={running !== null} onClick={() => void runAnnotateSet()}>{t('wall.introActions.annotate')}</button>
+        <button type="button" className={quiet} disabled={running !== null} onClick={() => void runAnnotateSet('set')}>{t('wall.introActions.annotate')}</button>
         <button type="button" className={quiet} disabled={busy || running !== null} onClick={() => void issue('pdf', { name: '', listFirst: true, archival: false })}>{t('issue.pdf')}</button>
       </div>
       <output className="mt-2 block text-xs leading-relaxed text-sky-200">

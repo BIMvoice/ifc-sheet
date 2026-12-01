@@ -13,6 +13,7 @@ import { annotateSet, targetViews, type AnnotateProgress, type SetSummary } from
 import { ALL_TAG_PARTS, type TagParts } from '@bimvoice/ifcsheet';
 import { choicesFrom, hasChoices, type AnnotateCommand } from './choices';
 import { effectiveOptions, presetsOfProject } from './presets';
+import { currentScope, type AnnotateScope } from './scope';
 
 interface AnnotatePanelState {
   /** Defaults all on. */
@@ -61,11 +62,15 @@ export async function applyAnnotationPreset(id: string): Promise<boolean> {
   return true;
 }
 
-/** Annotate the set with the commands switched on, as one undo step. A run in progress is not started again. */
-export async function runAnnotateSet(): Promise<void> {
+/**
+ * Annotate with the commands switched on, as one undo step, on the scope the panel is in (this drawing, this sheet,
+ * chosen drawings or the set, #989); `scope` overrides it (the intro's button runs the set). A run in progress is not started again.
+ */
+export async function runAnnotateSet(scope?: AnnotateScope): Promise<void> {
   const { running, ...panel } = useAnnotatePanel.getState();
   const { on, tagParts } = effectiveOptions(panel);
   const choices = choicesFrom(on);
+  const { viewIds } = currentScope(scope);
   if (running) return;
   if (!hasChoices(choices)) {
     useAnnotatePanel.setState({ problem: { kind: 'nothingOn' } });
@@ -74,12 +79,12 @@ export async function runAnnotateSet(): Promise<void> {
   abort = new AbortController();
   useAnnotatePanel.setState({ running: { done: 0, total: 0, viewName: '' }, summary: null, problem: null });
   try {
-    if (missingModel(targetViews(choices).length)) {
+    if (missingModel(targetViews(choices, viewIds).length)) {
       useAnnotatePanel.setState({ problem: { kind: 'noModel' } });
       return;
     }
     const summary = await annotateSet({
-      choices, tagParts, mode: 'undoable', signal: abort.signal,
+      choices, tagParts, viewIds, mode: 'undoable', signal: abort.signal,
       onProgress: (running) => useAnnotatePanel.setState({ running }),
       onDrawingWait: (waiting) => useAnnotatePanel.setState((s) => (s.running ? { running: { ...s.running, waiting } } : s)),
     });
