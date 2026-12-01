@@ -781,7 +781,7 @@ export function ViewportContainer() {
 
           </div>
         </div>
-        <Toaster variant="absolute" />
+        <Toaster variant="absolute" portal={createPortal} />
       </div>
     );
   }
@@ -870,7 +870,7 @@ export function ViewportContainer() {
       <EmptyVisibilityNotice visible={visibleResultEmpty} />
       <ZoneAssignmentSyncMount />
       <DrawingRuntimeHost mergedGeometry={mergedGeometryResult} computedIsolatedIds={computedIsolatedIds} />
-      <Toaster variant="absolute" />
+      <Toaster variant="absolute" portal={createPortal} />
     </div>
   );
 }

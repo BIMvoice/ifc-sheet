@@ -12,6 +12,7 @@
  *   /mcp[/...]         → @ifc-lite/mcp marketing surface
  */
 
+import { createPortal } from 'react-dom';
 import { ViewerLayout } from './components/viewer/ViewerLayout';
 import { BimProvider } from './sdk/BimProvider';
 import { ExtensionHostProvider } from './sdk/ExtensionHostProvider';
@@ -97,7 +98,7 @@ export function App({ sourceProviders }: AppProps = {}) {
             <McpPlayground />
           </Suspense>
         </ChunkErrorBoundary>
-        <Toaster />
+        <Toaster portal={createPortal} />
         <StaleDeploymentNotice />
         <Analytics />
       </>
@@ -111,7 +112,7 @@ export function App({ sourceProviders }: AppProps = {}) {
             <McpLanding />
           </Suspense>
         </ChunkErrorBoundary>
-        <Toaster />
+        <Toaster portal={createPortal} />
         <StaleDeploymentNotice />
         <Analytics />
       </>
