@@ -121,11 +121,11 @@ describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Ha
     expect(kept.sheets).toEqual(arranged.sheets);
     const again = await annotateSetHeadless({ model, set: { ...set, document: { ...doc, sheets: done.sheets } }, choices: ALL_CHOICES, existing: done.all });
     expect(again.sheets).toEqual(done.sheets);
-    // Level marks first, the rest after: the sheets end where one run puts them.
-    const levels = await annotateSetHeadless({ model, set, choices: { ...ALL_CHOICES, dimall: false, tagall: false } });
-    const rest = await annotateSetHeadless({ model, set: { ...set, document: { ...doc, sheets: levels.sheets } }, choices: ALL_CHOICES, existing: levels.all });
-    const places = (r: HeadlessAnnotateResult) => r.sheets.map((s) => s.viewports!.map((v) => [v.x.toFixed(2), v.y.toFixed(2)]));
-    expect(places(rest)[0]).toEqual(places(done)[0]);
-    expect(places(rest)[1]).toEqual(places(done)[1]);
+    // The tags of the plans first, their dimensions after: the plans end where one run puts them, moved twice.
+    const tags = await annotateSetHeadless({ model, set, choices: { ...ALL_CHOICES, plan: ['tagall'] } });
+    const rest = await annotateSetHeadless({ model, set: { ...set, document: { ...doc, sheets: tags.sheets } }, choices: ALL_CHOICES, existing: tags.all });
+    const places = (r: HeadlessAnnotateResult) => r.sheets.map((s) => s.viewports!.map((v) => [v.x.toFixed(1), v.y.toFixed(1)]));
+    expect(rest.summary.added).toBeGreaterThan(50);
+    expect(places(rest)).toEqual(places(done));
   }, 300_000);
 });
