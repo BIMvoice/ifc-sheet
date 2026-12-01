@@ -73,7 +73,7 @@ export const ifcsheetAnnotate: Tool = {
     const { summary } = result;
     if (summary.views.length === 0) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: 'The commands chosen have no view to run on in this set (dimension and tag are for plans, level for elevations and sections).' });
     const moved = [...result.drafts.values()].some((d) => d.update.size > 0);
-    if (summary.added > 0 || moved) replaceSheetDocument(entry, withDrafts(doc, result.all));
+    if (summary.added > 0 || moved) replaceSheetDocument(entry, withDrafts({ ...doc, sheets: result.sheets }, result.all));
     const views = summary.views.map((v) => {
       const added = result.drafts.get(v.viewId)?.add ?? [];
       const byKind: Record<string, number> = {};
@@ -87,7 +87,7 @@ export const ifcsheetAnnotate: Tool = {
     const left = views.filter((v) => v.left_out).length;
     return okResult(
       dryPrefix(dry, `${dry ? 'Would add' : 'Added'} ${summary.added} drafted item${summary.added === 1 ? '' : 's'} on ${views.length - left} view${views.length - left === 1 ? '' : 's'}${left > 0 ? `; ${left} left out (no drawing)` : ''}.${summary.added === 0 ? ' The views already have what the commands draw, or have nothing for them.' : ''}`),
-      { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views },
+      { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views, ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
     );
   },
 };

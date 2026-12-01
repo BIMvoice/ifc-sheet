@@ -10,7 +10,7 @@
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
-import { clipPolygon } from './clip.js';
+import { clipPolygon, pointInBox } from './clip.js';
 import { arcPoints, axisLayout, formatLevel, leaderTextRight, levelWitness } from './dimension-layout.js';
 import { dashOf, type entityPen, type lookOf } from './draft-look.js';
 import type { AnnotationShape, DraftShape, Pt } from './draft-types.js';
@@ -62,7 +62,8 @@ export function drawCurve(shape: DraftShape, pen: Pick<ReturnType<typeof entityP
 }
 
 /** A leader's head at `tip` pointing along `dir`, the end it asks for (an arrow by default, #842), filled in the layer's colour. */
-export function pushLeaderHead(c: Pick<MarkContext, 'look' | 'colour' | 'out'>, end: LeaderEnd | undefined, tip: Point2D, dir: Point2D): void {
+export function pushLeaderHead(c: Pick<MarkContext, 'look' | 'colour' | 'out' | 'box'>, end: LeaderEnd | undefined, tip: Point2D, dir: Point2D): void {
+  if (c.box && !pointInBox(tip, c.box)) return;
   const loops = leaderHeadLoops(end, tip, dir, leaderHeadSize(c.look.dim.arrowSize, 4 * K));
   if (loops.length) c.out.strokes.push({ colour: c.colour, width: 0, runs: loops, fill: true });
 }
@@ -101,6 +102,8 @@ export function drawAxis(shape: Extract<AnnotationShape, { type: 'axis' }>, c: M
   const rp = r * c.mmPerMetre;
   for (const centre of bubbles) {
     const p = c.at(centre);
+    // A bubble is drawn with its label or not at all.
+    if (c.box && !pointInBox(p, c.box)) continue;
     const ring = shape.bubble === 'circle' ? arcPoints(p, rp, 0, Math.PI * 2)
       : [{ x: p.x - rp, y: p.y - rp }, { x: p.x + rp, y: p.y - rp }, { x: p.x + rp, y: p.y + rp }, { x: p.x - rp, y: p.y + rp }, { x: p.x - rp, y: p.y - rp }];
     c.out.strokes.push({ colour: c.colour, width: K, runs: c.clip(ring) });

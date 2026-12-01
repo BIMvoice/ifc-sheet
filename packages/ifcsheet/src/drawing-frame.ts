@@ -19,7 +19,7 @@
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
-import { paperSigns } from './sheet-graphic.js';
+import { paperSigns } from './viewport-room.js';
 import { drawingToWorld, drawingProjector, turnOf, turnedPoint, unturnedPoint, worldToDrawing, type DrawingPlane, type Vec3 } from './world-frame.js';
 
 export { drawingToWorld, drawingProjector, turnOf, turnedPoint, unturnedPoint, worldToDrawing, type DrawingPlane, type Vec3 };

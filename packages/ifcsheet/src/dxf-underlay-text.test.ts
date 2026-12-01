@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectDocument, ProjectSheet } from './document.js';
 import { dxfUnderlayFromPaths, dxfUnderlayTexts, dxfUnderlayRuns, withDxfLayerVisible, type ViewDxfUnderlay } from './dxf-underlay.js';
 import { readDxfUnderlays } from './dxf-underlay-read.js';
-import { placer, sheetGraphic } from './sheet-graphic.js';
+import { sheetGraphic } from './sheet-graphic.js';
+import { placer } from './viewport-room.js';
 
 const pairs = (...p: (string | number)[]): string => p.join('\n');
 const layer = (name: string, aci: number) => pairs(0, 'LAYER', 2, name, 70, 0, 62, aci, 6, 'CONTINUOUS');

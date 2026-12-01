@@ -21,7 +21,7 @@ const SAME_CENTRE_M = 0.01;
 const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) <= tol;
 
 /** The views of a sheet's viewports in order; null when a viewport is not a plain view (a schedule, a legend), or is a continuation page or a key plan. */
-function membersOf(sheet: ProjectSheet, views: readonly ProjectView[]): ProjectView[] | null {
+export function membersOf(sheet: ProjectSheet, views: readonly ProjectView[]): ProjectView[] | null {
   const members: ProjectView[] = [];
   for (const vp of sheet.viewports ?? []) {
     const view = views.find((v) => v.id === vp.viewId);

@@ -160,13 +160,17 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   // "Annotate the set" (#707): dimensions and tags on the plans, level marks on the elevations and sections, drafted over what the project already drew.
   const format = sheetFormat(language, standard.unitsAndNumbers);
   let annotations = extras.annotations;
+  let annotatedSheets = document.sheets;
   if (annotate) {
-    const done = await annotateSetHeadless({ model, set: { document, levels: set.levels }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], locale: format });
+    const done = await annotateSetHeadless({ model, set: { document, levels: set.levels }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
     annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
+    // The drawings stand apart by their annotation (`annotation-layout.ts`).
+    annotatedSheets = done.sheets;
+    for (const t of done.tight) io.stderr(`ifcsheet: ${t.sheet}: the annotation needs ${Math.ceil(t.need)} mm ${t.direction} and the drawing area has ${Math.floor(t.room)} mm: the scale is kept and the annotation is printed whole, over what is beside it.\n`);
     for (const view of done.summary.views) io.stderr(`ifcsheet: annotated ${view.name}: ${view.skipped ? 'left out, the view has no drawing' : view.results.map((r) => `${r.command} ${r.outcome === 'added' ? `+${r.added}` : r.outcome === 'already' ? 'complete' : 'nothing to do'}`).join(', ')}\n`);
   }
   const dxfWanted = args.dxfOptions ?? DEFAULT_DXF_EXPORT;
-  const sheets = await sheetGraphics({ ...set, document }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: { byElement: dxfWanted.layers === 'element', modelFrames: dxfWanted.units === 'model' }, onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
+  const sheets = await sheetGraphics({ ...set, document: { ...document, sheets: annotatedSheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: { byElement: dxfWanted.layers === 'element', modelFrames: dxfWanted.units === 'model' }, onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
   // The DXF is written through the project's CAD layer standard and line types, as the app's is (#619).
   const dxfOptions = { ...(project?.set.cadLayers ? { cadLayers: project.set.cadLayers } : {}), lineTypes: project?.set.lineTypes ?? [], ...(args.dxfOptions ?? {}) };
   const pdf = await exportPdf(args.pac ? pacPages(sheets, set, language, args.intervention, pacMode) : sheets, { title: set.document.name });

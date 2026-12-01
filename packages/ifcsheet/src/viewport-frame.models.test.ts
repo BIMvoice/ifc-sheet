@@ -22,7 +22,7 @@ import { generateDefaultSet } from './index.js';
 import { generateViewDrawings, openModel } from './headless.js';
 import { boundsInRoom } from './bounds-in-room.js';
 import { viewExtent } from './drawing-set.js';
-import { placer } from './sheet-graphic.js';
+import { placer } from './viewport-room.js';
 import { boundsAbout, fitViewportBox } from './viewport-fit.js';
 import { terrainMeshesOf } from './view-drawings.js';
 

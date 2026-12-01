@@ -61,8 +61,10 @@ export interface SheetAnnotations {
 export type { SheetStroke };
 
 /**
- * The drafts on `vp`'s view, on the paper. `at` maps a drawing point to the paper; `box` clips the lines and drops a text whose anchor is outside it, as the app's sheet clips a viewport's drafts (the viewport's room),
- * none when the layout gave the view none. A key plan prints no drafts, as on the sheet.
+ * The drafts on `vp`'s view, on the paper. `at` maps a drawing point to the paper; `box` is what a crop or a detail shows (none: a
+ * viewport that fits its content, `viewport-room.ts`). It cuts the lines and leaves off what is outside: a text whose anchor is, a tick
+ * or an arrow head whose point is, and the whole of a dimension, level mark, leader or text whose figure is, so no tick or triangle is
+ * ever printed without its figure. A key plan prints no drafts, as on the sheet.
  */
 export function viewportAnnotations(
   input: { view: ProjectView | undefined; vp: SheetViewport; at: (p: Pt) => Point2D; frame: Frame; box: Rect | null; plane?: SectionPlaneConfig },
@@ -131,14 +133,19 @@ export function viewportAnnotations(
         const q = at({ x: tick.at.x + tick.dir.x, y: tick.at.y + tick.dir.y });
         return { p, dir: { x: q.x - p.x, y: q.y - p.y } };
       });
-      out.strokes.push(...tickStrokes(dim.arrow, tips, Math.max(dim.arrowSize, 0.75), ink, 0.375));
+      out.strokes.push(...tickStrokes(dim.arrow, tips.filter((t) => !box || pointInBox(t.p, box)), Math.max(dim.arrowSize, 0.75), ink, 0.375));
       const px = sized.height * mmPerMetre;
       // Above the line in the text's own frame (screen-up for a level line, screen-left for an upright one); centred breaks the line under it.
       const shift = dim.placement === 'centered' ? px * 0.35 : dim.placement === 'below' ? dim.textGap + px * 0.8 : -dim.textGap;
       out.texts.push(label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)));
     }
+    if (box && out.texts.length > t0) {
+      const shown = out.texts.splice(t0).filter((t) => pointInBox(t.at, box));
+      out.texts.push(...shown);
+      // A grid line crosses a crop without its bubble, and a symbol is a drawing; any other mark goes with its figure.
+      if (shown.length === 0 && sized.type !== 'axis' && sized.type !== 'symbol') out.strokes.length = s0;
+    }
     tagged(layerTags(layer, cadKindOf(shape)));
   }
-  if (box) out.texts = out.texts.filter((t) => pointInBox(t.at, box));
   return out;
 }

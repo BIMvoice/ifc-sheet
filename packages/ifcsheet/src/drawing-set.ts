@@ -41,9 +41,9 @@ export const SET_PAPERS: readonly PaperSize[] = ['A3', 'A2', 'A1', 'A0'];
 /** A paper is accepted when its drawings reach at least this scale (1:100). */
 export const TARGET_SCALE = 100;
 /** Space between two drawings on a sheet, paper mm. */
-const GAP_MM = 25;
+export const GAP_MM = 25;
 /** Room under a drawing for its title, paper mm. */
-const TITLE_ROOM_MM = 12;
+export const TITLE_ROOM_MM = 12;
 
 /** The model's extent in the viewer frame, metres (X east, Y up, Z south). */
 export interface ModelExtent {
