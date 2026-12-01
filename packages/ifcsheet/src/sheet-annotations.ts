@@ -35,6 +35,7 @@ import { drawAxis, drawCurve, drawHatch, drawLeader, drawLevel, type MarkContext
 import { drawSymbol } from './sheet-symbols.js';
 import { drawTextFrame, upOf } from './sheet-text-frame.js';
 import { liveSymbolContext, COORDINATE_LABELS, type SiteFrame } from './site-frame.js';
+import { withLevelName, type NamedLevel } from './level-names.js';
 import { findSymbol, type DraftSymbol } from './symbols.js';
 import { label, readableAngle, textInk, tickStrokes, type Frame, type SheetStroke } from './sheet-stroke.js';
 import type { SheetLocale } from './units-and-numbers.js';
@@ -55,6 +56,8 @@ export interface SheetAnnotations {
   symbols?: readonly DraftSymbol[];
   /** The model's frame, for the north arrow and the coordinate point; without it they are drawn as placed. */
   site?: SiteFrame;
+  /** The project's storeys, whose names the level marks print beside their figure (#979); without them a mark prints the figure alone. */
+  levels?: readonly NamedLevel[];
   locale: SheetLocale;
 }
 
@@ -106,7 +109,7 @@ export function viewportAnnotations(
       continue;
     }
     const mark = context(colour, lookOf(a.book, e.params));
-    const sized = annotationAtFactor(shape, factor, (id) => findSymbol(id, own)?.unit === 'paper');
+    const sized = annotationAtFactor(withLevelName(shape, view, a.levels), factor, (id) => findSymbol(id, own)?.unit === 'paper');
     const look = mark.look;
     if (sized.type === 'text') {
       const px = sized.height * mmPerMetre;
