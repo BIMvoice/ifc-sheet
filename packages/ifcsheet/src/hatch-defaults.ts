@@ -31,7 +31,7 @@ export const HATCH_DEFAULTS: Readonly<Record<string, HatchDefault>> = {
   PARQUET: { scale: 0.3, angle: 0 },
   STEEL: { scale: 0.3, angle: 0 },
   CONCRETE2: { scale: 0.2, angle: 20 },
-  INSULATION: { scale: 0.3, angle: 0 },
+  INSULATION: { scale: 0.5, angle: 0 },
   EARTH: { scale: 0.5, angle: 0 },
   WOOD: { scale: 0.4, angle: 0 },
   GRAVEL: { scale: 0.4, angle: 0 },
