@@ -20,13 +20,15 @@ import { undoDrafts } from '@/drafting/draft-store';
 import { registerLocale, setLocale } from '@/i18n/registry';
 import ro from '@/i18n/locales/ro';
 import { checkCatalogue } from '@/i18n/catalogue-problems';
-import { NewFromTemplate, SetTemplateSave, TemplateReport } from '@/components/viewer/wall/SetTemplate';
+import { MyTemplatePanel } from '@/components/viewer/wall/MyTemplate';
+import { NewFromTemplate, TemplateReport } from '@/components/viewer/wall/SetTemplate';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { startDrawingSet } from '@/project/drawing-set-actions';
 import type { ModelExtent } from '@/project/drawing-set';
 import { defaultViews } from '@/project/view-defaults';
 import type { ProjectLevel, ProjectSheet } from '@/project/types';
 import { captureProjectTemplate } from './capture';
+import { useMine } from './mine';
 import { armTemplate, forgetTemplate, keepTemplate, readKept, useSetTemplates } from './store';
 import { startSet } from './start';
 
@@ -38,6 +40,7 @@ const TOWER: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 12, z: 
 function project(levels: ProjectLevel[]): void {
   resetProject();
   useSetTemplates.setState({ pending: null, report: null, kept: [] });
+  useMine.setState({ mine: null });
   useProjectStore.setState({ levels, views: defaultViews(levels) });
 }
 
@@ -165,27 +168,27 @@ describe('a set template made in one project makes the set of another (#21)', ()
 });
 
 describe('the Wall\'s set template panels (#21)', () => {
-  it('Save as set template: says what the rules are, keeps a copy in this browser', () => {
+  it('Save as my template: says what the rules are, keeps a copy in this browser', () => {
     project(two);
     startDrawingSet(null, HOUSE);
-    const ui = render(<SetTemplateSave />);
+    const ui = render(<MyTemplatePanel />);
     assert.match(ui.querySelector('[data-testid="set-template-summary"]')?.textContent ?? '', /Sheets: 4\. Drawings found by rule: 8\. Schedules: 0\./);
     const name = ui.querySelector('input') as HTMLInputElement;
     type(name, 'Office');
-    const keep = [...ui.querySelectorAll('button')].find((b) => b.textContent === 'Keep in this browser')!;
+    const keep = [...ui.querySelectorAll('button')].find((b) => b.textContent === 'Save as my template')!;
     click(keep);
     assert.deepEqual(useSetTemplates.getState().kept.map((k) => k.template.name), ['Office']);
-    assert.match(ui.querySelector('output')?.textContent ?? '', /Kept in this browser as Office/);
+    assert.match(ui.querySelector('output')?.textContent ?? '', /Saved as my template: Office/);
     assert.deepEqual(readKept({ getItem: () => JSON.stringify(useSetTemplates.getState().kept.map((k) => k.text)) }).map((k) => k.template.name), ['Office']);
     forgetTemplate('Office');
     assert.deepEqual(useSetTemplates.getState().kept, []);
   });
 
-  it('says there is nothing to save when no plan, elevation or section is on a sheet', () => {
+  it('says the template carries no sheet rules when no plan, elevation or section is on a sheet (#987: the styles are still worth saving)', () => {
     project(two);
-    const ui = render(<SetTemplateSave />);
-    assert.match(ui.textContent ?? '', /no rules to save/);
-    assert.equal([...ui.querySelectorAll('button')].every((b) => b.disabled), true);
+    const ui = render(<MyTemplatePanel />);
+    assert.match(ui.textContent ?? '', /carries no sheet rules/);
+    assert.equal([...ui.querySelectorAll('button')].some((b) => b.disabled), false);
   });
 
   it('New project from a set template: a kept template is chosen, then the model; the report says what the rules met', () => {

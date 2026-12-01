@@ -17,6 +17,7 @@ import { continueDimension, type DimensionShape } from '../dimension-chain';
 import { alignDimensionLine, alignGlyph } from '../dimension-align';
 import { anchorParams, encodedAnchorAt } from '../dimension-anchor';
 import { orthoGuides, snapLeaderEnd } from '../leader-segments';
+import { hatchOverrides } from '@/project/hatch-defaults';
 import { findPattern, hatchAfterPatternChange } from '../hatch/library';
 import { regionAt } from '../hatch/region';
 import { draftSizeScale } from '../session-settings';
@@ -325,7 +326,7 @@ export const axisCommand: DraftCommandDef = {
 const hatchTool = (s: DraftContext['settings'], next: string): { hatchScale: number; hatchAngle: number } => {
   // The settings read x10 on a sheet (`draftSizeScale`): the scale is compared and written in the settings' own unit.
   const size = draftSizeScale();
-  const r = hatchAfterPatternChange(s.hatchPattern, { scale: s.hatchScale / size, angle: s.hatchAngle }, next);
+  const r = hatchAfterPatternChange(s.hatchPattern, { scale: s.hatchScale / size, angle: s.hatchAngle }, next, hatchOverrides());
   return { hatchScale: r.scale * size, hatchAngle: r.angle };
 };
 

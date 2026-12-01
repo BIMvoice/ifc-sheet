@@ -37,23 +37,30 @@ export const HATCH_DEFAULTS: Readonly<Record<string, HatchDefault>> = {
   GRAVEL: { scale: 0.4, angle: 0 },
 };
 
-/** The scale and angle a pattern takes when chosen. */
-export function hatchDefaults(name: string): HatchDefault {
-  return HATCH_DEFAULTS[name.trim().toUpperCase()] ?? HATCH_FALLBACK;
+/** A project's own scale and angle per pattern (#987), by pattern name in capitals: what it holds wins over the table above. */
+export type HatchOverrides = Readonly<Record<string, HatchDefault>>;
+
+/** How a pattern's name is written as a key of `HatchOverrides`. */
+export const hatchKey = (name: string): string => name.trim().toUpperCase();
+
+/** The scale and angle a pattern takes when chosen: the project's own, else the table's. */
+export function hatchDefaults(name: string, overrides?: HatchOverrides): HatchDefault {
+  const key = hatchKey(name);
+  return overrides?.[key] ?? HATCH_DEFAULTS[key] ?? HATCH_FALLBACK;
 }
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
 /**
  * The scale and angle for `next` when a hatch (or a tool, or a material) with `current` changes pattern from `from`: a value the user
- * set stays, one that is the old pattern's default (or the global 1 and 0 every hatch started with before each pattern had its own)
- * moves to the new pattern's default. A scale the user typed, other than those, is not touched.
+ * set stays, one that is the old pattern's default (the project's or the table's, or the global 1 and 0 every hatch started with before
+ * each pattern had its own) moves to the new pattern's default. A scale the user typed, other than those, is not touched.
  */
-export function hatchAfterPatternChange(from: string, current: HatchDefault, next: string): HatchDefault {
-  const old = hatchDefaults(from);
-  const target = hatchDefaults(next);
+export function hatchAfterPatternChange(from: string, current: HatchDefault, next: string, overrides?: HatchOverrides): HatchDefault {
+  const olds = [hatchDefaults(from, overrides), hatchDefaults(from), HATCH_FALLBACK];
+  const target = hatchDefaults(next, overrides);
   return {
-    scale: same(current.scale, old.scale) || same(current.scale, HATCH_FALLBACK.scale) ? target.scale : current.scale,
-    angle: same(current.angle, old.angle) || same(current.angle, HATCH_FALLBACK.angle) ? target.angle : current.angle,
+    scale: olds.some((o) => same(current.scale, o.scale)) ? target.scale : current.scale,
+    angle: olds.some((o) => same(current.angle, o.angle)) ? target.angle : current.angle,
   };
 }

@@ -22,6 +22,7 @@ import { MODEL_FILE_EXTENSIONS } from '@/services/supported-model-files';
 import { useSetTemplates } from '@/set-template/store';
 import { openDemoModel } from '../ifcsheet/demo-model';
 import { EVENT_LOAD_FILES } from '../open-model-files-event';
+import { MyTemplateStart } from './MyTemplate';
 import { NewFromTemplate } from './SetTemplate';
 import { WALL_EYEBROW } from './wall-type';
 
@@ -109,6 +110,8 @@ export function WallStart() {
             />
           </label>
           {refused ? <p role="alert" className="m-0 mt-3 text-sm text-amber-300">{t('wall.start.notIfc', { name: refused, formats: IFC_FORMATS })}</p> : null}
+
+          <MyTemplateStart />
 
           <button type="button" className="mt-4 w-full max-w-xl rounded-md border border-sky-300/30 px-4 py-2.5 text-center text-sm text-sky-100 hover:border-sky-300/70 hover:text-white" onClick={openDemo}>
             {t('wall.demo')}
