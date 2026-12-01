@@ -12,6 +12,7 @@
 import type { DimAllMeasure } from '../dimall/measure.js';
 import { textBoxIn } from '../dimall/measure.js';
 import type { ObstacleBox } from '../dimall/plan-obstacles.js';
+import { dimensionLayout } from '../dimension-figure.js';
 import { axisLayout } from '../dimension-layout.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
 import { sectionLink } from './section-geometry.js';
@@ -67,4 +68,24 @@ export function obstacleBoxes(drafts: readonly DraftEntity[], m: DimAllMeasure):
     }
   }
   return out;
+}
+
+/**
+ * The boxes of a dimension (a linear, radial or angular one): each of its lines (an extension line, the dimension line, a leader), its
+ * figure and a square at each tick, as the sheet prints it. `factor` is the viewport's annotation factor: the figure and ticks print at
+ * paper size, so they grow with it.
+ */
+function dimensionBoxes(sh: Extract<DraftEntity['shape'], { type: 'dimension' | 'radial' | 'angular' }>, m: DimAllMeasure, factor: number): CrossRefBox[] {
+  const height = sh.height * factor;
+  const layout = dimensionLayout({ ...sh, height }, {}, m.frame, m.widthOf);
+  return [
+    ...layout.lines.map((l) => boxOfPoints([l.a, l.b])),
+    boxOfPoints(textBoxIn(m, layout.textAt, layout.label, height, layout.textAngle)),
+    ...layout.ticks.map((t) => ({ x0: t.at.x - height, y0: t.at.y - height, x1: t.at.x + height, y1: t.at.y + height })),
+  ];
+}
+
+/** The boxes of the dimensions among `drafts`: what an elevation mark keeps clear of, however far out the chains reach (`ElevationMarkInput.clearOf`). */
+export function dimensionObstacleBoxes(drafts: readonly DraftEntity[], m: DimAllMeasure, factor: number): CrossRefBox[] {
+  return drafts.flatMap((d) => (d.shape.type === 'dimension' || d.shape.type === 'radial' || d.shape.type === 'angular' ? dimensionBoxes(d.shape, m, factor) : []));
 }

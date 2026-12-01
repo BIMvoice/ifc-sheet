@@ -13,7 +13,7 @@ import type { DimAllMeasure } from '../dimall/measure.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
 import type { MarkStyle } from '../graphic-standard.js';
 import { annotationFactor, viewportPaperUnit } from '../viewport-annotation.js';
-import { obstacleBoxes, type CrossRefBox } from './boxes.js';
+import { dimensionObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
 import { elevationMarkDrafts, elevationMarkPlan, markedElevation, MARK_MARGIN_MM } from './elevation-marks.js';
 import { namedSections, sectionReferenceDrafts } from './section-marks.js';
 
@@ -49,10 +49,13 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
   const reach = MARK_MARGIN_MM * viewportPaperUnit(viewportScale);
   const outside = (b: CrossRefBox): boolean => !bounds
     || b.x0 < bounds.min.x + reach || b.y0 < bounds.min.y + reach || b.x1 > bounds.max.x - reach || b.y1 > bounds.max.y - reach;
+  const factor = view ? annotationFactor(viewportScale, view.scale) : 1;
+  // The plan's dimensions: a mark stands clear of their figures, lines and ticks, past the outermost chain when it must.
+  const dimensions = view && view.id === groundPlanId ? dimensionObstacleBoxes(withSections, measure, factor).filter(outside) : [];
   const elevations = view && view.id === groundPlanId && bounds
     ? elevationMarkDrafts({
       measure, planViewId: view.id, layerId: '0', views, sheets, bounds, paperUnit: viewportPaperUnit(viewportScale),
-      factor: annotationFactor(viewportScale, view.scale), obstacles: [...obstacleBoxes(withSections, measure), ...symbols.filter(outside)], markStyle: input.markStyle, turn: input.turn,
+      factor, obstacles: [...obstacleBoxes(withSections, measure), ...dimensions, ...symbols.filter(outside)], clearOf: dimensions, markStyle: input.markStyle, turn: input.turn,
     })
     : [];
   return [...sections, ...elevations];
