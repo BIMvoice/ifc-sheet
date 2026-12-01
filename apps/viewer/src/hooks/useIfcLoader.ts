@@ -99,7 +99,7 @@ import { formatLoadError } from '../lib/load-error-message.js';
 import { beginResumableLoad, noteStaleDeploymentLoadFailure } from '@/lib/reload-resume';
 import { surfaceStaleDeployment } from '../lib/stale-deployment.js';
 import { handleOfFile } from '../services/file-system-access.js';
-import { rememberModelHandle } from '../services/model-handle-store.js';
+import { keepHandleOfOpenedFile } from '../services/reload-source.js';
 /**
  * The skip-tiny-cuts flag is no longer a hard constant: it is derived per-load
  * from the user's geometry-fidelity mode (`fast` vs `exact`, see
@@ -284,7 +284,7 @@ export function useIfcLoader() {
   ) => {
     assertWorkflowOwner(options?.workflowOwner);
     const sourceHandle = options?.sourceHandle ?? handleOfFile(file); // #990: the handle rides on a File the start page or a drop gave
-    if (sourceHandle) void rememberModelHandle(sourceHandle, file); // kept for Reload in a later session
+    if (sourceHandle) void keepHandleOfOpenedFile(sourceHandle, file); // kept for Reload in a later session
     const draping = drapeIfGeoRaster(file, setLoading); if (draping) return draping; // #5942: imagery, never a model
     const { resetViewerState, clearAllModels } = useViewerStore.getState();
     // A primary supersedes every outstanding hook owner via the shared canceller.

@@ -22,6 +22,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { cleanup, click, render } from '@/test/render.js';
 import { asHandle, fakeHandle, keepHandlesInFakeIndexedDb, type FakeDisk } from '@/test/fake-file-handle.js';
 import { toast } from '@/components/ui/toast';
+import { ConfirmDialogHost } from '@/components/ui/confirm-dialog';
+import { recallModelHandle } from '@/services/model-handle-store';
 import { resetProject } from '@/project/project-store';
 import { endModelVersionSwap } from '@/project/model-version';
 import { useProjectSync } from '@/project/project-sync';
@@ -251,5 +253,81 @@ describe('#990: Reload the IFC model reads the same file again with one click', 
     assert.equal(withHandle?.[0].handle, asHandle(h));
     delete (window as unknown as Record<string, unknown>).showOpenFilePicker;
     assert.equal(await handlesFromDataTransfer({ items: [{ kind: 'file' }] } as unknown as DataTransfer), null);
+  });
+
+  describe('two projects keep files of one name (#990 review)', () => {
+    /** The same file name in another folder, another building: v2's content under another IfcProject GlobalId. */
+    const other = Buffer.from(v2.toString('latin1').replace('2fedArchProject0000010', '2fedOtherProject000010'), 'latin1');
+    const otherV1 = Buffer.from(v1.toString('latin1').replace('2fedArchProject0000010', '2fedOtherProject000010'), 'latin1');
+    const press = async (label: string): Promise<void> => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+      assert.ok(button, `the dialog offers "${label}"`);
+      await act(async () => { button.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); });
+    };
+    const dialogText = (): string => document.body.textContent ?? '';
+
+    it('does not replace the model with another project\'s file: asks first, and "Load it anyway" loads it and files it under the new project', async () => {
+      const disk: FakeDisk = { bytes: v1 };
+      const h = fakeHandle('house.ifc', disk);
+      pickerAnswer = [h];
+      render(<><Probe /><ConfirmDialogHost /></>);
+      await load((await openIfcFilesWithHandles())![0].file);
+      disk.bytes = other; // the file at that place is now another building
+      pickerCalls = [];
+      let finished = false;
+      await act(async () => { void reload().then(() => { finished = true; }); await new Promise((r) => setTimeout(r, 200)); });
+      assert.match(dialogText(), /house\.ifc on disk is another project than the one loaded/);
+      assert.equal(doors(), 1, 'nothing was replaced while the question is open');
+      assert.deepEqual(pickerCalls, []);
+      await press('Load it anyway');
+      await settle();
+      assert.ok(finished);
+      assert.equal(doors(), 0, 'now the other project\'s file is the model');
+      assert.ok(await recallModelHandle({ name: 'house.ifc', size: other.length, guid: '2fedOtherProject000010' }), 'filed under the new project');
+    });
+
+    it('"Choose the file" keeps the model and opens the picker where the file was', async () => {
+      const disk: FakeDisk = { bytes: v1 };
+      const h = fakeHandle('house.ifc', disk);
+      pickerAnswer = [h];
+      render(<><Probe /><ConfirmDialogHost /></>);
+      await load((await openIfcFilesWithHandles())![0].file);
+      disk.bytes = other;
+      pickerCalls = [];
+      pickerAnswer = [];
+      await act(async () => { void reload(); await new Promise((r) => setTimeout(r, 200)); });
+      await press('Choose the file');
+      assert.equal(pickerCalls.length, 1);
+      assert.equal(pickerCalls[0].startIn, asHandle(h));
+      assert.equal(doors(), 1, 'the loaded model is kept');
+    });
+
+    it('in a new session each project reloads from its own file, though the other project\'s file of that name was opened last', async () => {
+      const diskA: FakeDisk = { bytes: v1 };
+      const diskB: FakeDisk = { bytes: otherV1 };
+      const a = fakeHandle('house.ifc', diskA);
+      const b = fakeHandle('house.ifc', diskB);
+      render(<><Probe /><ConfirmDialogHost /></>);
+      pickerAnswer = [a];
+      await load((await openIfcFilesWithHandles())![0].file);
+      await settle();
+      useViewerStore.getState().resetViewerState();
+      useViewerStore.getState().clearAllModels();
+      pickerAnswer = [b];
+      await load((await openIfcFilesWithHandles())![0].file);
+      await settle();
+      // A new session, project A again, from a plain file; both folders have changed content under the same name.
+      useViewerStore.getState().resetViewerState();
+      useViewerStore.getState().clearAllModels();
+      await load(fileOf({ bytes: v1 }));
+      diskA.bytes = v2; // A saved again: the next version of project A
+      diskB.bytes = otherV1; // would show a door if it were read
+      pickerCalls = [];
+      await act(async () => { await reload(); });
+      await settle();
+      assert.equal(doors(), 0, 'project A\'s own file (v2) is in');
+      assert.doesNotMatch(dialogText(), /another project/, 'no question: it is the same project');
+      assert.deepEqual(pickerCalls, []);
+    });
   });
 });

@@ -12,4 +12,7 @@ export const modelReloadSourceEn = {
   'modelReload.ask.gone': '{file} is no longer where it was (moved, renamed or deleted), so choose it again.',
   'modelReload.ask.unreadable': '{file} could not be read again ({reason}), so choose it again.',
   'modelReload.ask.choose': 'Choose the file',
+  'modelReload.ask.otherTitle': 'This file is another project',
+  'modelReload.ask.otherProject': '{file} on disk is another project than the one loaded, not a newer version of it.',
+  'modelReload.ask.loadAnyway': 'Load it anyway',
 } as const satisfies Record<string, TranslationValue>;

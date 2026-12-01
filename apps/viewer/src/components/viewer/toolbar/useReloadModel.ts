@@ -17,6 +17,7 @@ import { toast } from '@/components/ui/toast';
 import { recordRecentFiles, cacheFileBlobs } from '@/lib/recent-files';
 import { openIfcFilesWithHandles, supportsFileSystemAccess } from '@/services/file-system-access';
 import { reloadSource } from '@/services/reload-source';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { captureModelTags, restoreModelTags } from '@/lib/model-tags/carry-over';
 import { askInDialog, openFileForProject } from '@/project/open-file';
 import { RELOAD_MODEL_EVENT } from '@/whatchanged/reload-event';
@@ -75,7 +76,20 @@ async function reloadWith(loadFile: LoadFile): Promise<void> {
   // One click: the same file again, through the handle it was opened with or the one kept from an earlier session (#990).
   const source = await reloadSource(model);
   if (source.ok) { await reloadFileAndSay(source.file, source.handle, loadFile); return; }
-  const why = resolve(`modelReload.ask.${source.why}` as const, { file: source.name, reason: source.detail ?? '' });
+  if (source.why === 'otherProject') {
+    // Nothing has been replaced: the file read is another building, so the person decides (#990).
+    const anyway = await confirmDialog({
+      title: resolve('modelReload.ask.otherTitle'),
+      description: resolve('modelReload.ask.otherProject', { file: source.name }),
+      confirmLabel: resolve('modelReload.ask.loadAnyway'),
+      cancelLabel: resolve('modelReload.ask.choose'),
+    });
+    if (anyway) { await reloadFileAndSay(source.file, source.handle, loadFile); return; }
+    const picked = await pickAgain(source.startIn);
+    if (picked) await reloadFileAndSay(picked.file, picked.handle, loadFile);
+    return;
+  }
+  const why =resolve(`modelReload.ask.${source.why}` as const, { file: source.name, reason: source.detail ?? '' });
   const choose = async (): Promise<void> => {
     const picked = await pickAgain(source.startIn);
     if (picked) await reloadFileAndSay(picked.file, picked.handle, loadFile);

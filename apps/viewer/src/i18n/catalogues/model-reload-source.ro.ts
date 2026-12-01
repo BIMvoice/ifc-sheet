@@ -12,4 +12,7 @@ export const modelReloadSourceRo = {
   'modelReload.ask.gone': '{file} nu mai este unde era (mutat, redenumit sau șters), așa că alegeți-l din nou.',
   'modelReload.ask.unreadable': '{file} nu a putut fi citit din nou ({reason}), așa că alegeți-l din nou.',
   'modelReload.ask.choose': 'Alegeți fișierul',
+  'modelReload.ask.otherTitle': 'Acest fișier este alt proiect',
+  'modelReload.ask.otherProject': '{file} de pe disc este alt proiect decât cel încărcat, nu o versiune mai nouă a lui.',
+  'modelReload.ask.loadAnyway': 'Încarcă-l oricum',
 } as const satisfies Record<string, TranslationValue>;
