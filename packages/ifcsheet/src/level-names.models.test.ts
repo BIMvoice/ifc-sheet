@@ -74,6 +74,7 @@ describe.skipIf(missing !== null)('level marks name their storey (#979)', () => 
     fzk = await build(FZK, 'fzk');
     bloc = await build(BLOC, 'bloc');
     const source = readFileSync(FZK, 'latin1');
+    // @source-text-assertion-ok mutation anchor guard, not a subject assertion
     expect(source).toContain('Erdgeschoss');
     const copy = join(dir, 'renamed.ifc');
     writeFileSync(copy, source.split('Erdgeschoss').join('Ground Floor'), 'latin1');
