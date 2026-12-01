@@ -94,11 +94,11 @@ describe('Toaster (#5603)', () => {
     assert.equal(button?.getAttribute('aria-label'), 'Dismiss notification');
   });
 
-  it('keeps a success action until used, then dismisses its toast (#5827)', (t) => {
+  it('keeps a success action for 10 s (not the 3 s of a plain one), then dismisses its toast when used (#5827, #963)', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     let opened = 0;
     act(() => toast.success('Topic created', { label: 'Open BCF', onClick: () => { opened++; } }));
-    act(() => t.mock.timers.tick(60_000));
+    act(() => t.mock.timers.tick(9_000));
     const action = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Open BCF');
     assert.ok(action, 'the action is visible and named');
     act(() => action.click());

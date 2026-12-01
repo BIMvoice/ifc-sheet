@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, AlertCircle, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
@@ -36,6 +37,9 @@ interface Toast {
 }
 
 type Listener = () => void;
+
+/** How long a success or info toast that offers an action stays: long enough to read and click it, then it goes (#963). Errors stay until dismissed. */
+const ACTION_MS = 10_000;
 
 /** A burst of failures (e.g. repeated GPU device loss) must not bury the UI (#5603). */
 const MAX_VISIBLE = 3;
@@ -86,9 +90,9 @@ function dismiss(id: number) {
 
 /** Imperative toast API. Errors stay until the user dismisses them. */
 export const toast = {
-  success: (message: string, action?: Toast['action'], key?: string): void => { addToast('success', message, action ? null : 3000, action, key); },
+  success: (message: string, action?: Toast['action'], key?: string): void => { addToast('success', message, action ? ACTION_MS : 3000, action, key); },
   error: (message: string, key?: string): void => { addToast('error', message, null, undefined, key); },
-  info: (message: string, action?: { label: string; onClick: () => void }): void => { addToast('info', message, action ? null : 3000, action); },
+  info: (message: string, action?: { label: string; onClick: () => void }): void => { addToast('info', message, action ? ACTION_MS : 3000, action); },
   /**
    * `info` for a notice with an action, whose text is read at render: it stays
    * until dismissed, so it follows a language chosen while it is showing (#231).
@@ -168,7 +172,7 @@ export interface ToasterProps {
 export function Toaster({ variant = 'fixed' }: ToasterProps = {}) {
   const items = useToasts();
   const { t } = useTranslation();
-  // IfcSheet's face covers the viewport and puts its command line at the bottom; a toast down there hides the tool's prompt. Under the face the stack sits below its header (h-12) instead, pinned to the window: the viewport it would otherwise anchor to is not the window's.
+  // IfcSheet's face covers the viewport. The engine's layout under it is `inert` (CoveredEngine, #295) and the Toaster is mounted in it, so a toast there was painted but could not be clicked: its cross and its action did nothing, and a click on it reached the drawing under it (#963). Under the face the stack therefore portals to the body, outside the inert tree, and sits at the top centre below the header: the right side is the tool card and panels, the left the tool column, the bottom the tool's command line and the hints.
   const covered = useViewportCovered();
 
   const handleDismiss = useCallback((id: number) => dismiss(id), []);
@@ -214,11 +218,12 @@ export function Toaster({ variant = 'fixed' }: ToasterProps = {}) {
     );
   };
 
-  return (
+  const stack = (
     <div
+      data-toast-stack={covered ? 'face' : 'viewport'}
       className={cn(
-        'right-4 z-(--z-toast) flex flex-col pointer-events-none max-w-sm',
-        covered ? 'fixed top-14' : cn('bottom-4', variant === 'absolute' ? 'absolute' : 'fixed'),
+        'z-(--z-toast) flex flex-col pointer-events-none max-w-sm',
+        covered ? 'fixed top-24 left-1/2 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2' : cn('right-4 bottom-4', variant === 'absolute' ? 'absolute' : 'fixed'),
       )}
     >
       <div role="alert" aria-atomic="false" className="flex flex-col-reverse gap-2 pb-2 empty:pb-0">
@@ -231,4 +236,5 @@ export function Toaster({ variant = 'fixed' }: ToasterProps = {}) {
       </div>
     </div>
   );
+  return covered ? createPortal(stack, document.body) : stack;
 }
