@@ -100,12 +100,9 @@ export function patchDraftSettings(patch: Partial<DraftSettings>): void {
   set({ prompt: command ? command.prompt() : get().prompt, revision: get().revision + 1 });
 }
 
-export function currentStyles(): { textStyle: string; dimStyle: string } {
-  return { textStyle: settings.currentTextStyle, dimStyle: settings.currentDimStyle };
-}
+export const currentStyles = (): { textStyle: string; dimStyle: string } => ({ textStyle: settings.currentTextStyle, dimStyle: settings.currentDimStyle });
 
-const get = () => useDraftingSession.getState();
-const set = (patch: Partial<SessionState>) => useDraftingSession.setState(patch);
+const get = () => useDraftingSession.getState(), set = (patch: Partial<SessionState>) => useDraftingSession.setState(patch);
 
 function say(line: HistoryLine): void {
   set({ history: [...get().history.slice(-(HISTORY_LINES - 1)), line] });
@@ -302,6 +299,8 @@ export function selectIn(region: Region, crossing: boolean, additive: boolean): 
   const { viewId, selection, selecting } = get();
   if (!viewId) return;
   const entities = visibleEntities(viewId);
+  // A running pick step that takes regions (MATCHPROP) gets the entities, and the selection stays as it is.
+  if (command?.onRegion) return finish(command.onRegion(entities.filter((entity) => entityInRegion(entity.shape, region, crossing))));
   const next = new Set(additive || selecting ? selection : []);
   for (const entity of entities) if (entityInRegion(entity.shape, region, crossing)) next.add(entity.id);
   set({ selection: withSectionParts(next, entities) });

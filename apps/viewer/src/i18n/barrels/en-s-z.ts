@@ -94,6 +94,7 @@ import { viewContainersEn } from '../catalogues/view-containers.en';
 import { webgpuTroubleshootingEn } from '../catalogues/webgpu-troubleshooting.en';
 import { whatChangedEn } from '../catalogues/whatchanged.en';
 import { zonesPanelEn } from '../catalogues/zones-panel.en';
+import { selectMatchEn } from '../catalogues/select-match.en';
 
 /** The catalogues whose file starts with `s` to `z` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const enSZ = {
@@ -189,4 +190,5 @@ export const enSZ = {
   ...webgpuTroubleshootingEn,
   ...whatChangedEn,
   ...zonesPanelEn,
+  ...selectMatchEn,
 } as const;
