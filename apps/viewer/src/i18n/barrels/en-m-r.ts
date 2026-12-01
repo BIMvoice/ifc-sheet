@@ -53,6 +53,7 @@ import { repositionPanelEn } from '../catalogues/reposition-panel.en';
 import { resultViewEn } from '../catalogues/result-view.en';
 import { reviewEn } from '../catalogues/review.en';
 import { revisionsEn } from '../catalogues/revisions.en';
+import { revisionCloudsEn } from '../catalogues/revision-clouds.en';
 import { ribbonToolbarEn } from '../catalogues/ribbon-toolbar.en';
 import { roofBlockEn } from '../catalogues/roof-block.en';
 import { roofEn } from '../catalogues/roof.en';
@@ -115,6 +116,7 @@ export const enMR = {
   ...resultViewEn,
   ...reviewEn,
   ...revisionsEn,
+  ...revisionCloudsEn,
   ...ribbonToolbarEn,
   ...regionSelectEn,
   ...repeatToolEn,

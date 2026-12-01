@@ -21,6 +21,7 @@ import type { TranslationKey } from '@/i18n';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { paperUnitOf } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
+import { ALL_CLOUDS, deleteClouds } from '@/project/revision-clouds';
 import { useViewerStore } from '@/store';
 import { setResult, useWhatChanged } from './baseline';
 import { viewBands } from './bands';
@@ -51,11 +52,8 @@ export function parseMode(args: string): Mode | null {
 
 const isCloud = isAutomaticCloud;
 
-function removeClouds(): number {
-  const ids = new Set(useProjectStore.getState().drafts.filter(isCloud).map((d) => d.id));
-  if (ids.size > 0) editDrafts({ remove: ids });
-  return ids.size;
-}
+/** Every cloud this command drew, in every drawing; the ones drawn by hand stay (`project/revision-clouds.ts` deletes those too, when asked). */
+const removeClouds = (): number => deleteClouds(ALL_CLOUDS, false);
 
 /** What changed between two snapshots, boxes in the render frame the views are drawn in (the snapshots' own are absolute). */
 export function compareInRenderFrame(base: SnapshotBody, head: SnapshotBody, offset = renderFrameOffset()): ModelChange[] {
