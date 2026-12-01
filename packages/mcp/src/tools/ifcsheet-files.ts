@@ -25,6 +25,7 @@ import { dxfName } from '@bimvoice/ifcsheet/sheet-file-name';
 import { ToolErrorCode, ToolExecutionError } from '../errors.js';
 import type { ToolContext } from '../context.js';
 import { annotatedCopy } from './ifcsheet-annotated.js';
+import { bookedEntry } from './ifcsheet-book.js';
 import { drawSet } from './ifcsheet-draw.js';
 import { SCHEDULES_KEY, projectFileBody } from './ifcsheet-project-file.js';
 import { DOCUMENT_ID, DRY_RUN, dryPrefix, findSheet, invalid, optBoolean, optChoice, optText, outputPath, pathOrInline, sheetsOf, text, unplacedViews } from './ifcsheet-shared.js';
@@ -32,6 +33,9 @@ import { addSheetSet, getSheetModel, getSheetSet, type SetSchedule } from './ifc
 import type { Tool } from './types.js';
 import type { ToolGroup } from './ifcsheet-tool-group.js';
 import { okResult } from './util.js';
+
+/** The `book` both exports take: the same words as `ifcsheet_export_pdf`'s. */
+const BOOK = { type: 'string', description: 'The name (or id) of a book of the loaded project (ifcsheet_load_project; the project\'s "books"): write only the book\'s sheets, in its order, the drawing register first, as `ifcsheet build --book` does. Refused when the set has no such book or the book holds no sheet. The stored set is not changed.' } as const;
 
 const MODEL_ID = { type: 'string', description: 'The model_id returned by ifcsheet_open_model.' } as const;
 
@@ -101,7 +105,8 @@ export const ifcsheetExportDxf: Tool = {
     properties: {
       document_id: DOCUMENT_ID,
       directory: { type: 'string', description: 'The directory to write into.' },
-      sheet: { type: 'string', description: 'One sheet\'s id or number. Default: every sheet.' },
+      sheet: { type: 'string', description: 'One sheet\'s id or number (with book: one of the book\'s). Default: every sheet.' },
+      book: BOOK,
       layers: { type: 'string', enum: ['pen', 'element'], description: 'Layers by pen (CUT, SEEN, ...) or by element (A-WALL-EXTR, A-DOOR, ...). Default pen.' },
       units: { type: 'string', enum: ['paper', 'model'], description: 'Paper millimetres at the sheet\'s scale, or each view at model size in metres. Default paper.' },
     },
@@ -109,7 +114,9 @@ export const ifcsheetExportDxf: Tool = {
     additionalProperties: false,
   },
   async handler(input, ctx) {
-    const entry = getSheetSet(ctx, text(input, 'document_id'));
+    const stored = getSheetSet(ctx, text(input, 'document_id'));
+    const book = optText(input, 'book');
+    const entry = book === undefined ? stored : bookedEntry(stored, book);
     const directory = await outputPath(input.directory, ctx);
     const one = optText(input, 'sheet');
     const { sheetGraphicToDxf, DEFAULT_DXF_EXPORT } = await import('@bimvoice/ifcsheet/headless');
@@ -142,6 +149,7 @@ export const ifcsheetIssueSet: Tool = {
     properties: {
       document_id: DOCUMENT_ID,
       directory: { type: 'string', description: 'The directory to write into.' },
+      book: BOOK,
       handover: { type: 'boolean', description: 'Also write handover.zip. Default false.' },
       pattern: { type: 'string', description: 'handover: how its files are named. Default "{number} {sheet}".' },
       annotated_ifc: { type: 'boolean', description: 'Also write <model>.annotated.ifc, a copy of the IFC made by the annotated-IFC export (and put it in handover.zip). This build holds no drafts, so the copy has no annotations; the result says so. Default false.' },
@@ -150,7 +158,9 @@ export const ifcsheetIssueSet: Tool = {
     additionalProperties: false,
   },
   async handler(input, ctx) {
-    const entry = getSheetSet(ctx, text(input, 'document_id'));
+    const stored = getSheetSet(ctx, text(input, 'document_id'));
+    const book = optText(input, 'book');
+    const entry = book === undefined ? stored : bookedEntry(stored, book);
     const doc = entry.set.document;
     const directory = await outputPath(input.directory, ctx);
     const handover = optBoolean(input, 'handover') ?? false;
