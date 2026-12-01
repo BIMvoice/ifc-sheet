@@ -14,7 +14,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { generateDefaultSet, type DefaultSet } from './index.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
 import { viewCentre, viewExtent } from './drawing-set.js';
-import { placer } from './sheet-graphic.js';
+import { placer } from './viewport-room.js';
 import { EARTH_TONE } from './ground.js';
 import { terrainMeshesOf } from './view-drawings.js';
 

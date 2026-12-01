@@ -28,5 +28,6 @@ export { areaScaleOf, readRooms, type RoomsRead } from './room-read.js';
 export * from './project.js';
 export { createHeadlessListProvider } from './list-provider.js';
 export { listScheduleCsv, listScheduleTableOn, listTableIsEmpty, runListScheduleOn, type HeadlessListOptions } from './list-headless.js';
+export type { TightSheet } from './annotation-layout.js';
 export { DEFAULT_DRAFT_LAYER, annotatableViews, annotateSetHeadless, annotationsOf, withDrafts, type HeadlessAnnotateInput, type HeadlessAnnotateResult } from './annotate/headless.js';
 export { DrawingSetRefusal, drawingSetFromIfc, type AnnotatedView, type DrawingSetFile, type DrawingSetFromIfc, type DrawingSetFromIfcOptions } from './drawing-set-from-ifc.js';

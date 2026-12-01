@@ -13,7 +13,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { SheetViewport } from './document.js';
-import { placer } from './sheet-graphic.js';
+import { placer } from './viewport-room.js';
 import { boundsAbout, fitViewportBox } from './viewport-fit.js';
 
 type Bounds = { min: { x: number; y: number }; max: { x: number; y: number } };
