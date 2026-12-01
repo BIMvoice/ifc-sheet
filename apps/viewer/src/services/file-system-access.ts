@@ -38,6 +38,23 @@ export interface OpenedFile {
 }
 
 /**
+ * The handle each File was read from. A File travels through events and loaders that carry nothing else (the start
+ * page, the demo, the recent files), so the handle rides on the File itself: `useIfcLoader.loadFile`, the one loader,
+ * asks `handleOfFile` when it was given none (#990).
+ */
+const handlesOfFiles = new WeakMap<File, FileSystemFileHandle>();
+
+function withHandle(opened: OpenedFile): OpenedFile {
+  handlesOfFiles.set(opened.file, opened.handle);
+  return opened;
+}
+
+/** The handle `file` was read from, when it came from a picker or a drop that gave one. */
+export function handleOfFile(file: File): FileSystemFileHandle | undefined {
+  return handlesOfFiles.get(file);
+}
+
+/**
  * Whether this browser exposes the File System Access open API. Requires a
  * secure context (https / localhost) and a Chromium engine.
  */
@@ -51,15 +68,18 @@ export function supportsFileSystemAccess(): boolean {
  * unavailable, or the picker fails — so callers can fall back to
  * `<input type="file">`.
  */
-export async function openIfcFilesWithHandles(): Promise<OpenedFile[] | null> {
+export async function openIfcFilesWithHandles(
+  options: { multiple?: boolean; startIn?: FileSystemHandle } = {},
+): Promise<OpenedFile[] | null> {
   if (!supportsFileSystemAccess()) return null;
 
   let handles: FileSystemFileHandle[];
   try {
     handles = await window.showOpenFilePicker!({
-      multiple: true,
+      multiple: options.multiple ?? true,
       excludeAcceptAllOption: false,
       types: IFC_ACCEPT_TYPES,
+      ...(options.startIn ? { startIn: options.startIn } : {}),
     });
   } catch (err) {
     // AbortError = the user dismissed the dialog; not worth surfacing.
@@ -71,7 +91,7 @@ export async function openIfcFilesWithHandles(): Promise<OpenedFile[] | null> {
   const opened: OpenedFile[] = [];
   for (const handle of handles) {
     try {
-      opened.push({ file: await handle.getFile(), handle });
+      opened.push(withHandle({ file: await handle.getFile(), handle }));
     } catch (err) {
       console.warn(`[file-system-access] could not read "${handle.name}"`, err);
     }
@@ -96,19 +116,42 @@ async function ensureReadPermission(handle: FileSystemFileHandle): Promise<boole
   return false;
 }
 
+/** Why a handle could not be read again: `denied` (permission refused), `gone` (moved, renamed or deleted), `unreadable`. */
+export type HandleReadResult =
+  | { ok: true; file: File }
+  | { ok: false; why: 'denied' | 'gone' | 'unreadable'; detail: string };
+
+/**
+ * Re-read a handle's current on-disk contents and say why it could not be. Must be called from a user gesture so the
+ * permission prompt can show.
+ */
+export async function readHandle(handle: FileSystemFileHandle): Promise<HandleReadResult> {
+  try {
+    if (!(await ensureReadPermission(handle))) return { ok: false, why: 'denied', detail: 'permission refused' };
+  } catch (err) {
+    console.warn(`[file-system-access] permission request failed for "${handle.name}"`, err);
+    return { ok: false, why: 'denied', detail: err instanceof Error ? err.message : String(err) };
+  }
+  try {
+    return { ok: true, file: withHandle({ file: await handle.getFile(), handle }).file };
+  } catch (err) {
+    console.warn(`[file-system-access] refresh read failed for "${handle.name}"`, err);
+    const name = err instanceof DOMException ? err.name : '';
+    const detail = err instanceof Error ? err.message : String(err);
+    if (name === 'NotFoundError') return { ok: false, why: 'gone', detail };
+    if (name === 'NotAllowedError' || name === 'SecurityError') return { ok: false, why: 'denied', detail };
+    return { ok: false, why: 'unreadable', detail };
+  }
+}
+
 /**
  * Re-read a handle's current on-disk contents. Returns a fresh File, or `null`
  * if permission was denied or the file is no longer reachable (moved/deleted).
  * Must be called from a user gesture so the permission prompt can show.
  */
 export async function readFreshFile(handle: FileSystemFileHandle): Promise<File | null> {
-  if (!(await ensureReadPermission(handle))) return null;
-  try {
-    return await handle.getFile();
-  } catch (err) {
-    console.warn(`[file-system-access] refresh read failed for "${handle.name}"`, err);
-    return null;
-  }
+  const read = await readHandle(handle);
+  return read.ok ? read.file : null;
 }
 
 /**
@@ -144,7 +187,7 @@ export function handlesFromDataTransfer(dataTransfer: DataTransfer): Promise<Ope
       if (h && h.kind === 'file') {
         const fh = h as FileSystemFileHandle;
         try {
-          opened.push({ file: await fh.getFile(), handle: fh });
+          opened.push(withHandle({ file: await fh.getFile(), handle: fh }));
         } catch (err) {
           console.warn(`[file-system-access] drag handle read failed for "${fh.name}"`, err);
         }

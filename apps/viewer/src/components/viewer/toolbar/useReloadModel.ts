@@ -15,7 +15,8 @@ import type { useIfcLoader } from '@/hooks/useIfcLoader';
 import { resolve } from '@/i18n/registry';
 import { toast } from '@/components/ui/toast';
 import { recordRecentFiles, cacheFileBlobs } from '@/lib/recent-files';
-import { openIfcFilesWithHandles, readFreshFile, supportsFileSystemAccess } from '@/services/file-system-access';
+import { openIfcFilesWithHandles, supportsFileSystemAccess } from '@/services/file-system-access';
+import { reloadSource } from '@/services/reload-source';
 import { captureModelTags, restoreModelTags } from '@/lib/model-tags/carry-over';
 import { askInDialog, openFileForProject } from '@/project/open-file';
 import { RELOAD_MODEL_EVENT } from '@/whatchanged/reload-event';
@@ -23,10 +24,10 @@ import { setPanel } from '../wall/wall-nav';
 
 type LoadFile = ReturnType<typeof useIfcLoader>['loadFile'];
 
-/** The saved file picked again, when there is no handle to re-read it through. Null when the person cancels. */
-async function pickAgain(): Promise<{ file: File; handle?: FileSystemFileHandle } | null> {
+/** The saved file picked again, when there is no handle to re-read it through. Null when the person cancels. `startIn` is the old file, so the picker opens in its folder. */
+async function pickAgain(startIn?: FileSystemFileHandle): Promise<{ file: File; handle?: FileSystemFileHandle } | null> {
   if (supportsFileSystemAccess()) {
-    const opened = await openIfcFilesWithHandles();
+    const opened = await openIfcFilesWithHandles({ multiple: false, startIn });
     return opened?.[0] ?? null;
   }
   return new Promise((done) => {
@@ -71,9 +72,21 @@ async function reloadWith(loadFile: LoadFile): Promise<void> {
   const refused = reloadRefusal();
   if (refused) { toast.error(refused); return; }
   const [model] = useViewerStore.getState().models.values();
-  const reread = model.sourceHandle ? await readFreshFile(model.sourceHandle) : null;
-  const picked = reread ? { file: reread, handle: model.sourceHandle } : await pickAgain();
-  if (picked) await reloadFileAndSay(picked.file, picked.handle, loadFile);
+  // One click: the same file again, through the handle it was opened with or the one kept from an earlier session (#990).
+  const source = await reloadSource(model);
+  if (source.ok) { await reloadFileAndSay(source.file, source.handle, loadFile); return; }
+  const why = resolve(`modelReload.ask.${source.why}` as const, { file: source.name, reason: source.detail ?? '' });
+  const choose = async (): Promise<void> => {
+    const picked = await pickAgain(source.startIn);
+    if (picked) await reloadFileAndSay(picked.file, picked.handle, loadFile);
+  };
+  if (source.why === 'denied') {
+    // The permission prompt has used the click: the picker needs a new one.
+    toast.info(why, { label: resolve('modelReload.ask.choose'), onClick: () => { void choose(); } });
+    return;
+  }
+  toast.info(why);
+  await choose();
 }
 
 /** `file` replaces the one loaded model with the project kept, and the notice says what changed; a failure is said, not thrown. */
