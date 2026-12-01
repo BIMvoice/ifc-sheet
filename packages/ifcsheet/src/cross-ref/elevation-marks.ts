@@ -49,6 +49,9 @@ export const MARK_MARGIN_MM = 3;
 /** How many margins further out a mark may stand when no place along its side is clear. */
 const LIFT_STEPS = 6;
 
+/** How many steps of one margin a mark may stand out to clear boxes that reach `reach` beyond the building: at least `LIFT_STEPS`. */
+const liftSteps = (reach: number, margin: number): number => Math.max(LIFT_STEPS, Math.ceil((reach + margin) / margin));
+
 export interface ElevationMarkInput {
   /** How a text is measured and which way the plan's screen runs (`DimAllMeasure`). */
   measure: DimAllMeasure;
@@ -64,6 +67,11 @@ export interface ElevationMarkInput {
   factor: number;
   /** What is already on the plan (`obstacleBoxes`): a mark slides along its side until it is clear of these. */
   obstacles?: readonly CrossRefBox[];
+  /**
+   * What a mark must lie clear of however far out it stands (the plan's dimension chains): the search steps out past these when the
+   * nearer places are taken, further than `LIFT_STEPS`. These boxes are among `obstacles` too.
+   */
+  clearOf?: readonly CrossRefBox[];
   /** How the mark is headed (the project's graphic standard); absent: the arrow. */
   markStyle?: MarkStyle;
   /**
@@ -163,8 +171,10 @@ export function elevationMarkDrafts(input: ElevationMarkInput): DraftEntity[] {
       const shift = [0, ...candidates].sort((a, b) => Math.abs(a) - Math.abs(b)).find(clear);
       return shift === undefined ? null : { shift, placed: shift === 0 ? start : build(shift, lift) };
     };
+    // How far past the building the boxes to clear reach on this side.
+    const reach = Math.max(0, ...(input.clearOf ?? []).map((b) => (o.x > 0 ? b.x1 - edge : o.x < 0 ? edge - b.x0 : o.y > 0 ? b.y1 - edge : edge - b.y0)));
     let found: ReturnType<typeof nearestClear> = null;
-    for (let step = 0; step <= LIFT_STEPS && !found; step++) found = nearestClear(step * margin);
+    for (let step = 0, last = liftSteps(reach, margin); step <= last && !found; step++) found = nearestClear(step * margin);
     const placed = found?.placed ?? build(0, 0);
     taken.push(placed.box);
     out.push(...placed.drafts);
@@ -218,8 +228,10 @@ function turnedMarkDrafts(input: ElevationMarkInput, turn: number): DraftEntity[
       drafts.push({ id: `${id}:label`, viewId: planViewId, layerId, shape: { type: 'text', p, text: label, height: textH / factor, rotation: 0 }, params: {} });
       return { drafts, box: boxOfPoints([...pts, ...textBoxIn(measure, p, label, textH, 0)]) };
     };
+    // How far past the building's box, along `d`, the boxes to clear reach.
+    const reach = Math.max(0, ...(input.clearOf ?? []).flatMap((b) => [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x0, y: b.y1 }, { x: b.x1, y: b.y1 }].map((c) => (c.x - mid.x) * d.x + (c.y - mid.y) * d.y - edge)));
     let placed = build(0);
-    for (let step = 1; step <= LIFT_STEPS && !taken.every((t) => !boxesOverlap(placed.box, t, margin)); step++) placed = build(step * margin);
+    for (let step = 1, last = liftSteps(reach, margin); step <= last && !taken.every((t) => !boxesOverlap(placed.box, t, margin)); step++) placed = build(step * margin);
     taken.push(placed.box);
     out.push(...placed.drafts);
   }
