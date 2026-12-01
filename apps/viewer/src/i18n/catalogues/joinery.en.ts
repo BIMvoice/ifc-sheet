@@ -6,7 +6,7 @@ export const joineryEn = {
   'joinery.open': 'Doors & windows',
   'joinery.openingLines': 'Opening symbols in elevation',
   'joinery.openingLines.handle': 'Apex at the handle',
-  'joinery.openingLines.handle.hint': 'Apex at the handle, base on the hinges; fixed panes crossed',
+  'joinery.openingLines.handle.hint': 'Apex at the handle, base on the hinges; fixed panes crossed in the schedule, not in elevations',
   'joinery.openingLines.hinge': 'Apex at the hinges (DIN 1356)',
   'joinery.openingLines.hinge.hint': 'Apex at the hinges, base on the handle (DIN 1356)',
   'joinery.title': 'Doors & windows',
