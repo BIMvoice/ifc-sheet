@@ -36,3 +36,18 @@ export function tableWidthEm(line: string, face: TextFace = {}): number {
   for (const c of line) w += ADVANCE.get(c) ?? UNKNOWN;
   return (w / 1000) * (face.font === 'serif' ? SERIF : 1) * (face.bold ? BOLD : 1);
 }
+
+/** The advances of the characters of a figure in Inter, the face the PDF sets sans text in (`fonts/Inter-Regular.ttf`, `Inter-Bold.ttf`), in text heights. */
+const INTER: Readonly<Record<string, readonly [number, number]>> = {
+  0: [0.6309, 0.6744], 1: [0.4068, 0.4312], 2: [0.6099, 0.6299], 3: [0.6177, 0.6456], 4: [0.646, 0.6763], 5: [0.5933, 0.6221],
+  6: [0.6202, 0.6495], 7: [0.566, 0.5816], 8: [0.6187, 0.6509], 9: [0.6202, 0.6495], '.': [0.2881, 0.334], ',': [0.2881, 0.334],
+};
+
+/** The width of a figure in text heights: the wider of what `widthOf` measures and what the PDF prints, so it fits on both. */
+export function figureWidthEm(figure: string, face: TextFace, widthOf: (line: string, face?: TextFace) => number): number {
+  const measured = widthOf(figure, face);
+  if ((face.font ?? 'sans') !== 'sans') return measured;
+  let w = 0;
+  for (const c of figure) w += INTER[c]?.[face.bold ? 1 : 0] ?? widthOf(c, face);
+  return Math.max(measured, w);
+}
