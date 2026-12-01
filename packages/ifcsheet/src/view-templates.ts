@@ -57,7 +57,9 @@ export const VIEW_CATEGORY_CLASSES = [
   { id: 'railings', classes: ['IfcRailing'] },
   { id: 'spaces', classes: ['IfcSpace'] },
   { id: 'furniture', classes: ['IfcFurnishingElement', 'IfcFurniture'] },
-  { id: 'other', classes: ['IfcBuildingElementProxy', 'IfcCovering', 'IfcPlate', 'IfcFooting', 'IfcPile'] },
+  // Coverings left `other` in #960; a project saved before still hides or restyles them with it (`category-coverings.ts`).
+  { id: 'coverings', classes: ['IfcCovering'] },
+  { id: 'other', classes: ['IfcBuildingElementProxy', 'IfcPlate', 'IfcFooting', 'IfcPile'] },
 ] as const;
 
 /** Upper-case IFC classes of the categories `graphics` hides. */

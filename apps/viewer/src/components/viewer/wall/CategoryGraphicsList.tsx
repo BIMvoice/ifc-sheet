@@ -34,7 +34,9 @@ export function CategoryGraphicsList({ graphics, overridden, onChange }: Categor
       {VIEW_CATEGORIES.map((category) => {
         const name = t(category.labelKey as TranslationKey);
         const g = graphics?.[category.id];
-        const own = overridden?.[category.id];
+        const ownGraphics = overridden?.[category.id];
+        // An empty entry is the mark of a table written after coverings left `other` (#960), not an override.
+        const own = ownGraphics && Object.keys(ownGraphics).length > 0 ? ownGraphics : undefined;
         return (
           <li key={category.id} className="flex items-center gap-2 text-sm text-white">
             <input

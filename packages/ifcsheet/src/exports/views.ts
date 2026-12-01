@@ -24,6 +24,8 @@ export {
   type ClassifiedElement, type ClassifiedType, type ModelClassificationRef,
 } from '../classification.js';
 export { classKey, itemRules, materialKey, ruleStyleFor, type ItemRules } from '../style-rules.js';
+// Coverings left `other` (#960): what an older file says of `other` it still says of them
+export { inheritOldCoverings, withCoveringsMark } from '../category-coverings.js';
 // View templates (#44): named graphics many views follow, and the one function that layers them
 export {
   VIEW_CATEGORY_CLASSES, VIEW_TEMPLATE_KINDS, assignDefaultTemplates, defaultViewTemplates, hiddenClassesOf, resolveViewGraphics, resolveViewport,

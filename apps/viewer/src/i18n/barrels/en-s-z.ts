@@ -57,6 +57,7 @@ import { unitsNumbersEn } from '../catalogues/units-numbers.en';
 import { urbanEn } from '../catalogues/urban.en';
 import { validationEditorEn } from '../catalogues/validation-editor.en';
 import { validationPanelEn } from '../catalogues/validation-panel.en';
+import { viewCoveringsEn } from '../catalogues/view-coverings.en';
 import { viewGraphicsEn } from '../catalogues/view-graphics.en';
 import { viewTemplatesEn } from '../catalogues/view-templates.en';
 import { viewerShellEn } from '../catalogues/viewer-shell.en';
@@ -147,6 +148,7 @@ export const enSZ = {
   ...urbanEn,
   ...validationEditorEn,
   ...validationPanelEn,
+  ...viewCoveringsEn,
   ...viewGraphicsEn,
   ...viewTemplatesEn,
   ...viewerShellEn,

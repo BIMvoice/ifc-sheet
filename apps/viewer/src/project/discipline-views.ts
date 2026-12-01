@@ -167,7 +167,7 @@ export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
     presetId: 'preset-structural',
     categories: {
       walls: { lineWeight: 'heavy' }, columns: { lineWeight: 'heavy' }, beams: { lineWeight: 'heavy' },
-      slabs: { lineWeight: 'medium' }, other: { lineWeight: 'heavy' },
+      slabs: { lineWeight: 'medium' }, other: { lineWeight: 'heavy' }, coverings: { lineWeight: 'heavy' },
       ...hidden('doors', 'windows', 'stairs', 'railings', 'spaces', 'furniture', 'roofs'),
     },
   },
@@ -177,7 +177,7 @@ export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
     viewDepth: 6,
     presetId: 'preset-monochrome',
     categories: {
-      walls: { lineWeight: 'heavy' }, slabs: { lineWeight: 'medium' }, other: { lineWeight: 'heavy' },
+      walls: { lineWeight: 'heavy' }, slabs: { lineWeight: 'medium' }, other: { lineWeight: 'heavy' }, coverings: { lineWeight: 'heavy' },
       ...hidden('doors', 'windows', 'columns', 'beams', 'stairs', 'railings', 'spaces', 'furniture', 'roofs'),
     },
   },
@@ -188,7 +188,7 @@ export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
     presetId: 'preset-monochrome',
     categories: {
       roofs: { lineWeight: 'heavy' }, slabs: { lineWeight: 'heavy' }, windows: { lineWeight: 'medium' },
-      ...hidden('walls', 'doors', 'columns', 'beams', 'stairs', 'railings', 'spaces', 'furniture', 'other'),
+      ...hidden('walls', 'doors', 'columns', 'beams', 'stairs', 'railings', 'spaces', 'furniture', 'coverings', 'other'),
     },
   },
 };

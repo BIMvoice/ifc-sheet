@@ -92,7 +92,7 @@ describe('ISO 13567-style starter', () => {
 
   it('covers every class the views draw, as cut, seen, hidden and hatch (except classes with no element family)', () => {
     const covered = new Set(rules.flatMap((r) => r.ifcClasses ?? []).map((c) => c.toUpperCase()));
-    const drawn = VIEW_CATEGORIES.filter((c) => c.id !== 'other').flatMap((c) => c.classes.map((k) => k.toUpperCase()));
+    const drawn = VIEW_CATEGORIES.filter((c) => c.id !== 'other' && c.id !== 'coverings').flatMap((c) => c.classes.map((k) => k.toUpperCase()));
     assert.deepEqual(drawn.filter((c) => !covered.has(c)), []);
     for (const source of ['CUT', 'SEEN', 'HIDDEN', 'HATCH']) {
       assert.equal(resolveCadLayer(rules, { source, ifcClass: 'IfcWallStandardCase' })?.name.startsWith('A-21----'), true, source);

@@ -10,7 +10,7 @@
  */
 
 import {
-  freshProjectId, ownGraphicsOf, resolveViewGraphics, templateGraphicsOf, templateKindOf, templateOf, untemplatedGraphics,
+  freshProjectId, ownGraphicsOf, resolveViewGraphics, templateGraphicsOf, templateKindOf, templateOf, untemplatedGraphics, withCoveringsMark,
   DETAIL_LEVELS, type CategoryGraphics, type DetailLevel, type ProjectViewTemplate, type StyleRule, type TemplateGraphics,
 } from '@bimvoice/ifcsheet';
 import { runAsOneUndoStep } from '@/drafting/draft-store';
@@ -57,7 +57,7 @@ function patched(base: CategoryGraphics | undefined, patch: Partial<CategoryGrap
 function withCategory(graphics: TemplateGraphics, category: string, patch: Partial<CategoryGraphics>): TemplateGraphics {
   const next = patched(graphics.categories?.[category], patch);
   const { [category]: _old, ...rest } = graphics.categories ?? {};
-  const categories = next ? { ...rest, [category]: next } : rest;
+  const categories = withCoveringsMark(next ? { ...rest, [category]: next } : rest);
   const { categories: _c, ...others } = graphics;
   return Object.keys(categories).length > 0 ? { ...others, categories } : others;
 }
@@ -123,7 +123,7 @@ export function resetViewOverrides(viewId: string): void {
 /** How many categories the view overrides of its template (for the card's "Reset overrides"); 0 without a template. */
 export function overrideCount(view: ProjectView | undefined, templates: readonly ProjectViewTemplate[]): number {
   if (!view || !templateOf(view, templates)) return 0;
-  return Object.keys(view.graphics?.categories ?? {}).length + (view.graphics?.presetId !== undefined ? 1 : 0) + (view.graphics?.grid ? 1 : 0) + (view.graphics?.detailLevel ? 1 : 0) + (view.graphics?.colouredSurfaces !== undefined ? 1 : 0);
+  return Object.values(view.graphics?.categories ?? {}).filter((c) => Object.keys(c).length > 0).length + (view.graphics?.presetId !== undefined ? 1 : 0) + (view.graphics?.grid ? 1 : 0) + (view.graphics?.detailLevel ? 1 : 0) + (view.graphics?.colouredSurfaces !== undefined ? 1 : 0);
 }
 
 // ---- Editing graphics ----
@@ -146,7 +146,7 @@ export function setViewCategory(viewId: string, category: string, patch: Partial
       if (merged[key] === undefined || merged[key] === (given?.[key] ?? (key === 'visible' ? true : undefined))) delete merged[key];
     }
     const { [category]: _old, ...rest } = own.categories ?? {};
-    const categories = Object.keys(merged).length > 0 ? { ...rest, [category]: merged } : rest;
+    const categories = withCoveringsMark(Object.keys(merged).length > 0 ? { ...rest, [category]: merged } : rest);
     const { categories: _c, ...others } = own;
     const graphics: ViewGraphics = Object.keys(categories).length > 0 ? { ...others, categories } : others;
     setGraphics(viewId, graphics);

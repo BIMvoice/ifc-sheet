@@ -73,7 +73,7 @@ export interface ViewCategory {
 const CATEGORY_LABELS = {
   walls: 'viewGraphics.cat.walls', slabs: 'viewGraphics.cat.slabs', roofs: 'viewGraphics.cat.roofs', columns: 'viewGraphics.cat.columns', beams: 'viewGraphics.cat.beams',
   doors: 'viewGraphics.cat.doors', windows: 'viewGraphics.cat.windows', stairs: 'viewGraphics.cat.stairs', railings: 'viewGraphics.cat.railings',
-  spaces: 'viewGraphics.cat.spaces', furniture: 'viewGraphics.cat.furniture', other: 'viewGraphics.cat.other',
+  spaces: 'viewGraphics.cat.spaces', furniture: 'viewGraphics.cat.furniture', coverings: 'viewGraphics.cat.coverings', other: 'viewGraphics.cat.other',
 } as const satisfies Record<(typeof VIEW_CATEGORY_CLASSES)[number]['id'], string>;
 
 /** The categories, from the engine's table (`VIEW_CATEGORY_CLASSES`), so the app and the headless sheets hide the same classes. */

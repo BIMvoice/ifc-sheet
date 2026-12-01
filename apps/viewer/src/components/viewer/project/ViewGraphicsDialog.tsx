@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { updateProjectView, useProjectStore } from '@/project/project-store';
-import { DETAIL_LEVELS, defaultDetailLevel, templateOf, type DetailLevel } from '@bimvoice/ifcsheet';
+import { DETAIL_LEVELS, defaultDetailLevel, templateOf, withCoveringsMark, type DetailLevel } from '@bimvoice/ifcsheet';
 import { DEFAULT_VIEW_PRESET, VIEW_CATEGORIES } from '@/project/view-graphics';
 import { gridSettings } from '@/project/grid-overlay';
 import { planSymbolsOn } from '@bimvoice/ifcsheet/plan-symbols';
@@ -63,7 +63,8 @@ export function ViewGraphicsDialog({ view, open, onOpenChange }: Props) {
       if (Object.keys(next).length === 0) delete categories[id];
       else categories[id] = next;
     }
-    updateProjectView(view.id, { graphics: { ...graphics, categories } });
+    // Coverings left `other` (#960): the file keeps the word that tells a table from before from one made now.
+    updateProjectView(view.id, { graphics: { ...graphics, categories: withCoveringsMark(categories) } });
   };
 
   return (
