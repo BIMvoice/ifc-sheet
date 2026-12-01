@@ -52,7 +52,7 @@ const MM_PER_PT = 25.4 / 72;
 const TOLERANCE = 0.3;
 
 interface Placed { text: string; x: number; y: number; anchor: 'start' | 'middle' | 'end' }
-interface PdfText { text: string; x: number; y: number; w: number }
+interface PdfText { text: string; x: number; y: number; w: number; dir: { x: number; y: number } }
 
 type M = [number, number, number, number, number, number];
 const mul = (a: M, b: M): M => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -84,6 +84,12 @@ function placedTexts(root: Element): Placed[] {
   });
 }
 
+/** The way a PDF text runs on the paper (y down). */
+function along([a, b]: readonly number[]): { x: number; y: number } {
+  const size = Math.hypot(a, b) || 1;
+  return { x: a / size, y: -b / size };
+}
+
 /** The texts of each PDF page with their paper point (mm from the top left) and width. */
 async function pdfPages(bytes: Uint8Array): Promise<PdfText[][]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -96,7 +102,7 @@ async function pdfPages(bytes: Uint8Array): Promise<PdfText[][]> {
       const page = await pdf.getPage(i);
       const height = page.view[3] * MM_PER_PT;
       pages.push((await page.getTextContent()).items.flatMap((item) => ('str' in item && item.str.trim()
-        ? [{ text: item.str, x: item.transform[4] * MM_PER_PT, y: height - item.transform[5] * MM_PER_PT, w: item.width * MM_PER_PT }] : [])));
+        ? [{ text: item.str, x: item.transform[4] * MM_PER_PT, y: height - item.transform[5] * MM_PER_PT, w: item.width * MM_PER_PT, dir: along(item.transform) }] : [])));
     }
     return pages;
   } finally {
@@ -108,8 +114,9 @@ async function pdfPages(bytes: Uint8Array): Promise<PdfText[][]> {
 function nearest(t: Placed, page: readonly PdfText[]): { found: PdfText; off: number } | null {
   let best: { found: PdfText; off: number } | null = null;
   for (const p of page.filter((q) => q.text === t.text)) {
-    const x = t.anchor === 'middle' ? p.x + p.w / 2 : t.anchor === 'end' ? p.x + p.w : p.x;
-    const off = Math.max(Math.abs(x - t.x), Math.abs(p.y - t.y));
+    // Along the text's own direction: a turned text's middle is not beside its start on the page.
+    const run = t.anchor === 'middle' ? p.w / 2 : t.anchor === 'end' ? p.w : 0;
+    const off = Math.max(Math.abs(p.x + p.dir.x * run - t.x), Math.abs(p.y + p.dir.y * run - t.y));
     if (!best || off < best.off) best = { found: p, off };
   }
   return best;
