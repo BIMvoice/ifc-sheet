@@ -27,6 +27,7 @@ import { projectPackageRo } from '../catalogues/project-package.ro';
 import { remeshRo } from '../catalogues/remesh.ro';
 import { reviewRo } from '../catalogues/review.ro';
 import { revisionsRo } from '../catalogues/revisions.ro';
+import { revisionCloudsRo } from '../catalogues/revision-clouds.ro';
 import { roofRo } from '../catalogues/roof.ro';
 import { roomScheduleRo } from '../catalogues/room-schedule.ro';
 import { regionSelectRo } from '../catalogues/region-select.ro';
@@ -122,6 +123,7 @@ export const roMZ = {
   ...remeshRo,
   ...reviewRo,
   ...revisionsRo,
+  ...revisionCloudsRo,
   ...roofRo,
   ...roomScheduleRo,
   ...regionSelectRo,
