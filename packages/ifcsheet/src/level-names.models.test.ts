@@ -8,11 +8,12 @@
  * model (a storey renamed in the IFC is renamed on the drawing), and no text of a sheet stands over another or over a neighbour drawing.
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { copyRenamed, writtenDxf } from './__fixtures__/built-files.js';
 import { EXIT, run } from './cli.js';
 import type { SheetGraphic } from './headless.js';
 import { textPaperBox, type PaperBox } from './title-clear.js';
@@ -44,7 +45,7 @@ async function build(model: string, name: string): Promise<Built & { dxfOf: (num
   const out = join(dir, name);
   const code = await run(['build', model, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf'), '--annotate'], { stdout: () => undefined, stderr: (t) => void err.push(t) });
   expect(code, err.join('')).toBe(EXIT.ok);
-  const dxfOf = (number: string): string => readFileSync(join(out, 'dxf', `${number}.dxf`), 'latin1');
+  const dxfOf = (number: string): string => writtenDxf(join(out, 'dxf', `${number}.dxf`));
   return { sheets: printed.sheets, dxf: '', dxfOf };
 }
 
@@ -73,11 +74,8 @@ describe.skipIf(missing !== null)('level marks name their storey (#979)', () => 
   beforeAll(async () => {
     fzk = await build(FZK, 'fzk');
     bloc = await build(BLOC, 'bloc');
-    const source = readFileSync(FZK, 'latin1');
-    // @source-text-assertion-ok mutation anchor guard, not a subject assertion
-    expect(source).toContain('Erdgeschoss');
     const copy = join(dir, 'renamed.ifc');
-    writeFileSync(copy, source.split('Erdgeschoss').join('Ground Floor'), 'latin1');
+    copyRenamed(FZK, copy, 'Erdgeschoss', 'Ground Floor');
     renamed = await build(copy, 'renamed');
   }, 600_000);
 
