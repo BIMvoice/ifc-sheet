@@ -22,6 +22,7 @@ import { modelAuthoringEn } from '../catalogues/model-authoring.en';
 import { modelChangesEn } from '../catalogues/model-changes.en';
 import { modelInspectorEn } from '../catalogues/model-inspector.en';
 import { modelReloadEn } from '../catalogues/model-reload.en';
+import { modelReloadSourceEn } from '../catalogues/model-reload-source.en';
 import { modelWorkspaceEn } from '../catalogues/model-workspace.en';
 import { modelingCommandEn } from '../catalogues/modeling-command.en';
 import { moveRotateEn } from '../catalogues/move-rotate.en';
@@ -82,6 +83,7 @@ export const enMR = {
   ...modelChangesEn,
   ...modelInspectorEn,
   ...modelReloadEn,
+  ...modelReloadSourceEn,
   ...modelWorkspaceEn,
   ...modelingCommandEn,
   ...moveRotateEn,
