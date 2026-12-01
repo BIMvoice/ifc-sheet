@@ -55,6 +55,7 @@ export interface PlannedString {
 }
 
 export interface DimensionPlan {
+  /** A string that would repeat one it stands beside, point for point, is not among them and not counted as left out. */
   strings: PlannedString[];
   /** Facades with nothing to dimension (no opening and no cross wall). */
   skippedFacades: number;

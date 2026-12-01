@@ -11,13 +11,15 @@
  * and window edges), a middle string (corner to cross-wall axes to corner,
  * only when cross walls meet the facade) and an overall string. The first
  * string stands 20 mm (paper) from the facade by default (a dimension style
- * setting), the next ones 8 mm further.
+ * setting), the next ones 8 mm further. The strings of two facades on one side
+ * that run beside each other stand 8 mm apart too (`lanes.ts`).
  * Pure and deterministic: the same parts give the same strings.
  */
 
 import type { Pt } from '../draft-types.js';
-import { contentOf, facadeEnds, facadesOf, inFacade, type Facade } from './facades.js';
+import { contentOf, facadeEnds, facadesOf, inFacade, type Facade, type FacadeContent } from './facades.js';
 import { closingBoxes, closingTolerance, filledGaps } from './close.js';
+import { freeLine, repeats, type Lane } from './lanes.js';
 import { wallGaps } from './layers.js';
 import { boxOf, outlinesOf, pointInRing, ringOfBox, rotate, type Box } from './outline.js';
 import { readPlan } from './read.js';
@@ -67,7 +69,7 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
   const first = (settings.firstMm ?? FIRST_MM) * settings.paperUnit, step = (settings.stepMm ?? STEP_MM) * settings.paperUnit;
   // What the view carries, in the frame of the walls: a string never stands over a tag or a note.
   const clear = (settings.clear ?? []).map((r) => boxOf([{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }].map((p) => rotate(p, -angle))));
-  const strings: PlannedString[] = [];
+  const facades: { f: Facade; c: FacadeContent; base: number; strings: PlannedString[] }[] = [];
   let skipped = 0, dropped = 0;
   for (const run of loops.flatMap((m) => facadesOf(m).map((f) => ({ ...f, mass: m })))) {
     if (loops.length > 1 && facesAnotherMass(run, run.mass, loops)) {
@@ -89,6 +91,16 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
       continue;
     }
     const base = Math.max(first, clearanceOf(f, clear) > 0 ? clearanceOf(f, clear) + settings.textHeight * 1.5 : 0);
+    facades.push({ f, c, base, strings: [] });
+  }
+  // The facades of a side are placed from the one whose strings start furthest in, so a recess has its strings inside those of the front it opens in. One whose strings are sent far out, over tags away from its face, comes after those that stand where they belong.
+  const maxPush = MAX_PUSH_MM * settings.paperUnit;
+  const sentOut = (o: { base: number }) => (o.base > first + maxPush ? 1 : 0);
+  const sides = new Map<string, Lane[]>();
+  for (const { f, c, base, strings } of [...facades].sort((x, y) => sentOut(x) - sentOut(y) || x.f.D + x.base - y.f.D - y.base)) {
+    const side = `${f.n.x},${f.n.y}`;
+    const taken = sides.get(side) ?? [];
+    sides.set(side, taken);
     const at = (s: number): Pt => back({ x: f.u.x * s + f.n.x * f.D, y: f.u.y * s + f.n.y * f.D });
     const sets: [StringKind, number[]][] = [['inner', [f.s0, f.s1, ...c.endFaces, ...c.crossFaces, ...c.openings]]];
     if (c.crossAxes.length) sets.push(['middle', [f.s0, f.s1, ...c.crossAxes]]);
@@ -98,20 +110,32 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
       const along = distinct(values);
       if (along.length < 2) return;
       // A string stands outside the building: on a facade of a notch or a courtyard its line would run through the building, over its rooms and labels, so it is left out and counted.
-      const through = (o: number) => loops.some((m) => runsThrough(m, f, along[0], along[along.length - 1], o));
+      const through = (o: number, ways?: readonly number[]) => loops.some((m) => runsThrough(m, f, along[0], along[along.length - 1], o, ways));
       const planned = Math.max(base + step * i, inside + step);
       // A wall apart from the building that the line would cross (a site wall round the plot): the string stands beyond it, and the ones after it further out. Too far beyond, it is left out and counted.
-      const offset = through(planned) ? null : clearOfWalls(walls, f, along[0], along[along.length - 1], planned, step, base + step * i + MAX_PUSH_MM * settings.paperUnit);
-      if (offset === null || through(offset)) {
+      const clearFrom = (o: number) => clearOfWalls(walls, f, along[0], along[along.length - 1], o, step, base + step * i + maxPush + o - planned);
+      const alone = through(planned) ? null : clearFrom(planned);
+      let offset = alone !== null && through(alone) ? null : alone;
+      // Out past the strings of the side's other facades that it runs beside, and past any wall in the way there. The way to the line is tested where the string stands alone: further out only the line is.
+      for (let round = 0; offset !== null && round < 8; round++) {
+        const line = freeLine(taken, along, f.D + offset, step);
+        if (line === f.D + offset) break;
+        offset = clearFrom(line - f.D);
+      }
+      // A span between the two edges of a door or window measures that element.
+      const measures = along.slice(1).map((s1, k) => (kind === 'inner' ? c.openingParts.find((o) => Math.abs(o.s0 - along[k]) <= SAME && Math.abs(o.s1 - s1) <= SAME)?.id ?? null : null));
+      // A repeat of a string beside it says nothing more; one that measures a door or window is that element's own.
+      if (alone !== null && offset !== null && measures.every((id) => id === null) && repeats(taken, along, f.D + alone, f.D + offset, step)) return;
+      if (offset === null || through(offset, [1])) {
         dropped++;
         return;
       }
       inside = offset;
-      // A span between the two edges of a door or window measures that element.
-      const measures = along.slice(1).map((s1, k) => (kind === 'inner' ? c.openingParts.find((o) => Math.abs(o.s0 - along[k]) <= SAME && Math.abs(o.s1 - s1) <= SAME)?.id ?? null : null));
+      taken.push({ points: along, line: f.D + offset });
       strings.push({ key: key(f, kind), kind, along: back(f.u), outward: back(f.n), points: along.map(at), offset, measures });
     });
   }
+  const strings = facades.flatMap((o) => o.strings);
   return { strings, skippedFacades: skipped, droppedStrings: dropped, droppedOpenings: leftOut.size, angle, outline: loop.map(back) };
 }
 
@@ -147,14 +171,14 @@ function clearanceOf(f: Facade, boxes: readonly Box[]): number {
   return far;
 }
 
-/** Whether the string's line, or the way to it from the facade, passes through the building `loop` (the facade frame `f`, from `s0` to `s1`, `offset` out). */
-function runsThrough(loop: readonly Pt[], f: Facade, s0: number, s1: number, offset: number): boolean {
+/** Whether the string's line, or the way to it from the facade, passes through the building `loop` (the facade frame `f`, from `s0` to `s1`, `offset` out; `ways`: how much of the way each line tested is). */
+function runsThrough(loop: readonly Pt[], f: Facade, s0: number, s1: number, offset: number, ways: readonly number[] = [0.5, 1]): boolean {
   // Its ends stay clear of the walls it ends at: at an inner corner the end of the line lies on the wall of the other wing, which is neither inside nor through it.
   const [a, b] = [s0 + CORNER, s1 - CORNER];
   const steps = Math.max(1, Math.ceil((b - a) / 0.25));
   for (let k = 0; k <= steps; k++) {
     const s = a + ((b - a) * k) / steps;
-    for (const d of [0.5, 1]) {
+    for (const d of ways) {
       const out = f.D + offset * d;
       if (pointInRing({ x: f.u.x * s + f.n.x * out, y: f.u.y * s + f.n.y * out }, loop)) return true;
     }

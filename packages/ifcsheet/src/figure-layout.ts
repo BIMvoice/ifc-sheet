@@ -23,12 +23,14 @@ import type { Pt } from './draft-types.js';
 /** An axis-aligned obstacle in the facade frame. */
 export interface FigureBox { u0: number; u1: number; v0: number; v1: number }
 
-/** One string of a facade: where its points are, how far out its line is, and how wide each span's figure is. */
+/** One string of a facade, or of a side with several: where its points are, how far out its line is, and how wide each span's figure is. */
 export interface FacadeString {
   /** Positions along the string, ascending. */
   points: readonly number[];
-  /** Distance of the dimension line from the face of the building. */
+  /** Distance of the dimension line from the frame's face. */
   offset: number;
+  /** Where the string's own face is in the frame, which its extension lines run from; zero when left out. */
+  face?: number;
   /** Width of the figure of each span (`points.length - 1` of them). */
   widths: readonly number[];
 }
@@ -90,10 +92,10 @@ function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBo
   const t = THIN * o.height;
   return strings.flatMap((s) => {
     if (s.points.length < 2) return [];
-    const far = s.offset + o.over;
+    const far = s.offset + o.over, face = s.face ?? 0;
     return [
       { u0: s.points[0], u1: s.points[s.points.length - 1], v0: s.offset - t, v1: s.offset + t },
-      ...s.points.map((u) => ({ u0: u - t, u1: u + t, v0: Math.min(0, far), v1: Math.max(0, far) })),
+      ...s.points.map((u) => ({ u0: u - t, u1: u + t, v0: Math.min(face, far), v1: Math.max(face, far) })),
     ];
   });
 }

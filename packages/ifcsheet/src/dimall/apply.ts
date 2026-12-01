@@ -49,20 +49,24 @@ type DimShape = Extract<AnnotationShape, { type: 'dimension' }>;
 
 type Fig = { lift: number; du: number };
 
-/** The facade a string belongs to: every string of a facade shares what follows the kind in its key. */
-const facadeOf = (s: PlannedString) => s.key.slice(s.key.indexOf(':') + 1);
+/** The side of the building a string stands on: the outward normal of its facade, between the kind and the face in its key. */
+const sideOf = (s: PlannedString) => s.key.slice(s.key.indexOf(':') + 1, s.key.indexOf('@'));
 
 /**
  * The dimensions of every string, one per span, each with its figure placed (`drafting/figure-layout.ts`):
- * the strings of a facade are laid out together, so a figure keeps clear of the lines of all of them.
+ * the strings of a side are laid out together, so a figure keeps clear of the lines and figures of all of them, those of a
+ * recess and those of the front it opens in alike.
  */
 function stringShapes(plan: DimensionPlan, height: number, avoid: readonly SymbolPiece[], reader: DraftReader): Map<PlannedString, DimShape[]> {
   const out = new Map<PlannedString, DimShape[]>();
   const groups = new Map<string, PlannedString[]>();
-  for (const s of plan.strings) groups.set(facadeOf(s), [...(groups.get(facadeOf(s)) ?? []), s]);
+  for (const s of plan.strings) groups.set(sideOf(s), [...(groups.get(sideOf(s)) ?? []), s]);
   for (const group of groups.values()) {
-    group.sort((x, y) => x.offset - y.offset);
+    const lineOf = (s: PlannedString) => frameOf(s).face + s.offset;
+    group.sort((x, y) => lineOf(x) - lineOf(y));
     const frame = frameOf(group[0]);
+    // Each string's own face in that frame: zero on a side with one facade.
+    const faceOf = (s: PlannedString) => frameOf(s).face - frame.face;
     // A plan draws with screen = drawing axes; extension lines run 1.5 mm past the line, 0.6 of a 2.5 mm text.
     const up = figureUp(group[0].along, -1, 1);
     const spans = group.map((s) => s.points.slice(1).map((b, i): DimShape => {
@@ -72,7 +76,7 @@ function stringShapes(plan: DimensionPlan, height: number, avoid: readonly Symbo
     }));
     const u = (p: Pt) => p.x * frame.along.x + p.y * frame.along.y;
     const places = layoutFacade(
-      group.map((s, i) => ({ points: s.points.map(u), offset: s.offset, widths: spans[i].map((d) => figureWidth(reader.measure, d, height)) })),
+      group.map((s, i) => ({ points: s.points.map(u), face: faceOf(s), offset: faceOf(s) + s.offset, widths: spans[i].map((d) => figureWidth(reader.measure, d, height)) })),
       { height, sigma: up.x * frame.outward.x + up.y * frame.outward.y > 0 ? 1 : -1, over: height * 0.6, obstacles: avoidBoxes(avoid, frame, height) },
     );
     group.forEach((s, i) => out.set(s, spans[i].map((d, k): DimShape => {
