@@ -7,7 +7,7 @@ import type { TranslationValue } from '../types';
 /** My template (#987): one office template, saved from the open project, used for new ones and updated; and a hatch pattern's default in the project. */
 export const officeTemplateEn = {
   'officeTemplate.title': 'My template',
-  'officeTemplate.hint': 'Keeps your office\'s setup, not the drawings: how the set is made (sheets, scales, numbering, schedules, title block), the library it is drawn with (layers, text and dimension styles, hatches, materials, symbols, view templates), the units and pens, and the pattern, scale, text height and styles you draw with now. Nothing of the model, the sheets or the annotations is in it.',
+  'officeTemplate.hint': 'Keeps your office\'s setup, not the drawings: how the set is made (sheets, scales, numbering, schedules, title block), the library it is drawn with (layers, text and dimension styles, hatches, materials, symbols, view templates), the units and pens, and the hatch, scale, text height and styles you draw with now. Nothing of the model, the sheets or the annotations is in it.',
   'officeTemplate.current': 'My template: {name}',
   'officeTemplate.useForNew': 'Use for new projects',
   'officeTemplate.update': 'Update my template',
