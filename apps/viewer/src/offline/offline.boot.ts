@@ -47,6 +47,7 @@ export const offline: OfflineClient = createOfflineClient({
   readPreference,
   writePreference,
   persist: async () => navigator.storage?.persist?.(),
+  later: (ms) => new Promise((done) => { setTimeout(done, ms); }),
   // What a click asks for; the models open now are opened again (reload-resume.ts).
   reload: () => reloadKeepingOpenModels('user'),
   // Quiet: it leaves by itself, and the Help menu's dialog keeps the offer.

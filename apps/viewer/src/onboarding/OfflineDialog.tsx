@@ -42,7 +42,7 @@ export function OfflineDialog({ open, onOpenChange, offline = appOffline }: Offl
           <DialogTitle>{t('offline.title')}</DialogTitle>
           <DialogDescription className="text-sm leading-relaxed text-sky-100">{t('offline.what')}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 text-sm leading-relaxed text-sky-100">
+        <div className="grid gap-3 text-sm leading-relaxed text-sky-100">
           <p className="m-0">{t('offline.needs')}</p>
           <p className="m-0">{t('offline.install')}</p>
           {offline.build ? <p className="m-0" data-offline-cost>{t('offline.cost', { size: megabytes(offline.build.bytes), download: megabytes(offline.build.download) })}</p> : null}

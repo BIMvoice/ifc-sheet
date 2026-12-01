@@ -52,12 +52,16 @@ export interface OfflineDeps {
   /** Ask the browser not to clear what is kept when it needs room. */
   persist: () => Promise<unknown>;
   reload: () => void;
+  /** Resolves after that many milliseconds. */
+  later: (ms: number) => Promise<void>;
   /** A newer build is ready to open. Called once per version. */
   onUpdate: () => void;
 }
 
 /** How long a worker gets to answer or to take over before the page goes on without it. */
 const ANSWER_MS = 3000;
+/** When to ask the worker to delete what no tab needs, each after the one before. */
+const CLEAN_AFTER_MS = [0, 15_000, 60_000, 600_000];
 
 export function readBuildInfo(meta: Pick<HTMLMetaElement, 'content' | 'dataset'> | null): BuildInfo | null {
   if (!meta?.content) return null;
@@ -151,6 +155,18 @@ export function createOfflineClient(deps: OfflineDeps) {
     await settle(reg);
   }
 
+  /**
+   * Older caches go once no tab runs their build. A tab busy with a model may be too slow to answer the worker, so
+   * it is asked again later while there is something to delete.
+   */
+  async function cleanUp(): Promise<void> {
+    for (const wait of CLEAN_AFTER_MS) {
+      if (wait > 0) await deps.later(wait);
+      if (((await deps.caches?.keys()) ?? []).filter(isOfflineCache).length < 2) return;
+      container?.controller?.postMessage({ type: MSG_CLEAN });
+    }
+  }
+
   async function register(): Promise<void> {
     if (!container) return;
     set({ status: 'saving', progress: null });
@@ -203,7 +219,7 @@ export function createOfflineClient(deps: OfflineDeps) {
       listen(container, build.id);
       if (await container.getRegistration('/')) {
         await checkForUpdate();
-        container.controller?.postMessage({ type: MSG_CLEAN });
+        await cleanUp();
       } else if (deps.readPreference() === 'on' || (deps.installed() && deps.readPreference() !== 'off' && !deps.saveData())) {
         await register();
       }

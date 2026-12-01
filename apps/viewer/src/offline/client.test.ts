@@ -7,7 +7,7 @@
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOfflineClient, readBuildInfo, type OfflineDeps, type OfflinePreference } from './client.js';
-import { cacheNameOf, MSG_ACTIVATE, MSG_WHICH_BUILD } from './config.js';
+import { cacheNameOf, MSG_ACTIVATE, MSG_CLEAN, MSG_WHICH_BUILD } from './config.js';
 
 class FakeWorker extends EventTarget {
   state = 'installed';
@@ -44,6 +44,7 @@ let kept: Set<string>;
 let reloads: number;
 let notices: number;
 let preference: OfflinePreference;
+let waits: number[];
 
 function client(over: Partial<OfflineDeps> = {}) {
   return createOfflineClient({
@@ -57,6 +58,7 @@ function client(over: Partial<OfflineDeps> = {}) {
     readPreference: () => preference,
     writePreference: (p) => { preference = p; },
     persist: async () => true,
+    later: async (ms) => { waits.push(ms); },
     reload: () => { reloads += 1; },
     onUpdate: () => { notices += 1; },
     ...over,
@@ -69,6 +71,7 @@ beforeEach(() => {
   reloads = 0;
   notices = 0;
   preference = null;
+  waits = [];
 });
 
 describe('offline use', () => {
@@ -157,6 +160,16 @@ describe('offline use', () => {
     await c.start();
     assert.equal(container.next.updates, 0);
     assert.equal(c.getSnapshot().status, 'ready');
+  });
+
+  it('asks the worker to delete older files until there are none', async () => {
+    container.reg = container.next;
+    container.next.active = container.controller = new FakeWorker('1');
+    kept.add(cacheNameOf('0'));
+    const c = client({ later: async (ms) => { waits.push(ms); if (waits.length === 2) kept.delete(cacheNameOf('0')); } });
+    await c.start();
+    assert.equal(container.controller.got.filter((m) => m === MSG_CLEAN).length, 2);
+    assert.equal(waits.length, 2);
   });
 
   it('turned off, it unregisters and deletes its own caches only', async () => {
