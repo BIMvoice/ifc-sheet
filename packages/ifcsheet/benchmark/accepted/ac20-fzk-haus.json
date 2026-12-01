@@ -226,18 +226,18 @@
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
      "dash": "",
-     "paths": 14,
+     "paths": 10,
      "regions": 0,
-     "points": 48,
-     "hash": "47cd5c84ed6fb60a"
+     "points": 40,
+     "hash": "acfc62a0e2781328"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
      "dash": "",
-     "paths": 15,
+     "paths": 9,
      "regions": 0,
-     "points": 57,
-     "hash": "61d397c3ea2a1f21"
+     "points": 45,
+     "hash": "727547ed853604bf"
     }
    },
    "texts": [
@@ -320,18 +320,18 @@
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
      "dash": "",
-     "paths": 15,
+     "paths": 9,
      "regions": 0,
-     "points": 57,
-     "hash": "b525b6c1b9c70f8c"
+     "points": 45,
+     "hash": "0a70abd45c7b878b"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
      "dash": "",
-     "paths": 14,
+     "paths": 8,
      "regions": 0,
-     "points": 52,
-     "hash": "b85632c32eccb013"
+     "points": 40,
+     "hash": "9d5acaa7a38f0f43"
     }
    },
    "texts": [
