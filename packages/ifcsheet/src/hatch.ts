@@ -10,5 +10,5 @@
 export { parsePat, serializePat, type HatchLineFamily, type HatchPattern } from './hatch-pattern.js';
 export { hatchSegments, type HatchOptions, type HatchResult, type HatchSegment } from './hatch-fill.js';
 export { HATCH_UNIT_M, builtInPatterns, findPattern } from './hatch-library.js';
-export { hatchAfterPatternChange, hatchDefaults, type HatchDefault } from './hatch-defaults.js';
+export { hatchAfterPatternChange, hatchDefaults, hatchKey, type HatchDefault, type HatchOverrides } from './hatch-defaults.js';
 export type { Pt } from './hatch-pt.js';
