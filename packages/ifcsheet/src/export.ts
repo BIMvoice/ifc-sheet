@@ -190,7 +190,12 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
       doc.setFontSize((t.size / 25.4) * 72);
       doc.setFont(...pdfFont(t, Boolean(bold)));
       doc.setTextColor(t.colour ?? '#000000');
-      doc.text(t.text, t.at.x, t.at.y, { align: t.align ?? 'left', ...(t.angle ? { angle: t.angle } : {}) });
+      if (t.angle && t.align && t.align !== 'left') {
+        // jsPDF aligns along the page, not along a turned text: the start is found here, back along the text's own direction.
+        const back = doc.getTextWidth(t.text) * (t.align === 'center' ? 0.5 : 1);
+        const rad = (t.angle * Math.PI) / 180;
+        doc.text(t.text, t.at.x - back * Math.cos(rad), t.at.y + back * Math.sin(rad), { angle: t.angle });
+      } else doc.text(t.text, t.at.x, t.at.y, { align: t.align ?? 'left', ...(t.angle ? { angle: t.angle } : {}) });
     }
     // The logo: fitted whole and centred in its box (the app's `xMidYMid meet`); in a strip it reads upward.
     for (const image of sheet.images) {
