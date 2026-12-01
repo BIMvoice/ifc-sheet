@@ -8,6 +8,7 @@ import { repeatToolEn } from '../catalogues/repeat-tool.en';
 import { manualValidationEn } from '../catalogues/manual-validation.en';
 import { materialsEn } from '../catalogues/materials.en';
 import { norwayEn } from '../catalogues/norway.en';
+import { offlineEn } from '../catalogues/offline.en';
 import { onboardingEn } from '../catalogues/onboarding.en';
 import { pacEn } from '../catalogues/pac.en';
 import { mcpPlaygroundEn } from '../catalogues/mcp-playground.en';
@@ -87,6 +88,7 @@ export const enMR = {
   ...mutationPermissionEn,
   ...namesEn,
   ...norwayEn,
+  ...offlineEn,
   ...onboardingEn,
   ...pacEn,
   ...newProjectEn,

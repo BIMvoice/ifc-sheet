@@ -69,6 +69,7 @@
  * graph.
  */
 import { reloadKeepingOpenModels } from './reload-resume.js';
+import { holdAutomaticReload } from './offline-reload-hold.js';
 
 /**
  * sessionStorage key holding the epoch-ms of the last chunk-skew reload.
@@ -159,6 +160,8 @@ export interface ChunkSkewDeps {
   hasRecentReload: (now: number) => boolean;
   /** Persist the attempt. Returning false VETOES the reload (storage unavailable). */
   rememberReload: (now: number) => boolean;
+  /** True when this tab must not reload itself: it runs from its offline files (#993), and the user has been told. */
+  holdReload?: () => boolean;
   /** Record that a reload is in flight, so consequential exceptions can be dropped. */
   markReloadPending: (now: number) => void;
 }
@@ -199,6 +202,7 @@ const defaultDeps: ChunkSkewDeps = {
       return false;
     }
   },
+  holdReload: holdAutomaticReload,
   markReloadPending: (now) => {
     reloadPendingSince = now;
   },
@@ -225,6 +229,7 @@ export function handlePreloadError(
   // resolves to, not about whether we reload.
   if (isCssPreloadFailure(event.payload)) event.preventDefault();
 
+  if (deps.holdReload?.()) return 'surfaced';
   const now = deps.now();
   if (deps.hasRecentReload(now)) return 'surfaced'; // already tried; do not loop
   if (!deps.rememberReload(now)) return 'surfaced'; // could not bound the retry
