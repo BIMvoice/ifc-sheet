@@ -134,6 +134,8 @@ export interface DraftCommand {
   basePoint(): Pt | null;
   onPoint?(p: Pt): StepResult;
   onPick?(entity: DraftEntity, at: Pt): StepResult;
+  /** A pick step that also takes a window, crossing or lasso: the entities the region takes in (MATCHPROP's targets). A click still comes to `onPick`. */
+  onRegion?(entities: DraftEntity[]): StepResult;
   /** A pick step that found no drafted entity under the click: the model's drawing line there, if the command works on those (TRIM, EXTEND). */
   onPickModelLine?(line: ModelLinePick, at: Pt): StepResult;
   /** A bare typed number when the step wants a value (radius, angle, distance) rather than a point. */
