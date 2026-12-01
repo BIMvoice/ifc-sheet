@@ -8,7 +8,8 @@
  * and the bounds, so they agree; the app's sheet and the engine's PDF (#479) draw a text's frame from it.
  */
 
-import type { TextFrame } from './draft-types.js';
+import type { TextAlign, TextFrame } from './draft-types.js';
+import { alignFactor } from './text-align.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
 
 /** Line pitch, in text heights. */
@@ -49,7 +50,9 @@ function hexagonOf(outer: { x0: number; y0: number; x1: number; y1: number }, ro
 }
 
 export interface TextBlock {
-  lines: { text: string; y: number }[];
+  lines: { text: string; x: number; y: number }[];
+  /** How every line lies about its `x` (#977): from it, about it, up to it. */
+  align: TextAlign;
   /** The text without its frame. */
   box: { x0: number; y0: number; x1: number; y1: number };
   /** The outline to draw, and the box that holds it: the text box itself without a frame. */
@@ -57,14 +60,24 @@ export interface TextBlock {
   outer: { x0: number; y0: number; x1: number; y1: number };
 }
 
+/** How a block is aligned (#977): `anchor` is the point of the block its origin is, `align` how its lines lie in it. Both left when absent. */
+export interface BlockAlign {
+  anchor?: TextAlign;
+  align?: TextAlign;
+}
+
 /** `face` is the font the text is drawn in; `widthOf` measures a line of it in text heights (the app's browser measurer; the table, `tableWidthEm`, without one). */
-export function textBlock(text: string, height: number, frame?: TextFrame, face?: TextFace, widthOf: (line: string, face?: TextFace) => number = tableWidthEm): TextBlock {
+export function textBlock(text: string, height: number, frame?: TextFrame, face?: TextFace, widthOf: (line: string, face?: TextFace) => number = tableWidthEm, aligned: BlockAlign = {}): TextBlock {
   const lines = textLines(text);
   const width = Math.max(0.5, ...lines.map((l) => widthOf(l, face))) * height;
   const last = (lines.length - 1) * LINE_PITCH * height;
-  const box = { x0: 0, y0: -BOX_ASCENT * height, x1: width, y1: last };
-  const placed = lines.map((t, i) => ({ text: t, y: i * LINE_PITCH * height }));
-  if (!frame) return { lines: placed, box, frame: null, outer: box };
+  const anchor = aligned.anchor ?? 'left', align = aligned.align ?? 'left';
+  const left = anchor === 'left' ? 0 : -alignFactor(anchor) * width;
+  const box = { x0: left, y0: -BOX_ASCENT * height, x1: left + width, y1: last };
+  // Aligned as it is anchored, a line lies about the insertion point itself, so it is there to the digit whatever measures the width.
+  const x = align === anchor ? 0 : left + alignFactor(align) * width;
+  const placed = lines.map((t, i) => ({ text: t, x, y: i * LINE_PITCH * height }));
+  if (!frame) return { lines: placed, align, box, frame: null, outer: box };
   const pad = PAD * height;
   const outer = { x0: box.x0 - pad, y0: -GLYPH_ASCENT * height - pad, x1: box.x1 + pad, y1: last + GLYPH_DESCENT * height + pad };
   const w = outer.x1 - outer.x0, h = outer.y1 - outer.y0;
@@ -76,12 +89,12 @@ export function textBlock(text: string, height: number, frame?: TextFrame, face?
     const r = Math.hypot(w, h) / 2;
     const circle = round || frame === 'circle';
     const rx = circle ? r : (w / 2) * Math.SQRT2, ry = circle ? r : (h / 2) * Math.SQRT2;
-    return { lines: placed, box, frame: { kind: 'ellipse', cx, cy, rx, ry }, outer: { x0: cx - rx, y0: cy - ry, x1: cx + rx, y1: cy + ry } };
+    return { lines: placed, align, box, frame: { kind: 'ellipse', cx, cy, rx, ry }, outer: { x0: cx - rx, y0: cy - ry, x1: cx + rx, y1: cy + ry } };
   }
   if (frame === 'hexagon') {
     const points = hexagonOf(outer, round);
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-    return { lines: placed, box, frame: { kind: 'polygon', points }, outer: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } };
+    return { lines: placed, align, box, frame: { kind: 'polygon', points }, outer: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } };
   }
-  return { lines: placed, box, frame: { kind: 'rect', x: outer.x0, y: outer.y0, w, h, radius: frame === 'rounded' ? Math.min(w, h) * 0.25 : 0 }, outer };
+  return { lines: placed, align, box, frame: { kind: 'rect', x: outer.x0, y: outer.y0, w, h, radius: frame === 'rounded' ? Math.min(w, h) * 0.25 : 0 }, outer };
 }

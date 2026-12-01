@@ -13,7 +13,7 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import { clipPolygon, pointInBox } from './clip.js';
 import { arcPoints, axisLayout, formatLevel, leaderTextRight, levelWitness } from './dimension-layout.js';
 import { dashOf, type entityPen, type lookOf } from './draft-look.js';
-import type { AnnotationShape, DraftShape, Pt } from './draft-types.js';
+import { asTextAlign, type AnnotationShape, type DraftShape, type Pt, type TextAlign } from './draft-types.js';
 import { hatchSegments } from './hatch-fill.js';
 import { HATCH_UNIT_M, findPattern } from './hatch-library.js';
 import type { HatchPattern } from './hatch-pattern.js';
@@ -21,6 +21,8 @@ import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
 import { leaderHeadLoops, leaderHeadSize, type LeaderEnd } from './leader-head.js';
 import { label, textInk, type Frame, type SheetStroke, type TextInk } from './sheet-stroke.js';
+import type { TextFace } from './text-advance.js';
+import { textBlock } from './text-block.js';
 import type { SheetLocale } from './units-and-numbers.js';
 
 /** What a mark is drawn with: the viewport's mapping to the paper, its room, and the draft's layer colour and look. */
@@ -44,10 +46,14 @@ export interface MarkContext {
 /** The app's sheet scales its pixel widths by this. */
 export const K = 0.25;
 
-/** One label per line, each a line pitch under the one before, in the text's own frame. */
-export function lines(text: string, at: Point2D, px: number, deg: number, align: SheetText['align'], shift: number, ink: TextInk): SheetText[] {
+/**
+ * One label per line of the block at `at`, each a line pitch under the one before, in the text's own frame. `anchor` is the point of
+ * the block `at` is, `align` how its lines lie in it (#977; absent: as it is anchored), `face` the face its width is measured in.
+ */
+export function lines(text: string, at: Point2D, px: number, deg: number, anchor: TextAlign | undefined, shift: number, ink: TextInk, align: TextAlign = anchor ?? 'left', face?: TextFace): SheetText[] {
   const size = Math.max(px, 1);
-  return text.split('\n').map((line, i) => label(at, line, size, deg, shift + i * 1.25 * size, align, ink));
+  const block = textBlock(text, size, undefined, face, undefined, { anchor, align });
+  return block.lines.map((line) => label(at, line.text, size, deg, shift + line.y, block.align, ink, line.x));
 }
 
 /** A mark's text in its text style, coloured as the app colours it: the style's colour, else the layer's. */
@@ -76,7 +82,7 @@ export function drawLeader(shape: Extract<AnnotationShape, { type: 'leader' }>, 
   const px = shape.height * c.mmPerMetre;
   c.out.strokes.push({ colour: c.colour, width: K, runs: c.clip(shape.pts.map(c.at)) });
   pushLeaderHead(c, shape.leaderEnd, a, { x: a.x - b.x, y: a.y - b.y });
-  c.out.texts.push(...lines(shape.text, { x: end.x + (right ? 3 : -3) * K, y: end.y }, px, 0, right ? 'left' : 'right', px * 0.35, markInk(c)));
+  c.out.texts.push(...lines(shape.text, { x: end.x + (right ? 3 : -3) * K, y: end.y }, px, 0, right ? 'left' : 'right', px * 0.35, markInk(c), asTextAlign(c.look.text.align), c.look.text));
 }
 
 /** A level mark: the dashed line to the point it measures, the triangle, the line over the text, and the level. */

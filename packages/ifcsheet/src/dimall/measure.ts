@@ -7,7 +7,7 @@
  * browser's font, the command line from a table) and which way is up on screen. Passed in, so the planner reads no session (#707).
  */
 
-import type { AnnotationShape, DraftEntity, Pt, TextFrame } from '../draft-types.js';
+import type { AnnotationShape, DraftEntity, Pt, TextAlign, TextFrame } from '../draft-types.js';
 import { dimensionLayout, type ScreenFrame } from '../dimension-figure.js';
 import { tableWidthEm, type TextFace } from '../text-advance.js';
 import { textBlock } from '../text-block.js';
@@ -43,6 +43,6 @@ export function figureWidth(m: DimAllMeasure, shape: DimShape, height: number): 
 }
 
 /** A text box's corners. */
-export function textBoxIn(m: DimAllMeasure, p: Pt, text: string, height: number, rotation: number, frame?: TextFrame): Pt[] {
-  return textBoxOf(p, text, height, rotation, frame, m.frame.up, m.widthOf);
+export function textBoxIn(m: DimAllMeasure, p: Pt, text: string, height: number, rotation: number, frame?: TextFrame, anchor?: TextAlign): Pt[] {
+  return textBoxOf(p, text, height, rotation, frame, m.frame.up, m.widthOf, anchor);
 }

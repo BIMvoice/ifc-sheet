@@ -11,6 +11,7 @@
  */
 
 import { useProjectStore } from './project-store';
+import { AXIS_NAME, annotationFrameOf } from '@bimvoice/ifcsheet';
 import { viewPlaneConfig } from './view-plane-config';
 
 export function viewScreenUp(viewId: string, s = useProjectStore.getState()): 1 | -1 {
@@ -18,4 +19,11 @@ export function viewScreenUp(viewId: string, s = useProjectStore.getState()): 1 
   const view = s.views.find((v) => v.id === viewId);
   if (!view || view.kind === 'plan') return -1;
   return viewPlaneConfig(view, s.levels, null)?.axis === 'y' ? -1 : 1;
+}
+
+/** Which way up and right run on screen for the view an entity lives in (`annotationFrameOf`): a sheet and a plan read as drawn. */
+export function viewScreenFrame(viewId: string, s = useProjectStore.getState()): { up: 1 | -1; right: 1 | -1 } {
+  const view = s.views.find((v) => v.id === viewId);
+  const axis = !view || view.kind === 'plan' ? undefined : viewPlaneConfig(view, s.levels, null)?.axis;
+  return annotationFrameOf(axis ? AXIS_NAME[axis] : 'down');
 }

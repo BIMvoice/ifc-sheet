@@ -38,6 +38,6 @@ export function drawSymbol(shape: SymbolInstanceShape, c: MarkContext, s: Symbol
   c.out.strokes.push({ colour: c.colour, width: K, ...(def ? {} : { dash: [3 * K, 2 * K] }), runs });
   for (const x of placed?.texts ?? []) {
     const px = Math.max(x.height * c.mmPerMetre, 1);
-    c.out.texts.push(label(c.at(x.p), x.text, px, readableAngle(x.rotation, c.frame), 0, 'left', textInk(c.look.text, c.colour)));
+    c.out.texts.push(label(c.at(x.p), x.text, px, readableAngle(x.rotation, c.frame), 0, x.align ?? 'left', textInk(c.look.text, c.colour)));
   }
 }

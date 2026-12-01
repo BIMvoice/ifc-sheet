@@ -26,12 +26,12 @@ import { cadKindOf, layerTags, lineTags, type DxfTags } from './dxf-pen-tags.js'
 import { dimensionLayout } from './dimension-figure.js';
 import { entityPen, formatDimension, layerPrints, layerShows, lookOf, type CustomLineType, type LayerGroup, type StyleBook } from './draft-look.js';
 import { AXIS_NAME } from './drawing-frame.js';
-import { isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
+import { asTextAlign, isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
 import { inDrawOrder } from './draw-order.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
-import { drawAxis, drawCurve, drawHatch, drawLeader, drawLevel, type MarkContext } from './sheet-marks.js';
+import { drawAxis, drawCurve, drawHatch, drawLeader, drawLevel, lines, type MarkContext } from './sheet-marks.js';
 import { drawSymbol } from './sheet-symbols.js';
 import { drawTextFrame, upOf } from './sheet-text-frame.js';
 import { liveSymbolContext, COORDINATE_LABELS, type SiteFrame } from './site-frame.js';
@@ -111,8 +111,7 @@ export function viewportAnnotations(
     if (sized.type === 'text') {
       const px = sized.height * mmPerMetre;
       const deg = readableAngle(sized.rotation, frame);
-      // One label per line, each a line pitch under the one before, in the text's own frame.
-      sized.text.split('\n').forEach((line, i) => out.texts.push(label(at(sized.p), line, Math.max(px, 1), deg, i * 1.25 * Math.max(px, 1), 'left', textInk(look.text, look.text.color ?? colour))));
+      out.texts.push(...lines(sized.text, at(sized.p), px, deg, sized.align, 0, textInk(look.text, look.text.color ?? colour), asTextAlign(look.text.align) ?? 'left', look.text));
       drawTextFrame(sized, mark, look.text, look.text.color ?? colour);
     } else if (sized.type === 'leader') drawLeader(sized, mark);
     else if (sized.type === 'level') drawLevel(sized, mark);
@@ -122,7 +121,7 @@ export function viewportAnnotations(
       drawSymbol(sized, mark, { own, live, axis });
     } else {
       const dim = look.dim;
-      const o = { extGap: dim.extGap * paperUnit, extOver: dim.extOver * paperUnit, format: (m: number) => formatDimension(a.locale, m, dim), locale: a.locale };
+      const o = { extGap: dim.extGap * paperUnit, extOver: dim.extOver * paperUnit, format: (m: number) => formatDimension(a.locale, m, dim), locale: a.locale, figureAlign: asTextAlign(dim.figureAlign), figureInset: dim.arrowSize * paperUnit };
       // A figure moved off its line carries its leader, among the layout's lines (`dimension-figure.ts`).
       const layout = dimensionLayout(sized, o, { up: upOf(frame), right: frame.kx });
       const ink = dim.color ?? colour;
@@ -137,7 +136,7 @@ export function viewportAnnotations(
       const px = sized.height * mmPerMetre;
       // Above the line in the text's own frame (screen-up for a level line, screen-left for an upright one); centred breaks the line under it.
       const shift = dim.placement === 'centered' ? px * 0.35 : dim.placement === 'below' ? dim.textGap + px * 0.8 : -dim.textGap;
-      out.texts.push(label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)));
+      out.texts.push(label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, layout.textAlign ?? 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)));
     }
     if (box && out.texts.length > t0) {
       const shown = out.texts.splice(t0).filter((t) => pointInBox(t.at, box));

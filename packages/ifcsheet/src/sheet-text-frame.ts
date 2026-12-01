@@ -52,7 +52,7 @@ export function frameOutline(shape: FrameShape): Pt[] {
 export function drawTextFrame(shape: Extract<AnnotationShape, { type: 'text' }>, c: MarkContext, face: TextFace, textColour: string): void {
   const size = Math.max(shape.height * c.mmPerMetre, 1);
   const origin = c.at(shape.p);
-  const block = textBlock(shape.text, size, shape.frame, face);
+  const block = textBlock(shape.text, size, shape.frame, face, undefined, { anchor: shape.align });
   if (block.frame) {
     const r = (readableAngle(shape.rotation, c.frame) * Math.PI) / 180;
     const [cos, sin] = [Math.cos(r), Math.sin(r)];

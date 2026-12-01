@@ -49,6 +49,7 @@ import { terrainImageryEn } from '../catalogues/terrain-imagery.en';
 import { titleBlockParamsEn } from '../catalogues/title-block-params.en';
 import { titleBlockRoEn } from '../catalogues/title-block-ro.en';
 import { titleBlockSourcesEn } from '../catalogues/title-block-sources.en';
+import { textAlignEn } from '../catalogues/text-align.en';
 import { textLinesEn } from '../catalogues/text-lines.en';
 import { textOnDrawingEn } from '../catalogues/text-on-drawing.en';
 import { toursEn } from '../catalogues/tours.en';
@@ -140,6 +141,7 @@ export const enSZ = {
   ...titleBlockParamsEn,
   ...titleBlockRoEn,
   ...titleBlockSourcesEn,
+  ...textAlignEn,
   ...textLinesEn,
   ...textOnDrawingEn,
   ...toursEn,

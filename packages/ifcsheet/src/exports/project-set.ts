@@ -18,9 +18,9 @@ export { holdsSet, projectSetOf, readProjectSet, type ProjectSet, type ProjectSe
 export { PHASES, type PhaseMapping, type PhaseSource } from '../view-graphics-types.js';
 // The drafted shapes and how one looks
 export {
-  TEXT_FRAMES, asTextFrame, isGeometry,
+  TEXT_ALIGNS, TEXT_FRAMES, asTextAlign, asTextFrame, isGeometry,
   type AnnotationShape, type AxisEnds, type AxisShape, type DraftEntity, type DraftLayer, type DraftParamValue, type DraftShape, type EntityShape, type LevelRef, type Pt,
-  type SnapHit, type SnapMode, type SymbolInstanceShape, type TextFrame,
+  type SnapHit, type SnapMode, type SymbolInstanceShape, type TextAlign, type TextFrame,
 } from '../draft-types.js';
 export {
   DEFAULT_TEXT_STYLE, DIM_OVERRIDES, PEN_OVERRIDES, TABLES_STYLE_ID, tablesFace, TEXT_OVERRIDES, dashFor, dashOf, dimStyleOf, entityPen, formatDimension, layerLocked, layerPen, layerPrints, layerShows, lookOf, naturalDecimals, overrideKey,
@@ -53,7 +53,8 @@ export { planTurn, turnDrawing, turnedPlane, withSquareFrame } from '../plan-ori
 export { EPS, TAU, normAngle, polar, rotatePt, sweepOf } from '../draft-vec.js';
 export { hasStandardGeoreferencing } from '../georef-gate.js';
 // A text's frame and leader and a moved dimension figure's leader, which the app's sheet and the engine's PDF both place (#479)
-export { GLYPH_ASCENT, GLYPH_DESCENT, LINE_PITCH, textBlock, textLines, type FrameShape, type TextBlock } from '../text-block.js';
+export { GLYPH_ASCENT, GLYPH_DESCENT, LINE_PITCH, textBlock, textLines, type BlockAlign, type FrameShape, type TextBlock } from '../text-block.js';
+export { alignFactor, isFreeText, reanchored, storedAlign } from '../text-align.js';
 export { tableWidthEm, type TextFace } from '../text-advance.js';
 export { clampToRect, leaderStart, rectCentre, textBoxOf, textLeaderOf, type Rect as LeaderRect } from '../text-leader.js';
 export { dimensionLayout, type ScreenFrame } from '../dimension-figure.js';

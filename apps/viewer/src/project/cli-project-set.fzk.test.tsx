@@ -207,6 +207,25 @@ const KINDS = (c: { x: number; y: number }): EntityShape[] => {
   ];
 };
 
+/** Texts, leaders and dimensions aligned left, centred and right (#977), with the overrides that say so. */
+const ALIGNED = (c: { x: number; y: number }): { shape: EntityShape; params: Record<string, string> }[] => {
+  const label = (align: 'left' | 'center' | 'right', p: { x: number; y: number }, rotation: number): EntityShape =>
+    ({ type: 'text', p, text: `Wide ${align} line\nno. ${align}\n14 m ${align}`, height: 0.25, rotation, ...(rotation ? { leader: { x: p.x, y: p.y + 1.6 } } : { frame: 'box' }), ...(align === 'left' ? {} : { align }) });
+  const leader = (dx: number, y: number): EntityShape => ({ type: 'leader', pts: [{ x: c.x, y: c.y + y }, { x: c.x + dx, y: c.y + y }], text: `Leader ${dx} wide\nline ${dx}`, height: 0.25 });
+  const level = (y: number, half: number): EntityShape => ({ type: 'dimension', variant: 'aligned', a: { x: c.x - half, y: c.y + y }, b: { x: c.x + half + 0.1, y: c.y + y }, at: { x: c.x, y: c.y + y + 0.3 }, height: 0.25 });
+  return [
+    { shape: label('center', { x: c.x - 1, y: c.y - 1.2 }, 0), params: { 'o.align': 'center' } },
+    { shape: label('right', { x: c.x + 2, y: c.y + 1 }, 0.5), params: { 'o.align': 'right' } },
+    // Placed by its left as a tag is, its lines centred in the box it has.
+    { shape: label('left', { x: c.x - 3, y: c.y + 1 }, Math.PI / 2), params: { 'o.align': 'center' } },
+    { shape: leader(1.5, -2), params: { 'o.align': 'center' } },
+    { shape: leader(-1.5, -2.4), params: { 'o.align': 'left' } },
+    { shape: level(-0.4, 2.1), params: { 'o.figureAlign': 'left' } },
+    { shape: level(-0.9, 2.2), params: { 'o.figureAlign': 'right' } },
+    { shape: { type: 'dimension', variant: 'aligned', a: { x: c.x + 3.1, y: c.y - 2 }, b: { x: c.x + 3.1, y: c.y + 1.2 }, at: { x: c.x + 3.4, y: c.y }, height: 0.25 }, params: { 'o.figureAlign': 'left' } },
+  ];
+};
+
 /** A symbol only this project holds: a frame, a diagonal and a word, in paper millimetres. */
 const PROJECT_SYMBOL: DraftSymbol = {
   id: 'project:bay-mark', name: 'Bay mark', unit: 'paper',
@@ -258,6 +277,7 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
       newDraft(plan.id, '0', { type: 'dimension', variant: 'aligned', a: { x: c.x - 4.25, y: c.y }, b: { x: c.x + 4.25, y: c.y }, at: { x: c.x, y: c.y + 1 }, height: 0.25 }),
       newDraft(plan.id, '0', { type: 'text', p: { x: c.x, y: c.y - 2 }, text: 'Hand note', height: 0.25, rotation: 0 }),
       ...KINDS(c).map((shape) => newDraft(plan.id, '0', shape)),
+      ...ALIGNED(c).map(({ shape, params }) => newDraft(plan.id, '0', shape, params)),
     ]);
     useProjectStore.setState({ symbols: [PROJECT_SYMBOL] });
     const scheduleSheetId = addListScheduleToSet('Walls by type', WALLS_BY_TYPE);
@@ -303,7 +323,7 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
     // The other kinds: each one's texts, and every corner of what the sheet strokes or fills for it, are in the PDF. The sheet draws the
     // drafts in order, each in a group of its own (a line or arc as a bare path), after the drawing: they are its last children.
     const room = svgOf(planSheet.id).querySelector(`[data-viewport-id="${vp.id}"] > g`)!;
-    const kinds = KINDS(c);
+    const kinds = [...KINDS(c), ...ALIGNED(c).map((a) => a.shape)];
     const clipRect = svgOf(planSheet.id).querySelector(`[data-viewport-id="${vp.id}"] clipPath rect`)!;
     const [cx, cy, cw, ch] = ['x', 'y', 'width', 'height'].map((a) => Number(clipRect.getAttribute(a)));
     const clip = { x: cx, y: cy, w: cw, h: ch };
@@ -335,6 +355,8 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
     });
     // The viewport fits its content, so its room grows evenly about the plan's centre to hold every draft (the 100 mm scale bar too): neither cuts one.
     assert.equal(clippedAway, 0, 'a viewport that fits its content clips no draft\'s text');
+    const anchors = new Map(ours.slice(2).flatMap((g) => placedTexts(g)).map((t) => [t.text, t.anchor]));
+    for (const [word, anchor] of [['Wide center line', 'middle'], ['14 m right', 'end'], ['no. left', 'middle'], ['line 1.5', 'middle'], ['line -1.5', 'start'], ['4.30', 'start'], ['4.50', 'end'], ['3.20', 'start']]) assert.equal(anchors.get(word), anchor, `the sheet aligns "${word}" (#977)`);
     assert.ok(ours.slice(2).some((g) => placedTexts(g).some((t) => t.text === '+2.70')), 'the sheet writes the level mark\'s figure');
     // The symbols' texts (the north arrow's N, the scale bar's ticks, the coordinates, the project symbol's word) were each checked against the PDF with the rest.
     const symbolTexts = ours.slice(2).flatMap((g, i) => (kinds[i].type === 'symbol' ? placedTexts(g).map((t) => t.text) : []));

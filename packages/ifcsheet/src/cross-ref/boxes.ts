@@ -56,7 +56,7 @@ export function obstacleBoxes(drafts: readonly DraftEntity[], m: DimAllMeasure):
   for (const d of drafts) {
     const sh = d.shape;
     if (sh.type === 'line') out.push(boxOfPoints([sh.a, sh.b]));
-    else if (sh.type === 'text') out.push(boxOfPoints(textBoxIn(m, sh.p, sh.text, sh.height, sh.rotation)));
+    else if (sh.type === 'text') out.push(boxOfPoints(textBoxIn(m, sh.p, sh.text, sh.height, sh.rotation, undefined, sh.align)));
     else if (sh.type === 'axis') {
       const { bubbles, r } = axisLayout(sh);
       out.push(boxOfPoints([sh.a, sh.b, ...bubbles.flatMap((c) => [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }])]));

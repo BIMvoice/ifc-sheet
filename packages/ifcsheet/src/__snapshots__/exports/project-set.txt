@@ -4,6 +4,7 @@ ArrowMark: type (type-only)
 AxisEnds: type (type-only)
 AxisShape: type (type-only)
 BUILT_IN_SYMBOLS: value
+BlockAlign: type (type-only)
 BookCut: type (type-only)
 COORDINATE_LABELS: value
 COORDINATE_POINT_ID: value
@@ -80,14 +81,17 @@ SymbolShape: type (type-only)
 TABLES_STYLE_ID: value
 TAU: value
 TEXT: value
+TEXT_ALIGNS: value
 TEXT_FRAMES: value
 TEXT_OVERRIDES: value
 TableBlock: type (type-only)
 TableItem: type (type-only)
+TextAlign: type (type-only)
 TextBlock: type (type-only)
 TextFace: type (type-only)
 TextFrame: type (type-only)
 Vec3: type (type-only)
+alignFactor: value
 allSymbols: value
 angularLayout: value
 annotationAtFactor: value
@@ -95,6 +99,7 @@ annotationFactor: value
 annotationFrameOf: value
 arcPoints: value
 arrowMark: value
+asTextAlign: value
 asTextFrame: value
 axisLayout: value
 builtInPatterns: value
@@ -124,6 +129,7 @@ hatchSegments: value
 holdsSet: value
 isBuiltInSymbol: value
 isDisciplineId: value
+isFreeText: value
 isGeometry: value
 isNumber: value
 isObject: value
@@ -177,6 +183,7 @@ readView: value
 readViewTemplate: value
 readViewTemplates: value
 readableDeg: value
+reanchored: value
 rectCentre: value
 registerHolders: value
 resolveDim: value
@@ -193,6 +200,7 @@ setSymbolLibrary: value
 sheetDrawingArea: value
 sheetsOfBook: value
 siteFrameOf: value
+storedAlign: value
 sweepOf: value
 symbolDrawingScale: value
 tableWidthEm: value
