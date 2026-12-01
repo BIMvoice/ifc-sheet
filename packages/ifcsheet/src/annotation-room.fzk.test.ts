@@ -63,6 +63,7 @@ describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Ha
     ['A-301', ['+2.70', '+2.70', '+4.68', '+6.32', '±0.00', '±0.00']],
   ])('%s prints every level figure, inside the frame and over no drawing, and the DXF holds them', (number, figures) => {
     const s = sheet(number);
+    // @source-text-assertion-ok reads the texts the sheet prints, not source text
     const texts = s.texts.filter((t) => LEVEL.test(t.text));
     expect(texts.map((t) => t.text).sort()).toEqual(figures);
     const [frame] = s.frame;
@@ -94,6 +95,7 @@ describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Ha
     }));
     expect(orphans.length).toBe(0);
     // The figures of the dimensions: every other text on the plans is a tag, a reference mark or a title.
+    // @source-text-assertion-ok reads the texts the sheet prints, not source text
     expect(texts.filter((t) => /^\d+\.\d\d$/.test(t.text)).length).toBe(ticks.length);
   });
 
