@@ -55,20 +55,35 @@ describe('continueDimension', () => {
     assert.equal(dimensionLayout(next).label, '10.00');
   });
 
-  it('keeps the previous offset when an aligned chain turns a corner, instead of collapsing onto the measured edge', () => {
+  it('keeps the direction of the run when the next point is a corner off the line (#966)', () => {
     const prev: DimensionShape = { type: 'dimension', variant: 'aligned', a: { x: 0, y: 0 }, b: { x: 4, y: 0 }, at: { x: 2, y: 1 }, height: 0.25 };
-    const next = continueDimension(prev, { x: 4, y: 5 });
+    const next = continueDimension(prev, { x: 4.1, y: 5 });
     assert.ok(next);
     if (!next) return;
     const line = lineOf(next);
-    near(line.a.x, line.b.x); // parallel to the new (vertical) span
-    near(Math.abs(line.a.x - 4), 1); // the same distance off it as before
-    assert.equal(dimensionLayout(next).label, '5.00');
+    near(line.a.y, 1);
+    near(line.b.y, 1); // still parallel to the first span
+    assert.deepEqual(next.b, { x: 4.1, y: 0 });
+    assert.equal(dimensionLayout(next).label, '0.10');
   });
 
   it('refuses a point on top of the previous end', () => {
     const prev: DimensionShape = { type: 'dimension', variant: 'aligned', a: { x: 0, y: 0 }, b: { x: 4, y: 0 }, at: { x: 2, y: 1 }, height: 0.25 };
     assert.equal(continueDimension(prev, { x: 4, y: 0 }), null);
+  });
+});
+
+describe('a continuous run keeps its direction (#966)', () => {
+  it('stays collinear along a wall whose corners are a few centimetres off the line, through a corner a wall thickness away', () => {
+    startDraftCommand('dimaligned');
+    for (const [x, y] of [[0, 0], [3, 0.02], [1.5, -1], [3.1, 0.2], [6, 0.01], [9, 0.03]]) click(x, y);
+    const placed = dims();
+    assert.equal(placed.length, 4);
+    const angles = placed.map((d) => Math.atan2(lineOf(d).b.y - lineOf(d).a.y, lineOf(d).b.x - lineOf(d).a.x));
+    for (const a of angles) near(a, angles[0]);
+    const offset = (d: DimensionShape) => lineOf(d).a.y - (lineOf(d).a.x * Math.tan(angles[0]));
+    for (const d of placed) near(offset(d), offset(placed[0]));
+    assert.deepEqual(placed.map((d) => dimensionLayout(d).label), ['3.00', '0.10', '2.90', '3.00']);
   });
 });
 
