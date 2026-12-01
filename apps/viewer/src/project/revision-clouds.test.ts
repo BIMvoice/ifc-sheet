@@ -68,6 +68,29 @@ describe('hiding the clouds (#970)', () => {
     assert.equal(cloudsHidden(sheetCloudScope('s2')), true);
     assert.equal(cloudsHidden(sheetCloudScope('s1')), false);
     assert.equal(useProjectStore.getState().drafts.length, 5);
+    setCloudsHidden(sheetCloudScope('s1'), true);
+    const saved = serializeProject(projectDocument());
+    resetProject();
+    loadProjectDocument(parseProjectFile(saved));
+    assert.deepEqual(useProjectStore.getState().sheets.find((s) => s.id === 's1')?.hiddenLayers, ['revisions'], 'the sheet\'s own switch is saved');
+  });
+
+  it('hides a cloud drawn on the sheet itself with its sheet, and keeps it from being picked (#970 review)', () => {
+    useProjectStore.setState({ drafts: [...useProjectStore.getState().drafts, hand('s1'), hand('s2')] });
+    const onSheet = (id: string) => useProjectStore.getState().sheets.find((s) => s.id === id)?.hiddenLayers;
+    assert.equal(visibleEntities('s1').length, 1);
+    setCloudsHidden(sheetCloudScope('s1'), true);
+    assert.deepEqual([onSheet('s1'), onSheet('s2')], [['revisions'], undefined]);
+    assert.equal(visibleEntities('s1').length, 0);
+    assert.equal(visibleEntities('s2').length, 1);
+    assert.equal(cloudsHidden(sheetCloudScope('s1')), true);
+    assert.equal(cloudsHidden(ALL_CLOUDS), false);
+    setCloudsHidden(ALL_CLOUDS, true);
+    assert.deepEqual([onSheet('s1'), onSheet('s2')], [['revisions'], ['revisions']]);
+    assert.ok(undoDrafts());
+    assert.deepEqual([onSheet('s1'), onSheet('s2')], [['revisions'], undefined]);
+    setCloudsHidden(sheetCloudScope('s1'), false);
+    assert.equal(onSheet('s1'), undefined);
   });
 
   it('keeps a hidden cloud from being picked, and a shown one pickable', () => {

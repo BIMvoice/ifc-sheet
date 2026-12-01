@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { cleanup, render } from '@/test/render.js';
 import { resetProject, useProjectStore } from '@/project/project-store';
-import { ALL_CLOUDS, setCloudsHidden } from '@/project/revision-clouds';
+import { ALL_CLOUDS, setCloudsHidden, sheetCloudScope } from '@/project/revision-clouds';
 import type { DraftLayer } from '@/drafting/types';
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { cloudDraft } from '@/whatchanged/cloud';
@@ -43,6 +43,29 @@ function drawn(): { live: number; printed: number } {
   const doc = new DOMParser().parseFromString(sheetSvgText(svg, sheet).replace(/^<\?xml[^>]*>\s*/, ''), 'image/svg+xml');
   return { live: tagged(svg), printed: tagged(doc) };
 }
+
+const own = cloudDraft('s1', { x0: 20, y0: 20, x1: 60, y1: 50 }, 1, { revision: 'whatchanged' });
+
+/** A cloud drawn on the sheet itself: live, and in the exported SVG. */
+function drawnOnSheet(): { live: number; printed: number } {
+  const s = useProjectStore.getState().sheets[0];
+  const ui = render(<SheetPaper sheet={s} projectName="P" layers={layers} extraPatterns={[]} selectedViewportId={null} pxPerMm={1} content={() => ({ view: undefined, drawing: null, drafts: [] })} sheetDrafts={[own]} />);
+  const svg = ui.querySelector('svg') as unknown as SVGSVGElement;
+  const tagged = (root: ParentNode) => root.querySelectorAll('[data-dxf-layer="Revisions"]').length;
+  const doc = new DOMParser().parseFromString(sheetSvgText(svg, s).replace(/^<\?xml[^>]*>\s*/, ''), 'image/svg+xml');
+  return { live: tagged(svg), printed: tagged(doc) };
+}
+
+describe('a cloud drawn on the sheet itself (#970 review)', () => {
+  beforeEach(() => useProjectStore.setState({ sheets: [{ ...sheet, viewports: [] }] }));
+  it('is drawn, printed and tagged until its sheet hides the clouds, then in none of them', () => {
+    const shown = drawnOnSheet();
+    assert.ok(shown.live > 0 && shown.printed > 0, `live ${shown.live}, printed ${shown.printed}`);
+    cleanup();
+    setCloudsHidden(sheetCloudScope('s1'), true);
+    assert.deepEqual(drawnOnSheet(), { live: 0, printed: 0 });
+  });
+});
 
 describe('a sheet with revision clouds (#970)', () => {
   it('draws, prints and tags a cloud while the drawing shows it', () => {

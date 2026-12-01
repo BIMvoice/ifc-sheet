@@ -46,20 +46,46 @@ function viewsOf(scope: CloudScope): string[] {
   return scope.all ? useProjectStore.getState().views.map((v) => v.id) : [...scope.viewIds];
 }
 
-/** Whether every drawing in `scope` hides the clouds. A scope with no drawing hides nothing. */
-export function cloudsHidden(scope: CloudScope): boolean {
-  const { views } = useProjectStore.getState();
-  const ids = new Set(viewsOf(scope));
-  const inScope = views.filter((v) => ids.has(v.id));
-  return inScope.length > 0 && inScope.every((v) => v.hiddenLayers?.includes(CLOUD_LAYER));
+/** The sheets whose own shapes the scope reaches: every sheet, or the one in front. */
+function sheetsOf(scope: CloudScope): string[] {
+  return scope.all ? useProjectStore.getState().sheets.map((s) => s.id) : scope.sheetId ? [scope.sheetId] : [];
 }
 
-/** Hide or show the clouds in `scope`, one undo step. The Revisions layer is added when the project has none. */
+/** Whether every drawing and sheet in `scope` hides the clouds. A scope with none hides nothing. */
+export function cloudsHidden(scope: CloudScope): boolean {
+  const { views, sheets } = useProjectStore.getState();
+  const viewIds = new Set(viewsOf(scope));
+  const sheetIds = new Set(sheetsOf(scope));
+  const held = [...views.filter((v) => viewIds.has(v.id)), ...sheets.filter((s) => sheetIds.has(s.id))];
+  return held.length > 0 && held.every((v) => v.hiddenLayers?.includes(CLOUD_LAYER));
+}
+
+const withLayer = (list: readonly string[] | undefined, hidden: boolean): string[] => {
+  const rest = (list ?? []).filter((id) => id !== CLOUD_LAYER);
+  return hidden ? [...rest, CLOUD_LAYER] : rest;
+};
+
+/**
+ * Hide or show the clouds in `scope`, one undo step: in each drawing (`ProjectView.hiddenLayers`) and on each sheet,
+ * for the shapes drawn on the sheet itself (`ProjectSheet.hiddenLayers`).
+ */
 export function setCloudsHidden(scope: CloudScope, hidden: boolean): void {
-  const ids = viewsOf(scope);
-  if (ids.length === 0) return;
+  const views = viewsOf(scope);
+  const sheets = new Set(sheetsOf(scope));
+  if (views.length === 0 && sheets.size === 0) return;
   runAsOneUndoStep(() => {
-    for (const id of ids) toggleViewLayers(id, [CLOUD_LAYER], hidden);
+    for (const id of views) toggleViewLayers(id, [CLOUD_LAYER], hidden);
+    if (sheets.size === 0) return;
+    const s = useProjectStore.getState();
+    useProjectStore.setState({
+      sheets: s.sheets.map((sheet) => {
+        if (!sheets.has(sheet.id)) return sheet;
+        const next = withLayer(sheet.hiddenLayers, hidden);
+        const { hiddenLayers: _old, ...rest } = sheet;
+        return next.length > 0 ? { ...rest, hiddenLayers: next } : rest;
+      }),
+      dirty: true,
+    });
   });
 }
 
