@@ -36,7 +36,7 @@ It is open source for the same reason we use IFC: the drawings of a building sho
 **Annotation**
 - Text and leaders.
 - Aligned, linear, radius, diameter and angular dimensions.
-- Level marks, read from the plan's level or from the picked height on a section or elevation.
+- Level marks, read from the plan's level or from the picked height on a section or elevation, with the name of the storey from the model beside the figure where the mark stands at one.
 - Grid axes.
 - Hatches from twelve built-in patterns, or load your own `.pat` files.
 - Element tags that show mark, name or class.

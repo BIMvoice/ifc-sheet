@@ -58,7 +58,7 @@ const sectionPlane: Schema = {
 
 /** The properties every view has (`ProjectViewBase`), then the ones of its kind. */
 const viewBase: Record<string, Schema> = {
-  id: str, name: str, auto: bool, createdAt: num, viewDepth: nullable(num), showHidden: bool, detail: obj, graphics: obj, templateId: str, scale: positive, hiddenLayers: strings,
+  id: str, name: str, auto: bool, createdAt: num, viewDepth: nullable(num), showHidden: bool, levelNames: bool, detail: obj, graphics: obj, templateId: str, scale: positive, hiddenLayers: strings,
 };
 
 /** A view of `kind` must have `required` (written without if/then: a view of another kind passes). */
