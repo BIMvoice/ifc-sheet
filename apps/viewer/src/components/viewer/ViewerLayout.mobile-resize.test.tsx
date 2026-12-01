@@ -77,8 +77,11 @@ describe('ViewerLayout desktop split (#5873)', () => {
 
       const hierarchySize = Number.parseFloat(hierarchy.style.flexGrow);
       const viewportSize = Number.parseFloat(viewport.style.flexGrow);
-      assert.ok(hierarchySize >= 22.5, `hierarchy received only ${hierarchySize}%`);
-      assert.ok(Math.abs(hierarchySize + viewportSize - 100) < 0.01, 'the initial split must total 100%');
+      // The panel library has written the split as percentages and as fractions of one (4.26): what matters is the share.
+      const total = hierarchySize + viewportSize;
+      const share = (hierarchySize / total) * 100;
+      assert.ok(share >= 22.5, `hierarchy received only ${share}%`);
+      assert.ok(Math.abs(total - 100) < 0.01 || Math.abs(total - 1) < 0.0001, `the initial split must fill the group, not ${total}`);
     } finally {
       if (originalOffsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth);
       else delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth;
