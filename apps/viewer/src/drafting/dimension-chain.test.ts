@@ -87,6 +87,22 @@ describe('a continuous run keeps its direction (#966)', () => {
   });
 });
 
+describe('a linear run keeps its direction (#966)', () => {
+  it('stays vertical when the next span\'s middle lies on the dimension line', () => {
+    startDraftCommand('dimlinear');
+    // A vertical first dimension (line pulled to the left), then a point whose span has its middle on that line: x = -1.
+    for (const [x, y] of [[0, 0], [0, 3], [-1, 1.5], [-2, 6], [0, 9]]) click(x, y);
+    const placed = dims();
+    assert.equal(placed.length, 3);
+    for (const d of placed) {
+      const l = lineOf(d);
+      near(l.a.x, l.b.x); // every line is vertical: the first one's direction
+      assert.ok(Math.abs(l.b.y - l.a.y) > 1);
+    }
+    assert.deepEqual(placed.map((d) => dimensionLayout(d).label), ['3.00', '3.00', '3.00']);
+  });
+});
+
 describe('DIMALIGNED / DIMLINEAR chain by default', () => {
   it('places several aligned dimensions in one command, each from the previous end', () => {
     startDraftCommand('dimaligned');

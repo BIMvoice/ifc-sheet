@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
+import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
 import { aiReportsEn } from '../catalogues/ai-reports.en';
 import { alignmentSectionEn } from '../catalogues/alignment-section.en';
@@ -181,4 +182,5 @@ export const enAE = {
   ...extensionsPanelsEn,
   ...extrusionInspectionEn,
   ...dimensionChainCardEn,
+  ...dimensionRunEn,
 } as const;
