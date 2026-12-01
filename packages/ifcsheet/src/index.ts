@@ -42,3 +42,4 @@ export * from './exports/tagall.js';
 export * from './exports/levelall.js';
 export * from './exports/annotate.js';
 export * from './exports/cross-ref.js';
+export * from './exports/drawing-check.js';

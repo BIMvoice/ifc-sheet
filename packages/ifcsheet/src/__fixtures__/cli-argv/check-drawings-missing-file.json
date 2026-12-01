@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "check-drawings",
+  "missing.ifc",
+  "--json"
+ ],
+ "code": 1,
+ "stdout": "",
+ "stderr": "ifcsheet: cannot read missing.ifc: no such file\n"
+}

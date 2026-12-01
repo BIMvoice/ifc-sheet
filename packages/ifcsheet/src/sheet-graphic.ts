@@ -45,6 +45,7 @@ import { sheetNoteLines } from './sheet-notes.js';
 import { crossRefAnnotations } from './sheet-cross-refs.js';
 import type { DxfTags } from './dxf-pen-tags.js';
 import { viewportAnnotations, type SheetAnnotations, type SheetStroke } from './sheet-annotations.js';
+import type { SheetRef } from './sheet-stroke.js';
 import { placedListSchedule, scheduleGraphics, type SheetSchedules } from './sheet-schedules.js';
 import { openingSheetPens, symbolOverhangs, symbolsClipped, withoutOpeningBodies } from './plan-openings.js';
 import type { OpeningSymbol } from './opening-symbols.js';
@@ -83,6 +84,8 @@ export interface SheetText {
   layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS';
   /** A drafted text's drafting layer, as the app's sheet tags it (`layerTags`); it wins over `layer` and names the DXF layer (#619). */
   dxf?: DxfTags;
+  /** The drafted entity this text belongs to (`SheetRef`, read by the drawing check); absent for the sheet's own texts. */
+  ref?: SheetRef;
 }
 
 const onLayer = (texts: readonly SheetText[], layer: NonNullable<SheetText['layer']>): SheetText[] => texts.map((t) => ({ ...t, layer }));
