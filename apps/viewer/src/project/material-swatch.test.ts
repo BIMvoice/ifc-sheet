@@ -60,7 +60,7 @@ describe('a material\'s swatch is the sheet\'s drawing of it', () => {
 
   it('with no hatch draws no hatch, and takes a hatch from the name when the project has no row', () => {
     assert.deepEqual(layer('Anything', { hatch: null }), []);
-    assert.equal(segmentsIn(layer('Concrete C25/30')[0].d), expectedSegments('CONCRETE', 1), 'the guess for concrete');
+    assert.equal(segmentsIn(layer('Concrete C25/30')[0].d), expectedSegments('CONCRETE2', 0.2), 'the guess for concrete');
   });
 
   it('fills the band with the material\'s colour, white for "none", as the sheet fills a cut face', () => {

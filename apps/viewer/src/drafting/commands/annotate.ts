@@ -17,8 +17,9 @@ import { continueDimension, type DimensionShape } from '../dimension-chain';
 import { alignDimensionLine, alignGlyph } from '../dimension-align';
 import { anchorParams, encodedAnchorAt } from '../dimension-anchor';
 import { orthoGuides, snapLeaderEnd } from '../leader-segments';
-import { findPattern } from '../hatch/library';
+import { findPattern, hatchAfterPatternChange } from '../hatch/library';
 import { regionAt } from '../hatch/region';
+import { draftSizeScale } from '../session-settings';
 import type { AnnotationShape, AxisShape, DraftParamValue, DraftShape, Pt } from '../types';
 import type { DraftCommandDef, DraftContext, StepResult } from './types';
 import { dimAngularCommand, dimDiameterCommand, dimRadiusCommand } from './dim-radial';
@@ -318,6 +319,14 @@ export const axisCommand: DraftCommandDef = {
   },
 };
 
+/** The scale and angle the hatch tool takes on a change to pattern `next`. */
+const hatchTool = (s: DraftContext['settings'], next: string): { hatchScale: number; hatchAngle: number } => {
+  // The settings read x10 on a sheet (`draftSizeScale`): the scale is compared and written in the settings' own unit.
+  const size = draftSizeScale();
+  const r = hatchAfterPatternChange(s.hatchPattern, { scale: s.hatchScale / size, angle: s.hatchAngle }, next);
+  return { hatchScale: r.scale * size, hatchAngle: r.angle };
+};
+
 export const hatchCommand: DraftCommandDef = {
   id: 'hatch',
   aliases: ['HATCH', 'H', 'BHATCH'],
@@ -356,7 +365,8 @@ export const hatchCommand: DraftCommandDef = {
         }
         const pattern = findPattern(word);
         if (!pattern) return undefined;
-        s.hatchPattern = pattern.name;
+        // A scale or angle the user set stays; one that was the old pattern's own default moves to the new one's (#986).
+        Object.assign(s, { hatchPattern: pattern.name, ...hatchTool(s, pattern.name) });
         return 'continue';
       },
       onEnter: () => 'done',

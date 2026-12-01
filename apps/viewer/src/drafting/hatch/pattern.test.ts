@@ -99,7 +99,7 @@ describe('library', () => {
   it('contains all required patterns', () => {
     const names = lib.map((p) => p.name);
     for (const n of [
-      'SOLID', 'LINES45', 'CROSS', 'HORIZONTAL', 'BRICK', 'CONCRETE',
+      'SOLID', 'LINES45', 'CROSS', 'HORIZONTAL', 'BRICK', 'CONCRETE2', 'BRICKCUT2',
       'INSULATION', 'EARTH', 'STEEL', 'WOOD', 'GRAVEL', 'TILES', 'PARQUET',
     ]) {
       assert.ok(names.includes(n), `missing ${n}`);

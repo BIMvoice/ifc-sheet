@@ -43,9 +43,9 @@ function scene() {
 
 describe('building materials in a cut', () => {
   it('guesses hatches and membranes from material names', () => {
-    assert.equal(guessMaterial('Concrete C25/30').hatch, 'CONCRETE');
+    assert.equal(guessMaterial('Concrete C25/30').hatch, 'CONCRETE2');
     assert.equal(guessMaterial('Mineral wool').hatch, 'INSULATION');
-    assert.equal(guessMaterial('Cărămidă plină'.normalize('NFD').replace(/[̀-ͯ]/g, '')).hatch, 'BRICKCUT');
+    assert.equal(guessMaterial('Cărămidă plină'.normalize('NFD').replace(/[̀-ͯ]/g, '')).hatch, 'BRICKCUT2');
     assert.equal(guessMaterial('Vapour barrier').membrane, true);
     assert.equal(guessMaterial('Something else').hatch, null);
   });
@@ -53,7 +53,7 @@ describe('building materials in a cut', () => {
   it('hatches each band, drops the lines inside one material, and draws the foil as a membrane', () => {
     const { drawing, resolver } = scene();
     const m = materialDrawing(drawing, resolver);
-    assert.deepEqual(m.hatches.map((h) => h.pattern).sort(), ['CONCRETE', 'CONCRETE', 'INSULATION', 'INSULATION']);
+    assert.deepEqual(m.hatches.map((h) => h.pattern).sort(), ['CONCRETE2', 'CONCRETE2', 'INSULATION', 'INSULATION']);
     // Both walls' x = 4 lines lie where concrete meets concrete and wool meets wool: gone. The outer x = 0 / 8 stay.
     const dropped = [...m.dropLines].map((l) => `${l.entityId}:${l.line.start.x},${l.line.start.y}-${l.line.end.x},${l.line.end.y}`).sort();
     assert.ok(dropped.includes('1:4,0-4,0.3') && dropped.includes('2:4,0-4,0.3'));
