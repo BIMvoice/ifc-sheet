@@ -64,13 +64,15 @@ const SESSION_ONLY_ELSEWHERE: Record<string, string> = {
 const pt = (x: number, y: number) => ({ x, y });
 
 const category: Required<CategoryGraphics> = {
-  visible: false, lineColor: '#112233', fillColor: '#445566', lineWeight: 'heavy', cutHatch: 'ANSI31', hatchScale: 2.5,
+  visible: false, lineColor: '#112233', fillColor: '#445566', lineWeight: 'heavy', cutHatch: 'ANSI31', hatchScale: 2.5, paneFill: '#a8d0e6', paneHatch: 'LINES45', paneHatchScale: 0.6,
 };
 const graphics: Required<ViewGraphics> = {
   presetId: 'structure', categories: { walls: category, doors: { visible: false } }, grid: { visible: false, ends: 'start' },
   phases: { show: ['existing', 'demolish'], styles: { demolish: { lineColor: '#ffcc00', lineWeight: 'heavy', dashed: false, fillColor: '#fff2a8' } } },
   colourScheme: { property: 'Pset_SpaceCommon.Category', target: 'elements', classes: ['IfcSpace', 'IfcWall'], colours: { office: '#aabbcc' }, palette: 'okabe-ito' },
   colouredSurfaces: true,
+  // An elevation's or section's opening lines switched off (#965); only `false` is a setting, on is the default.
+  elevationOpeningLines: false,
   // Single elements by GlobalId, including ones the model has not got (kept, #32 #33), and a hidden line.
   hiddenElements: ['2O2Fr$t4X7Zf8NOew3FLOH', '0000000000000000000000'],
   elements: {

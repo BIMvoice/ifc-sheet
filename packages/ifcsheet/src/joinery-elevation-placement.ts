@@ -39,13 +39,15 @@ function towardViewer(plane: SectionPlaneConfig): V3 | null {
 
 export interface ElevationPlacementOptions {
   convention?: OpeningConvention;
+  /** Default true; false leaves out the opening lines (a door's or window's marks of how it opens), keeping its frame and panels (#965). */
+  openingLines?: boolean;
 }
 
 /** `world`: the element's vertices (flat x, y, z, renderer frame); `flips`: how its body is turned in its opening. */
 export function typedElevationSymbol(
   spec: JoinerySpec, world: readonly number[], localToWorld: readonly number[], plane: SectionPlaneConfig, flips = 0,
   options: ElevationPlacementOptions = {},
-): { thin: DraftShape[]; dashed: DraftShape[] } | null {
+): { thin: DraftShape[]; dashed: DraftShape[]; panes: DraftShape[] } | null {
   const toViewer = towardViewer(plane);
   const m = localToWorld;
   const ex = unit([m[0], m[4], m[8]]);
@@ -68,7 +70,7 @@ export function typedElevationSymbol(
   const exterior = (fy * facing + fx * dot(ex, toViewer)) > 0;
   // A body turned left-right mirrors its marks along the width.
   const [mx] = flipPoint(1, 0, flips);
-  const strokes = elevationSymbol(spec, { side: exterior ? 'exterior' : 'interior', convention: options.convention });
+  const strokes = elevationSymbol(spec, { side: exterior ? 'exterior' : 'interior', convention: options.convention, marks: options.openingLines !== false });
   const mid = (minA + maxA) / 2;
   const toDrawing = (p: { x: number; y: number }) => {
     // `elevationSymbol` mirrors an exterior view itself; the world placement mirrors again, so undo it here.
@@ -77,10 +79,11 @@ export function typedElevationSymbol(
     const w: V3 = [ex[0] * x + up[0] * z, ex[1] * x + up[1] * z, ex[2] * x + up[2] * z];
     return worldToDrawing(plane, { x: w[0], y: w[1], z: w[2] });
   };
-  const out = { thin: [] as DraftShape[], dashed: [] as DraftShape[] };
+  const out = { thin: [] as DraftShape[], dashed: [] as DraftShape[], panes: [] as DraftShape[] };
   for (const s of strokes) {
     const shape: DraftShape = { type: 'polyline', pts: s.pts.map(toDrawing), closed: !!s.closed };
     (s.dashed ? out.dashed : out.thin).push(shape);
+    if (s.glass) out.panes.push(shape);
   }
   return out;
 }
@@ -97,7 +100,7 @@ export function statedDoorElevationSymbol(
   op: DoorOperation, world: readonly number[], localToWorld: readonly number[], plane: SectionPlaneConfig, flips = 0,
   options: ElevationPlacementOptions = {},
 ): { thin: DraftShape[]; dashed: DraftShape[] } | null {
-  if (op.motion === 'revolving' || op.motion === 'pivot' || op.motion === 'overhead') return null;
+  if (op.motion === 'revolving' || op.motion === 'pivot' || op.motion === 'overhead' || options.openingLines === false) return null;
   const toViewer = towardViewer(plane);
   const m = localToWorld;
   const ex = unit([m[0], m[4], m[8]]);

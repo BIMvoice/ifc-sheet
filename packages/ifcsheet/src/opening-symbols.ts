@@ -174,6 +174,8 @@ export interface OpeningSymbol {
   /** A configured type's cut parts (frame, sashes), drawn heavy. */
   heavy?: DraftShape[];
   dashed?: DraftShape[];
+  /** The glass of a window in an elevation or section, as closed shapes, when the view paints its panes (#980). Not drawn as lines. */
+  panes?: DraftShape[];
 }
 
 /** Every shape of a symbol, whatever its weight. */

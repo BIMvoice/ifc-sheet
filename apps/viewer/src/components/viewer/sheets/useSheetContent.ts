@@ -16,6 +16,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { atDetailLevel, boundsAbout, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf } from '@bimvoice/ifcsheet';
+import { parsePat } from '@/drafting/hatch/pattern';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { registerViewportBoxes } from '@/project/sheet-viewport-boxes';
@@ -106,6 +107,9 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   const materialsTable = useProjectStore((s) => s.materials);
   const phaseSource = useProjectStore((s) => s.phaseSource);
   const mutationVersion = useViewerStore((s) => s.mutationVersion);
+  // The project's own hatch patterns: the panes of an elevation's windows can be hatched with one (#980).
+  const patternText = useProjectStore((s) => s.hatchPatterns ?? '');
+  const extraPatterns = useMemo(() => parsePat(patternText).patterns, [patternText]);
   const { geometryResult } = useDrawingRuntime();
   const sheetLocale = useSheetLocale();
   // Linked models in their own style (#96): follows the loaded models and the project's model list.
@@ -132,11 +136,11 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         const styledKept = kept ? styledDrawing(kept, graphics, partHostType, viewOmits(view), viewMaterials(kept), phases, schemeResultOf(view, kept, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
-        const overlays = [...(view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail) : []), ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
+        const overlays = [...(view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : []), ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
         return { drawing, overlays };
       };
       out.set(vp.viewId, raw
-        ? memoOn(styledMemo, raw, [view, viewTemplates, vp.scale, geometryResult, loadedModels, flips, mutationVersion, materialsTable, phaseSource, joineryTypes, joineryMapping, openingLines, standard, sheetLocale], style)
+        ? memoOn(styledMemo, raw, [view, viewTemplates, vp.scale, geometryResult, loadedModels, flips, mutationVersion, materialsTable, phaseSource, joineryTypes, joineryMapping, openingLines, standard, sheetLocale, extraPatterns], style)
         : style());
     }
     return out;

@@ -64,8 +64,8 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       writer.polyline((closed ? run.slice(0, -1) : run).map(to), layer, own, closed);
     }
   };
-  const solid = (loops: readonly Polyline[], role: string, width: number, colour: string, drafted?: DxfTags, to: (p: Point2D) => Point2D = flip) => {
-    const { layer, own } = pen(role, width, colour, false, {}, drafted);
+  const solid = (loops: readonly Polyline[], role: string, width: number, colour: string, drafted?: DxfTags, to: (p: Point2D) => Point2D = flip, subject: DxfSubject = {}) => {
+    const { layer, own } = pen(role, width, colour, false, subject, drafted);
     writer.hatch(loops.map((l) => (closes(l) ? l.slice(0, -1) : l).map(to)), layer, own);
   };
 
@@ -86,7 +86,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   runs(sheet.frame.slice(0, 1), 'FRAME', DEFAULT_SHEET_WEIGHTS.frame);
   runs(sheet.frame.slice(1), 'TITLEBLOCK', DEFAULT_SHEET_WEIGHTS.titleDivider);
   for (const fill of sheet.fills.filter((f) => !f.surface)) {
-    solid(fill.loops, 'COLOUR', 0, fill.colour);
+    solid(fill.loops, 'COLOUR', 0, fill.colour, undefined, flip, fill.ifcType ? { ifcType: fill.ifcType } : {});
     if (fill.hatch) runs(fill.hatch.strokes, 'HATCH', fill.hatch.width, FILL_HATCH.ink);
   }
   for (const p of sheet.pens) if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) });
