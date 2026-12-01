@@ -13,7 +13,7 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { QuantityType, type QuantitySet } from '@ifc-lite/data';
 import { extractAllEntityAttributes } from '@ifc-lite/parser';
-import { sheetsWithAnnotationRoom, type TightSheet } from '../annotation-layout.js';
+import { sheetsWithAnnotationRoom, type PaperStep, type TightSheet } from '../annotation-layout.js';
 import type { AnnotationType } from '../annotation-type.js';
 import type { DefaultSet } from '../default-set.js';
 import { annotationRects } from '../dimall/annotation-rects.js';
@@ -63,7 +63,7 @@ type HeadlessView = AnnotateView & { scale?: number | undefined };
 
 export interface HeadlessAnnotateInput {
   model: AnnotateModel;
-  set: Pick<DefaultSet, 'document' | 'levels'>;
+  set: Pick<DefaultSet, 'document' | 'levels' | 'paperChosen'>;
   choices: AnnotateChoices;
   /** Which labels TAGALL places; absent: every kind. */
   tagParts?: TagParts;
@@ -90,6 +90,8 @@ export interface HeadlessAnnotateResult extends AnnotateViewsResult {
   sheets: ProjectSheet[];
   /** The sheets whose annotation is larger than their drawing area: it is printed whole, over what is beside it. */
   tight: TightSheet[];
+  /** The sheets put on a larger paper to hold their annotation; only in a set whose papers the layout chose (`DefaultSet.paperChosen`). */
+  papers: PaperStep[];
 }
 
 const withLengths = (set: QuantitySet): QuantitySetLike => ({
@@ -260,8 +262,8 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const added = [...result.drafts.values()].flatMap((d) => d.add);
   const drafts = [...existing.map((d) => { const shape = moved.get(d.id); return shape ? { ...d, shape } : d; }), ...added];
   const room = model.extent
-    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: input.annotations ? { ...input.annotations, drafts } : annotationsOf(drafts, input.locale ?? 'en'), before: existing })
-    : { sheets: set.document.sheets, tight: [] };
+    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: input.annotations ? { ...input.annotations, drafts } : annotationsOf(drafts, input.locale ?? 'en'), before: existing, ...(set.paperChosen ? { paperChosen: true } : {}) })
+    : { sheets: set.document.sheets, tight: [], papers: [] };
   return { ...result, all: drafts, ...room };
 }
 

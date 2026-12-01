@@ -11,7 +11,7 @@ import { describeTemplateNote, generateDefaultSet, parseSetTemplate, type SetTem
 import { localeProblem, resolveLanguage } from '../cli-language.js';
 import { dxfName } from '../sheet-file-name.js';
 import { buildHandoverZip, type HandoverPart } from '../handover.js';
-import { annotateSetHeadless, annotationsOf, exportPdf, openModel, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, sheetGraphicToDxf, type ProjectFacts } from '../headless.js';
+import { annotateSetHeadless, annotationsOf, exportPdf, openModel, paperStepNote, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, sheetGraphicToDxf, type ProjectFacts } from '../headless.js';
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from '../exports/annotate.js';
 import { projectTagAllTypes } from '../labels/label-spec-read.js';
 import { withTypedProjectName } from '../title-block-fields.js';
@@ -162,10 +162,11 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   let annotations = extras.annotations;
   let annotatedSheets = document.sheets;
   if (annotate) {
-    const done = await annotateSetHeadless({ model, set: { document, levels: set.levels }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
+    const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
     annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
-    // The drawings stand apart by their annotation (`annotation-layout.ts`).
+    // The drawings stand apart by their annotation, on a larger paper where the one the layout chose is too small (`annotation-layout.ts`).
     annotatedSheets = done.sheets;
+    for (const step of done.papers) io.stderr(`ifcsheet: ${paperStepNote(step)}\n`);
     for (const t of done.tight) io.stderr(`ifcsheet: ${t.sheet}: the annotation needs ${Math.ceil(t.need)} mm ${t.direction} and the drawing area has ${Math.floor(t.room)} mm: the scale is kept and the annotation is printed whole, over what is beside it.\n`);
     for (const view of done.summary.views) io.stderr(`ifcsheet: annotated ${view.name}: ${view.skipped ? 'left out, the view has no drawing' : view.results.map((r) => `${r.command} ${r.outcome === 'added' ? `+${r.added}` : r.outcome === 'already' ? 'complete' : 'nothing to do'}`).join(', ')}\n`);
   }
