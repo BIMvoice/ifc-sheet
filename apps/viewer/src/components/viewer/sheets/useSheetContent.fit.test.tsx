@@ -93,6 +93,12 @@ describe('an auto-fit viewport holds its view\'s drafts (#140)', () => {
     for (const p of [{ x: end.min.x, y: end.min.y }, { x: end.max.x, y: end.max.y }]) assert.ok(inside(onPaper(c, vp, p)), `${JSON.stringify(p)} is inside the box`);
   });
 
+  it('holds a dimension on one side of a plan that is centred on the model', () => {
+    const centred: SheetViewport = { ...auto, center: { x: 5, y: 4 } };
+    const c = setup(centred, [outside('p')]);
+    for (const p of [{ x: 0, y: 0 }, { x: 13, y: 0 }, { x: 6.5, y: -2 }]) assert.ok(inside(onPaper(c, centred, p)), `${JSON.stringify(p)} is inside the box`);
+  });
+
   it('leaves a viewport alone when its drafts sit inside the model', () => {
     const noDrafts = setup(auto, []).boxOf(auto);
     cleanup();

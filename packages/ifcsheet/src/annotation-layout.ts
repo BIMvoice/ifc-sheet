@@ -73,7 +73,8 @@ function apart(spans: readonly Span[], lo: number, hi: number): { shifts: number
   const need = size + ANNOTATION_CLEAR_MM * gaps;
   if (need > hi - lo && gaps === 0) return { shifts: [0], need };
   // Too long for the area: the line fills it from end to end and the annotations overlap by what is missing, the least there can be.
-  const gap = gaps > 0 ? Math.min(GAP_MM, (hi - lo - size) / gaps) : 0;
+  // Otherwise what is left over is shared between the drawings and the two ends, up to the layout's own gap.
+  const gap = gaps > 0 ? Math.min(GAP_MM, (hi - lo - size) / gaps, Math.max(ANNOTATION_CLEAR_MM, (hi - lo - size) / (gaps + 2))) : 0;
   let from = lo + (hi - lo - size - gap * gaps) / 2;
   return { shifts: spans.map((s) => {
     const shift = from - s.lo;

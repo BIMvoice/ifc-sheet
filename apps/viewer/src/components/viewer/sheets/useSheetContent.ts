@@ -194,7 +194,11 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   // centred on the viewport's position, holds the whole building where it lands (skolebygg A-102 was cut off at its frame).
   // Only an auto-fit viewport: a box sized by hand is a crop, and its drawing stays framed as the person left it.
   const held = useCallback((vp: SheetViewport, bounds: Drawing2D['bounds']) => (vp.center && autoFits(vp) ? boundsAbout(inRoom(vp, bounds), vp.center, vp.scale) : inRoom(vp, bounds)), [inRoom]);
-  const fittedBounds = useCallback((vp: SheetViewport, bounds: Drawing2D['bounds']) => fitWithCrossReferences(vp, siteBounds(held(vp, bounds), sites.get(vp.viewId)), crossRefInput(vp)), [sites, crossRefInput, held]);
+  const fittedBounds = useCallback((vp: SheetViewport, bounds: Drawing2D['bounds']) => {
+    const fitted = fitWithCrossReferences(vp, siteBounds(held(vp, bounds), sites.get(vp.viewId)), crossRefInput(vp));
+    // The box is centred on the viewport, the plan on its own centre: a chain on one side only lay past the box and was cut (the engine prints it whole).
+    return vp.center && autoFits(vp) ? boundsAbout(fitted, vp.center, vp.scale) : fitted;
+  }, [sites, crossRefInput, held]);
   // The same refitted drawing object while its bounds are the same, so a viewport's pens (memoised on it) are kept.
   const siteDrawing = useCallback((vp: SheetViewport): Drawing2D | null => {
     const drawing = styled.get(vp.viewId)?.drawing ?? null;
