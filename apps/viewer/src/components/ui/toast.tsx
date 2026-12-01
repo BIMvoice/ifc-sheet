@@ -10,8 +10,7 @@
  *   toast.error('Export failed');
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { Check, AlertCircle, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
@@ -159,6 +158,11 @@ export interface ToasterProps {
    * rather than the whole window's.
    */
   variant?: 'fixed' | 'absolute';
+  /**
+   * react-dom's `createPortal`, given by the app's own mounts: under the IfcSheet face the stack must leave the inert tree it is
+   * mounted in (#963). A prop, because the drafting session raises toasts through this module and must not reach react-dom.
+   */
+  portal?: (children: ReactNode, container: Element) => ReactNode;
 }
 
 /**
@@ -169,7 +173,7 @@ export interface ToasterProps {
  * Mount only ONE live instance at a time: every `Toaster` reads the same
  * module-level store, so two mounted together would render every toast twice.
  */
-export function Toaster({ variant = 'fixed' }: ToasterProps = {}) {
+export function Toaster({ variant = 'fixed', portal }: ToasterProps = {}) {
   const items = useToasts();
   const { t } = useTranslation();
   // IfcSheet's face covers the viewport. The engine's layout under it is `inert` (CoveredEngine, #295) and the Toaster is mounted in it, so a toast there was painted but could not be clicked: its cross and its action did nothing, and a click on it reached the drawing under it (#963). Under the face the stack therefore portals to the body, outside the inert tree, and sits at the top centre below the header: the right side is the tool card and panels, the left the tool column, the bottom the tool's command line and the hints.
@@ -236,5 +240,5 @@ export function Toaster({ variant = 'fixed' }: ToasterProps = {}) {
       </div>
     </div>
   );
-  return covered ? createPortal(stack, document.body) : stack;
+  return covered && portal ? portal(stack, document.body) : stack;
 }

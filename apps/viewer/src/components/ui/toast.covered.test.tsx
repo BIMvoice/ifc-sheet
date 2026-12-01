@@ -16,6 +16,7 @@ import '@/test/setup-dom.js';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { act } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { Toaster, toast } from './toast';
 import { CoveredEngine } from '@/components/viewer/ifcsheet/CoveredEngine';
@@ -49,7 +50,7 @@ describe('Toaster under the IfcSheet face (#963)', () => {
     // The engine's tree with the Toaster in it, as ViewportContainer mounts it, beside the drawing canvas the face shows.
     act(() => root.render(
       <>
-        <CoveredEngine><div className="relative"><Toaster variant="absolute" /></div></CoveredEngine>
+        <CoveredEngine><div className="relative"><Toaster variant="absolute" portal={createPortal} /></div></CoveredEngine>
         <canvas onPointerDown={() => { canvasDowns++; }} />
       </>,
     ));
