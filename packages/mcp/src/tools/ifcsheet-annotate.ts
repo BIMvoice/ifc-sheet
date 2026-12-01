@@ -37,7 +37,7 @@ function draftsOf(document: object): DraftEntity[] {
 export const ifcsheetAnnotate: Tool = {
   name: 'ifcsheet_annotate',
   description:
-    `Annotate a drawing set the way the app's "Annotate the set" does: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. The annotation is drafted into the set (ifcsheet_export_pdf, ifcsheet_export_dxf and ifcsheet_issue print it) and a second call adds only what is missing. One undo step (ifcsheet_undo). Choose the commands with commands (any of ${ANNOTATE_WORDS.join(', ')}; default all) or with preset, the name of an annotation preset the loaded project saved; tag_parts limits the tags to doors, windows and rooms; views limits the views (names or ids of plans, elevations and sections; default all). Needs the model's geometry: a view with no drawing is left out. With dry_run true nothing is kept: the same result, as a plan. Returns, per view, its commands each with outcome (added, already: the view had everything, skipped), added (drafts) and messages [{key, params}] saying why a command did nothing, and what was added by kind (dimension, text, level, ...); a view that was left out has left_out {key, params}. Also the total added.`,
+    `Annotate a drawing set the way the app's "Annotate the set" does: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. The annotation is drafted into the set (ifcsheet_export_pdf, ifcsheet_export_dxf and ifcsheet_issue print it) and a second call adds only what is missing. One undo step (ifcsheet_undo). Choose the commands with commands (any of ${ANNOTATE_WORDS.join(', ')}; default all) or with preset, the name of an annotation preset the loaded project saved; tag_parts limits the tags to doors, windows and rooms; views limits the views (names or ids of plans, elevations and sections; default all). Needs the model's geometry: a view with no drawing is left out. With dry_run true nothing is kept: the same result, as a plan. Returns, per view, its commands each with outcome (added, already: the view had everything, skipped), added (drafts) and messages [{key, params}] saying why a command did nothing, and what was added by kind (dimension, text, level, ...); a view that was left out has left_out {key, params}. Also the total added, and larger_papers [{sheets, from, to, tight}] when the sheets of a set ifcsheet_generate_set laid out went to a larger paper to hold their annotation.`,
   scope: 'read',
   inputSchema: {
     type: 'object',
@@ -87,7 +87,7 @@ export const ifcsheetAnnotate: Tool = {
     const left = views.filter((v) => v.left_out).length;
     return okResult(
       dryPrefix(dry, `${dry ? 'Would add' : 'Added'} ${summary.added} drafted item${summary.added === 1 ? '' : 's'} on ${views.length - left} view${views.length - left === 1 ? '' : 's'}${left > 0 ? `; ${left} left out (no drawing)` : ''}.${summary.added === 0 ? ' The views already have what the commands draw, or have nothing for them.' : ''}`),
-      { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views, ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
+      { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views, ...(result.papers.length > 0 ? { larger_papers: result.papers } : {}), ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
     );
   },
 };

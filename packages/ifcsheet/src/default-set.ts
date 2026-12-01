@@ -78,6 +78,8 @@ export interface DefaultSet {
   /** The levels the plans are cut on. */
   levels: ProjectLevel[];
   notes: SetNote[];
+  /** The layout chose the papers of the sheets (`choosePaper`); absent when a set template did, and for a project's own set. */
+  paperChosen?: true;
 }
 
 /** The first mark (A, B, … Z, AA …) no section in `views` is named with. */
@@ -235,5 +237,6 @@ function generateSet(model: SetModel, options: DefaultSetOptions): DefaultSet | 
     },
     levels,
     notes,
+    ...(ruled ? {} : { paperChosen: true as const }),
   };
 }
