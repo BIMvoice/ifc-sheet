@@ -125,8 +125,8 @@ describe('each control is one edit of the material\'s row, one undo step, and re
     });
   }
 
-  it('takes the hatch of a material from its name until it is edited: concrete is hatched CONCRETE', () => {
-    assert.equal((control(row(ui, NAME), `Cut hatch of ${NAME}`) as HTMLSelectElement).value, 'CONCRETE');
+  it('takes the hatch of a material from its name until it is edited: concrete is hatched CONCRETE2', () => {
+    assert.equal((control(row(ui, NAME), `Cut hatch of ${NAME}`) as HTMLSelectElement).value, 'CONCRETE2');
     assert.equal((control(row(ui, 'Mineral wool'), 'Cut hatch of Mineral wool') as HTMLSelectElement).value, 'INSULATION');
     assert.equal((control(row(ui, 'PE foil'), 'PE foil draws as a membrane') as HTMLInputElement).checked, true, 'a foil is a membrane by its name');
   });

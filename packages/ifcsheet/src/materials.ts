@@ -15,6 +15,7 @@
 
 import { iterateEffectiveEntityIds, type MutablePropertyView } from '@ifc-lite/mutations';
 import type { IfcDataStore } from '@ifc-lite/parser';
+import { hatchDefaults } from './hatch-defaults.js';
 import type { CategoryLineWeight } from './view-graphics-types.js';
 
 /**
@@ -57,8 +58,8 @@ export const normaliseMaterialName = (name: string): string => name.trim().toLow
 const GUESSES: readonly [RegExp, Partial<ProjectMaterial>][] = [
   [/vapou?r|barrier|membrane|foil|\bdpc\b|damp|bitum|sheet|folie|barier/, { membrane: true, hatch: null }],
   [/insul|wool|eps\b|xps\b|polystyren|pir\b|pur\b|vata|izola/, { hatch: 'INSULATION', fill: null }],
-  [/brick|masonry|block|caramid|zidari|bca|aac/, { hatch: 'BRICKCUT' }],
-  [/concrete|beton|screed|sapa|c\d\d\//, { hatch: 'CONCRETE' }],
+  [/brick|masonry|block|caramid|zidari|bca|aac/, { hatch: 'BRICKCUT2' }],
+  [/concrete|beton|screed|sapa|c\d\d\//, { hatch: 'CONCRETE2' }],
   [/timber|wood|clt|osb|plywood|lemn/, { hatch: 'WOOD' }],
   [/steel|metal|otel|alumin/, { hatch: 'STEEL' }],
   [/gravel|ballast|pietris|aggregate/, { hatch: 'GRAVEL' }],
@@ -67,10 +68,13 @@ const GUESSES: readonly [RegExp, Partial<ProjectMaterial>][] = [
   [/plaster|render|gypsum|tencuial|gips|finish|paint/, { hatch: null }],
 ];
 
-/** The defaults a material name suggests. */
+/**
+ * The defaults a material name suggests. The scale is 1 for the patterns a project may already draw by guess, and the pattern's own
+ * default (`hatchDefaults`) for the two a guess newly draws, BRICKCUT2 and CONCRETE2 (#968, #969).
+ */
 export function guessMaterial(name: string): MaterialSettings {
   const n = normaliseMaterialName(name);
-  for (const [re, g] of GUESSES) if (re.test(n)) return { hatchScale: 1, ...g };
+  for (const [re, g] of GUESSES) if (re.test(n)) return { hatchScale: g.hatch === 'BRICKCUT2' || g.hatch === 'CONCRETE2' ? hatchDefaults(g.hatch).scale : 1, ...g };
   return { hatch: null, hatchScale: 1 };
 }
 

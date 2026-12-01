@@ -188,7 +188,7 @@ describe('reset and undo', { skip }, () => {
     assert.deepEqual(wallHatches(), []);
     const guess = materialGraphics(WALL_MATERIAL);
     assert.equal(guess.auto, true);
-    assert.equal(guess.hatch, 'CONCRETE', 'a name with "beton" suggests concrete');
+    assert.equal(guess.hatch, 'CONCRETE2', 'a name with "beton" suggests concrete');
   });
 
   it('reset all takes every row away in one step', () => {

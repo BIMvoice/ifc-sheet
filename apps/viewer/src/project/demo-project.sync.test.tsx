@@ -39,9 +39,9 @@ afterEach(() => { cleanup(); localStorage.clear(); useViewerStore.setState({ mod
 
 it('the demo project starts with its materials hatched', async () => {
   assert.deepEqual(await startingTable(DEMO_MODEL.name), [
-    ['Reinforced concrete', 'CONCRETE', 1],
-    ['Brick masonry (zidărie de cărămidă)', 'BRICKCUT', 1],
-    ['AAC block masonry (zidărie BCA)', 'BRICKCUT', 2],
+    ['Reinforced concrete', 'CONCRETE2', 0.2],
+    ['Brick masonry (zidărie de cărămidă)', 'BRICKCUT2', 1],
+    ['AAC block masonry (zidărie BCA)', 'BRICKCUT2', 2],
   ]);
 });
 

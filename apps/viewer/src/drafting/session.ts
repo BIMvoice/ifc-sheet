@@ -24,7 +24,7 @@ import { applyTypedLine } from './command-line';
 import { boxRegion, entityInRegion, type Region } from './region-select';
 import { applyOrtho } from './input';
 import type { SectionAxisName } from './frame';
-import { defaultDraftSettings, scaledDraftSettings } from './session-settings';
+import { defaultDraftSettings, draftSizeScale, scaledDraftSettings, setDraftSizeScale } from './session-settings';
 import { nearestEntity, visibleEntities } from './session-entities';
 import { withSectionParts } from './section-symbol';
 import { markWitnessPoint } from './witness-point';
@@ -157,9 +157,10 @@ function finish(result: StepResult): void {
  * returned function puts it back exactly, whatever the session was used for meanwhile (the plan symbol editor, #448).
  */
 export function parkSession(): () => void {
-  const kept = { state: get(), command, pending, endedByUser, activeLayerId, sizeScale, userOrigin, settings: { ...settings } };
+  const kept = { state: get(), command, pending, endedByUser, activeLayerId, sizeScale: draftSizeScale(), userOrigin, settings: { ...settings } };
   return () => {
-    ({ command, pending, endedByUser, activeLayerId, sizeScale, userOrigin } = kept);
+    ({ command, pending, endedByUser, activeLayerId, userOrigin } = kept);
+    setDraftSizeScale(kept.sizeScale);
     Object.assign(settings, kept.settings);
     useDraftingSession.setState(kept.state, true);
   };
@@ -170,13 +171,12 @@ export function parkSession(): () => void {
  * sheet drafts in paper millimetres, where the same settings read ×10
  * (as on a 1:100 view): 0.25 m text is 2.5 mm on paper.
  */
-let sizeScale = 1;
 
 /** How many drawing units a settings unit of size (text height, hatch scale) is on the current target: 1 on a view, 10 on a sheet. */
-export const draftSizeScale = (): number => sizeScale;
+export { draftSizeScale };
 
 /** The settings as commands see them on the current target. */
-const scaledSettings = scaledDraftSettings(settings, () => sizeScale, () => set({ revision: get().revision + 1 }));
+const scaledSettings = scaledDraftSettings(settings, draftSizeScale, () => set({ revision: get().revision + 1 }));
 
 /** Where typed absolute coordinates count from, in drawing space (`frame.ts`). */
 let userOrigin: Pt = { x: 0, y: 0 };
@@ -184,7 +184,7 @@ let userOrigin: Pt = { x: 0, y: 0 };
 export function attachDraftingView(viewId: string | null, axis: SectionAxisName, references: (min: Pt, max: Pt) => DraftShape[], unitsScale = 1, origin: Pt = { x: 0, y: 0 }): void {
   userOrigin = origin;
   setReferenceProvider(references);
-  sizeScale = unitsScale;
+  setDraftSizeScale(unitsScale);
   // Plans draw drawing-y downward on screen; text and marks grow up on screen.
   const frame = annotationFrameOf(axis);
   setAnnotationScreenUp(frame.up);

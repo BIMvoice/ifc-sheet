@@ -19,10 +19,10 @@ import { DEMO_MODEL } from '@/components/viewer/ifcsheet/demo-model';
 import type { ProjectModelRef } from './types';
 
 export const DEMO_MATERIALS: readonly ProjectMaterial[] = [
-  { id: 'demo:reinforced-concrete', name: 'Reinforced concrete', hatch: 'CONCRETE', hatchScale: 1, hatchPen: 'hairline' },
-  { id: 'demo:brick-masonry', name: 'Brick masonry (zidărie de cărămidă)', hatch: 'BRICKCUT', hatchScale: 1, hatchPen: 'hairline' },
+  { id: 'demo:reinforced-concrete', name: 'Reinforced concrete', hatch: 'CONCRETE2', hatchScale: 0.2, hatchPen: 'hairline' },
+  { id: 'demo:brick-masonry', name: 'Brick masonry (zidărie de cărămidă)', hatch: 'BRICKCUT2', hatchScale: 1, hatchPen: 'hairline' },
   // The lighter block of the partitions: the same masonry cut, its lines twice as far apart.
-  { id: 'demo:aac-block-masonry', name: 'AAC block masonry (zidărie BCA)', hatch: 'BRICKCUT', hatchScale: 2, hatchPen: 'hairline' },
+  { id: 'demo:aac-block-masonry', name: 'AAC block masonry (zidărie BCA)', hatch: 'BRICKCUT2', hatchScale: 2, hatchPen: 'hairline' },
 ];
 
 /** The materials a new project on `models` starts with: the demo's for the demo model alone, none for any other. */

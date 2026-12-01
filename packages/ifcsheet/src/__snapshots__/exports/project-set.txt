@@ -30,6 +30,7 @@ FrameShape: type (type-only)
 GLYPH_ASCENT: value
 GLYPH_DESCENT: value
 HATCH_UNIT_M: value
+HatchDefault: type (type-only)
 HatchLineFamily: type (type-only)
 HatchOptions: type (type-only)
 HatchPattern: type (type-only)
@@ -117,6 +118,8 @@ formatLength: value
 formatLevel: value
 gridNorthOf: value
 hasStandardGeoreferencing: value
+hatchAfterPatternChange: value
+hatchDefaults: value
 hatchSegments: value
 holdsSet: value
 isBuiltInSymbol: value
