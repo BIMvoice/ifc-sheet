@@ -160,7 +160,7 @@ function linearDim(variant: 'aligned' | 'linear'): DraftCommandDef {
       /** What each point of the dimension being drawn is attached to (a model element's corner it was snapped to), if anything. */
       const anchors: (string | undefined)[] = [];
       let lastAnchorB: string | undefined;
-      const anchorAt = (p: Pt): string | undefined => encodedAnchorAt(p, ctx.elementBoxesAt?.(p) ?? []);
+      const anchorAt = (p: Pt, end: Pt = p): string | undefined => encodedAnchorAt(p, ctx.elementBoxesAt?.(p) ?? [], end);
       const shape = (at: Pt): DimensionShape => ({ type: 'dimension', variant, a: pts[0], b: pts[1], at, height: ctx.settings.textHeight });
       /** The dimension line's place for a cursor: aligned to a close existing dimension line (within two text heights). */
       const place = (cursor: Pt) => {
@@ -185,10 +185,12 @@ function linearDim(variant: 'aligned' | 'linear'): DraftCommandDef {
           if (last) {
             const next = continueDimension(last, p);
             if (next) {
-              const anchorB = anchorAt(p);
+              const anchorB = anchorAt(p, next.b);
               add(ctx, next, anchorParams(lastAnchorB, anchorB));
               last = next;
               lastAnchorB = anchorB;
+            } else if (Math.hypot(p.x - last.b.x, p.y - last.b.y) > 1e-6) {
+              ctx.say('drafting.msg.dimRunRefused');
             }
             return 'continue';
           }
