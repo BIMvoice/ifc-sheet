@@ -8,6 +8,7 @@ import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
 import { annotateAllRo } from '../catalogues/annotate-all.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
+import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
 import { annotateSetRo } from '../catalogues/annotate-set.ro';
 import { annotateWaitRo } from '../catalogues/annotate-wait.ro';
 import { annotatedIfcRo } from '../catalogues/annotated-ifc.ro';
@@ -78,6 +79,7 @@ export const roAL = {
   ...contoursRo,
   ...annotateAllRo,
   ...annotateRunRo,
+  ...annotateScopeRo,
   ...annotateSetRo,
   ...annotateWaitRo,
   ...annotatedIfcRo,

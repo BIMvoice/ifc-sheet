@@ -46,6 +46,7 @@ import { DRAW_TOOLS, WALL_TOOLS, drawTarget, nudgeCutHeight, nudgeViewDepth, sta
 import { registerRailStart } from './repeat-tool';
 import { useSheetDrawingStart } from './sheet-drawing-start';
 import { steppedHandlers } from './stepped-keys';
+import { useAnnotateWhereSheet } from '@/annotate-set/use-annotate-where';
 import { MIN_TO_ALIGN } from '@/project/viewport-align';
 import { arrangeActions, useSheetPicks } from './sheet-arrange';
 import { AlignCard } from './AlignCard';
@@ -106,6 +107,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
   const [joineryDraft, setJoineryDraft] = useState<JoineryDraft | null>(null);
   const joineryView = useMemo<Exclude<ProjectView, { kind: '3d' }> | null>(() => (joineryDraft ? { kind: 'drafting', id: joineryDraftViewId(joineryDraft.typeId, joineryDraft.view), name: joineryDraft.name, createdAt: 0 } : null), [joineryDraft]);
   const focusView = joineryView ?? (focus && focus.kind !== '3d' ? focus : null);
+  useAnnotateWhereSheet(sheet.id, viewports, picked, focus && focus.kind !== '3d' ? focus.id : null);
   const group = sheetGroup(sheet);
 
   // A tool ends (Esc, or it finished): the rail lets go of it; the drawing stays forward.
