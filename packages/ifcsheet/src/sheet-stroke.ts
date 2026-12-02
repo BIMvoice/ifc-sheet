@@ -14,6 +14,21 @@ import type { DxfTags } from './dxf-pen-tags.js';
 import type { ArrowKind, TextStyle } from './draft-styles.js';
 import type { SheetText } from './sheet-graphic.js';
 
+/**
+ * What a printed text or stroke belongs to, for the drawing check (#994): never printed. A drafted entity's strokes and texts carry
+ * the view it is drafted on, its id and its shape type; the parts of a dimension say which is its line, its tick and its figure.
+ */
+export interface SheetRef {
+  viewId: string;
+  /** The drafted entity's id. */
+  entity: string;
+  /** Its shape type (`dimension`, `text`, `level`, ...). */
+  kind: string;
+  part?: 'line' | 'tick' | 'figure';
+  /** A dimension figure moved off its line: the length of the leader that joins them, paper mm. */
+  leaderMm?: number;
+}
+
 /** Runs drawn with one pen on the paper: a drafted line's layer pen, a dimension's lines or its filled ticks. */
 export interface SheetStroke {
   colour: string;
@@ -32,6 +47,8 @@ export interface SheetStroke {
   round?: boolean;
   /** The DXF tags of the drafting layer this was drawn on (`layerTags`, `lineTags`); the DXF writes it on that layer as the app's sheet does (#619). */
   dxf?: DxfTags;
+  /** The drafted entity this belongs to (`SheetRef`); absent for what the sheet draws of itself. */
+  ref?: SheetRef;
 }
 
 /** The way a drawing's axes run on the paper (`paperSigns`): what a drawing angle reads as there. */

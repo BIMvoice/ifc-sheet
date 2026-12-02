@@ -36,8 +36,12 @@ interface WhatChangedState {
   message: string | null;
   /** The rooms, doors and windows the last reload brought, which the result offers to tag (#991). */
   fresh: NewElement[];
+  /** The GlobalIds of the elements the last run highlights on screen (#972); not saved with the project. */
+  highlightGuids: ReadonlySet<string>;
+  /** Whether the highlight is shown: hiding keeps what it marks. */
+  highlightShown: boolean;
 }
 
-export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null, fresh: [] }));
+export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null, fresh: [], highlightGuids: new Set<string>(), highlightShown: true }));
 
 export const setResult = (result: WhatChangedResult | null): void => useWhatChanged.setState({ result });

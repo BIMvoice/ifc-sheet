@@ -13,7 +13,7 @@ import type { DraftEntity, EntityShape, Pt } from '../draft-types.js';
 import type { Rect } from '../text-leader.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { dimensionDrafts, isDimAll } from './apply.js';
-import { isRoomDim, roomDrafts } from './apply-rooms.js';
+import { isRoomDim, roomDrafts, roomStamp } from './apply-rooms.js';
 import { pieceRects, stringsThroughHeads, symbolPieces } from './avoid.js';
 import type { DraftReader, RectsOf } from './measure.js';
 import { planDimensions } from './plan.js';
@@ -80,17 +80,22 @@ export function planDimAll(inputs: DimAllInputs): DimAllResult {
   // The rooms of the plan, from the model's spaces: each gets its clear width and depth, placed clear of everything the view carries (its own earlier room dimensions are what is being redrawn).
   const others = moved.filter((d) => !isRoomDim(d));
   const pieces = symbolPieces(others, reader);
-  const rooms = planRoomChains(inputs.parts, inputs.rooms.map((r) => ({ id: r.guid, ring: [...r.ring] })), {
+  const planRooms = (kept: readonly DraftEntity[]) => planRoomChains(inputs.parts, inputs.rooms.map((r) => ({ id: r.guid, ring: [...r.ring] })), {
     textHeight: settings.textHeight,
     measure: reader.measure,
     // The drawing's own lines and the cut lines of the section marks: a figure keeps clear of them, a dimension line may cross them.
     lines: [...(inputs.lines ?? []), ...pieces.filter((p) => p.kind === 'cut').map((p) => ({ a: p.a, b: p.b }))],
     obstacles: [
-      ...rectsOf(others),
+      ...rectsOf(kept),
       ...pieceRects(pieces.filter((p) => p.kind === 'head'), settings.textHeight * 0.2),
       ...inputs.obstacles.map(({ dashed, ...r }) => ({ ...r, ...(dashed ? { crossable: true } : {}) })),
     ],
   });
+  let rooms = planRooms(others);
+  // A room dimension of an earlier run that this plan no longer draws (the model was reloaded with a wall moved) stays where it is, and the new one keeps clear of it (#967).
+  const current = new Set(rooms.chains.map(roomStamp));
+  const stale = moved.filter((d) => isRoomDim(d) && !current.has(String(d.params.dimAll)));
+  if (stale.length > 0) rooms = planRooms([...others, ...stale]);
   if (plan.strings.length === 0 && rooms.chains.length === 0) {
     return { add: [], update: none, messages: [{ key: 'drafting.msg.dimAllNone' }, ...(rooms.noRooms ? [{ key: 'drafting.msg.dimAllNoRooms' as const }] : [])] };
   }
@@ -101,7 +106,7 @@ export function planDimAll(inputs: DimAllInputs): DimAllResult {
     ...(inputs.guidOf ? { guidOf: inputs.guidOf } : {}),
     clear: rectsOf(moved.filter((d) => d.shape.type !== 'dimension' && link(d))),
   };
-  const add = [...dimensionDrafts(plan, target, placed.filter(isDimAll), placed), ...roomDrafts(rooms, target, placed.filter(isDimAll))];
+  const add = [...dimensionDrafts(plan, target, placed.filter(isDimAll), placed), ...roomDrafts(rooms, target, placed.filter(isDimAll), placed, new Map(inputs.rooms.map((r) => [r.guid, r.ring])))];
   if (add.length === 0) return { add, update: none, messages: [{ key: 'drafting.msg.dimAllHave' }] };
   const crossed = stringsThroughHeads(plan.strings, symbolPieces(placed, reader), settings.textHeight);
   const left = plan.droppedStrings + rooms.dropped;

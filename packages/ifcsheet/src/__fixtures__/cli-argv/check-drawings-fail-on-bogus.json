@@ -1,0 +1,11 @@
+{
+ "argv": [
+  "check-drawings",
+  "m.ifc",
+  "--fail-on",
+  "bogus"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet check-drawings --fail-on is one of error, warning.\n"
+}

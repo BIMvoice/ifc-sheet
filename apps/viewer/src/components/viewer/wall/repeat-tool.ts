@@ -20,7 +20,7 @@ export function registerRailStart(start: (command: string) => void): () => void 
 
 /** Start the last tool again, through the rail when a sheet is in front. Does nothing while a tool runs. */
 export function repeatLastTool(): void {
-  const { lastCommandId, commandId, selecting } = useDraftingSession.getState();
-  if (!lastCommandId || commandId || selecting) return;
-  if (railStart) railStart(lastCommandId); else startDraftCommand(lastCommandId);
+  const { lastToolId, lastToolArgs, commandId, selecting } = useDraftingSession.getState();
+  if (!lastToolId || commandId || selecting) return;
+  if (railStart) railStart(lastToolId); else startDraftCommand(lastToolId, lastToolArgs);
 }

@@ -13,6 +13,7 @@ import type { CliCommand } from '../cli-command.js';
 import { boqCommand } from './boq.js';
 import { buildCommand } from './build.js';
 import { checkCommand } from './check.js';
+import { checkDrawingsCommand } from './check-drawings.js';
 import { classifyCommand } from './classify.js';
 import { listCommand } from './list.js';
 import { materialsCommand } from './materials.js';
@@ -22,6 +23,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   boqCommand,
   buildCommand,
   checkCommand,
+  checkDrawingsCommand,
   classifyCommand,
   listCommand,
   materialsCommand,

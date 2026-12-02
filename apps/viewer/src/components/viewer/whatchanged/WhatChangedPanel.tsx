@@ -18,6 +18,7 @@ import { useProjectStore } from '@/project/project-store';
 import { stepInto, useWallNav } from '../wall/wall-nav';
 import { WALL_PILL } from '../wall/wall-type';
 import { AfterReload } from './AfterReload';
+import { ChangeMarkingControls } from './ChangeMarkingControls';
 import { CloudControls } from './CloudControls';
 
 const action = `${WALL_PILL} disabled:opacity-40`;
@@ -86,6 +87,7 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
           </>
         ) : null}
         <AfterReload busy={busy} />
+        <ChangeMarkingControls />
         <CloudControls sheetId={stepped} />
       </div>
       <footer className="flex flex-wrap gap-1.5 border-t border-sky-300/10 px-4 py-3">

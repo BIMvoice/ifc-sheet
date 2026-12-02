@@ -73,7 +73,7 @@ describe('a leader\'s end on the sheet (#842)', () => {
       const head = heads(shape());
       const from = shape === text ? print(shape()).find((s) => !s.fill)!.runs[0][0] : at({ x: 1, y: 1 });
       const before = tickStrokes('arrow', [{ p: TIP, dir: { x: TIP.x - from.x, y: TIP.y - from.y } }], SIZE, head[0]?.colour ?? '', K);
-      expect(head.map(({ dxf: _tags, ...stroke }) => stroke)).toEqual(before);
+      expect(head.map(({ dxf: _tags, ref: _ref, ...stroke }) => stroke)).toEqual(before);
     });
   }
 });
