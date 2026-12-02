@@ -53,6 +53,7 @@ import { geometryExportDialogsRo } from '../catalogues/geometry-export-dialogs.r
 import { germanyRo } from '../catalogues/germany.ro';
 import { handoverRo } from '../catalogues/handover.ro';
 import { hatchAddRo } from '../catalogues/hatch-add.ro';
+import { hatchJoinedRo } from '../catalogues/hatch-joined.ro';
 import { hierarchyRo } from '../catalogues/hierarchy.ro';
 import { idsPanelRo } from '../catalogues/ids-panel.ro';
 import { ionUploadRo } from '../catalogues/ion-upload.ro';
@@ -126,6 +127,7 @@ export const roAL = {
   ...germanyRo,
   ...handoverRo,
   ...hatchAddRo,
+  ...hatchJoinedRo,
   ...hierarchyRo,
   ...idsPanelRo,
   ...ionUploadRo,
