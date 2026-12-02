@@ -29,7 +29,7 @@ export const whatChangedEn = {
   'whatchanged.unread': { one: '{count} view is cut along a plane that is not along an axis; its changes are not listed.', other: '{count} views are cut along a plane that is not along an axis; their changes are not listed.' },
   'whatchanged.cleared': '{count} revision clouds removed.',
   'whatchanged.accepted': 'The model as it is now is the reference later versions are compared with. {count} revision clouds removed.',
-  'whatchanged.usage': 'WHATCHANGED takes nothing, CLEAR or ACCEPT, not "{arg}".',
+  'whatchanged.usage': 'WHATCHANGED takes nothing, CLEAR, ACCEPT, HIGHLIGHT, CLOUDS, NONE, SHOW or HIDE, not "{arg}".',
   'whatchanged.failed': 'WHATCHANGED stopped: {reason}',
   'whatchanged.layer': 'Revisions',
   'whatchanged.ui.open': 'What changed',

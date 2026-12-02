@@ -16,8 +16,11 @@
  */
 
 import { dimensionLayout } from './annotation';
+import { cloudOutlineOf, moveOutlineGrip, outlineGrips, outlineParams, scallopRing } from './cloud-outline';
 import { moveReference, placeSymbol, type LevelResolver } from './level-mark';
-import type { EntityShape, Pt } from './types';
+import type { DraftParamValue, EntityShape, Pt } from './types';
+
+type Params = Readonly<Record<string, DraftParamValue>>;
 
 export interface Grip {
   /** The entity it belongs to. */
@@ -30,12 +33,16 @@ export interface Grip {
   detail?: { viewId: string; rect: { min: Pt; max: Pt } };
 }
 
-export function gripsOf(id: string, shape: EntityShape): Grip[] {
+export function gripsOf(id: string, shape: EntityShape, params?: Params): Grip[] {
   const g = (key: string, at: Pt): Grip => ({ id, key, at });
   switch (shape.type) {
     case 'line':
     case 'axis': return [g('a', shape.a), g('b', shape.b)];
-    case 'polyline': return shape.pts.map((p, i) => g(`pt${i}`, p));
+    case 'polyline': {
+      // A revision cloud that knows its outline has a grip on each corner and the middle of each edge, not one on every scallop point (#974).
+      const cloud = params ? cloudOutlineOf(params) : null;
+      return cloud ? outlineGrips(cloud.outline).map(({ key, at }) => g(key, at)) : shape.pts.map((p, i) => g(`pt${i}`, p));
+    }
     case 'circle':
     case 'arc': return [g('c', shape.c)];
     case 'text':
@@ -47,6 +54,19 @@ export function gripsOf(id: string, shape: EntityShape): Grip[] {
     case 'angular': return [g('at', shape.at)];
     default: return [];
   }
+}
+
+/**
+ * A revision cloud with an outline (`./cloud-outline.ts`) with grip `key` (a corner or an edge) dragged to `p`: the outline
+ * is moved and the scallops are drawn again from it, the shape and the parameters that keep the outline together. Null for a
+ * shape that is not such a cloud or a key that is not one of its grips.
+ */
+export function moveCloudGrip(entity: { shape: EntityShape; params: Params }, key: string, p: Pt): { shape: EntityShape; params: Params } | null {
+  const shape = entity.shape;
+  const cloud = shape.type === 'polyline' ? cloudOutlineOf(entity.params) : null;
+  if (shape.type !== 'polyline' || !cloud || !/^[oe]\d+$/.test(key)) return null;
+  const outline = moveOutlineGrip(cloud.outline, key, p);
+  return { shape: { ...shape, pts: scallopRing(outline, cloud.radius) }, params: { ...entity.params, ...outlineParams(outline, cloud.radius) } };
 }
 
 /** `shape` with grip `key` dragged to `p`. */

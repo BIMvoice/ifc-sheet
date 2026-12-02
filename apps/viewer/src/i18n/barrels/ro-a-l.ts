@@ -22,6 +22,7 @@ import { boqRo } from '../catalogues/boq.ro';
 import { byggesaksbimRo } from '../catalogues/byggesaksbim.ro';
 import { cadLayersRo } from '../catalogues/cad-layers.ro';
 import { catalogueRo } from '../catalogues/catalogue.ro';
+import { changeMarkingRo } from '../catalogues/change-marking.ro';
 import { checkLineEditRo } from '../catalogues/check-line-edit.ro';
 import { checkRo } from '../catalogues/check.ro';
 import { classificationRo } from '../catalogues/classification.ro';
@@ -95,6 +96,7 @@ export const roAL = {
   ...byggesaksbimRo,
   ...cadLayersRo,
   ...catalogueRo,
+  ...changeMarkingRo,
   ...checkLineEditRo,
   ...checkRo,
   ...classificationRo,
