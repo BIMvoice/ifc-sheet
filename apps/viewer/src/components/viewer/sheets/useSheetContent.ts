@@ -85,6 +85,14 @@ export interface SheetContentOptions {
   deferDrawings?: boolean;
 }
 
+/** The parsed patterns of the project's text, one array per text: a memo keyed on them survives a remount (the Wall hangs sheets as outlines). */
+let lastPatternText: string | null = null;
+let lastPatterns: ReturnType<typeof parsePat>['patterns'] = [];
+function parsedPatterns(text: string): ReturnType<typeof parsePat>['patterns'] {
+  if (text !== lastPatternText) { lastPatterns = parsePat(text).patterns; lastPatternText = text; }
+  return lastPatterns;
+}
+
 export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: SheetContentOptions = {}): SheetContent {
   const views = useProjectStore((s) => s.views);
   // The view templates (#44): a template edited redraws every viewport whose view follows it.
@@ -109,7 +117,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   const mutationVersion = useViewerStore((s) => s.mutationVersion);
   // The project's own hatch patterns: the panes of an elevation's windows can be hatched with one (#980).
   const patternText = useProjectStore((s) => s.hatchPatterns ?? '');
-  const extraPatterns = useMemo(() => parsePat(patternText).patterns, [patternText]);
+  const extraPatterns = parsedPatterns(patternText);
   const { geometryResult } = useDrawingRuntime();
   const sheetLocale = useSheetLocale();
   // Linked models in their own style (#96): follows the loaded models and the project's model list.
