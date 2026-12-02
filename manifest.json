@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "commit": "331b83d9247f2d1d9ac1dbd867b10ffe25c5c1d4",
+  "dtsSha256": "54c9d0a52eb515e517d76726fefe5f6a63e553a81c1b10331a597965d14620f6",
+  "files": {
+    "ifc-lite.js": "0a281479eb65141ae75aeef987d331d44439741a0cae855f122e53e800311a39",
+    "ifc-lite_bg.wasm": "f14aef5e227492d949b4956b82acfa920843069617c75184fdaabfbcfd712cfa"
+  }
+}
