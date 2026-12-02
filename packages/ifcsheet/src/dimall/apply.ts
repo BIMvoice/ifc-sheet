@@ -6,7 +6,8 @@
  * Turning a dimension plan into ordinary dimensions on the view: each string
  * becomes a chain of aligned dimensions on one line, each stamped
  * (`params.dimAll`) with its place so a second run adds only what is missing,
- * and the "what is missing" check can tell the view has been dimensioned.
+ * and the "what is missing" check can tell the view has been dimensioned. A span
+ * the view already measures, by hand or moved, is not drawn again (`done.ts`, #967).
  */
 
 import type { StyleBook } from '../draft-look.js';
@@ -17,6 +18,8 @@ import { styledParamsIn } from '../style-fit.js';
 import { avoidBoxes, frameOf, symbolPieces, type SymbolPiece } from './avoid.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { printedFigureWidth, type DraftReader } from './measure.js';
+import { stringsLeft } from './done.js';
+import { STEP_MM } from './plan.js';
 import type { DimensionPlan, PlannedString } from './types.js';
 
 export interface DimensionTarget {
@@ -96,8 +99,10 @@ export function dimensionDrafts(plan: DimensionPlan, target: DimensionTarget, ex
   const done = new Set(existing.flatMap((d) => (typeof d.params.dimAll === 'string' ? [d.params.dimAll] : [])));
   const out: DraftEntity[] = [];
   const boxPieces = (target.clear ?? []).map((r): SymbolPiece => ({ kind: 'head', a: { x: r.x0, y: r.y0 }, b: { x: r.x1, y: r.y1 }, box: [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }] }));
-  const shapes = stringShapes(plan, target.textHeight, [...symbolPieces(viewDrafts, target.reader), ...boxPieces], printedFigureWidth(target.reader.measure, target.book, target.dimStyle, target.locale ?? 'en'));
-  for (const s of plan.strings) {
+  // What the view measures already, by hand or by an earlier run, is not drawn again (#967); what is left stands clear of it.
+  const strings = stringsLeft(plan.strings, viewDrafts, (s, a, b) => done.has(stampOf(s, a, b)), STEP_MM * target.paperUnit);
+  const shapes = stringShapes({ ...plan, strings }, target.textHeight, [...symbolPieces(viewDrafts, target.reader), ...boxPieces], printedFigureWidth(target.reader.measure, target.book, target.dimStyle, target.locale ?? 'en'));
+  for (const s of strings) {
     (shapes.get(s) ?? []).forEach((shape, k) => {
       const stamp = stampOf(s, shape.a, shape.b);
       const part = s.measures[k];
