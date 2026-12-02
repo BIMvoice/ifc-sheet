@@ -79,7 +79,7 @@ import { submitTypedLine } from './typed-line';
 
 import { DraftPropertiesPanel } from './DraftPropertiesPanel';
 
-import { SelectionBar } from './SelectionBar';
+import { SelectionBar } from './SelectionBar'; import { TypedValueMarks } from './TypedValueMarks';
 import { ModifyBar } from './ModifyBar';
 import { TurnHandle } from './TurnHandle';
 import { gripsOf } from '@/drafting/grips';
@@ -383,7 +383,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           symbols={liveSymbols}
         />
         <RegionSelectHint hidden={!!command} />
-        <OnDrawingText transform={viewTransform} axis={axis} />
+        <OnDrawingText transform={viewTransform} axis={axis} /><TypedValueMarks viewId={view.id} entities={entities} transform={viewTransform} axis={axis} />
         {target ? null : <ElementGraphicsBar viewId={view.id} graphics={graphics} extraPatterns={extraPatterns} showHidden={showHidden} onShowHidden={setShowHidden} pickingLine={pickingLine} onPickLine={setPickingLine} />}
         {selected.length === 1 && !state.gripDrag && !state.selectionDrag ? (
           <SelectionBar entity={selected[0]} transform={viewTransform} axis={axis} editing={editingText} onEditingChange={setEditingText} areaWidth={containerRef.current?.clientWidth ?? 800} />

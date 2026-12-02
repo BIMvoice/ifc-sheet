@@ -5,6 +5,7 @@
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
+import { afterReloadEn } from '../catalogues/after-reload.en';
 import { aiReportsEn } from '../catalogues/ai-reports.en';
 import { alignmentSectionEn } from '../catalogues/alignment-section.en';
 import { analysisPanelEn } from '../catalogues/analysis-panel.en';
@@ -185,4 +186,5 @@ export const enAE = {
   ...extrusionInspectionEn,
   ...dimensionChainCardEn,
   ...dimensionRunEn,
+  ...afterReloadEn,
 } as const;

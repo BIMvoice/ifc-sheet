@@ -7,6 +7,7 @@ import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
 import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
+import { afterReloadRo } from '../catalogues/after-reload.ro';
 import { annotateAllRo } from '../catalogues/annotate-all.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
 import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
@@ -149,4 +150,5 @@ export const roAL = {
   ...levelNamesRo,
   ...dimensionChainCardRo,
   ...dimensionRunRo,
+  ...afterReloadRo,
 } as const;
