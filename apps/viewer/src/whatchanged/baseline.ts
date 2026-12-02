@@ -29,8 +29,12 @@ interface WhatChangedState {
   running: boolean;
   /** The first thing the last run said: what it compared with, or why it did not. */
   message: string | null;
+  /** The GlobalIds of the elements the last run highlights on screen (#972); not saved with the project. */
+  highlightGuids: ReadonlySet<string>;
+  /** Whether the highlight is shown: hiding keeps what it marks. */
+  highlightShown: boolean;
 }
 
-export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null }));
+export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null, highlightGuids: new Set<string>(), highlightShown: true }));
 
 export const setResult = (result: WhatChangedResult | null): void => useWhatChanged.setState({ result });

@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { isGeometry } from '@/drafting/types';
-import { AXIS_NAME, type SectionAxisName } from '@/drafting/frame';
+import { AXIS_NAME, screenToDrawing, type SectionAxisName } from '@/drafting/frame';
 import { parsePat } from '@/drafting/hatch/pattern';
 
 import { viewPlaneConfig, viewWorkPlane } from '@/project/view-plane-config';
@@ -90,7 +90,6 @@ import { cropClipPath, isDetailMark, selectedDetailGrips } from '@/drafting/deta
 
 import { selectedSectionBand } from '@/drafting/section-depth';
 
-import { screenToDrawing } from '@/drafting/frame';
 
 import { useModelCommandBridge } from './ModelCommandLayer';
 
@@ -140,6 +139,7 @@ import { capturePointer } from '@/lib/pointer-capture';
 
 import { useCommandRuntime } from '@/lib/commands/modeling/runtime';
 import { useLiveSymbolContext } from '@/siteplan/site-frame';
+import { useChangeHighlight } from '../whatchanged/useChangeHighlight';
 import { DEFAULT_VIEW_SCALE } from '@/project/viewport-annotation';
 
 const NO_SHEET_TRANSFORM = { current: null };
@@ -237,11 +237,8 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   const extraPatterns = useMemo(() => parsePat(patternText).patterns, [patternText]);
   const selectedModelIds = useViewerStore((s) => s.selectedEntityIds);
   const selectedModelId = useViewerStore((s) => s.selectedEntityId);
-  const highlight = useMemo(() => {
-    const ids = new Set(selectedModelIds);
-    if (selectedModelId !== null && selectedModelId !== undefined) ids.add(selectedModelId);
-    return modelHighlight(drawing, ids);
-  }, [drawing, selectedModelIds, selectedModelId]);
+  const highlight = useMemo(() => modelHighlight(drawing, new Set([...selectedModelIds, ...(selectedModelId === null || selectedModelId === undefined ? [] : [selectedModelId])])), [drawing, selectedModelIds, selectedModelId]);
+  const changed = useChangeHighlight(drawing);
 
   // The selection's grips (a handful of entities at most) and the on-canvas editing bar.
   const selected = useMemo(() => entities.filter((e) => selection.has(e.id)), [entities, selection]);
@@ -250,7 +247,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   // A selected detail mark shows the grips of its area.
   const detailMark = useMemo(() => selectedDetailGrips(selection, entities, views), [selection, entities, views]);
   const grips = useMemo(() => {
-    const own = selected.length <= 20 ? grippable(selected.filter((e) => !isDetailMark(e, views)), entities, views).flatMap((e) => gripsOf(e.id, e.shape)) : [];
+    const own = selected.length <= 20 ? grippable(selected.filter((e) => !isDetailMark(e, views)), entities, views).flatMap((e) => gripsOf(e.id, e.shape, e.params)) : [];
     return [...own, ...(sectionBand ? [sectionBand.grip] : []), ...(detailMark?.grips ?? [])];
   }, [selected, entities, views, sectionBand, detailMark]);
   const [editingText, setEditingText] = useState(false);
@@ -370,7 +367,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           cursor={state.cursor}
           orthoLabel={command?.basePoint() ? t(orthoToggled ? 'drafting.orthoCursor.on' : ortho ? 'drafting.orthoCursor.held' : 'drafting.orthoCursor.off') : null}
           window={state.window} lasso={state.lasso}
-          highlight={highlight}
+          highlight={highlight} changes={changed}
           extraPatterns={extraPatterns}
           transform={viewTransform}
           axis={axis}

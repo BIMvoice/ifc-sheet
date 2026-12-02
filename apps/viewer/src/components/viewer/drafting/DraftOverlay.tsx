@@ -11,7 +11,7 @@
 import { memo, useId, useMemo } from 'react';
 import { arcPoints, type LiveSymbolContext } from '@bimvoice/ifcsheet';
 import { entityPen, layerShows, lookOf, type LayerGroup } from '@/drafting/styles';
-import { moveGrip, type Grip } from '@/drafting/grips';
+import { moveCloudGrip, moveGrip, type Grip } from '@/drafting/grips';
 import type { SectionCut } from '@/drafting/section-depth';
 import { SectionDepthBand } from './SectionDepthBand';
 import { DetailCropPreview } from './DetailCropPreview';
@@ -64,6 +64,8 @@ interface DraftOverlayProps {
   lasso?: readonly Pt[] | null;
   /** Outlines of the selected model elements. */
   highlight: readonly DraftShape[];
+  /** The elements the last WHATCHANGED run found changed, shown in red on screen (#972); never part of a print. */
+  changes?: readonly DraftShape[];
   /** User-imported hatch patterns (built-ins are always available). */
   extraPatterns: readonly HatchPattern[];
   transform: ViewTransform;
@@ -108,6 +110,7 @@ function SnapMarker({ snap, t, axis }: { snap: SnapHit; t: ViewTransform; axis: 
 const NO_GROUPS: LayerGroup[] = [];
 const NO_LINE_TYPES: CustomLineType[] = [];
 const NO_GRIPS: Grip[] = [];
+const NO_SHAPES: DraftShape[] = [];
 
 /** The dragged entity as it will be, drawn over the original. */
 function GripPreview({ gripDrag, entities, t, axis, look, paperUnit, extraPatterns }: {
@@ -116,7 +119,7 @@ function GripPreview({ gripDrag, entities, t, axis, look, paperUnit, extraPatter
 }) {
   const entity = entities.find((e) => e.id === gripDrag.grip.id);
   if (!entity) return null;
-  const moved = moveGrip(entity.shape, gripDrag.grip.key, gripDrag.at, resolveLevelRef);
+  const moved = moveCloudGrip(entity, gripDrag.grip.key, gripDrag.at)?.shape ?? moveGrip(entity.shape, gripDrag.grip.key, gripDrag.at, resolveLevelRef);
   // A dimension line that has snapped onto another shows the glyph and the line it shares.
   const glyph = moved.type === 'dimension' && baseDraftSettings().dimAlign ? alignGlyph(alignDraggedGrip(entities, entity.id, gripDrag.grip.key, gripDrag.at), moved.height) : [];
   return (
@@ -130,7 +133,7 @@ function GripPreview({ gripDrag, entities, t, axis, look, paperUnit, extraPatter
 }
 
 export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps) {
-  const { tracking, orthoLabel = null, entities, layers, selection, hoverId, preview, snap, cursor, window, lasso, highlight, extraPatterns, transform: t, axis, paperUnit = 0.1, hiddenLayers, grips = NO_GRIPS, gripDrag = null, sectionBand = null, crop, symbols } = props;
+  const { tracking, orthoLabel = null, entities, layers, selection, hoverId, preview, snap, cursor, window, lasso, highlight, changes = NO_SHAPES, extraPatterns, transform: t, axis, paperUnit = 0.1, hiddenLayers, grips = NO_GRIPS, gripDrag = null, sectionBand = null, crop, symbols } = props;
   const clipId = useId().replace(/:/g, '');
   const clipPoints = crop ? [crop.min, { x: crop.max.x, y: crop.min.y }, crop.max, { x: crop.min.x, y: crop.max.y }].map((p) => drawingToScreen(p, t, axis)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') : null;
   const layerById = new Map(layers.map((l) => [l.id, l]));
@@ -145,6 +148,7 @@ export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps)
     <svg className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
       {clipPoints ? <clipPath id={clipId}><polygon points={clipPoints} /></clipPath> : null}
       <g clipPath={clipPoints ? `url(#${clipId})` : undefined}>
+      {changes.length > 0 ? <path d={changes.map((s) => shapePath(s, t, axis)).join('')} fill="rgba(220,38,38,0.28)" fillRule="evenodd" stroke="#dc2626" strokeWidth={1.5} /> : null}
       {highlight.length > 0 ? (
         <path d={highlight.map((s) => shapePath(s, t, axis)).join('')} fill="rgba(37,99,235,0.12)" fillRule="evenodd" stroke="#2563eb" strokeWidth={2} />
       ) : null}

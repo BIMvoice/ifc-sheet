@@ -199,7 +199,7 @@ describe('Romanian catalogue (#53)', () => {
     assert.deepEqual(misread, []);
     assert.equal(catalogue['wall.hatch.pattern'], 'Tipar');
     assert.equal(catalogue['drafting.props.pattern'], 'Tipar');
-    assert.match(String(catalogue['whatchanged.usage']), /^WHATCHANGED nu primește argumente, sau primește CLEAR ori ACCEPT; „\{arg\}”/);
+    assert.match(String(catalogue['whatchanged.usage']), /^WHATCHANGED nu primește argumente, sau primește CLEAR, ACCEPT, HIGHLIGHT, CLOUDS, NONE, SHOW ori HIDE; „\{arg\}”/);
   });
 
   it('the checks catch a cedilla and a dropped placeholder', () => {

@@ -44,6 +44,7 @@ import { contoursEn } from '../catalogues/contours.en';
 import { cadLayersEn } from '../catalogues/cad-layers.en';
 import { catalogueEn } from '../catalogues/catalogue.en';
 import { cesiumGeoEn } from '../catalogues/cesium-geo.en';
+import { changeMarkingEn } from '../catalogues/change-marking.en';
 import { changeSetsEn } from '../catalogues/change-sets.en';
 import { changesPanelEn } from '../catalogues/changes-panel.en';
 import { chartsEn } from '../catalogues/charts.en';
@@ -135,6 +136,7 @@ export const enAE = {
   ...cadLayersEn,
   ...catalogueEn,
   ...cesiumGeoEn,
+  ...changeMarkingEn,
   ...changeSetsEn,
   ...changesPanelEn,
   ...chartsEn,
