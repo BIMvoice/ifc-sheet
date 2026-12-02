@@ -23,6 +23,14 @@ export function OverlayPaths({ overlays, transform, axis, textScale = 1, ink = '
   return (
     <>
       {overlays.map((o, i) => {
+        // A window's panes (#980): one solid fill, under the linework, written to the DXF as a solid hatch.
+        if (o.fill) {
+          return (
+            <g key={i} {...penTags(o.layer, o.width, 'continuous', o.fill, o.ifcType ? { ifcType: o.ifcType } : {})}>
+              <path d={o.shapes.map((s) => shapePath(s, transform, axis)).join('')} fill={o.fill} fillRule="evenodd" stroke="none" data-dxf-fill="solid" data-pane-fill="" />
+            </g>
+          );
+        }
         const lineType = o.lineType ?? (o.dashed ? 'dashed' : 'continuous');
         const dash = dashOf(lineType).map((d) => d * textScale).join(' ');
         return (

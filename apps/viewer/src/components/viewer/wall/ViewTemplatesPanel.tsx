@@ -11,9 +11,10 @@ import { X } from 'lucide-react';
 import { Disclosure } from './drawer-sections/parts';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
-import { deleteViewTemplate, renameViewTemplate, setTemplateCategory, usersOf } from '@/project/view-template-actions';
-import type { ViewTemplateKind } from '@bimvoice/ifcsheet';
+import { deleteViewTemplate, renameViewTemplate, setTemplateCategory, setTemplateOpeningLines, usersOf } from '@/project/view-template-actions';
+import { openingLinesOn, type ViewTemplateKind } from '@bimvoice/ifcsheet';
 import { CategoryGraphicsList } from './CategoryGraphicsList';
+import { OpeningLinesSwitch } from './OpeningLinesSwitch';
 import { StyleRulesEditor } from './StyleRulesEditor';
 import { TemplateDetailLevel } from './TemplateDetailLevel';
 
@@ -44,6 +45,7 @@ export function ViewTemplatesPanel() {
             <details className="mt-1 px-1.5">
               <summary className="cursor-pointer text-xs text-sky-100">{t('wall.tpl.edit', { name: template.name })}</summary>
               <TemplateDetailLevel template={template} />
+              {template.kind !== 'plan' ? <OpeningLinesSwitch checked={openingLinesOn(template.graphics)} onChange={(on) => setTemplateOpeningLines(template.id, on)} /> : null}
               <CategoryGraphicsList graphics={template.graphics.categories} onChange={(category, patch) => setTemplateCategory(template.id, category, patch)} />
               <StyleRulesEditor template={template} />
             </details>
