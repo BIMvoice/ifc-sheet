@@ -30,13 +30,14 @@ import { renderIdGlobalId } from '@/project/element-guid';
 import { geometryOfView } from '@/project/view-element-filter';
 import { roomsOfCut } from '@bimvoice/ifcsheet';
 import { closedLoopsOf } from '@/components/viewer/drafting/drafting-shapes';
+import { cutFacesOfDrawing } from './hatch/cut-faces';
 import { drawingToWorld } from './frame';
 import { levelResolverFor, storeyOf } from './level-resolver';
 import type { DraftContext } from './commands/types';
 import type { DraftEntity } from './types';
 
 /** The part of a command's context that comes from the view and its drawing. */
-export type ViewInputs = Pick<DraftContext, 'closedLoops' | 'levelAt' | 'levelRefAt' | 'resolveLevel' | 'plane' | 'viewKind' | 'view' | 'viewElements' | 'planParts' | 'planObstacles' | 'rooms' | 'planLines'>;
+export type ViewInputs = Pick<DraftContext, 'closedLoops' | 'cutFaces' | 'levelAt' | 'levelRefAt' | 'resolveLevel' | 'plane' | 'viewKind' | 'view' | 'viewElements' | 'planParts' | 'planObstacles' | 'rooms' | 'planLines'>;
 
 export interface ViewInputsSource {
   view: Exclude<ProjectView, { kind: '3d' }>;
@@ -63,6 +64,8 @@ export function viewInputs({ view, drawing, entities, plane, levels }: ViewInput
     planLines: () => (drawing?.lines ?? []).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })),
     // Hatch boundaries: drafted closed shapes and the drawing's cut outlines.
     closedLoops: () => closedLoopsOf(entities, drawing),
+    // The cut faces by element and material, for HATCH JOINED and MATERIAL (#985); read once per drawing.
+    cutFaces: () => cutFacesOfDrawing(drawing),
     // Level marks: the plan's level, or the point's height on a section / elevation.
     levelAt: (p) => {
       if (view.kind === 'plan') return (resolvePlanLevel(view, levels) ?? view.level).elevation;

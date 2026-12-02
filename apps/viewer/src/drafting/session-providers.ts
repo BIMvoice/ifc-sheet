@@ -18,6 +18,7 @@ import type { ModelLinePick } from './commands/types';
 import type { ElementBox } from './dimension-anchor';
 import type { LevelResolver } from './level-mark';
 import type { ViewInputs } from './view-inputs';
+import type { CutFace } from '@bimvoice/ifcsheet/hatch';
 import type { DraftShape, LevelRef, Pt } from './types';
 
 let referenceProvider: (min: Pt, max: Pt) => DraftShape[] = () => [];
@@ -136,6 +137,13 @@ export function setPlanLinesProvider(provider: (() => { a: Pt; b: Pt }[]) | null
 }
 export const planLinesOf = (): { a: Pt; b: Pt }[] => planLinesProvider();
 
+/** The cut faces of the drawing in front, by element and material (HATCH JOINED, MATERIAL; #985). */
+let cutFacesProvider: () => CutFace[] = () => [];
+export function setCutFacesProvider(provider: (() => CutFace[]) | null): void {
+  cutFacesProvider = provider ?? (() => []);
+}
+export const cutFacesOfView = (): CutFace[] => cutFacesProvider();
+
 /** The view in front gives the session all it reads from the view and its drawing (`view-inputs.ts`). */
 export function installViewInputs(inputs: ViewInputs): void {
   setViewElementsProvider(inputs.viewElements);
@@ -143,6 +151,7 @@ export function installViewInputs(inputs: ViewInputs): void {
   setPlanObstaclesProvider(inputs.planObstacles);
   setRoomsProvider(inputs.rooms);
   setPlanLinesProvider(inputs.planLines ?? null);
+  setCutFacesProvider(inputs.cutFaces ?? null);
   setAnnotationProviders(inputs.closedLoops, inputs.levelAt);
   setLevelReferenceProviders(inputs.levelRefAt, inputs.resolveLevel);
   planeProvider = inputs.plane;
@@ -157,6 +166,7 @@ export function clearViewInputs(): void {
   setPlanObstaclesProvider(null);
   setRoomsProvider(null);
   setPlanLinesProvider(null);
+  setCutFacesProvider(null);
 }
 
 /** The shapes the view in front offers to snap to, as a function (for `parkViewProviders`' caller: `referenceShapesIn` always asks the current one). */
@@ -169,12 +179,12 @@ export const referenceProviderOf = (): ((min: Pt, max: Pt) => DraftShape[]) => r
 export function parkViewProviders(): () => void {
   const kept = {
     referenceProvider, modelPicker, loopProvider, levelProvider, levelRefProvider, levelResolver, planeProvider, viewKindProvider, viewProvider,
-    elementPicker, elementBoxProvider, viewElementsProvider, planPartsProvider, roomsProvider, planObstaclesProvider, planLinesProvider,
+    elementPicker, elementBoxProvider, viewElementsProvider, planPartsProvider, roomsProvider, planObstaclesProvider, planLinesProvider, cutFacesProvider,
   };
   return () => {
     ({
       referenceProvider, modelPicker, loopProvider, levelProvider, levelRefProvider, levelResolver, planeProvider, viewKindProvider, viewProvider,
-      elementPicker, elementBoxProvider, viewElementsProvider, planPartsProvider, roomsProvider, planObstaclesProvider, planLinesProvider,
+      elementPicker, elementBoxProvider, viewElementsProvider, planPartsProvider, roomsProvider, planObstaclesProvider, planLinesProvider, cutFacesProvider,
     } = kept);
   };
 }
@@ -184,6 +194,6 @@ export function installedViewInputs(): ViewInputs {
   return {
     closedLoops: closedLoopsOfView, levelAt: levelAtPoint, levelRefAt, resolveLevel: resolveLevelRef,
     plane: () => activeWorkPlane().plane, viewKind: viewKindOf, view: () => activeWorkPlane().view,
-    viewElements: viewElementsOf, planParts: planPartsOf, planObstacles: planObstaclesOf, rooms: roomsOf, planLines: planLinesOf,
+    viewElements: viewElementsOf, planParts: planPartsOf, planObstacles: planObstaclesOf, rooms: roomsOf, planLines: planLinesOf, cutFaces: cutFacesOfView,
   };
 }
