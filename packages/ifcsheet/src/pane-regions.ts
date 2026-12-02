@@ -35,14 +35,14 @@ const IN_FRONT = 0.02;
 const STEP = 0.04;
 const MAX_SAMPLES = 2500;
 
-const areaOf = (ring: readonly Pt[]): number => {
+export const areaOf = (ring: readonly Pt[]): number => {
   let sum = 0;
   for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; sum += a.x * b.y - b.x * a.y; }
   return sum / 2;
 };
 
 /** The convex hull of `points`, counter-clockwise. */
-function hull(points: readonly Pt[]): Pt[] {
+export function hull(points: readonly Pt[]): Pt[] {
   const pts = [...points].sort((p, q) => p.x - q.x || p.y - q.y);
   if (pts.length < 3) return pts;
   const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
@@ -126,14 +126,14 @@ export const boxOfShapes = (shapes: readonly DraftShape[]): Box | null => {
 
 /**
  * The triangles of `meshes` that could cover a pane of `boxes` (drawing frame): not a class that is no surface, not glass, not hidden
- * (`shown`). A triangle wholly in front of the view plane is cut away by it and hides nothing.
+ * (`shown`); with `withGlass`, glass hides what lies behind it (a door seen through a window). A triangle wholly in front of the view plane is cut away by it and hides nothing.
  */
-export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig, boxes: readonly Box[], shown: (mesh: MeshData) => boolean): Occluders {
+export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig, boxes: readonly Box[], shown: (mesh: MeshData) => boolean, withGlass = false): Occluders {
   let tri = new Float64Array(STRIDE * 4096);
   let owner = new Int32Array(4096);
   let count = 0;
   for (const mesh of meshes) {
-    if (isGlassMesh(mesh) || (mesh.geometryClass ?? 0) === 2 || (mesh.ifcType && notSurface(mesh.ifcType)) || !shown(mesh)) continue;
+    if ((!withGlass && isGlassMesh(mesh)) || (mesh.geometryClass ?? 0) === 2 || (mesh.ifcType && notSurface(mesh.ifcType)) || !shown(mesh)) continue;
     const { positions, indices, origin } = mesh;
     const n = positions.length / 3;
     const px = new Float64Array(n), py = new Float64Array(n), pd = new Float64Array(n);
