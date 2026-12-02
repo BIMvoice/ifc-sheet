@@ -46,6 +46,11 @@ const SPILL_GAP = 0.5;
 export interface TagAllDrafts {
   /** Every element the view draws, and the doors and windows among them. */
   elements: readonly ViewElement[];
+  /**
+   * What a section or an elevation cuts (the elements of the drawing that are `cut`): a room tag there keeps off it as on a plan,
+   * where `elements` carries it. A section tags no doors or windows, so these are not `elements`.
+   */
+  cutElements?: readonly ViewElement[];
   targets: readonly LabelTarget[];
   /** Each room of the plan: its footprint and the GlobalId of its space. */
   rooms: readonly RoomOfPlan[];
@@ -176,7 +181,8 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   for (const ring of rings) ringIndex.add(ringBounds(ring), ring);
   // What a room tag keeps its text off (#897's rule for the marks): every piece the plan cuts, not only each element's biggest
   // (`solidPieces`); the door swings and what is seen beyond the cut too when it looks for a place.
-  const pieces = solidPieces(input.elements.filter((e) => e.cut).map(layoutElementOf));
+  const roomElements = [...input.elements, ...(input.cutElements ?? [])];
+  const pieces = solidPieces(roomElements.filter((e) => e.cut).map(layoutElementOf));
   const ringsOn = (list: readonly { b: Rect; ring: readonly Pt[] }[]) => {
     const index = new RectIndex<readonly Pt[]>(4 * at.textHeight);
     for (const r of list) index.add(r.b, r.ring);
@@ -184,13 +190,13 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   };
   const swingRings = swings.map((s) => ({ b: ringBounds(s.ring), ring: s.ring }));
   // Whether a tag lies over the cut is read from the cut as drawn (`cutOutlines`), not from the hulls the search keeps clear of.
-  const cut = ringsOn(input.elements.flatMap((e) => (e.cut ? (e.cutOutlines ?? e.pieces ?? [e.ring]) : [])).map((ring) => ({ b: ringBounds(ring), ring })));
+  const cut = ringsOn(roomElements.flatMap((e) => (e.cut ? (e.cutOutlines ?? e.pieces ?? [e.ring]) : [])).map((ring) => ({ b: ringBounds(ring), ring })));
   // Where an off-the-cut tag may go: clear of everything drawn, else clear of the cut and the swings only.
-  const drawn = solidPieces(input.elements.map(layoutElementOf));
+  const drawn = solidPieces(roomElements.map(layoutElementOf));
   const offCut = [ringsOn([...drawn, ...swingRings]), ringsOn([...pieces, ...swingRings])];
   // Clear of everything drawn, the door swings as the plan draws them (`obstacles`), not the squares their doors may sweep: in a
   // WC those squares leave no place at all. The squares only when the caller gives no drawn ones.
-  const cutIds = new Set(input.elements.flatMap((e) => (e.cut ? [String(e.renderId)] : [])));
+  const cutIds = new Set(roomElements.flatMap((e) => (e.cut ? [String(e.renderId)] : [])));
   const fixtures = new Set(drawn.flatMap((o) => (cutIds.has(o.id) ? [] : [o.ring])));
   const offDrawn = input.obstacles?.length ? ringsOn(drawn) : offCut[0]!;
   const overCut = (c: Pt, w: number, h: number): boolean => boxOverCut(rectAround(c, w, h));

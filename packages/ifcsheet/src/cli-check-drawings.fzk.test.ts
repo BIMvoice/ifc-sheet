@@ -17,7 +17,8 @@ import type { DrawingFault } from './drawing-check.js';
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const MODELS = [
   { name: 'AC20-FZK-Haus', file: fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)), sheets: 4, counts: { 'text-over-cut': 1, 'long-leader': 1 }, bySheet: { 'A-101': 2 } },
-  { name: 'bloc-p4', file: fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url)), sheets: 6, counts: { 'text-over-cut': 8 }, bySheet: { 'A-301': 8 } },
+  { name: 'bloc-p4', file: fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url)), sheets: 6, counts: {}, bySheet: {} },
+  // bloc-p4 had 8 text-over-cut on A-301: the section's room tags lay over cut walls and slabs, because TAGALL on a section knew no cut (#994 follow-up).
 ];
 const missing = !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
 if (missing) console.warn(`[ifcsheet] skipping the check-drawings test: ${missing}`);
@@ -60,7 +61,7 @@ describe.skipIf(missing !== null)('ifcsheet check-drawings on the annotated samp
         expect(bare(again.out)).toBe(bare(first.out));
         const errors = first.report.counts.errors;
         expect((await check(file, ['--fail-on', 'error'])).code).toBe(errors > 0 ? EXIT.failed : EXIT.ok);
-        expect((await check(file, ['--fail-on', 'warning'])).code).toBe(EXIT.failed);
+        expect((await check(file, ['--fail-on', 'warning'])).code).toBe(first.report.counts.warnings > 0 ? EXIT.failed : EXIT.ok);
       }, 300_000);
     });
   }
