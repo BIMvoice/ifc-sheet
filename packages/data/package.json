@@ -32,11 +32,11 @@
     "@ifc-lite/encoding": "workspace:^"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.1",
     "proj4": "^2.23.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "license": "MPL-2.0",
   "author": "Louis True",
