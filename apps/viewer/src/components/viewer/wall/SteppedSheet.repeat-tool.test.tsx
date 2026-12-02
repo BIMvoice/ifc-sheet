@@ -30,7 +30,7 @@ beforeEach(() => {
   const levels = [{ name: 'Ground Floor', elevation: 0, storeyGlobalIds: ['L0'] }];
   useProjectStore.setState({ levels, views: defaultViews(levels) });
   startDrawingSet(null, HOUSE);
-  useDraftingSession.setState({ lastCommandId: null });
+  useDraftingSession.setState({ lastCommandId: null, lastToolId: null, lastToolArgs: '' });
 });
 afterEach(() => {
   act(() => cancelCommand());

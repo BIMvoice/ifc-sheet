@@ -112,7 +112,8 @@ describe('a run against the reference', () => {
     const shown = result!.sheets.filter((s) => s.count > 0);
     assert.ok(shown.length > 0, said.join('\n'));
     assert.ok(said.some((l) => /A-\d+: \d+ change/.test(l)), said.join('\n'));
-    assert.ok(clouds().length >= 3, 'the new and the old place of the wall, the old place of the door');
+    // The new and the old place of the wall overlap, so one cloud goes round both (#973); the door, far from the wall, keeps its own.
+    assert.ok(clouds().length >= 2, 'the wall in both its places, the old place of the door');
     assert.ok(clouds().every((d) => d.layerId === REVISIONS_LAYER && d.shape.type === 'polyline'));
     assert.deepEqual(useProjectStore.getState().draftLayers.filter((l) => l.id === REVISIONS_LAYER).map((l) => l.name), ['Revisions']);
     assert.equal(useProjectStore.getState().modelState, v1, 'comparing does not move the reference');

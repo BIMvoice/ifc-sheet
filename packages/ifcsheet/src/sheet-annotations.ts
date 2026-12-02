@@ -37,7 +37,7 @@ import { drawTextFrame, upOf } from './sheet-text-frame.js';
 import { liveSymbolContext, COORDINATE_LABELS, type SiteFrame } from './site-frame.js';
 import { withLevelName, type NamedLevel } from './level-names.js';
 import { findSymbol, type DraftSymbol } from './symbols.js';
-import { label, readableAngle, textInk, tickStrokes, type Frame, type SheetStroke } from './sheet-stroke.js';
+import { label, readableAngle, textInk, tickStrokes, type Frame, type SheetRef, type SheetStroke } from './sheet-stroke.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import { annotationAtFactor, annotationFactor, viewportPaperUnit } from './viewport-annotation.js';
 import { viewportHiddenLayers } from './view-templates.js';
@@ -97,6 +97,8 @@ export function viewportAnnotations(
     const colour = layer?.color ?? '#000';
     const shape = e.shape;
     const [s0, t0] = [out.strokes.length, out.texts.length];
+    /** What each stroke and text this entity prints belongs to, for the drawing check (`SheetRef`). */
+    const ref = (part?: SheetRef['part'], leaderMm?: number): SheetRef => ({ viewId: vp.viewId, entity: e.id, kind: e.shape.type, ...(part ? { part } : {}), ...(leaderMm ? { leaderMm } : {}) });
     /** Everything this entity drew goes on its drafting layer in the DXF, as the app's sheet tags it (#619). */
     const tagged = (tags: DxfTags) => {
       for (let i = s0; i < out.strokes.length; i++) out.strokes[i] = { ...out.strokes[i], dxf: tags };
@@ -130,23 +132,25 @@ export function viewportAnnotations(
       const ink = dim.color ?? colour;
       // The sheet's widths for a dimension on paper (`strokeScale` 0.25): lines 0.75 of it, ticks 1.5.
       const { straight, arc } = layoutRuns(layout);
-      out.strokes.push({ colour: ink, width: 0.1875, runs: straight.flatMap((l) => clip([at(l.a), at(l.b)])) });
+      out.strokes.push({ colour: ink, width: 0.1875, runs: straight.flatMap((l) => clip([at(l.a), at(l.b)])), ref: ref('line') });
       // An arc leader is one run, an arc to the DXF while nothing crops it.
       if (arc) {
         const run = arc.map(at);
         const pieces = clip(run);
-        out.strokes.push({ colour: ink, width: 0.1875, runs: pieces, ...(pieces.length === 1 && pieces[0].length === run.length ? { arc: true } : {}) });
+        out.strokes.push({ colour: ink, width: 0.1875, runs: pieces, ref: ref('line'), ...(pieces.length === 1 && pieces[0].length === run.length ? { arc: true } : {}) });
       }
       const tips = layout.ticks.map((tick) => {
         const p = at(tick.at);
         const q = at({ x: tick.at.x + tick.dir.x, y: tick.at.y + tick.dir.y });
         return { p, dir: { x: q.x - p.x, y: q.y - p.y } };
       });
-      out.strokes.push(...tickStrokes(dim.arrow, tips.filter((t) => !box || pointInBox(t.p, box)), Math.max(dim.arrowSize, 0.75), ink, 0.375));
+      out.strokes.push(...tickStrokes(dim.arrow, tips.filter((t) => !box || pointInBox(t.p, box)), Math.max(dim.arrowSize, 0.75), ink, 0.375).map((s) => ({ ...s, ref: ref('tick') })));
       const px = sized.height * mmPerMetre;
       // Above the line in the text's own frame (screen-up for a level line, screen-left for an upright one); centred breaks the line under it.
       const shift = dim.placement === 'centered' ? px * 0.35 : dim.placement === 'below' ? dim.textGap + px * 0.8 : -dim.textGap;
-      out.texts.push(label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)));
+      // The leader of a figure moved off its line: the layout's lines past the extension lines and the dimension line.
+      const leader = sized.type === 'dimension' ? layout.lines.slice(3).reduce((sum, l) => sum + Math.hypot(at(l.b).x - at(l.a).x, at(l.b).y - at(l.a).y), 0) : 0;
+      out.texts.push({ ...label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)), ref: ref('figure', leader) });
     }
     if (box && out.texts.length > t0) {
       const shown = out.texts.splice(t0).filter((t) => pointInBox(t.at, box));
@@ -155,6 +159,8 @@ export function viewportAnnotations(
       if (shown.length === 0 && sized.type !== 'axis' && sized.type !== 'symbol') out.strokes.length = s0;
     }
     tagged(layerTags(layer, cadKindOf(shape)));
+    for (let i = s0; i < out.strokes.length; i++) if (!out.strokes[i].ref) out.strokes[i] = { ...out.strokes[i], ref: ref() };
+    for (let i = t0; i < out.texts.length; i++) if (!out.texts[i].ref) out.texts[i] = { ...out.texts[i], ref: ref() };
   }
   return out;
 }

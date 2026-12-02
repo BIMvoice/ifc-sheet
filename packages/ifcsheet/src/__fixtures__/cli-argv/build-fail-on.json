@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "a.pdf",
+  "--fail-on",
+  "error"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build has no --fail-on; it is an option of check-drawings.\n"
+}

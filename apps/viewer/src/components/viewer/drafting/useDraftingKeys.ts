@@ -13,15 +13,16 @@
 
 import { useEffect, useRef } from 'react';
 import { getCommandRuntime } from '@/lib/commands/modeling/runtime';
-import { pressEnter, pressEscape, startDraftCommand, setOrthoHeld, useDraftingSession } from '@/drafting/session';
+import { pressEscape, startDraftCommand, setOrthoHeld, useDraftingSession } from '@/drafting/session';
 import { clipboardEmpty } from '@/drafting/clipboard';
 import { autocadModeOn } from '@/lib/commands/autocad-mode';
 import { openKeyboardOverlay } from '@/lib/commands/dispatcher';
 import type { DraftingKeyId } from '@/lib/commands/drafting-key-commands';
-import { removeMarkedWitnessPoint } from '@/drafting/witness-point';
 import { repeatLastTool } from '../wall/repeat-tool';
 import { claimWallKey } from '../wall/wall-key-bus';
 import { isDraftingKey } from './drafting-key-match';
+import { eraseSelection } from './drawing-menu-model';
+import { openDrawingMenu } from './drawing-menu-bus';
 import { runDraftingAction, type DraftingRunId } from './run-action';
 
 /** The keys that act in place, in the order they are matched. */
@@ -114,14 +115,18 @@ export function useDraftingKeys({ inputRef, setText, submit }: Params): void {
       if (isKey('drafting.erase')) {
         if (useDraftingSession.getState().selection.size > 0 && !useDraftingSession.getState().commandId) {
           e.preventDefault();
-          // A picked witness point of a dimension chain goes alone (as DIMREMOVEPOINT does); anything else is erased.
-          if (removeMarkedWitnessPoint(useDraftingSession.getState().selection)) return;
-          startDraftCommand('erase');
-          pressEnter();
+          eraseSelection();
         }
         return;
       }
-      if (isKey('drafting.repeat')) {
+      // The context-menu key and Shift+F10 open the drawing's menu (#983), at the pointer.
+      if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && openDrawingMenu()) {
+        e.preventDefault();
+        return;
+      }
+      // Shift+Space repeats (#983) and also confirms: while a tool runs it is the confirm.
+      const running = useDraftingSession.getState().commandId !== null || useDraftingSession.getState().selecting;
+      if (isKey('drafting.repeat') && !(running && isKey('drafting.confirm'))) {
         // A visible, bound action (#168): the last tool starts again only when nothing runs.
         e.preventDefault();
         repeatLastTool();
@@ -132,7 +137,6 @@ export function useDraftingKeys({ inputRef, setText, submit }: Params): void {
         e.preventDefault();
         // Outside AutoCAD mode Enter and Space end a running command or send what the command line holds, and otherwise do nothing:
         // repeating the last tool is `drafting.repeat` (#168).
-        const running = useDraftingSession.getState().commandId !== null || useDraftingSession.getState().selecting;
         if (running || typing || autocadModeOn()) submitRef.current();
         return;
       }
