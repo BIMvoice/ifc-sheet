@@ -40,3 +40,8 @@ export function ChangeHighlightPaper({ shapes, transform, axis }: { shapes: read
     </g>
   );
 }
+
+/** The highlight of a viewport's drawing (the hook and the paper in one), for a caller that has nothing else to do with the shapes. */
+export function ChangeHighlightOf({ drawing, transform, axis }: { drawing: Drawing2D | null; transform: ViewTransform; axis: SectionAxisName }) {
+  return <ChangeHighlightPaper shapes={useChangeHighlight(drawing)} transform={transform} axis={axis} />;
+}

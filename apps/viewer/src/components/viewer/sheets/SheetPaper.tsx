@@ -45,7 +45,7 @@ import { cadPenContext } from '@/project/cad-layer-material';
 import { dxfCadRules } from '@bimvoice/ifcsheet/dxf';
 import { useDxfExportOptions } from './dxf-export-options';
 import { OverlayPaths } from './OverlayPaths';
-import { ChangeHighlightPaper, useChangeHighlight } from '../whatchanged/useChangeHighlight';
+import { ChangeHighlightOf } from '../whatchanged/useChangeHighlight';
 import { matrixText, printedUnderlays, underlayMatrix } from '@/underlay/underlay';
 import { DxfUnderlayTexts } from '@/underlay/DxfUnderlayTexts';
 import { DXF_UNDERLAY_PEN_MM, dxfUnderlayRuns, printedDxfUnderlays } from '@bimvoice/ifcsheet/underlay';
@@ -148,7 +148,6 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const { view, drawing } = content;
   const drafts = useMemo(() => content.drafts.map((d) => resolvedDraft(d, lookup)), [content.drafts, lookup]);
   const standard = useGraphicStandard();
-  const changed = useChangeHighlight(vp.keyPlanOf === undefined ? drawing : null);
   const axis: SectionAxisName = drawing ? AXIS_NAME[drawing.config.plane.axis] : 'down';
   const t = viewportTransform(vp, drawing, axis);
   const projectCadLayers = useProjectStore((s) => s.cadLayers);
@@ -234,8 +233,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
         {content.raster ? <image data-raster-px={`${content.raster.widthPx}x${content.raster.heightPx}`} href={content.raster.href} x={left} y={top} width={box.width} height={box.height} preserveAspectRatio="xMidYMid slice" /> : null}
         {[...pens.filter(isFill).map(penPath), panes.length > 0 ? <OverlayPaths key="panes" overlays={panes} transform={t} axis={axis} /> : null, ...pens.filter((p) => !isFill(p)).map(penPath)]}
         {overlays.length > whole.length + panes.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o) && o.fill === undefined)} transform={t} axis={axis} /> : null}
-        {content.site ? <SiteOverlay site={content.site} transform={t} axis={axis} scale={vp.scale} /> : null}
-        <ChangeHighlightPaper shapes={changed} transform={t} axis={axis} />
+        {content.site ? <SiteOverlay site={content.site} transform={t} axis={axis} scale={vp.scale} /> : null}<ChangeHighlightOf drawing={vp.keyPlanOf === undefined ? drawing : null} transform={t} axis={axis} />
         {highlight ? <KeyPlanHighlight rect={highlight} /> : null}
         {(keyPlan ? [] : drafts).map((e) => {
           const color = layerColor.get(e.layerId);
