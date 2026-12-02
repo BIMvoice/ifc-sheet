@@ -20,6 +20,7 @@ import { IMPORT_MAX_CHARS, exportKeyBindings, importKeyBindings, isCustomised, p
 import { KEY_COMMANDS, type KeyCommandCategory } from '@/lib/commands/keyboard-commands';
 import { ariaKeyShortcuts, shortcutLabel } from '@/lib/commands/shortcut-label';
 import { AutocadModeSetting } from './AutocadModeSetting';
+import { RightClickSetting } from './RightClickSetting';
 import { KeyPresetSetting } from './KeyPresetSetting';
 import { KeyActionRow } from './KeyActionRow';
 
@@ -108,6 +109,7 @@ export function KeyboardSettings({ onDone }: { onDone?: () => void }) {
       <p className="m-0 text-xs text-muted-foreground">{t('wall.keys.bareHint')}</p>
       <KeyPresetSetting onChanged={(text) => say(text)} />
       <AutocadModeSetting onChanged={(text) => say(text)} />
+      <RightClickSetting onChanged={(text) => say(text)} />
       <input
         type="search"
         value={query}

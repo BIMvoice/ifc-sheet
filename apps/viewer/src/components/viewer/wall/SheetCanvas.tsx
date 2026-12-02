@@ -32,6 +32,7 @@ import type { ModelExtent } from '@/project/drawing-set';
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { CommandLine } from '../drafting/CommandLine';
 import { useDraftingKeys } from '../drafting/useDraftingKeys';
+import { useDrawingContextMenu } from '../drafting/DrawingContextMenu';
 import { submitTypedLine } from '../drafting/typed-line';
 import { useSheetDrafting } from '../sheets/useSheetDrafting';
 import type { SheetContent } from '../sheets/useSheetContent';
@@ -99,6 +100,7 @@ export const SheetCanvas = forwardRef<SVGSVGElement, SheetCanvasProps>(function 
   const [text, setText] = useState('');
   const last = useRef<Pt | null>(null);
   useDraftingKeys({ inputRef, setText, submit: () => submitTypedLine('', last.current) });
+  const contextMenu = useDrawingContextMenu(host);
   const draftSelection = useDraftingSession((s) => s.selection);
 
   // With several drawings chosen, Delete and the arrows leave them alone: they act on one (#168).
@@ -254,6 +256,7 @@ export const SheetCanvas = forwardRef<SVGSVGElement, SheetCanvasProps>(function 
         }}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        {...contextMenu.handlers}
         onDragOver={(e) => {
           const preview = previewAt(e);
           setDropping(preview);
@@ -297,6 +300,7 @@ export const SheetCanvas = forwardRef<SVGSVGElement, SheetCanvasProps>(function 
           </svg>
         ) : null}
         {drafting.overlay}
+        {contextMenu.menu}
         <SheetHints resizing={resizing !== null} hasDrawings={(sheet.viewports ?? []).length > 0} />
         {resizing ? <ViewportHandles key={resizing.id} sheet={sheet} vp={resizing} box={sheetContent.boxOf(resizing)} drawing={chosenDrawing} pan={pan} min={chosenFit?.min} /> : null}
         <CommentLayer sheet={sheet} pan={pan} toPaper={toPaper} />

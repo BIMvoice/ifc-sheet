@@ -81,6 +81,7 @@ import { DraftPropertiesPanel } from './DraftPropertiesPanel';
 
 import { SelectionBar } from './SelectionBar';
 import { ModifyBar } from './ModifyBar';
+import { useDrawingContextMenu } from './DrawingContextMenu';
 import { TurnHandle } from './TurnHandle';
 import { gripsOf } from '@/drafting/grips';
 
@@ -260,8 +261,9 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   const bim = useModelCommandBridge({ view, plane: workPlane, transform: viewTransform, axis, containerRef });
   const { showHidden, setShowHidden, pickingLine, setPickingLine, ghosts, hideLineAt, showElement, showLineEntry } = useHiddenElementsUi({ view, drawing, shown, graphics, models, containerRef, transform: viewTransform, axis });
   // A running BIM tool takes the left button; panning, zoom and the cursor stay the drafting view's.
+  const contextMenu = useDrawingContextMenu(containerRef);
   const pointer = {
-    ...handlers,
+    ...handlers, ...contextMenu.handlers,
     onPointerDown: (e: React.PointerEvent) => {
       if (pickingLine && e.button === 0) {
         hideLineAt(e);
@@ -279,10 +281,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
       handlers.onPointerUp(e);
     },
   };
-  const submit = () => {
-    submitTypedLine(text, state.cursor);
-    setText('');
-  };
+  const submit = () => { submitTypedLine(text, state.cursor); setText(''); };
   useDraftingKeys({ inputRef, setText, submit: () => submitTypedLine('', state.cursor) });
 
   const exportDxf = () => exportViewDxf({
@@ -394,6 +393,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         {selected.length > 0 && !state.gripDrag && !state.selectionDrag ? <ModifyBar entities={selected} transform={viewTransform} axis={axis} areaWidth={containerRef.current?.clientWidth ?? 800} /> : null}
         {bare ? (selected.length > 0 ? <SelectionStyleCard entities={selected} layers={layers} /> : null) : <DraftPropertiesPanel entities={entities.filter((e) => selection.has(e.id))} layers={layers} extraPatterns={extraPatterns} />}
       </div>
+      {contextMenu.menu}
       <DraftingPrompt ref={inputRef} value={text} onChange={setText} onSubmit={submit} onEscape={() => { setText(''); pressEscape(); }} />
     </div>
   );
