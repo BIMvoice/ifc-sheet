@@ -69,7 +69,7 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
   const first = (settings.firstMm ?? FIRST_MM) * settings.paperUnit, step = (settings.stepMm ?? STEP_MM) * settings.paperUnit;
   // What the view carries, in the frame of the walls: a string never stands over a tag or a note.
   const clear = (settings.clear ?? []).map((r) => boxOf([{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }].map((p) => rotate(p, -angle))));
-  const facades: { f: Facade; c: FacadeContent; base: number; strings: PlannedString[] }[] = [];
+  const facades: { f: Facade; c: FacadeContent; base: number; strings: PlannedString[]; blocked: boolean }[] = [];
   let skipped = 0, dropped = 0;
   for (const run of loops.flatMap((m) => facadesOf(m).map((f) => ({ ...f, mass: m })))) {
     if (loops.length > 1 && facesAnotherMass(run, run.mass, loops)) {
@@ -90,14 +90,23 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
       skipped++;
       continue;
     }
-    const base = Math.max(first, clearanceOf(f, clear) > 0 ? clearanceOf(f, clear) + settings.textHeight * 1.5 : 0);
-    facades.push({ f, c, base, strings: [] });
+    // Only what stands within the push a string may take is cleared: a tag across a courtyard, or on another wing, is not in front of this facade, and strings stood beyond it would run far out over the sheet.
+    const reach = first + MAX_PUSH_MM * settings.paperUnit, pad = settings.textHeight * 1.5;
+    const ahead = clearanceOf(f, clear, reach);
+    let base = Math.max(first, ahead > 0 ? ahead + pad : 0);
+    // Pushed out of reach: the strings stand at the facade if the space for them is free (a courtyard), else the facade is left out and its strings counted.
+    let blocked = false;
+    if (base > reach) {
+      base = first;
+      blocked = clearanceOf(f, clear, first + 2 * step + pad) > 0;
+    }
+    facades.push({ f, c, base, strings: [], blocked });
   }
   // The facades of a side are placed from the one whose strings start furthest in, so a recess has its strings inside those of the front it opens in. One whose strings are sent far out, over tags away from its face, comes after those that stand where they belong.
   const maxPush = MAX_PUSH_MM * settings.paperUnit;
   const sentOut = (o: { base: number }) => (o.base > first + maxPush ? 1 : 0);
   const sides = new Map<string, Lane[]>();
-  for (const { f, c, base, strings } of [...facades].sort((x, y) => sentOut(x) - sentOut(y) || x.f.D + x.base - y.f.D - y.base)) {
+  for (const { f, c, base, strings, blocked } of [...facades].sort((x, y) => sentOut(x) - sentOut(y) || x.f.D + x.base - y.f.D - y.base)) {
     const side = `${f.n.x},${f.n.y}`;
     const taken = sides.get(side) ?? [];
     sides.set(side, taken);
@@ -109,6 +118,10 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
     sets.forEach(([kind, values], i) => {
       const along = distinct(values);
       if (along.length < 2) return;
+      if (blocked) {
+        dropped++;
+        return;
+      }
       // A string stands outside the building: on a facade of a notch or a courtyard its line would run through the building, over its rooms and labels, so it is left out and counted.
       const through = (o: number, ways?: readonly number[]) => loops.some((m) => runsThrough(m, f, along[0], along[along.length - 1], o, ways));
       const planned = Math.max(base + step * i, inside + step);
@@ -161,12 +174,12 @@ function touchesRun(f: Facade, p: Pt): boolean {
   return Math.abs(d - f.D) <= 0.05 && s >= f.s0 - 0.05 && s <= f.s1 + 0.05;
 }
 
-/** How far beyond the facade's outer face the boxes in front of it reach (zero when none): a box in front is one that overlaps the facade's run and reaches outside its face. */
-function clearanceOf(f: Facade, boxes: readonly Box[]): number {
+/** How far beyond the facade's outer face the boxes in front of it reach (zero when none): a box in front is one that overlaps the facade's run, reaches outside its face and starts within `reach` of it. */
+function clearanceOf(f: Facade, boxes: readonly Box[], reach: number): number {
   let far = 0;
   for (const b of boxes) {
     const r = inFacade(f, b);
-    if (r.s1 > f.s0 && r.s0 < f.s1 && r.d1 > f.D + SAME) far = Math.max(far, r.d1 - f.D);
+    if (r.s1 > f.s0 && r.s0 < f.s1 && r.d1 > f.D + SAME && r.d0 <= f.D + reach) far = Math.max(far, r.d1 - f.D);
   }
   return far;
 }
