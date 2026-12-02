@@ -29,6 +29,7 @@ import { doorStatedOf } from './door-stated.js';
 import { curtainPartsOf, hostedInCutWall, openingHostsOf, storeyMembersOf } from './opening-hosts.js';
 import { elevationOpeningSymbols, visibleEntities } from './elevation-openings.js';
 import { hiddenClassesOf } from './view-templates.js';
+import { elevationSymbolOptions } from './pane-paint.js';
 import { planSymbolsOn } from './plan-symbols.js';
 import { openingPlanSymbolsOf, withOwnPlanRepresentations } from './opening-plan-representation.js';
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
@@ -118,7 +119,7 @@ export function planOpeningSymbols(
 export function viewOpeningSymbols(
   meshes: readonly MeshData[], plane: SectionPlaneConfig, drawing: Pick<Drawing2D, 'lines'>, sources: OpeningSources, graphics: ViewGraphics | undefined,
 ): OpeningSymbol[] {
-  return elevationOpeningSymbols(meshes, plane, visibleEntities(drawing), hiddenClassesOf(graphics), openingReads(sources), sources.project.openingLines);
+  return elevationOpeningSymbols(meshes, plane, visibleEntities(drawing), hiddenClassesOf(graphics), openingReads(sources), sources.project.openingLines, elevationSymbolOptions(graphics));
 }
 
 /** One pen of the symbols: its weight, whether it is dashed, the shapes drawn with it, and with `byKind` the kind of opening they are of. */

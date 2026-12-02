@@ -16,8 +16,8 @@
  */
 
 import { memo, useId, useMemo } from 'react';
-import { arrowMark, flattenShape, leaderHeadLoops, leaderHeadSize, missingSymbolMark, placeSymbol, liveSymbol, type LeaderEnd, type LiveSymbolContext } from '@bimvoice/ifcsheet';
-import { axisLayout, dimensionLayout, formatLevel, HATCH_UNIT_M, textLeader } from '@/drafting/annotation';
+import { arrowMark, flattenShape, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext } from '@bimvoice/ifcsheet';
+import { axisLayout, dimensionLayout, HATCH_UNIT_M, textLeader } from '@/drafting/annotation';
 import { witnessLine } from '@/drafting/level-mark';
 import { drawingToScreen, screenSigns, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
 import { leaderTextRight } from '@/drafting/leader-segments';
@@ -32,6 +32,7 @@ import { textWidthEm } from '@/drafting/text-width';
 import type { AnnotationShape, Pt } from '@/drafting/types';
 import type { HatchPattern } from '@/drafting/hatch/pattern';
 import { useSheetLocale } from '@/project/units-and-numbers';
+import { useProjectStore } from '@/project/project-store';
 
 /** The styles an annotation is drawn with (resolved from its params). */
 export interface AnnotationLook {
@@ -55,6 +56,8 @@ interface Props {
   paperUnit?: number;
   /** What the drawing tells the symbols computed from it (scale bar, north arrow, coordinate point). */
   symbols?: LiveSymbolContext | null;
+  /** The view's switch for the storey names on its level marks (`ProjectView.levelNames`); absent: each mark by its own (#979). */
+  levelNames?: boolean;
 }
 
 /** A drawing-space direction as a screen angle in degrees, folded to read (left → right, bottom → top). */
@@ -188,9 +191,10 @@ function Symbol({ shape, color, t, axis, k, look, live }: { shape: Extract<Annot
 }
 
 export const AnnotationGraphics = memo(function AnnotationGraphics({
-  shape, color: base, selected, transform: t, axis, extraPatterns, strokeScale: k = 1, look = DEFAULT_LOOK, paperUnit = 0.1, symbols,
+  shape, color: base, selected, transform: t, axis, extraPatterns, strokeScale: k = 1, look = DEFAULT_LOOK, paperUnit = 0.1, symbols, levelNames,
 }: Props) {
   const locale = useSheetLocale();
+  const levels = useProjectStore((st) => st.levels);
   const s = (p: Pt) => drawingToScreen(p, t, axis);
   if (shape.type === 'hatch') return <Hatch shape={shape} color={selected ? '#2563eb' : base} t={t} axis={axis} extraPatterns={extraPatterns} k={k} />;
   if (shape.type === 'symbol') return <Symbol shape={shape} color={selected ? '#2563eb' : base} t={t} axis={axis} k={k} look={look} live={symbols} />;
@@ -246,7 +250,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
             <path d={`M${p.x} ${p.y}L${p.x - h} ${p.y - h}L${p.x + h} ${p.y - h}Z`} fill={lineColor} fillOpacity={0.25} />
             <path d={`M${p.x - h} ${p.y}L${p.x + h * 5} ${p.y}`} />
           </g>
-          <Label at={{ x: p.x + h * 1.3, y: p.y - h * 1.15 }} text={formatLevel(locale, shape.value)} px={px} deg={0} color={textColor} style={look.text} anchor="start" />
+          <Label at={{ x: p.x + h * 1.3, y: p.y - h * 1.15 }} text={levelLabel(locale, withLevelName(shape, { levelNames }, levels))} px={px} deg={0} color={textColor} style={look.text} anchor="start" />
         </g>
       );
     }

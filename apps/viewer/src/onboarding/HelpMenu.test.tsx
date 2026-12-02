@@ -41,9 +41,9 @@ describe('the ? menu', () => {
     assert.ok(document.querySelector('[role="menu"]'), 'opened by Enter');
   });
 
-  it('offers shortcuts, the six how-tos, report or suggest, the project on GitHub, the tour and the hints setting in English', () => {
+  it('offers shortcuts, the six how-tos, offline use, report or suggest, the project on GitHub, the tour and the hints setting in English', () => {
     open();
-    assert.deepEqual(items(), ['Keyboard shortcuts', 'Open a model', 'See the whole set', 'Dimension and tag', 'Schedules', 'Title block', 'Export', 'Report a bug or suggest a feature', 'IfcSheet on GitHub', 'Guided tour', 'Hints in Settings']);
+    assert.deepEqual(items(), ['Keyboard shortcuts', 'Open a model', 'See the whole set', 'Dimension and tag', 'Schedules', 'Title block', 'Export', 'Use offline…', 'Report a bug or suggest a feature', 'IfcSheet on GitHub', 'Guided tour', 'Hints in Settings']);
   });
 
   it('offers the same items in Romanian', () => {
@@ -51,7 +51,8 @@ describe('the ? menu', () => {
     setLocale('ro');
     open();
     const got = items();
-    assert.equal(got.length, 11);
+    assert.equal(got.length, 12);
+    assert.ok(got.includes('Folosire fără internet…'));
     assert.ok(got.includes('IfcSheet pe GitHub'));
     assert.equal(got[0], 'Scurtături de tastatură');
     assert.ok(got.includes('Raportați o problemă sau propuneți o funcție'));

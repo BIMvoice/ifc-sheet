@@ -54,6 +54,7 @@ import { geometryExportDialogsRo } from '../catalogues/geometry-export-dialogs.r
 import { germanyRo } from '../catalogues/germany.ro';
 import { handoverRo } from '../catalogues/handover.ro';
 import { hatchAddRo } from '../catalogues/hatch-add.ro';
+import { hatchJoinedRo } from '../catalogues/hatch-joined.ro';
 import { hierarchyRo } from '../catalogues/hierarchy.ro';
 import { idsPanelRo } from '../catalogues/ids-panel.ro';
 import { ionUploadRo } from '../catalogues/ion-upload.ro';
@@ -72,6 +73,7 @@ import { lineStyleRo } from '../catalogues/line-style.ro';
 import { layerDuplicateRo } from '../catalogues/layer-duplicate.ro';
 import { labelPresetsRo } from '../catalogues/labelpresets.ro';
 import { labelAllTypeRo } from '../catalogues/label-all-type.ro';
+import { levelNamesRo } from '../catalogues/level-names.ro';
 import { listScheduleRo } from '../catalogues/list-schedule.ro';
 
 /** The catalogues whose file starts with `a` to `l` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
@@ -127,6 +129,7 @@ export const roAL = {
   ...germanyRo,
   ...handoverRo,
   ...hatchAddRo,
+  ...hatchJoinedRo,
   ...hierarchyRo,
   ...idsPanelRo,
   ...ionUploadRo,
@@ -145,6 +148,7 @@ export const roAL = {
   ...listScheduleRo,
   ...labelPresetsRo,
   ...labelAllTypeRo,
+  ...levelNamesRo,
   ...dimensionChainCardRo,
   ...dimensionRunRo,
 } as const;

@@ -7,12 +7,18 @@
  * at each storey level the view shows and one at the top of the building, all
  * on one vertical line outside the building, on the side with more room. Each
  * mark references the point on the building's outline at its height, so its
- * number is the model's and follows it; the symbol stays on the line. Pure and
- * deterministic.
+ * number is the model's and follows it; the symbol stays on the line. Each mark
+ * prints the name of its storey beside the figure (#979). Marks too close in
+ * height to stand side by side take the next line outward, the lower mark
+ * outside the higher, so a thin line to a mark never crosses another's text.
+ * Pure and deterministic.
  */
 
 import type { AnnotationShape, Pt } from '../draft-types.js';
 import type { ProjectLevel } from '../document.js';
+import { levelLabel, storeyNameOf } from '../level-names.js';
+import { tableWidthEm } from '../text-advance.js';
+import type { SheetLocale } from '../units-and-numbers.js';
 import { levelFloorY } from '../view-defaults.js';
 
 export type LevelShape = Extract<AnnotationShape, { type: 'level' }>;
@@ -20,6 +26,12 @@ export type LevelShape = Extract<AnnotationShape, { type: 'level' }>;
 export interface LevelsInput {
   /** The storeys of the project: name and elevation (metres). */
   levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY'>[];
+  /** The width of a line of text in ems (the app measures with the browser's font); absent: the engine's width table. */
+  widthOf?: (line: string) => number;
+  /** +1 when drawing x grows rightward on the paper, -1 when the view is mirrored (a side cut): the symbol's long side and the label run toward paper right. Absent: +1. */
+  screenRight?: 1 | -1;
+  /** How the figures are written; absent: English. */
+  locale?: SheetLocale;
   /** The building's extent in the view, drawing coordinates (y is the height). */
   bounds: { x0: number; y0: number; x1: number; y1: number };
   /** Level marks the view already has (symbol and the height each reads). */
@@ -54,8 +66,12 @@ export const LEVEL_OFFSET_MM = 12;
 /** Heights closer than this are the same level (metres). */
 const SAME_HEIGHT = 0.01;
 
-/** The symbol reaches one text height left of its point and five right (`annotation.ts`). */
-const REACH_LEFT = 1, REACH_RIGHT = 5;
+/** The symbol reaches one text height left of its point and five right (`annotation.ts`); its label starts 1.3 heights right of the point. */
+const REACH_LEFT = 1, REACH_RIGHT = 5, LABEL_START = 1.3;
+/** Text heights a mark takes up and down from its line (the triangle and the figure over it), with a margin. */
+const BAND = 1.4;
+/** Text heights between a mark's right end and the next line of marks. */
+const COLUMN_GAP = 0.8;
 
 /** How far a side of the building is free of other annotation, over the height of the building. */
 function room(side: 'left' | 'right', input: LevelsInput): number {
@@ -69,7 +85,6 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const { bounds: b, textHeight: h } = input;
   const side = room('left', input) > room('right', input) ? 'left' : 'right';
   const gap = LEVEL_OFFSET_MM * input.paperUnit;
-  const x = side === 'right' ? b.x1 + gap + REACH_LEFT * h : b.x0 - gap - REACH_RIGHT * h;
   const edge = side === 'right' ? b.x1 : b.x0;
   // Height = h0 + slope * y along the line of marks: invert it to find the drawing y of a level's height.
   const heightAt = input.heightAt ?? ((p: Pt) => p.y);
@@ -80,14 +95,40 @@ export function planLevels(input: LevelsInput): LevelsPlan {
     ...input.levels.map((l) => ({ key: `level:${Math.round(l.elevation * 100)}`, y: yOf(levelFloorY(l)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
     { key: 'top', y: b.y1 },
   ].sort((p, q) => p.y - q.y);
-  const out: PlannedLevel[] = [];
+  const widthOf = input.widthOf ?? tableWidthEm;
+  const locale = input.locale ?? 'en';
+  const valueAt = (y: number): number => heightAt({ x: edge, y });
+  const labelOf = (y: number): string => levelLabel(locale, { value: valueAt(y), storeyName: storeyNameOf({ value: valueAt(y) }, input.levels) ?? undefined });
+  // How far right of its point the longest mark reaches: the symbol, or its figure and name, whichever is longer.
+  const reach = Math.max(REACH_RIGHT * h, ...heights.map((l) => (LABEL_START + widthOf(labelOf(l.y))) * h));
+  // The symbol's long side and its label run toward paper right (drawing +x unless the view is mirrored): they face the building on the left of an unmirrored view and on the right of a mirrored one, and there they need the whole reach between mark and building.
+  const facing = (side === 'left') === ((input.screenRight ?? 1) === 1);
+  const away = facing ? reach : REACH_LEFT * h;
+  const x = side === 'right' ? b.x1 + gap + away : b.x0 - gap - away;
+  const pitch = (REACH_LEFT * h + reach + COLUMN_GAP * h) * (side === 'right' ? 1 : -1);
+  const kept: { key: string; y: number }[] = [];
   let already = 0;
   for (const level of heights) {
     // A level that is the same height as one already planned (the top of the building at a storey) is one mark.
-    if (out.some((m) => Math.abs(m.shape.p.y - level.y) < SAME_HEIGHT)) continue;
+    if (kept.some((m) => Math.abs(m.y - level.y) < SAME_HEIGHT)) continue;
     if (input.existing.some((m) => Math.abs((m.ref?.at.y ?? m.p.y) - level.y) < SAME_HEIGHT)) { already++; continue; }
-    const at: Pt = { x: edge, y: level.y };
-    out.push({ key: level.key, shape: { type: 'level', p: { x, y: level.y }, value: heightAt(at), height: h, ref: { at } } });
+    kept.push(level);
   }
-  return { marks: out, side, already };
+  // Highest first: a mark that stands too close under one already placed in a column takes the next column out.
+  const placed: { column: number; y: number }[] = [];
+  const columnOf = (y: number): number => {
+    for (let column = 0; ; column++) if (!placed.some((t) => t.column === column && Math.abs(t.y - y) < BAND * h)) return column;
+  };
+  const higherFirst = (p: { y: number }, q: { y: number }): number => (slope >= 0 ? q.y - p.y : p.y - q.y);
+  const column = new Map<string, number>();
+  for (const level of [...kept].sort(higherFirst)) {
+    const c = columnOf(level.y);
+    placed.push({ column: c, y: level.y });
+    column.set(level.key, c);
+  }
+  const marks = kept.map((level): PlannedLevel => {
+    const at: Pt = { x: edge, y: level.y };
+    return { key: level.key, shape: { type: 'level', p: { x: x + column.get(level.key)! * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true } };
+  });
+  return { marks, side, already };
 }

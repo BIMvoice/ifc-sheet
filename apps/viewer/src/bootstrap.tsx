@@ -42,6 +42,7 @@ import './lib/placement-edit.boot';
 import './i18n/locales.boot';
 import { installWasmVersionSkewRecovery } from './lib/wasm-version-skew';
 import { installChunkVersionSkewRecovery } from './lib/chunk-version-skew';
+import { scheduleOffline } from './offline/offline.boot';
 import { scheduleWasmPrewarm } from './lib/wasm-prewarm';
 import { initializeUserContent } from './lib/storage/content-boot';
 import type { FileSourceProviderFactory } from './services/sources/source-host';
@@ -95,4 +96,7 @@ export function mountViewer(container: HTMLElement, options: ViewerBootstrapOpti
   // Pull the geometry engine binary down while the user is still deciding which
   // file to open, instead of on the click that opens it. See wasm-prewarm.ts.
   scheduleWasmPrewarm();
+
+  // Offline use (#993): after the page is loaded and idle, so it never slows a first visit.
+  scheduleOffline();
 }

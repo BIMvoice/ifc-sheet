@@ -59,6 +59,9 @@ export function readGraphics(raw: Record<string, unknown>): ViewGraphics {
       if (isString(value.lineWeight) && WEIGHTS.has(value.lineWeight)) g.lineWeight = value.lineWeight as CategoryGraphics['lineWeight'];
       if (isString(value.cutHatch) && value.cutHatch) g.cutHatch = value.cutHatch;
       if (isNumber(value.hatchScale) && value.hatchScale > 0) g.hatchScale = value.hatchScale;
+      if (isString(value.paneFill) && HEX.test(value.paneFill)) g.paneFill = value.paneFill;
+      if (isString(value.paneHatch) && value.paneHatch) g.paneHatch = value.paneHatch;
+      if (isNumber(value.paneHatchScale) && value.paneHatchScale > 0) g.paneHatchScale = value.paneHatchScale;
       if (Object.keys(g).length > 0) categories[id] = g;
     }
     // Coverings once sat in `other` (#960): a table from before follows it, a table from after is read as written.
@@ -88,6 +91,7 @@ export function readGraphics(raw: Record<string, unknown>): ViewGraphics {
     };
   }
   if (typeof raw.colouredSurfaces === 'boolean') out.colouredSurfaces = raw.colouredSurfaces;
+  if (typeof raw.elevationOpeningLines === 'boolean') out.elevationOpeningLines = raw.elevationOpeningLines;
   const scheme = readColourScheme(raw.colourScheme);
   if (scheme) out.colourScheme = scheme;
   if (raw.usePlanSymbols === false) out.usePlanSymbols = false;

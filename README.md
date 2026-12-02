@@ -36,7 +36,7 @@ It is open source for the same reason we use IFC: the drawings of a building sho
 **Annotation**
 - Text and leaders.
 - Aligned, linear, radius, diameter and angular dimensions.
-- Level marks, read from the plan's level or from the picked height on a section or elevation.
+- Level marks, read from the plan's level or from the picked height on a section or elevation, with the name of the storey from the model beside the figure where the mark stands at one.
 - Grid axes.
 - Hatches from twelve built-in patterns, or load your own `.pat` files.
 - Element tags that show mark, name or class.
@@ -101,6 +101,8 @@ pnpm dev                # builds, then runs the app at http://localhost:3000
 ```
 
 Without Rust, on Windows too, `pnpm build:wasm:fetch` downloads the engine that CI builds from `main` (the `prebuilt-wasm` branch) and checks it against the committed `packages/wasm/pkg/ifc-lite.d.ts`. On a branch that changes Rust it refuses until that change is on `main` and rebuilt; build with `pnpm build:wasm` then. Once the engine is in place, `pnpm build` uses it without Rust or bash.
+
+Without internet: [install IfcSheet and use it offline](docs/guide/offline.md).
 
 Drawing sets without the app: [from the command line](docs/guide/ifcsheet-cli.md), or by an AI assistant through [the MCP server](docs/guide/ifcsheet-mcp.md).
 

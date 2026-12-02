@@ -74,6 +74,8 @@ interface DraftOverlayProps {
   paperUnit?: number;
   /** Layers the view hides. */
   hiddenLayers?: readonly string[];
+  /** The view's switch for the storey names on its level marks (`ProjectView.levelNames`, #979). */
+  levelNames?: boolean;
   /** The selected entities' grips, and the one being dragged. */
   grips?: readonly Grip[];
   gripDrag?: { grip: Grip; at: Pt } | null;
@@ -133,7 +135,7 @@ function GripPreview({ gripDrag, entities, t, axis, look, paperUnit, extraPatter
 }
 
 export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps) {
-  const { tracking, orthoLabel = null, entities, layers, selection, hoverId, preview, snap, cursor, window, lasso, highlight, changes = NO_SHAPES, extraPatterns, transform: t, axis, paperUnit = 0.1, hiddenLayers, grips = NO_GRIPS, gripDrag = null, sectionBand = null, crop, symbols } = props;
+  const { tracking, orthoLabel = null, entities, layers, selection, hoverId, preview, snap, cursor, window, lasso, highlight, changes = NO_SHAPES, extraPatterns, transform: t, axis, paperUnit = 0.1, hiddenLayers, grips = NO_GRIPS, gripDrag = null, sectionBand = null, crop, symbols, levelNames } = props;
   const clipId = useId().replace(/:/g, '');
   const clipPoints = crop ? [crop.min, { x: crop.max.x, y: crop.min.y }, crop.max, { x: crop.min.x, y: crop.max.y }].map((p) => drawingToScreen(p, t, axis)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') : null;
   const layerById = new Map(layers.map((l) => [l.id, l]));
@@ -161,7 +163,7 @@ export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps)
         if (!isGeometry(e.shape)) {
           return (
             <g key={e.id}>
-              <AnnotationGraphics shape={e.shape} color={color} selected={isSelected} transform={t} axis={axis} extraPatterns={extraPatterns} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={symbols} />
+              <AnnotationGraphics shape={e.shape} color={color} selected={isSelected} transform={t} axis={axis} extraPatterns={extraPatterns} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={symbols} levelNames={levelNames} />
               {/* Editor only: this overlay is never part of the sheet or the PDF. */}
               {(e.shape.type === 'leader' || e.shape.type === 'text') && tagOverrideOf(e) !== null ? <TagOverrideMark at={e.shape.type === 'leader' ? e.shape.pts[e.shape.pts.length - 1] : e.shape.p} t={t} axis={axis} /> : null}
               {isHover || isSelected ? (

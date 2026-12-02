@@ -284,7 +284,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
 
   const exportDxf = () => exportViewDxf({
     view, drawing: shown, axis, drafts: entities, layers, extraPatterns, symbols: liveSymbols,
-    overlays: [...(plane ? planOverlays(view, plane, withoutHiddenElementMeshes(phaseMeshes(runtimeGeometry?.meshes, phases), graphics, renderIdGlobalId), useProjectStore.getState().symbolFlips, hidden, shown, undefined, graphicStandardOf(useProjectStore.getState().graphicStandard).pens, detail) : []), ...contourLabels, ...membraneOverlays(shown)],
+    overlays: [...(plane ? planOverlays(view, plane, withoutHiddenElementMeshes(phaseMeshes(runtimeGeometry?.meshes, phases), graphics, renderIdGlobalId), useProjectStore.getState().symbolFlips, hidden, shown, undefined, graphicStandardOf(useProjectStore.getState().graphicStandard).pens, detail, graphics, extraPatterns) : []), ...contourLabels, ...membraneOverlays(shown)],
   });
 
   const command = runningCommand();
@@ -372,7 +372,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           transform={viewTransform}
           axis={axis}
           paperUnit={(view.scale ?? 100) / 1000}
-          hiddenLayers={view.hiddenLayers}
+          hiddenLayers={view.hiddenLayers} levelNames={view.levelNames}
           grips={grips}
           gripDrag={state.gripDrag}
           sectionBand={sectionBand}

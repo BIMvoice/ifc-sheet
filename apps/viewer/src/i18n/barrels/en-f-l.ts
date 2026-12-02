@@ -17,6 +17,7 @@ import { germanyEn } from '../catalogues/germany.en';
 import { groupsEn } from '../catalogues/groups.en';
 import { handoverEn } from '../catalogues/handover.en';
 import { hatchAddEn } from '../catalogues/hatch-add.en';
+import { hatchJoinedEn } from '../catalogues/hatch-joined.en';
 import { hierarchyEn } from '../catalogues/hierarchy.en';
 import { hostedPlaceEn } from '../catalogues/hosted-place.en';
 import { idsPanelEn } from '../catalogues/ids-panel.en';
@@ -41,12 +42,14 @@ import { labelPresetsEn } from '../catalogues/labelpresets.en';
 import { labelAllTypeEn } from '../catalogues/label-all-type.en';
 import { listScheduleEn } from '../catalogues/list-schedule.en';
 import { listsEn } from '../catalogues/lists.en';
+import { levelNamesEn } from '../catalogues/level-names.en';
 
 /** The catalogues whose file starts with `f` to `l` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const enFL = {
   ...feedbackEn,
   ...federationFallbackEn,
   ...lengthUnitsFootEn,
+  ...levelNamesEn,
   ...fillMaskEn,
   ...filterGroupsEn,
   ...filterOperatorsEn,
@@ -60,6 +63,7 @@ export const enFL = {
   ...groupsEn,
   ...handoverEn,
   ...hatchAddEn,
+  ...hatchJoinedEn,
   ...hierarchyEn,
   ...hostedPlaceEn,
   ...idsPanelEn,
