@@ -9,6 +9,7 @@
  * front.
  */
 
+import { Paintbrush, ScanSearch } from 'lucide-react';
 import {
   AnnoAxis, AnnoDimAligned, AnnoDimAngular, AnnoDimLinear, AnnoDimRadius, AnnoHatch, AnnoLeader, AnnoLevel, AnnoLegend, AnnoLoadPattern, AnnoSymbol, AnnoSymbolMake, AnnoTag, AnnoText, DraftingStandards,
 } from '@/icons';
@@ -65,5 +66,8 @@ export const RIBBON_ANNOTATE_SURFACE_COMMANDS = [
   { id: 'annotate:make-symbol', labelKey: 'drafting.tool.makeSymbol', keywords: 'symbol block make create selection', category: 'Tools', icon: AnnoSymbolMake, surfaces: ribbonOnly, enabled: always, run: draft('makesymbol') },
   { id: 'annotate:edit-symbol', labelKey: 'drafting.tool.explodeSymbol', keywords: 'symbol block edit explode redefine', category: 'Tools', icon: AnnoSymbolMake, surfaces: ribbonOnly, enabled: always, run: draft('explodesymbol') },
   { id: 'annotate:legend', labelKey: 'legend.new', keywords: 'legend key table materials hatches layers symbols', category: 'Tools', icon: AnnoLegend, surfaces: ribbonOnly, enabled: always, run: newLegend },
+  // The palette's way to the two selection commands (#981, #982); typed SELECTSIMILAR / SIM and MATCHPROP / MA, and the bar under a selection.
+  { id: 'annotate:select-similar', labelKey: 'drafting.tool.selectSimilar', keywords: 'select similar same kind layer style pattern tag text all like', category: 'Tools', icon: ScanSearch, surfaces: ['palette'] as const, enabled: always, run: draft('selectsimilar') },
+  { id: 'annotate:match-properties', labelKey: 'drafting.tool.matchProp', keywords: 'match properties copy format painter layer colour style hatch pattern', category: 'Tools', icon: Paintbrush, surfaces: ['palette'] as const, enabled: always, run: draft('matchprop') },
   { id: 'annotate:load-pattern', labelKey: 'drafting.tool.loadPattern', keywords: 'load import hatch pattern pat file', category: 'Tools', icon: AnnoLoadPattern, surfaces: ribbonOnly, enabled: always, run: () => { void importHatchPatternFile(); } },
 ] as const satisfies readonly SurfaceCommandDefinition[];

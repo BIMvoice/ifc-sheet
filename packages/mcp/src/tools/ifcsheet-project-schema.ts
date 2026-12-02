@@ -58,7 +58,7 @@ const sectionPlane: Schema = {
 
 /** The properties every view has (`ProjectViewBase`), then the ones of its kind. */
 const viewBase: Record<string, Schema> = {
-  id: str, name: str, auto: bool, createdAt: num, viewDepth: nullable(num), showHidden: bool, detail: obj, graphics: obj, templateId: str, scale: positive, hiddenLayers: strings,
+  id: str, name: str, auto: bool, createdAt: num, viewDepth: nullable(num), showHidden: bool, levelNames: bool, detail: obj, graphics: obj, templateId: str, scale: positive, hiddenLayers: strings,
 };
 
 /** A view of `kind` must have `required` (written without if/then: a view of another kind passes). */
@@ -101,7 +101,7 @@ const sheet: Schema = {
   properties: {
     id: str, number: { type: 'string', minLength: 1 }, autoNumber: bool, numberOverride: bool, series: { enum: [...NUMBER_GROUPS] }, name: str, createdAt: num, paper,
     orientation: { enum: ['landscape', 'portrait'] }, frame: obj, templateId: str, viewports: { type: 'array', items: viewport },
-    titleBlock: { type: 'object', additionalProperties: str }, revisionIds: strings, titleBlockParams: { type: 'object', additionalProperties: str }, notes: strings,
+    titleBlock: { type: 'object', additionalProperties: str }, revisionIds: strings, hiddenLayers: strings, titleBlockParams: { type: 'object', additionalProperties: str }, notes: strings,
   },
 };
 

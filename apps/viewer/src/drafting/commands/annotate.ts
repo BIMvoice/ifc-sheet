@@ -12,11 +12,14 @@
 import { autocadModeOn } from '@/lib/commands/autocad-mode';
 import { editDrafts, newDraft } from '../draft-store';
 import { insertedText, styledParams } from '@/project/drafting-standards';
+import { useProjectStore } from '@/project/project-store';
+import { storeyNameOf } from '@bimvoice/ifcsheet';
 import { entitySkeleton, nextAxisLabel } from '../annotation';
 import { continueDimension, type DimensionShape } from '../dimension-chain';
 import { alignDimensionLine, alignGlyph } from '../dimension-align';
 import { anchorParams, encodedAnchorAt } from '../dimension-anchor';
 import { orthoGuides, snapLeaderEnd } from '../leader-segments';
+import { hatchOverrides } from '@/project/hatch-defaults';
 import { findPattern, hatchAfterPatternChange } from '../hatch/library';
 import { regionAt } from '../hatch/region';
 import { draftSizeScale } from '../session-settings';
@@ -160,7 +163,7 @@ function linearDim(variant: 'aligned' | 'linear'): DraftCommandDef {
       /** What each point of the dimension being drawn is attached to (a model element's corner it was snapped to), if anything. */
       const anchors: (string | undefined)[] = [];
       let lastAnchorB: string | undefined;
-      const anchorAt = (p: Pt): string | undefined => encodedAnchorAt(p, ctx.elementBoxesAt?.(p) ?? []);
+      const anchorAt = (p: Pt, end: Pt = p): string | undefined => encodedAnchorAt(p, ctx.elementBoxesAt?.(p) ?? [], end);
       const shape = (at: Pt): DimensionShape => ({ type: 'dimension', variant, a: pts[0], b: pts[1], at, height: ctx.settings.textHeight });
       /** The dimension line's place for a cursor: aligned to a close existing dimension line (within two text heights). */
       const place = (cursor: Pt) => {
@@ -185,10 +188,12 @@ function linearDim(variant: 'aligned' | 'linear'): DraftCommandDef {
           if (last) {
             const next = continueDimension(last, p);
             if (next) {
-              const anchorB = anchorAt(p);
+              const anchorB = anchorAt(p, next.b);
               add(ctx, next, anchorParams(lastAnchorB, anchorB));
               last = next;
               lastAnchorB = anchorB;
+            } else if (Math.hypot(p.x - last.b.x, p.y - last.b.y) > 1e-6) {
+              ctx.say('drafting.msg.dimRunRefused');
             }
             return 'continue';
           }
@@ -234,7 +239,10 @@ export const levelCommand: DraftCommandDef = {
       basePoint: () => null,
       onPoint(p) {
         const ref = ctx.levelRefAt(p);
-        add(ctx, { type: 'level', p, value: ctx.resolveLevel(ref) ?? ctx.levelAt(p), height: ctx.settings.textHeight, ref });
+        const value = ctx.resolveLevel(ref) ?? ctx.levelAt(p);
+        // A mark put at a storey's height says which storey it is, beside its figure (#979); one between storeys prints the figure alone.
+        const atStorey = storeyNameOf({ value, ref }, useProjectStore.getState().levels) !== null;
+        add(ctx, { type: 'level', p, value, height: ctx.settings.textHeight, ref, ...(atStorey ? { showName: true as const } : {}) });
         return 'continue';
       },
       onEnter: () => 'done',
@@ -323,7 +331,7 @@ export const axisCommand: DraftCommandDef = {
 const hatchTool = (s: DraftContext['settings'], next: string): { hatchScale: number; hatchAngle: number } => {
   // The settings read x10 on a sheet (`draftSizeScale`): the scale is compared and written in the settings' own unit.
   const size = draftSizeScale();
-  const r = hatchAfterPatternChange(s.hatchPattern, { scale: s.hatchScale / size, angle: s.hatchAngle }, next);
+  const r = hatchAfterPatternChange(s.hatchPattern, { scale: s.hatchScale / size, angle: s.hatchAngle }, next, hatchOverrides());
   return { hatchScale: r.scale * size, hatchAngle: r.angle };
 };
 

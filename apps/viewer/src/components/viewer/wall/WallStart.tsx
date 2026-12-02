@@ -14,14 +14,16 @@
  *   pdftoppm -r 60 -f 1 -l 1 -png set.pdf a101 && cwebp -lossless a101-1.png -o apps/viewer/public/start/a-101.webp
  */
 
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type MouseEvent } from 'react';
 import { FileUp, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { EVENT_LOAD_FILE } from '@/lib/tours/events';
 import { MODEL_FILE_EXTENSIONS } from '@/services/supported-model-files';
+import { handlesFromDataTransfer, openIfcFilesWithHandles, supportsFileSystemAccess } from '@/services/file-system-access';
 import { useSetTemplates } from '@/set-template/store';
 import { openDemoModel } from '../ifcsheet/demo-model';
 import { EVENT_LOAD_FILES } from '../open-model-files-event';
+import { MyTemplateStart } from './MyTemplate';
 import { NewFromTemplate } from './SetTemplate';
 import { WALL_EYEBROW } from './wall-type';
 
@@ -33,6 +35,9 @@ const SHEET_PREVIEW = '/start/a-101.webp';
 const isIfcFile = (file: File): boolean => IFC_FILE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
 const carriesFiles = (e: DragEvent): boolean => [...(e.dataTransfer?.types ?? [])].includes('Files');
 const openDemo = (): void => void openDemoModel().catch((err: unknown) => console.warn('[ifcsheet] could not open the demo project', err));
+
+/** The picker is open: another click on the label does not open a second one. */
+let picking = false;
 
 export function WallStart() {
   const { t } = useTranslation();
@@ -57,6 +62,26 @@ export function WallStart() {
     else window.dispatchEvent(new CustomEvent(EVENT_LOAD_FILES, { detail: ifc }));
   };
 
+  /**
+   * A drop gives the files and, on Chromium, the handle of each (#990): asked for inside the event, before anything
+   * is awaited, so the model can be reloaded from the same file in one click. Without handles the plain files open.
+   */
+  const openDropped = (dataTransfer: DataTransfer): void => {
+    const dropped = [...dataTransfer.files];
+    if (!supportsFileSystemAccess()) { open(dropped); return; }
+    void handlesFromDataTransfer(dataTransfer).then((opened) => open(opened && opened.length === dropped.length ? opened.map((o) => o.file) : dropped));
+  };
+
+  /** Chromium's picker gives a handle where the hidden `<input>` gives none (#990); other browsers use the input. */
+  const choose = (e: MouseEvent<HTMLInputElement>): void => {
+    if (!supportsFileSystemAccess()) return;
+    e.preventDefault();
+    // The label hands its click on to this input; one picker for one click.
+    if (picking) return;
+    picking = true;
+    void openIfcFilesWithHandles().then((opened) => { if (opened) open(opened.map((o) => o.file)); }).finally(() => { picking = false; });
+  };
+
   return (
     <div
       data-testid="wall-start"
@@ -74,7 +99,7 @@ export function WallStart() {
         if (!carriesFiles(e)) return;
         e.preventDefault();
         setOver(false);
-        open([...e.dataTransfer.files]);
+        openDropped(e.dataTransfer);
       }}
     >
       <div className="mx-auto grid min-h-full max-w-7xl items-center gap-x-14 gap-y-10 px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -98,6 +123,7 @@ export function WallStart() {
             <span className="text-xs text-sky-200/70">{IFC_FORMATS}</span>
             <input
               type="file"
+              onClick={choose}
               accept={IFC_FILE_EXTENSIONS.join(',')}
               multiple
               className="sr-only"
@@ -109,6 +135,8 @@ export function WallStart() {
             />
           </label>
           {refused ? <p role="alert" className="m-0 mt-3 text-sm text-amber-300">{t('wall.start.notIfc', { name: refused, formats: IFC_FORMATS })}</p> : null}
+
+          <MyTemplateStart />
 
           <button type="button" className="mt-4 w-full max-w-xl rounded-md border border-sky-300/30 px-4 py-2.5 text-center text-sm text-sky-100 hover:border-sky-300/70 hover:text-white" onClick={openDemo}>
             {t('wall.demo')}

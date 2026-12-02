@@ -27,6 +27,8 @@ export interface KeptTemplate {
 export interface TemplateReport {
   template: string;
   notes: Reason[];
+  /** What of the office's library, settings and drafting defaults arrived (#987). */
+  arrived: Reason[];
   /** What the annotation commands the template records did on the new set (`running` while they do), or null when it records none. */
   annotated: SetSummary | 'running' | null;
 }
@@ -60,15 +62,18 @@ export function readKept(storage: Pick<Storage, 'getItem'> | undefined): KeptTem
   }
 }
 
-function writeKept(kept: readonly KeptTemplate[]): void {
+function writeKept(kept: readonly KeptTemplate[]): boolean {
   try {
     globalThis.localStorage?.setItem(KEPT_KEY, JSON.stringify(kept.map((k) => k.text)));
+    return true;
   } catch (error) {
     console.warn('[ifcsheet] set templates could not be kept in this browser', error);
+    return false;
   }
 }
 
-const storage = (): Storage | undefined => {
+/** The browser's storage, or undefined where there is none (a private window, site data blocked). */
+export const browserStorage = (): Storage | undefined => {
   try {
     return globalThis.localStorage;
   } catch {
@@ -76,14 +81,14 @@ const storage = (): Storage | undefined => {
   }
 };
 
-export const useSetTemplates = create<SetTemplateState>(() => ({ pending: null, report: null, kept: readKept(storage()) }));
+export const useSetTemplates = create<SetTemplateState>(() => ({ pending: null, report: null, kept: readKept(browserStorage()) }));
 
-/** Keep `template` in this browser under its name; one of the same name is replaced. */
-export function keepTemplate(template: SetTemplate): void {
+/** Keep `template` in this browser under its name; one of the same name is replaced. False when the browser's storage refused it (full, or off): it lasts until the page is closed. */
+export function keepTemplate(template: SetTemplate): boolean {
   const text = serializeSetTemplate(template);
-  const kept = [...useSetTemplates.getState().kept.filter((k) => k.template.name !== template.name), { template, text }];
+  const kept = [...useSetTemplates.getState().kept.filter((k) => k.template.name !== template.name), { template: parseSetTemplate(text), text }];
   useSetTemplates.setState({ kept });
-  writeKept(kept);
+  return writeKept(kept);
 }
 
 export function forgetTemplate(name: string): void {

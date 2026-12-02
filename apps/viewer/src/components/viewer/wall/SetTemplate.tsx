@@ -3,25 +3,22 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Set templates as the Wall shows them (#21): the words of a note, saving the
- * open project as a template (the project drawer), choosing one for a new
- * project (the empty Wall) and what applying one said (the page the set arrives
- * on). The rules, the file and the start are in `set-template/`.
+ * Set templates as the Wall shows them (#21): the words of a note, choosing one
+ * for a new project (the empty Wall) and what applying one said (the page the
+ * set arrives on). Saving and updating one is `MyTemplate.tsx`; the rules, the
+ * file and the start are in `set-template/`.
  */
 
 import { useState } from 'react';
-import { SET_TEMPLATE_FILE_SUFFIX, norwaySetTemplate, pacRuralSetTemplate, pacSetTemplate, parseSetTemplate, serializeSetTemplate, type SetTemplate } from '@bimvoice/ifcsheet';
+import { SET_TEMPLATE_FILE_SUFFIX, norwaySetTemplate, pacRuralSetTemplate, pacSetTemplate, parseSetTemplate } from '@bimvoice/ifcsheet';
 import { useTranslation, type TranslationKey } from '@/i18n';
-import { downloadFile, sanitizeFilename } from '@/lib/export/download';
 import { EVENT_LOAD_FILE } from '@/lib/tours/events';
 import { useProjectStore } from '@/project/project-store';
-import { captureProjectTemplate } from '@/set-template/capture';
-import { armTemplate, forgetTemplate, keepTemplate, useSetTemplates } from '@/set-template/store';
+import { saveMine, useMine } from '@/set-template/mine';
+import { armTemplate, forgetTemplate, useSetTemplates } from '@/set-template/store';
 import { GermanyLandSelect } from './drawer-sections/germany';
 import { germanyTemplateFor } from './germany-template';
 import { libraryAction } from './library-style';
-
-const FIELD = 'rounded border border-sky-300/40 bg-[#061a36] px-1.5 py-1 text-xs text-white';
 
 /** A note in words: the engine's key and parameters, the series and direction in the installed language. */
 function useSayNote(): (key: string, params: Record<string, string | number>) => string {
@@ -34,51 +31,11 @@ function useSayNote(): (key: string, params: Record<string, string | number>) =>
   };
 }
 
-const templateFileName = (name: string): string => `${sanitizeFilename(name, { fallback: 'set-template' })}${SET_TEMPLATE_FILE_SUFFIX}`;
-
-/** Save the open project as a set template: a name, what the rules are, a file to download and a copy to keep in this browser. */
-export function SetTemplateSave() {
-  const { t } = useTranslation();
-  const projectName = useProjectStore((s) => s.name);
-  const [name, setName] = useState(projectName);
-  const [done, setDone] = useState<string | null>(null);
-  // Read when the panel is open: the rules follow the project as it is now.
-  const template: SetTemplate = captureProjectTemplate(name.trim() || projectName);
-  const slots = template.sheets.reduce((n, s) => n + s.slots.length, 0);
-  const commands = [...new Set(Object.values(template.annotations).flat())].map((c) => c.toUpperCase());
-  const file = templateFileName(template.name);
-  return (
-    <section aria-label={t('wall.setTemplate.save')} className="mt-2 max-h-[50vh] overflow-y-auto rounded-lg border border-sky-300/20 bg-[#061a36]/60 p-3">
-      <p className="m-0 text-xs text-sky-200">{t('wall.setTemplate.saveHint')}</p>
-      <label className="mt-2 flex items-center gap-2 text-xs text-sky-200">
-        <span>{t('wall.setTemplate.name')}</span>
-        <input className={`${FIELD} min-w-0 flex-1`} value={name} onChange={(e) => { setName(e.target.value); setDone(null); }} />
-      </label>
-      {slots === 0 ? (
-        <p className="m-0 mt-2 text-xs text-amber-300">{t('wall.setTemplate.nothing')}</p>
-      ) : (
-        <>
-          <p className="m-0 mt-2 text-xs text-white" data-testid="set-template-summary">{t('wall.setTemplate.summary', { sheets: template.sheets.length + template.schedules.length, slots, schedules: template.schedules.length })}</p>
-          {commands.length > 0 ? <p className="m-0 mt-1 text-xs text-sky-200">{t('wall.setTemplate.annotations', { commands: commands.join(', ') })}</p> : null}
-        </>
-      )}
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        <button type="button" disabled={slots === 0} className={`${libraryAction} border-cyan-400/60 text-cyan-300 disabled:opacity-40`} onClick={() => { downloadFile(serializeSetTemplate(template), file, 'application/json'); setDone(t('wall.setTemplate.saved', { file })); }}>
-          {t('wall.setTemplate.download', { file })}
-        </button>
-        <button type="button" disabled={slots === 0} className={`${libraryAction} disabled:opacity-40`} onClick={() => { keepTemplate(template); setDone(t('wall.setTemplate.kept', { name: template.name })); }}>
-          {t('wall.setTemplate.keep')}
-        </button>
-      </div>
-      {done ? <output className="mt-2 block text-xs text-sky-200">{done}</output> : null}
-    </section>
-  );
-}
-
 /** On the empty Wall: choose a template (a file, or one kept in this browser), then the model; the model's set is made by the template. */
 export function NewFromTemplate() {
   const { t } = useTranslation();
   const { pending, kept } = useSetTemplates();
+  const mine = useMine((m) => m.mine);
   const [refused, setRefused] = useState<string | null>(null);
   const readFile = (file: File): void => {
     void file.text().then(
@@ -101,6 +58,7 @@ export function NewFromTemplate() {
                 if (file) window.dispatchEvent(new CustomEvent(EVENT_LOAD_FILE, { detail: file }));
               }} />
             </label>
+            {pending.carried?.library !== undefined && mine?.name !== pending.name ? <button type="button" className={libraryAction} onClick={() => saveMine(pending)}>{t('officeTemplate.makeMine')}</button> : null}
             <button type="button" className={libraryAction} onClick={() => armTemplate(null)}>{t('wall.setTemplate.disarm')}</button>
           </div>
         </>
@@ -148,6 +106,7 @@ export function TemplateReport() {
     <section aria-label={t('wall.setTemplate.report.title', { name: report.template })} className="mt-6 max-w-lg" data-testid="set-template-report">
       <h2 className="m-0 text-2xs font-medium uppercase tracking-widest text-cyan-400">{t('wall.setTemplate.report.title', { name: report.template })}</h2>
       <ul className="m-0 mt-2 list-none space-y-1 p-0 text-xs leading-relaxed text-sky-100/80">
+        {report.arrived.map((n) => <li key={n.key} data-testid="template-arrived">{say(n.key, n.params)}</li>)}
         {report.notes.length === 0 ? <li>{t('wall.setTemplate.report.allMet')}</li> : report.notes.map((n, i) => <li key={`${n.key}:${i}`}>{say(n.key, n.params)}</li>)}
         {report.annotated === 'running' ? <li>{t('wall.setTemplate.report.annotating')}</li> : report.annotated ? <li data-testid="set-template-annotated">{t('wall.setTemplate.report.annotated', { added: report.annotated.added, views: report.annotated.views.length, skipped: report.annotated.views.filter((v) => v.skipped).length })}</li> : null}
       </ul>

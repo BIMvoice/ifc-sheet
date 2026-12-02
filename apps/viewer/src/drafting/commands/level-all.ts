@@ -9,10 +9,14 @@
  * follow the model; one undo step; a second run adds only what is missing.
  */
 
+import { annotationScreenRight } from '@/drafting/annotation';
+import { textWidthEm } from '@/drafting/text-width';
+import { getLocale } from '@/i18n';
 import { rectsOf } from '@/labels/label-annotations';
 import { planLevelAll, type LevelAllInputs } from '@bimvoice/ifcsheet';
 import { paperUnitOf, styledParams } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
+import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
 import { editDrafts } from '../draft-store';
 import type { DraftCommandDef, DraftContext } from './types';
@@ -26,6 +30,10 @@ export function levelAllInputs(ctx: DraftContext, newId: () => string): LevelAll
     existing: ctx.entities(),
     rectsOf,
     heightAt: (p) => ctx.levelAt(p),
+    // The figure and the storey's name are measured with the browser's font, the way the sheet prints them (#979).
+    widthOf: textWidthEm,
+    screenRight: annotationScreenRight(),
+    locale: currentSheetLocale(getLocale()),
     placement: { viewId: ctx.viewId, layerId: ctx.layerId, textHeight: ctx.settings.textHeight, textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle, paperUnit: paperUnitOf(ctx.viewId) },
     styled: styledParams,
     newId,

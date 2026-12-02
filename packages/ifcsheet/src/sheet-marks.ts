@@ -11,9 +11,10 @@
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
 import { clipPolygon, pointInBox } from './clip.js';
-import { arcPoints, axisLayout, formatLevel, leaderTextRight, levelWitness } from './dimension-layout.js';
+import { arcPoints, axisLayout, leaderTextRight, levelWitness } from './dimension-layout.js';
 import { dashOf, type entityPen, type lookOf } from './draft-look.js';
 import { asTextAlign, type AnnotationShape, type DraftShape, type Pt, type TextAlign } from './draft-types.js';
+import { levelLabel } from './level-names.js';
 import { hatchSegments } from './hatch-fill.js';
 import { HATCH_UNIT_M, findPattern } from './hatch-library.js';
 import type { HatchPattern } from './hatch-pattern.js';
@@ -96,7 +97,7 @@ export function drawLevel(shape: Extract<AnnotationShape, { type: 'level' }>, c:
   c.out.strokes.push({ colour: c.colour, width: 0, runs: [[...triangle, p]], fill: true, opacity: 0.25 });
   c.out.strokes.push({ colour: c.colour, width: K, runs: [[...triangle, p]] });
   c.out.strokes.push({ colour: c.colour, width: K, runs: [[{ x: p.x - h, y: p.y }, { x: p.x + h * 5, y: p.y }]] });
-  c.out.texts.push(...lines(formatLevel(c.locale, shape.value), { x: p.x + h * 1.3, y: p.y - h * 1.15 }, px, 0, 'left', 0, markInk(c)));
+  c.out.texts.push(...lines(levelLabel(c.locale, shape), { x: p.x + h * 1.3, y: p.y - h * 1.15 }, px, 0, 'left', 0, markInk(c)));
 }
 
 /** A grid axis: its line in its line type, a bubble (circle or square) past the chosen ends, the label in each. */

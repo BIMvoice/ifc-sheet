@@ -15,6 +15,8 @@ interface BaseRequest {
   title?: string;
   description: string;
   confirmLabel?: string;
+  /** Words for the other way out, when Cancel does not say it (default: Cancel). */
+  cancelLabel?: string;
   destructive?: boolean;
 }
 
@@ -181,7 +183,7 @@ export function ConfirmDialogHost() {
             </form>
           )}
           <DialogFooter>
-            <Button ref={cancelRef} variant="outline" onClick={() => finish(null)}>{t('viewerShell.dialog.cancel')}</Button>
+            <Button ref={cancelRef} variant="outline" onClick={() => finish(null)}>{current?.options.cancelLabel ?? t('viewerShell.dialog.cancel')}</Button>
             <Button
               ref={confirmRef}
               variant={current?.options.destructive ? 'destructive' : 'default'}

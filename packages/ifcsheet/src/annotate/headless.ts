@@ -165,7 +165,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   const read = ds ? elementReader(ds, (guid) => byGuid.get(guid), markOf) : () => null;
   // The frame a view is annotated in, by the cut axis of its drawing as the app's `annotationFrameOf` says: a cut on y runs drawing-y down the screen (up = -1), a side cut mirrors x (right = -1). One measure serves the label's anchor, its box and the boxes of what is placed.
   const measureOf = (drawing: Drawing2D): DimAllMeasure => ({ ...tableMeasure, frame: { ...tableMeasure.frame, ...annotationFrameOf(AXIS_NAME[drawing.config.plane.axis]) } });
-  const rectsOfView = (drawing: Drawing2D) => annotationRects(measureOf(drawing));
+  const rectsOfView = (drawing: Drawing2D) => annotationRects(measureOf(drawing), set.levels);
   const plans = new Map(set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan').map((v) => [v.id, v]));
   const paperUnit = (c: ReadCall<HeadlessView, Drawing2D>) => paperUnitFor(c.view.id, set.document.sheets, [{ id: c.view.id, scale: c.view.scale }]);
   // Annotation sizes are paper sizes at the view's scale, as the open view reads them.
@@ -199,7 +199,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   return {
     draftsOf: (view) => existing.filter((d) => d.viewId === view.id),
     dimall: (c) => ({
-      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers)), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book,
+      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers)), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
     }),
@@ -224,7 +224,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       };
     },
     levelall: (c) => ({
-      kind: c.view.kind, elements: viewElementsOf(c.drawing), levels: set.levels, existing: c.placed, rectsOf: rectsOfView(c.drawing), placement: placement(c),
+      kind: c.view.kind, elements: viewElementsOf(c.drawing), levels: set.levels, existing: c.placed, rectsOf: rectsOfView(c.drawing), placement: placement(c), widthOf: measureOf(c.drawing).widthOf, screenRight: measureOf(c.drawing).frame.right > 0 ? 1 : -1, locale: c.locale,
       // A section's drawing y is measured from its plane's origin: its levels are read through the plane, as the app's `levelAt` reads them (#675).
       heightAt: (p) => drawingToWorld(c.drawing.config.plane, p).y,
       styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId,
@@ -262,7 +262,7 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const added = [...result.drafts.values()].flatMap((d) => d.add);
   const drafts = [...existing.map((d) => { const shape = moved.get(d.id); return shape ? { ...d, shape } : d; }), ...added];
   const room = model.extent
-    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: input.annotations ? { ...input.annotations, drafts } : annotationsOf(drafts, input.locale ?? 'en'), before: existing, ...(set.paperChosen ? { paperChosen: true } : {}) })
+    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: { ...(input.annotations ?? annotationsOf(drafts, input.locale ?? 'en')), drafts, levels: set.levels }, before: existing, ...(set.paperChosen ? { paperChosen: true } : {}) })
     : { sheets: set.document.sheets, tight: [], papers: [] };
   return { ...result, all: drafts, ...room };
 }

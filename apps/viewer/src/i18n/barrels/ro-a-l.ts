@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
+import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
 import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
@@ -70,6 +71,7 @@ import { lineStyleRo } from '../catalogues/line-style.ro';
 import { layerDuplicateRo } from '../catalogues/layer-duplicate.ro';
 import { labelPresetsRo } from '../catalogues/labelpresets.ro';
 import { labelAllTypeRo } from '../catalogues/label-all-type.ro';
+import { levelNamesRo } from '../catalogues/level-names.ro';
 import { listScheduleRo } from '../catalogues/list-schedule.ro';
 
 /** The catalogues whose file starts with `a` to `l` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
@@ -142,5 +144,7 @@ export const roAL = {
   ...listScheduleRo,
   ...labelPresetsRo,
   ...labelAllTypeRo,
+  ...levelNamesRo,
   ...dimensionChainCardRo,
+  ...dimensionRunRo,
 } as const;

@@ -14,6 +14,7 @@ import { captureSetTemplate, isDimAll, layoutOf, sheetGroup, type AnnotationComm
 import type { DraftEntity } from '@/drafting/types';
 import { useProjectStore, type ProjectState } from '@/project/project-store';
 import { MARK_TYPE_ID, ROOM_TYPE_ID } from '@bimvoice/ifcsheet';
+import { captureOffice } from './office';
 
 /** The annotation commands each view's drafts show they were given: TAGALL's labels, DIMALL's strings, LEVELALL's level marks. */
 function annotationsByView(drafts: readonly DraftEntity[]): Map<string, AnnotationCommand[]> {
@@ -36,9 +37,9 @@ function scheduleRules(s: Pick<ProjectState, 'schedules' | 'sheets'>): ScheduleR
   });
 }
 
-/** The set template the project stands for now, named `name`. */
+/** The set template the project stands for now, named `name`: how its set is made, and the office's library and settings (#987). */
 export function captureProjectTemplate(name: string, s: ProjectState = useProjectStore.getState()): SetTemplate {
-  const carried: Record<string, unknown> = {};
+  const carried: Record<string, unknown> = captureOffice(name, s);
   if (s.titleBlockTemplate) carried.titleBlockTemplate = s.titleBlockTemplate;
   if (s.titleBlockParams) carried.titleBlockParams = s.titleBlockParams;
   if (s.tagFields) carried.tagFields = s.tagFields;

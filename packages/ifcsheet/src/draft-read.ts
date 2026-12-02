@@ -69,7 +69,7 @@ function readAnnotation(v: Json, path: string): AnnotationShape | null {
       return { type: 'angular', c: pt('c'), a: pt('a'), b: pt('b'), at: pt('at'), height: readHeight(v, path) };
     case 'level':
       if (!isNumber(v.value)) fail(`${path}.value`, 'must be a number');
-      return { type: 'level', p: pt('p'), value: v.value, height: readHeight(v, path), ...(v.ref === undefined ? {} : { ref: readLevelRef(v.ref, `${path}.ref`) }) };
+      return { type: 'level', p: pt('p'), value: v.value, height: readHeight(v, path), ...(v.ref === undefined ? {} : { ref: readLevelRef(v.ref, `${path}.ref`) }), ...(v.showName === true ? { showName: true as const } : {}) };
     case 'axis':
       if (!isString(v.label)) fail(`${path}.label`, 'must be a string');
       return {

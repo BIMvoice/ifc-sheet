@@ -1,3 +1,5 @@
+LEVEL_NAME_MAX: value
+LEVEL_NAME_TOLERANCE: value
 LEVEL_OFFSET_MM: value
 LevelAllInputs: type (type-only)
 LevelAllKey: type (type-only)
@@ -6,6 +8,12 @@ LevelAllResult: type (type-only)
 LevelShape: type (type-only)
 LevelsInput: type (type-only)
 LevelsPlan: type (type-only)
+NamedLevel: type (type-only)
 PlannedLevel: type (type-only)
+clippedName: value
+levelLabel: value
 planLevelAll: value
 planLevels: value
+printsLevelName: value
+storeyNameOf: value
+withLevelName: value

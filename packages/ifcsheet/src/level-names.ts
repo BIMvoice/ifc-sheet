@@ -1,0 +1,73 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * The storey name a level mark prints beside its figure (#979): "+2,70 Dachgeschoss". The name is read from the model's storeys when the
+ * mark is drawn, never saved with it, so a storey renamed in the model is renamed on the drawing the next time the model loads. A mark
+ * on a plan names its storey by the reference; a mark on a section or elevation by its height: the storey whose floor stands there. A
+ * mark at no storey's height (the top of the building, a hand mark between floors) prints the figure alone.
+ *
+ * One module for the sheet (`sheet-marks.ts`), the app's screen and DXF (`AnnotationGraphics.tsx`) and the placement of LEVELALL, so they
+ * print the same words.
+ */
+
+import type { ProjectLevel, ProjectView } from './document.js';
+import { formatLevel } from './dimension-layout.js';
+import type { LevelMarkShape } from './draft-types.js';
+import { levelFloorY } from './view-defaults.js';
+import type { SheetLocale } from './units-and-numbers.js';
+
+/** The storeys of the project, as far as a name needs them. */
+export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds'>>;
+
+/** Heights closer than this (metres) are one level; the same as LEVELALL's. */
+export const LEVEL_NAME_TOLERANCE = 0.01;
+/** A name longer than this (characters) is cut, with an ellipsis: it never runs on beyond what the layout measured. */
+export const LEVEL_NAME_MAX = 24;
+
+/** The name of the storey a mark stands at, else null. */
+export function storeyNameOf(shape: Pick<LevelMarkShape, 'value' | 'ref'>, levels: readonly NamedLevel[]): string | null {
+  const storey = shape.ref?.storey;
+  if (storey !== undefined) {
+    const named = levels.find((l) => l.storeyGlobalIds?.includes(storey) || l.name === storey);
+    return named && named.name.trim() ? named.name : null;
+  }
+  let best: NamedLevel | null = null;
+  let gap = Infinity;
+  for (const l of levels) {
+    const d = Math.min(Math.abs(levelFloorY(l) - shape.value), Math.abs(l.elevation - shape.value));
+    if (d <= LEVEL_NAME_TOLERANCE && d < gap && l.name.trim()) { best = l; gap = d; }
+  }
+  return best ? best.name : null;
+}
+
+/** Whether `shape` prints its storey's name in `view`: the view's own switch over the mark's. */
+export function printsLevelName(shape: Pick<LevelMarkShape, 'showName'>, view: Pick<ProjectView, 'levelNames'> | undefined): boolean {
+  return view?.levelNames ?? shape.showName === true;
+}
+
+/** `shape` with the storey name it prints in `view` read from `levels`; the same object when it prints none. Anything but a level mark is returned as it is. */
+export function withLevelName<T extends { type: string }>(shape: T, view: Pick<ProjectView, 'levelNames'> | undefined, levels: readonly NamedLevel[] | undefined): T {
+  if (shape.type !== 'level') return shape;
+  const mark = shape as unknown as LevelMarkShape;
+  const name = levels && printsLevelName(mark, view) ? storeyNameOf(mark, levels) : null;
+  if (name === null) {
+    if (mark.storeyName === undefined) return shape;
+    const { storeyName: _derived, ...plain } = mark;
+    return plain as unknown as T;
+  }
+  return { ...mark, storeyName: name } as unknown as T;
+}
+
+/** A name as it is printed: one line, cut to `LEVEL_NAME_MAX` characters. */
+export function clippedName(name: string): string {
+  const one = name.replace(/\s+/g, ' ').trim();
+  return one.length > LEVEL_NAME_MAX ? `${one.slice(0, LEVEL_NAME_MAX - 1).trimEnd()}…` : one;
+}
+
+/** What a level mark prints: its figure, and after it the name of its storey when it has one. */
+export function levelLabel(locale: SheetLocale, shape: Pick<LevelMarkShape, 'value' | 'storeyName'>): string {
+  const figure = formatLevel(locale, shape.value);
+  return shape.storeyName ? `${figure} ${clippedName(shape.storeyName)}` : figure;
+}
