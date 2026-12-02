@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { drawingMenuEn } from '../catalogues/drawing-menu.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
@@ -168,6 +169,7 @@ export const enAE = {
   ...documentEn,
   ...creditsEn,
   ...draftSetEn,
+  ...drawingMenuEn,
   ...draftingStandardsEn,
   ...draftingEn,
   ...drawOrderEn,

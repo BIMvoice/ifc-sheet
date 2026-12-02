@@ -25,6 +25,7 @@ import { exportSheetDxf } from './sheet-dxf';
 import { useSheetDrafting } from './useSheetDrafting';
 import { CommandLine } from '../drafting/CommandLine';
 import { useDraftingKeys } from '../drafting/useDraftingKeys';
+import { useDrawingContextMenu } from '../drafting/DrawingContextMenu';
 import { pressEscape } from '@/drafting/session';
 import { submitTypedLine } from '../drafting/typed-line';
 
@@ -106,6 +107,7 @@ export function SheetView({ sheet }: { sheet: ProjectSheet }) {
   const [text, setText] = useState('');
   const lastPaper = useRef<{ x: number; y: number } | null>(null);
   useDraftingKeys({ inputRef, setText, submit: () => submitTypedLine('', lastPaper.current) });
+  const contextMenu = useDrawingContextMenu(hostRef);
 
   const selectedVp = (sheet.viewports ?? []).find((v) => v.id === selected) ?? null;
   return (
@@ -150,6 +152,7 @@ export function SheetView({ sheet }: { sheet: ProjectSheet }) {
             else if (d.vp) { const to = { x: d.vp.x + dx / pan.k, y: d.vp.y + dy / pan.k }; d.last = to; updateViewport(sheet.id, d.vp.id, to); }
           }}
           onPointerUp={(e) => { sheetDrafting.up(toPaper(e.clientX, e.clientY)); endDrag(); }}
+          {...contextMenu.handlers}
         >
           <div className="absolute left-0 top-0" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
             <SheetPaper
@@ -165,6 +168,7 @@ export function SheetView({ sheet }: { sheet: ProjectSheet }) {
             />
           </div>
           {sheetDrafting.overlay}
+          {contextMenu.menu}
         </div>
         <CommandLine ref={inputRef} value={text} onChange={setText} onSubmit={() => { submitTypedLine(text, lastPaper.current); setText(''); }} onEscape={() => { setText(''); pressEscape(); }} />
       </div>

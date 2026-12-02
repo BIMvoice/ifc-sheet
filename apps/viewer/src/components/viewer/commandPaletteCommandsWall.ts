@@ -10,11 +10,13 @@
  * open the same panels as the top bar.
  */
 
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowLeft, ClipboardList, Download, Eye, FileText, History, Maximize, MessageSquare, PencilRuler, Plus, Printer, StepBack, StepForward } from 'lucide-react';
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowLeft, ClipboardList, Download, Eye, FileText, History, Maximize, MessageSquare, PencilRuler, Plus, Printer, Repeat, StepBack, StepForward } from 'lucide-react';
 import { isDocsEdition } from '@/edition';
 import { resolveEnglish } from '@/i18n/registry';
 import { WALL_KEY_COMMANDS, type WallKeyId } from '@/lib/commands/wall-key-commands';
 import type { ProjectSheet } from '@/project/types';
+import { useDraftingSession } from '@/drafting/session';
+import { repeatLastTool } from './wall/repeat-tool';
 import { availableWallCommands, runWallCommand } from './wall/wall-key-bus';
 import { setPanel, stepInto } from './wall/wall-nav';
 import type { Command } from './commandPaletteSearch';
@@ -50,5 +52,12 @@ export function buildWallCommands(sheets: readonly ProjectSheet[], open: (sheetI
     id: `wall-panel:${panel}`, label: resolveEnglish(labelKey), labelKey,
     runtimeSource: 'wall-action', keywords, category: 'Wall', icon, action: () => setPanel(panel),
   })) : [];
-  return [...rows, ...panels, ...actions];
+  // "Repeat last tool" (#983): offered when a drawing is in front and a tool has run, with the key written beside it.
+  const { viewId, lastToolId } = useDraftingSession.getState();
+  const repeat: Command[] = viewId !== null && lastToolId ? [{
+    id: 'wall:drafting.repeat', label: resolveEnglish('commands.drafting.repeat'), labelKey: 'commands.drafting.repeat',
+    runtimeSource: 'wall-action', keywords: 'wall sheet repeat again last tool', category: 'Wall', icon: Repeat, shortcut: 'drafting.repeat',
+    action: () => { repeatLastTool(); },
+  }] : [];
+  return [...rows, ...panels, ...repeat, ...actions];
 }

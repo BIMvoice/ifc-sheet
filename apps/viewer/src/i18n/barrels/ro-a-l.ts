@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
@@ -107,6 +108,7 @@ export const roAL = {
   ...documentRo,
   ...draftingRo,
   ...drawOrderRo,
+  ...drawingMenuRo,
   ...drawingMainThreadRo,
   ...draftingStandardsRo,
   ...dxfViewRo,
