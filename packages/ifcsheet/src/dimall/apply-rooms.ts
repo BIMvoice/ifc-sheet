@@ -8,10 +8,11 @@
  * stands: a rerun that places the line elsewhere (a tag moved in between) still finds its dimension there.
  */
 
-import type { DraftEntity } from '../draft-types.js';
+import type { DraftEntity, Pt } from '../draft-types.js';
 import { makeDraft } from '../make-draft.js';
 import { styledParamsIn } from '../style-fit.js';
 import type { DimensionTarget } from './apply.js';
+import { roomSpanDone } from './done.js';
 import type { RoomChain, RoomPlan } from './rooms.js';
 
 export function roomStamp(c: RoomChain): string {
@@ -22,13 +23,16 @@ export function roomStamp(c: RoomChain): string {
 /** Whether a dimension of the view is one of the room dimensions of an earlier run. */
 export const isRoomDim = (d: DraftEntity): boolean => typeof d.params.dimAll === 'string' && d.params.dimAll.startsWith('room:');
 
-/** The room dimensions of `plan` that the view does not carry yet. */
-export function roomDrafts(plan: RoomPlan, target: DimensionTarget, existing: readonly DraftEntity[]): DraftEntity[] {
+/**
+ * The room dimensions of `plan` that the view does not carry yet: neither stamped by an earlier run nor measured already, by
+ * hand or moved, between the same two faces inside the room (`rings`, by room; #967).
+ */
+export function roomDrafts(plan: RoomPlan, target: DimensionTarget, existing: readonly DraftEntity[], viewDrafts: readonly DraftEntity[] = [], rings: ReadonlyMap<string, readonly Pt[]> = new Map()): DraftEntity[] {
   const done = new Set(existing.flatMap((d) => (typeof d.params.dimAll === 'string' ? [d.params.dimAll] : [])));
   const out: DraftEntity[] = [];
   plan.chains.forEach((c, i) => {
     const stamp = roomStamp(c);
-    if (done.has(stamp)) return;
+    if (done.has(stamp) || roomSpanDone(viewDrafts, c.a, c.b, rings.get(c.room) ?? [])) return;
     done.add(stamp);
     const styled = styledParamsIn(target.book, target.paperUnit, plan.shapes[i], { textStyle: target.textStyle, dimStyle: target.dimStyle });
     out.push(makeDraft(plan.shapes[i], { id: target.newId(), viewId: target.viewId, layerId: target.layerId, params: { ...styled, dimAll: stamp } }));
