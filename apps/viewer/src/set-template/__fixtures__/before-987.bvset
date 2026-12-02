@@ -1,0 +1,155 @@
+{
+  "format": "bvset",
+  "version": 1,
+  "savedAt": "2026-12-01T16:00:45.765Z",
+  "name": "My office",
+  "sheets": [
+    {
+      "name": "Office plans",
+      "series": "plans",
+      "layout": {
+        "paper": "A2",
+        "orientation": "landscape"
+      },
+      "slots": [
+        {
+          "view": {
+            "kind": "plan",
+            "storey": 0
+          },
+          "scale": 100
+        },
+        {
+          "view": {
+            "kind": "plan",
+            "storey": 1
+          },
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "name": "Office plans",
+      "series": "plans",
+      "layout": {
+        "paper": "A2",
+        "orientation": "landscape"
+      },
+      "slots": [
+        {
+          "view": {
+            "kind": "plan",
+            "storey": 2
+          },
+          "scale": 100
+        },
+        {
+          "view": {
+            "kind": "plan",
+            "storey": 3
+          },
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "name": "Office plans",
+      "series": "plans",
+      "layout": {
+        "paper": "A2",
+        "orientation": "landscape"
+      },
+      "slots": [
+        {
+          "view": {
+            "kind": "plan",
+            "storey": 4
+          },
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "name": "Elevations, south and north",
+      "series": "elevations",
+      "layout": {
+        "paper": "A2",
+        "orientation": "landscape"
+      },
+      "slots": [
+        {
+          "view": {
+            "kind": "elevation",
+            "direction": "south"
+          },
+          "scale": 100
+        },
+        {
+          "view": {
+            "kind": "elevation",
+            "direction": "north"
+          },
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "name": "Elevations, east and west",
+      "series": "elevations",
+      "layout": {
+        "paper": "A2",
+        "orientation": "landscape"
+      },
+      "slots": [
+        {
+          "view": {
+            "kind": "elevation",
+            "direction": "east"
+          },
+          "scale": 100
+        },
+        {
+          "view": {
+            "kind": "elevation",
+            "direction": "west"
+          },
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "name": "Sections",
+      "series": "sections",
+      "layout": {
+        "paper": "A2",
+        "orientation": "landscape"
+      },
+      "slots": [
+        {
+          "view": {
+            "kind": "section",
+            "place": 0
+          },
+          "scale": 100
+        },
+        {
+          "view": {
+            "kind": "section",
+            "place": 1
+          },
+          "scale": 100
+        }
+      ]
+    }
+  ],
+  "schedules": [],
+  "annotations": {},
+  "carried": {
+    "titleBlockParams": [
+      {
+        "name": "Office",
+        "value": "Atelier"
+      }
+    ]
+  }
+}

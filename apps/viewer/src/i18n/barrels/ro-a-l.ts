@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
+import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
 import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
@@ -143,4 +144,5 @@ export const roAL = {
   ...labelPresetsRo,
   ...labelAllTypeRo,
   ...dimensionChainCardRo,
+  ...dimensionRunRo,
 } as const;

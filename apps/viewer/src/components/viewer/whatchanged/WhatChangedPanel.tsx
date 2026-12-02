@@ -15,8 +15,9 @@ import { useTranslation } from '@/i18n';
 import { useIfcLoader } from '@/hooks/useIfcLoader';
 import { useWhatChanged } from '@/whatchanged/baseline';
 import { useProjectStore } from '@/project/project-store';
-import { stepInto } from '../wall/wall-nav';
+import { stepInto, useWallNav } from '../wall/wall-nav';
 import { WALL_PILL } from '../wall/wall-type';
+import { CloudControls } from './CloudControls';
 
 const action = `${WALL_PILL} disabled:opacity-40`;
 
@@ -29,6 +30,7 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const busy = running || loading;
+  const stepped = useWallNav((s) => s.stepped);
 
   const run = (mode: 'compare' | 'clear' | 'accept'): void => {
     setFailure(null);
@@ -82,6 +84,7 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
             {changed.length > 0 && result.sheets.length > changed.length ? <p className="m-0 mt-1.5 text-xs text-sky-200/70">{t('whatchanged.ui.sheetsUnchanged', { count: result.sheets.length - changed.length })}</p> : null}
           </>
         ) : null}
+        <CloudControls sheetId={stepped} />
       </div>
       <footer className="flex flex-wrap gap-1.5 border-t border-sky-300/10 px-4 py-3">
         <button type="button" className={action} disabled={busy || !result || result.clouds === 0} onClick={() => run('clear')}>{t('whatchanged.ui.clear')}</button>

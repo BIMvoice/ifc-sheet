@@ -11,7 +11,7 @@
 
 import { useMemo } from 'react';
 import { useTranslation } from '@/i18n';
-import { builtInPatterns, hatchAfterPatternChange } from '@/drafting/hatch/library';
+import { builtInPatterns, hatchAfterPatternChange, hatchDefaults, hatchKey } from '@/drafting/hatch/library';
 import { parsePat } from '@/drafting/hatch/pattern';
 import { editDrafts } from '@/drafting/draft-store';
 import { baseDraftSettings, draftSizeScale, patchDraftSettings, useDraftingSession } from '@/drafting/session';
@@ -19,8 +19,10 @@ import type { AnnotationShape, DraftEntity } from '@/drafting/types';
 
 type HatchShape = Extract<AnnotationShape, { type: 'hatch' }>;
 import { useProjectStore } from '@/project/project-store';
+import { setHatchDefault } from '@/project/hatch-defaults';
 import { AddHatchPatternButton } from './AddHatchPatternButton';
 import { DraftNumber } from './DraftNumber';
+import { libraryAction } from './library-style';
 import { WALL_FIELD } from './wall-type';
 
 const field = WALL_FIELD;
@@ -33,6 +35,7 @@ export function HatchSettings({ selected = [] }: { selected?: readonly (DraftEnt
   const { t } = useTranslation();
   useDraftingSession((s) => s.revision);
   const patternText = useProjectStore((s) => s.hatchPatterns ?? '');
+  const overrides = useProjectStore((s) => s.hatchDefaults);
   const names = useMemo(() => [...new Set([...builtInPatterns(), ...parsePat(patternText).patterns].map((p) => p.name))], [patternText]);
   const settings = baseDraftSettings();
   const first = selected[0]?.shape;
@@ -49,17 +52,19 @@ export function HatchSettings({ selected = [] }: { selected?: readonly (DraftEnt
   // A new pattern takes its own scale and angle, unless the user set them (#986): the hatches chosen change one by one, each from its own.
   const choosePattern = (next: string): void => {
     if (selected.length === 0) {
-      const r = hatchAfterPatternChange(pattern, { scale, angle }, next);
+      const r = hatchAfterPatternChange(pattern, { scale, angle }, next, overrides);
       patchDraftSettings({ hatchPattern: next, hatchScale: r.scale, hatchAngle: r.angle });
       return;
     }
     editDrafts({
       update: new Map(selected.map((e) => {
-        const r = hatchAfterPatternChange(e.shape.pattern, { scale: e.shape.scale / size, angle: e.shape.angle }, next);
+        const r = hatchAfterPatternChange(e.shape.pattern, { scale: e.shape.scale / size, angle: e.shape.angle }, next, overrides);
         return [e.id, { ...e.shape, pattern: next, scale: r.scale * size, angle: r.angle }];
       })),
     });
   };
+  const own = hatchDefaults(pattern, overrides);
+  const isOwn = Math.abs(own.scale - scale) < 1e-9 && Math.abs(own.angle - angle) < 1e-9;
   return (
     <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-sky-200">
       <label className="col-span-2">
@@ -78,6 +83,16 @@ export function HatchSettings({ selected = [] }: { selected?: readonly (DraftEnt
         {t('wall.hatch.angle')}
         <DraftNumber value={angle} step={15} onValid={(v) => change({ angle: v }, { hatchAngle: v })} />
       </label>
+      {isOwn ? null : (
+        <button type="button" className={`${libraryAction} col-span-2 justify-self-start`} onClick={() => setHatchDefault(pattern, { scale, angle })}>{t('officeTemplate.hatch.makeDefault', { pattern })}</button>
+      )}
+      {overrides?.[hatchKey(pattern)] ? (
+        <p className="col-span-2 m-0 text-xs text-sky-200">
+          {t('officeTemplate.hatch.isDefault', { pattern, scale: own.scale, angle: own.angle })}
+          {' '}
+          <button type="button" className="underline hover:text-white" onClick={() => setHatchDefault(pattern, null)}>{t('officeTemplate.hatch.builtIn')}</button>
+        </p>
+      ) : null}
     </div>
   );
 }

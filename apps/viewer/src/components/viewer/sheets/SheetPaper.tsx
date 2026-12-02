@@ -342,7 +342,7 @@ export const printOnly = (layer: DraftLayer | undefined) => (layer?.print === fa
 function SheetDrafts({ sheet, projectName, issueDate, entities, layers, extraPatterns }: { sheet: ProjectSheet; projectName: string; issueDate?: string; entities: readonly DraftEntity[]; layers: readonly DraftLayer[]; extraPatterns: readonly HatchPattern[] }) {
   const { book, groups } = useDraftingStandards();
   const lookup = useSheetParamLookup(sheet, projectName, issueDate);
-  const colour = new Map(layers.map((l) => [l.id, layerShows(l, groups) ? l.color : null]));
+  const colour = new Map(layers.map((l) => [l.id, layerShows(l, groups, { view: sheet.hiddenLayers }) ? l.color : null]));
   const layerById = new Map(layers.map((l) => [l.id, l]));
   return (
     <g>

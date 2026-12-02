@@ -98,11 +98,15 @@ export function anchorsOf(d: DraftEntity): { param: AnchorParam; anchor: Dimensi
   });
 }
 
-/** The first of `elements` a point snapped to `p` is attached to, encoded for a dimension's params; undefined when none. */
-export function encodedAnchorAt(p: Pt, elements: readonly ElementBox[]): string | undefined {
+/**
+ * The first of `elements` a point snapped to `p` is attached to, encoded for a dimension's params; undefined when none.
+ * `end` is where the dimension's end was committed when that is not `p` itself (a continued dimension's end is the click's foot
+ * on the run, #966): the anchor records it as `p`, so a later follow finds the end where the anchor says and does not let it go.
+ */
+export function encodedAnchorAt(p: Pt, elements: readonly ElementBox[], end: Pt = p): string | undefined {
   for (const element of elements) {
     const anchor = anchorOf(p, element);
-    if (anchor) return encodeAnchor(anchor);
+    if (anchor) return encodeAnchor({ ...anchor, p: [end.x, end.y] });
   }
   return undefined;
 }

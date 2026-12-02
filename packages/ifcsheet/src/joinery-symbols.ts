@@ -21,7 +21,8 @@
  *   - 'handle' (default, the window makers' sketches): the triangle's apex
  *     points to the handle, its base lies on the hinges; a bottom-hung
  *     (tilt) sash's apex points up; a tilt-and-turn sash has both; a fixed
- *     pane is crossed by a thin X;
+ *     pane is crossed by a thin X (on the schedule's sketches; a building's
+ *     elevation leaves it plain, `crossFixed`);
  *   - 'hinge' (DIN 1356, ISO 7519): the lines meet at the hinges; fixed
  *     panes are left plain.
  *   With `hardware`, hinges and handles too (the schedule's hardware scheme).
@@ -169,6 +170,8 @@ export interface ElevationOptions {
   convention?: OpeningConvention;
   /** Default true; false leaves out the opening marks (the triangles, arrows and swings), keeping every outline (#965). */
   marks?: boolean;
+  /** Whether the 'handle' convention crosses a fixed pane (default true, a joinery sketch). */
+  crossFixed?: boolean;
 }
 
 /** The opening symbol of one panel, in its rectangle (interior view, x as seen from inside). */
@@ -293,7 +296,7 @@ export function elevationSymbol(spec: JoinerySpec, options: ElevationOptions = {
     const arched = arch !== null && r.z1 > Math.min(arch.z(r.x0, f), arch.z(r.x1, f)) + 1e-9;
     const sash = p.operation !== 'fixed' && (!isDoorLeaf(p.operation) || p.glazed);
     const inner = sash ? { x0: r.x0 + spec.sash.width, x1: r.x1 - spec.sash.width, z0: r.z0 + spec.sash.width, z1: r.z1 - spec.sash.width } : r;
-    const marks = options.marks === false ? [] : openingMarks(p.operation, r, options.side === 'exterior', options.convention);
+    const marks = options.marks === false || (p.operation === 'fixed' && options.crossFixed === false) ? [] : openingMarks(p.operation, r, options.side === 'exterior', options.convention);
     // The glass of a window: the sash's inner outline, or the panel's own when it has no sash (#980).
     const glass = spec.kind === 'window';
     const asGlass = (s: JoineryStroke): JoineryStroke => (glass ? { ...s, glass: true } : s);

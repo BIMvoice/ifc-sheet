@@ -9,6 +9,7 @@
  * `localToWorld` as in `plan-placement.ts`, its centre and sill from the
  * mesh. The marks are solid where a panel opens towards the viewer and
  * dashed where it opens away, so the side the view sees it from decides.
+ * A fixed pane opens nowhere and has no mark.
  */
 
 import { flipPoint, type JoinerySpec, type PanelOperation } from '@ifc-lite/create';
@@ -70,7 +71,8 @@ export function typedElevationSymbol(
   const exterior = (fy * facing + fx * dot(ex, toViewer)) > 0;
   // A body turned left-right mirrors its marks along the width.
   const [mx] = flipPoint(1, 0, flips);
-  const strokes = elevationSymbol(spec, { side: exterior ? 'exterior' : 'interior', convention: options.convention, marks: options.openingLines !== false });
+  // A fixed pane is blank on a building's elevation: the X of the window makers' sketches stays on the schedule (#965).
+  const strokes = elevationSymbol(spec, { side: exterior ? 'exterior' : 'interior', convention: options.convention, marks: options.openingLines !== false, crossFixed: false });
   const mid = (minA + maxA) / 2;
   const toDrawing = (p: { x: number; y: number }) => {
     // `elevationSymbol` mirrors an exterior view itself; the world placement mirrors again, so undo it here.

@@ -9,10 +9,11 @@ import { insideArea, nearestOnEdges } from './annotation';
 import { draftsOfView } from './draft-store';
 import type { DraftEntity, Pt } from './types';
 
-/** The view's drafted entities on visible, unlocked layers: what a command sees as already there. */
+/** The view's drafted entities on visible, unlocked layers the view does not hide: what a command sees as already there, and what a click can pick. */
 export function visibleEntities(viewId: string): DraftEntity[] {
-  const { drafts, draftLayers } = useProjectStore.getState();
-  const usable = new Set(draftLayers.filter((l) => l.visible && !l.locked).map((l) => l.id));
+  const { drafts, draftLayers, views, sheets } = useProjectStore.getState();
+  const hidden = (views.find((v) => v.id === viewId) ?? sheets.find((s) => s.id === viewId))?.hiddenLayers ?? [];
+  const usable = new Set(draftLayers.filter((l) => l.visible && !l.locked && !hidden.includes(l.id)).map((l) => l.id));
   return draftsOfView(viewId, drafts).filter((d) => usable.has(d.layerId));
 }
 

@@ -9,9 +9,11 @@
 
 import type { AnnotationShape, DraftEntity, Pt, TextFrame } from '../draft-types.js';
 import { dimensionLayout, type ScreenFrame } from '../dimension-figure.js';
-import { tableWidthEm, type TextFace } from '../text-advance.js';
+import { formatDimension, lookOf, type StyleBook } from '../draft-look.js';
+import { figureWidthEm, tableWidthEm, type TextFace } from '../text-advance.js';
 import { textBlock } from '../text-block.js';
 import { textBoxOf, type Rect } from '../text-leader.js';
+import type { SheetLocale } from '../units-and-numbers.js';
 
 export interface DimAllMeasure {
   /** The width of one line of text, in ems. */
@@ -40,6 +42,15 @@ type DimShape = Extract<AnnotationShape, { type: 'dimension' | 'radial' | 'angul
 /** The width of the figure a dimension prints, as a text of `height`. */
 export function figureWidth(m: DimAllMeasure, shape: DimShape, height: number): number {
   return textBlock(dimensionLayout(shape, {}, m.frame, m.widthOf).label, height, undefined, undefined, m.widthOf).outer.x1;
+}
+
+/**
+ * The width of a dimension's figure as the sheet prints it: the length in the unit and to the decimals of the dimension style
+ * and of "Units and numbers", in the style's face ("600" in millimetres is narrower than "0.60", "4950" wider than "4.95"; #964).
+ */
+export function printedFigureWidth(m: DimAllMeasure, book: StyleBook, dimStyle: string, locale: SheetLocale): (metres: number, height: number) => number {
+  const { text, dim } = lookOf(book, { dimStyle });
+  return (metres, height) => figureWidthEm(formatDimension(locale, metres, dim), text, m.widthOf) * height;
 }
 
 /** A text box's corners. */

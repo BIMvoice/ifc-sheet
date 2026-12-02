@@ -129,12 +129,12 @@ describe('a chain of aligned dimensions whose points are not exactly in line', (
     assert.equal(chainOf(drafts(), ids[0]).length, 2);
   });
 
-  it('is not one chain when a span is clearly off the line (5 cm, or leaning 5 degrees)', () => {
+  it('is still one chain when a point is clearly off the line (5 cm, or leaning 5 degrees): a run keeps its direction (#966)', () => {
     let ids = drawn([[0, 0], [4, 0], [9, 0.05], [12, 0.05]]);
-    assert.equal(chainOf(drafts(), ids[0]).length, 1);
+    assert.equal(chainOf(drafts(), ids[0]).length, 3);
     ids = drawn([[0, 0], [4, 0], [9, 0.4375], [12, 0.4375]]);
-    assert.equal(chainOf(drafts(), ids[0]).length, 1);
+    assert.equal(chainOf(drafts(), ids[0]).length, 3);
     ids = drawn([[0, 0], [4, 0], [8, 0.35]]);
-    assert.equal(chainOf(drafts(), ids[0]).length, 1);
+    assert.equal(chainOf(drafts(), ids[0]).length, 2);
   });
 });
