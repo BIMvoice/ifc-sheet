@@ -10,10 +10,10 @@
 
 import { dimensionLayout } from './annotation';
 import type { AnnotationShape, Pt } from './types';
-import { COINCIDENT, add, cross, dist, dot, norm, perp, scale, sub } from './vec';
+import { COINCIDENT, add, dist, dot, scale, sub } from './vec';
 
-/** Beyond this sine between the two spans an aligned chain has turned a corner (about 30 degrees). */
-const CORNER_SIN = 0.5;
+/** The least a linear dimension's line stands off the middle of its span, metres: below it the line's sense would be a tie. */
+const MIN_LINEAR_OFFSET = 0.001;
 
 export type DimensionShape = Extract<AnnotationShape, { type: 'dimension' }>;
 
@@ -28,18 +28,18 @@ export function continueDimension(prev: DimensionShape, next: Pt): DimensionShap
   if (!line || dist(prev.b, next) < COINCIDENT || dist(line.a, line.b) < COINCIDENT) return null;
   const along = scale(sub(line.b, line.a), 1 / dist(line.a, line.b));
   const n = { x: -along.y, y: along.x };
-  const mid = scale(add(prev.b, next), 0.5);
-  if (prev.variant === 'aligned') {
-    const d1 = norm(sub(prev.b, prev.a));
-    const d2 = norm(sub(next, prev.b));
-    if (Math.abs(cross(d1, d2)) > CORNER_SIN) {
-      // A span at a corner cannot share the previous line: it would collapse onto
-      // the measured edge. Carry the previous offset over, on the same side.
-      const offset = dot(sub(prev.at, scale(add(prev.a, prev.b), 0.5)), perp(d1));
-      return { type: 'dimension', variant: 'aligned', a: prev.b, b: next, at: add(mid, scale(perp(d2), offset)), height: prev.height };
-    }
-  }
-  const at = add(mid, scale(n, dot(sub(line.a, mid), n)));
+  // A run measures along its first dimension's direction (#966): the next end is the point's foot on that
+  // direction, so a corner a wall's thickness off the line does not tilt an aligned string, and a linear one
+  // keeps its horizontal / vertical sense however the next span lies.
+  const run = dot(sub(next, prev.b), along);
+  if (Math.abs(run) < COINCIDENT) return null;
+  const end = add(prev.b, scale(along, run));
+  const mid = scale(add(prev.b, end), 0.5);
+  let offset = dot(sub(line.a, mid), n);
+  // A linear dimension takes its sense from where its line lies against the span's middle: a line through it (a tie)
+  // would read as horizontal. Keep a millimetre off the span, on the side the run is on.
+  if (prev.variant === 'linear' && Math.abs(offset) < MIN_LINEAR_OFFSET) offset = offset < 0 ? -MIN_LINEAR_OFFSET : MIN_LINEAR_OFFSET;
+  const at = add(mid, scale(n, offset));
   // `text` / `textAt` belong to the one dimension they were set on.
-  return { type: 'dimension', variant: prev.variant, a: prev.b, b: next, at, height: prev.height };
+  return { type: 'dimension', variant: prev.variant, a: prev.b, b: end, at, height: prev.height };
 }

@@ -64,13 +64,13 @@ describe('the demo project hatches its cut walls and slabs by material (#850)', 
   };
 
   it('a plan: its cut walls are hatched as concrete, brick and block', () => {
-    assert.deepEqual([...(hatchesOf('Parter').get('IfcWall') ?? [])].sort(), ['BRICKCUT', 'BRICKCUT x2', 'CONCRETE']);
+    assert.deepEqual([...(hatchesOf('Parter').get('IfcWall') ?? [])].sort(), ['BRICKCUT2', 'BRICKCUT2 x2', 'CONCRETE2 x0.2']);
   });
 
   it('a section: its walls and its floor slabs are hatched, the slabs as concrete', () => {
     const byType = hatchesOf('Section A-A');
     assert.ok((byType.get('IfcWall')?.size ?? 0) >= 1, 'the walls the section cuts are hatched');
-    assert.deepEqual([...(byType.get('IfcSlab') ?? [])], ['CONCRETE']);
+    assert.deepEqual([...(byType.get('IfcSlab') ?? [])], ['CONCRETE2 x0.2']);
   });
 
   it('the sheets of the plans and the sections print the hatch lines', async () => {

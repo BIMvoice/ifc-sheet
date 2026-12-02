@@ -3,12 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
+import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
 import { aiReportsEn } from '../catalogues/ai-reports.en';
 import { alignmentSectionEn } from '../catalogues/alignment-section.en';
 import { analysisPanelEn } from '../catalogues/analysis-panel.en';
 import { annotateAllEn } from '../catalogues/annotate-all.en';
 import { annotateRunEn } from '../catalogues/annotate-run.en';
+import { annotateScopeEn } from '../catalogues/annotate-scope.en';
 import { annotateSetEn } from '../catalogues/annotate-set.en';
 import { annotateWaitEn } from '../catalogues/annotate-wait.en';
 import { annotatedIfcEn } from '../catalogues/annotated-ifc.en';
@@ -100,6 +102,7 @@ export const enAE = {
   ...contoursEn,
   ...annotateAllEn,
   ...annotateRunEn,
+  ...annotateScopeEn,
   ...annotateSetEn,
   ...annotateWaitEn,
   ...annotatedIfcEn,
@@ -181,4 +184,5 @@ export const enAE = {
   ...extensionsPanelsEn,
   ...extrusionInspectionEn,
   ...dimensionChainCardEn,
+  ...dimensionRunEn,
 } as const;

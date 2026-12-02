@@ -11,8 +11,10 @@ import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { CategoryLineWeight } from '@bimvoice/ifcsheet';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { hatchAfterPatternChange } from '@/drafting/hatch/library';
 import type { HatchPattern } from '@/drafting/hatch/pattern';
 import { IFC_FILL } from '@bimvoice/ifcsheet/materials';
+import { hatchOverrides } from '@/project/hatch-defaults';
 import { resetMaterial, setMaterial, type MaterialGraphics } from '@/project/materials';
 import { AddHatchPatternButton } from './AddHatchPatternButton';
 import { ColourInput } from './ColourSchemeCard';
@@ -66,12 +68,12 @@ export function MaterialRow({ material, patterns, hatchNames }: { material: Mate
       <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-sky-200">
         <label>
           {t('materials.col.hatch')}
-          <select aria-label={t('materials.hatchOf', { name })} className={field} value={hatch} onChange={(e) => setMaterial(name, { hatch: e.target.value || null })}>
+          <select aria-label={t('materials.hatchOf', { name })} className={field} value={hatch} onChange={(e) => setMaterial(name, e.target.value ? { hatch: e.target.value, hatchScale: hatchAfterPatternChange(hatch, { scale: material.hatchScale ?? 1, angle: 0 }, e.target.value, hatchOverrides()).scale } : { hatch: null })}>
             <option value="">{t('materials.noHatch')}</option>
             {names.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
-        <AddHatchPatternButton className="col-span-2 justify-self-start" onAdded={(n) => setMaterial(name, { hatch: n })} />
+        <AddHatchPatternButton className="col-span-2 justify-self-start" onAdded={(n) => setMaterial(name, { hatch: n, hatchScale: hatchAfterPatternChange(hatch, { scale: material.hatchScale ?? 1, angle: 0 }, n, hatchOverrides()).scale })} />
         <label>
           {t('materials.col.scale')}
           <ScaleInput value={material.hatchScale ?? 1} label={t('materials.scaleOf', { name })} onCommit={(v) => setMaterial(name, { hatchScale: v })} />

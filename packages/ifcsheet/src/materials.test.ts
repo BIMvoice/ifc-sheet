@@ -37,7 +37,7 @@ const project = (materials: unknown, extra: object = {}): string => JSON.stringi
 
 describe('the table', () => {
   it('guesses a material from its name', () => {
-    expect(guessMaterial('Concrete C25/30')).toMatchObject({ hatch: 'CONCRETE', hatchScale: 1 });
+    expect(guessMaterial('Concrete C25/30')).toMatchObject({ hatch: 'CONCRETE2', hatchScale: 0.2 });
     expect(guessMaterial('Mineral wool').hatch).toBe('INSULATION');
     expect(guessMaterial('Vapour barrier')).toMatchObject({ membrane: true, hatch: null });
     expect(guessMaterial('Mystery')).toEqual({ hatch: null, hatchScale: 1 });
@@ -46,7 +46,7 @@ describe('the table', () => {
   it('takes a name\'s row case- and space-insensitively, else the guess', () => {
     const rows: ProjectMaterial[] = [{ id: 'a', name: 'Mineral  wool', hatch: 'BRICK' }];
     expect(materialGraphics(' mineral WOOL ', rows)).toMatchObject({ auto: false, hatch: 'BRICK' });
-    expect(materialGraphics('Concrete', rows)).toMatchObject({ auto: true, hatch: 'CONCRETE' });
+    expect(materialGraphics('Concrete', rows)).toMatchObject({ auto: true, hatch: 'CONCRETE2' });
   });
 
   it('reads a saved row and leaves off what is not valid, so the guess fills it', () => {
@@ -87,7 +87,7 @@ describe('ifcsheet materials', () => {
     expect(err).toBe('');
     expect(code).toBe(EXIT.ok);
     expect(out!.materials.map((m) => [m.name, m.auto, m.hatch, m.membrane])).toEqual([
-      ['Concrete C25/30', true, 'CONCRETE', false],
+      ['Concrete C25/30', true, 'CONCRETE2', false],
       ['Mineral wool', true, 'INSULATION', false],
       ['Mystery', true, null, false],
       ['PE foil', true, null, true],
@@ -121,7 +121,7 @@ describe('ifcsheet materials', () => {
     const c = capture();
     const p = projectFile(project([{ id: 'a', name: 'Mystery', hatch: 'WOOD', hatchScale: 2 }]));
     expect(await run(['materials', model(), '--project', p], c.io)).toBe(EXIT.ok);
-    expect(c.out()).toContain('Concrete C25/30  hatch CONCRETE x1, hairline pen; fill ifc; guessed from the name');
+    expect(c.out()).toContain('Concrete C25/30  hatch CONCRETE2 x0.2, hairline pen; fill ifc; guessed from the name');
     expect(c.out()).toContain('Mystery          hatch WOOD x2, hairline pen; fill ifc; from the project');
     expect(c.out()).toContain('PE foil          membrane (heavy dashed line); fill ifc; guessed from the name');
   });

@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-/** #651: a mesh-only window (no joinery type) has frame and glazing lines in an elevation and a section, within its own box. */
+/** #651: a mesh-only window (no joinery type) has its frame in an elevation and a section, within its own box. */
 
 import { describe, expect, it } from 'vitest';
 import type { MeshData } from '@ifc-lite/geometry';
@@ -20,11 +20,13 @@ const reads = { typedOf: () => null, operationOf: () => null, flipsOf: () => 0 }
 
 describe('a mesh-only window in an elevation and a section (#651)', () => {
   for (const [name, plane] of [['elevation', { axis: 'front', position: 50, flipped: false }], ['section', { axis: 'front', position: 50, flipped: true }]] as const) {
-    it(`gets an outline and glazing lines inside its own box in a ${name}`, () => {
+    it(`gets its outline and the outline of its pane inside its own box in a ${name}`, () => {
       const out = elevationOpeningSymbols([windowBox()], plane as unknown as SectionPlaneConfig, new Set([7]), new Set(), reads);
       expect(out).toHaveLength(1);
       expect(out[0].kind).toBe('window');
-      expect(out[0].shapes.length).toBeGreaterThanOrEqual(3);
+      // The frame's outline and the pane's: a fixed pane itself is blank (#965).
+      expect(out[0].shapes.filter((s) => s.type === 'polyline' && s.closed).length).toBeGreaterThanOrEqual(2);
+      expect(out[0].shapes.filter((s) => s.type !== 'polyline' || !s.closed)).toEqual([]);
       const xs = out[0].shapes.flatMap((s) => (s.type === 'polyline' ? s.pts.map((p) => p.x) : []));
       const ys = out[0].shapes.flatMap((s) => (s.type === 'polyline' ? s.pts.map((p) => p.y) : []));
       expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(0.99);

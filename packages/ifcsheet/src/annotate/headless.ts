@@ -199,7 +199,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   return {
     draftsOf: (view) => existing.filter((d) => d.viewId === view.id),
     dimall: (c) => ({
-      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers)), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book,
+      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers)), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
     }),

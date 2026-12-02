@@ -4,10 +4,11 @@
 
 /** The drafting settings a session starts with, and the view of them a command sees on the current target. */
 
+import { hatchDefaults } from './hatch/library';
 import type { DraftSettings } from './commands/types';
 
 export function defaultDraftSettings(): DraftSettings {
-  return { filletRadius: 0, chamferDistance: 0, offsetDistance: null, textHeight: 0.25, hatchPattern: 'LINES45', hatchScale: 1, hatchAngle: 0, extrudeClass: 'IfcBuildingElementProxy', extrudeDepth: 1,
+  return { filletRadius: 0, chamferDistance: 0, offsetDistance: null, textHeight: 0.25, hatchPattern: 'LINES45', hatchScale: hatchDefaults('LINES45').scale, hatchAngle: hatchDefaults('LINES45').angle, extrudeClass: 'IfcBuildingElementProxy', extrudeDepth: 1,
   roofKind: 'gable', roofSystem: true, roofPick: false, roofSlope: 30, roofThickness: 0.25, roofOverhang: 0.5,
   axisLabel: '1', axisBubble: 'circle', axisEnds: 'both', axisSize: null, axisLineType: 'dashdot',
   dimContinuous: true, dimAlign: true, currentTextStyle: 'standard', currentDimStyle: 'standard', tagField: 'mark', annotationType: null,
@@ -19,6 +20,11 @@ export function defaultDraftSettings(): DraftSettings {
  * sheet drafts in paper millimetres, where the same settings read x10.
  * `onChange` runs after every write a command makes, so what shows a setting (a toolbar toggle) follows it however the write came.
  */
+let sizeScale = 1;
+/** How many drawing units a settings unit of size (text height, hatch scale) is on the current target: 1 on a view, 10 on a sheet. */
+export const draftSizeScale = (): number => sizeScale;
+export const setDraftSizeScale = (scale: number): void => { sizeScale = scale; };
+
 const SCALED = new Set<keyof DraftSettings>(['textHeight', 'hatchScale']);
 
 export function scaledDraftSettings(settings: DraftSettings, scale: () => number, onChange: () => void = () => {}): DraftSettings {

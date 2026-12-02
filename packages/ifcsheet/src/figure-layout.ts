@@ -5,8 +5,10 @@
 /**
  * Where the figures of dimension strings go. A figure that does not fit its
  * span, or would sit on an extension line or on another figure, is moved the
- * way a draughtsman moves it: above or below the line in turn, or out past the
- * end of the string, each with a short leader. Pure and deterministic: the
+ * way a draughtsman moves it: along the line inside its own span when another
+ * string's extension line crosses the middle, else above or below the line in
+ * turn, or out past the end of the string, each with a short leader. The figures
+ * that fit take their places first (#964). Pure and deterministic: the
  * same strings give the same places, and a figure is never put where it would
  * touch another figure, a line of any string of the facade, or a given obstacle.
  *
@@ -17,6 +19,7 @@
  * the side the figure reads on ("up").
  */
 
+import { clipSegment } from './clip.js';
 import { readableDeg } from './draft-look.js';
 import type { Pt } from './draft-types.js';
 
@@ -64,6 +67,13 @@ const ASCENT = 0.72;
 /** Clearance kept round a figure, along and across, in text heights. */
 const PAD_U = 0.25;
 const PAD_V = 0.15;
+/**
+ * Clearance along the line of a figure that stays on it, between its two extension lines: with their half-thickness 0.3 mm to the axis
+ * of each, for a 2.5 mm figure (#964). A moved figure keeps the wider `PAD_U`: nothing but the gap says which span it belongs to.
+ */
+const PAD_ON = 0.08;
+/** The step, in text heights, a figure slides by along the line inside its span. */
+const SLIDE = 0.25;
 /** Half-thickness given to a line, in text heights. */
 const THIN = 0.04;
 /** How many figure widths past the end of a string a narrow span may send its figure. */
@@ -101,24 +111,57 @@ function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBo
 }
 
 /**
- * The places of every figure of a facade's strings, string by string from the
- * innermost, span by span. One entry per string, one per span.
+ * The places of every figure of a facade's strings, one entry per string, one per span. First the figures that fit on
+ * their line at the middle of their span, of every string, then those that fit on it beside the middle, then the rest,
+ * string by string from the innermost, span by span: a moved figure never takes the place of one that fits.
  */
 export function layoutFacade(strings: readonly FacadeString[], o: FigureOptions): FigurePlace[][] {
   const h = o.height;
   const fixed = [...lineBoxes(strings, o), ...(o.obstacles ?? [])];
   const placed: FigureBox[] = [];
-  return strings.map((s) => {
+  /** What the placed figures' glyphs fill, and the leaders of the moved ones. */
+  const glyphs: FigureBox[] = [], leaders: { a: Pt; b: Pt }[] = [];
+  const free = (b: FigureBox) => !fixed.some((q) => hits(b, q)) && !placed.some((q) => hits(b, q));
+  const boxOf = (s: FacadeString, i: number, lift: number, du: number, pad: number): FigureBox => {
+    const at = (s.points[i] + s.points[i + 1]) / 2 + du, half = s.widths[i] / 2 + pad * h;
+    const [v0, v1] = band(s.offset, lift, o);
+    return { u0: at - half, u1: at + half, v0: v0 - PAD_V * h, v1: v1 + PAD_V * h };
+  };
+  const glyphsOf = (s: FacadeString, i: number, lift: number, du: number): FigureBox => {
+    const b = boxOf(s, i, lift, du, 0);
+    return { ...b, v0: b.v0 + PAD_V * h, v1: b.v1 - PAD_V * h };
+  };
+  const put = (s: FacadeString, i: number, lift: number, du: number, pad: number) => {
+    placed.push(boxOf(s, i, lift, du, pad));
+    glyphs.push(glyphsOf(s, i, lift, du));
+  };
+  /** The leader a moved figure carries, as `leaderOf` draws it, in the facade's frame. */
+  const leaderTo = (s: FacadeString, i: number, lift: number, du: number) => {
+    const u = (s.points[i] + s.points[i + 1]) / 2, half = s.widths[i] / 2;
+    const end = lift * h + (lift < 0 ? (GAP + ASCENT) * h : 0);
+    return { a: { x: u, y: s.offset }, b: { x: u + du + Math.max(-half, Math.min(half, -du)), y: s.offset + o.sigma * end } };
+  };
+  const crosses = (l: { a: Pt; b: Pt }, b: FigureBox) => clipSegment(l.a, l.b, { x: b.u0, y: b.v0, w: b.u1 - b.u0, h: b.v1 - b.v0 }) !== null;
+  const out: (FigurePlace | undefined)[][] = strings.map((s) => s.widths.map(() => undefined));
+  /** Leave on the line, at the first of its `shifts` that is free, every figure still without a place. */
+  const onLine = (shifts: (s: FacadeString, i: number) => readonly number[]) => strings.forEach((s, n) => s.widths.forEach((_, i) => {
+    const du = out[n][i] ? undefined : shifts(s, i).find((d) => free(boxOf(s, i, 0, d, PAD_ON)));
+    if (du === undefined) return;
+    put(s, i, 0, du, PAD_ON);
+    out[n][i] = { lift: 0, du, clear: true };
+  }));
+  onLine(() => [0]);
+  onLine((s, i) => {
+    const room = (s.points[i + 1] - s.points[i] - s.widths[i]) / 2 - (PAD_ON + THIN) * h;
+    return Array.from({ length: Math.max(0, Math.floor(room / (SLIDE * h) + 1e-9)) }, (_, k) => (k + 1) * SLIDE * h).flatMap((d) => [d, -d]);
+  });
+  return strings.map((s, n) => {
     let lifted = 0;
-    return s.widths.map((w, i) => {
-      const from = s.points[i], to = s.points[i + 1];
-      const mid = (from + to) / 2;
+    return s.widths.map((w, i): FigurePlace => {
+      const stays = out[n][i];
+      if (stays) return stays;
+      const mid = (s.points[i] + s.points[i + 1]) / 2;
       const first = s.points[0], last = s.points[s.points.length - 1];
-      const box = (lift: number, du: number): FigureBox => {
-        const [v0, v1] = band(s.offset, lift, o);
-        return { u0: mid + du - w / 2 - PAD_U * h, u1: mid + du + w / 2 + PAD_U * h, v0: v0 - PAD_V * h, v1: v1 + PAD_V * h };
-      };
-      const free = (b: FigureBox) => !fixed.some((q) => hits(b, q)) && !placed.some((q) => hits(b, q));
       const sides = lifted % 2 === 0 ? [LIFT_UP, LIFT_DOWN] : [LIFT_DOWN, LIFT_UP];
       const step = w / 2 + PAD_U * h;
       // Out past an end of the string, on the line, one figure's width further for each slot; nearer end first,
@@ -134,14 +177,20 @@ export function layoutFacade(strings: readonly FacadeString[], o: FigureOptions)
           endCandidates.push([0, at - mid]);
         }
       }
-      const candidates: [number, number][] = [[0, 0], ...sides.map((l): [number, number] => [l, 0]), ...endCandidates];
+      const candidates: [number, number][] = [...sides.map((l): [number, number] => [l, 0]), ...endCandidates];
       for (let k = 1; k <= SHIFTS; k++) for (const sign of [1, -1]) for (const l of sides) candidates.push([l, (sign * k * step) / 2]);
-      // On the line when it is free; otherwise the free place whose leader is shortest (earlier candidates win a tie).
-      const cost = ([lift, du]: [number, number]) => (lift === 0 && du === 0 ? -1 : Math.hypot(du, lift * h));
-      const pick = candidates.filter(([lift, du]) => free(box(lift, du))).reduce<[number, number] | undefined>((best, c) => (best === undefined || cost(c) < cost(best) - 1e-9 ? c : best), undefined);
+      // The free place whose leader is shortest (earlier candidates win a tie), of those where it runs through no figure and no leader runs through this one, when there is one.
+      const cost = ([lift, du]: [number, number]) => Math.hypot(du, lift * h);
+      const open = candidates.filter(([lift, du]) => free(boxOf(s, i, lift, du, PAD_U)));
+      const apart = open.filter(([lift, du]) => {
+        const own = glyphsOf(s, i, lift, du), leader = leaderTo(s, i, lift, du);
+        return !glyphs.some((q) => crosses(leader, q)) && !leaders.some((l) => crosses(l, own));
+      });
+      const pick = (apart.length ? apart : open).reduce<[number, number] | undefined>((best, c) => (best === undefined || cost(c) < cost(best) - 1e-9 ? c : best), undefined);
       const [lift, du] = pick ?? [sides[0], 0];
-      if (lift !== 0 || du !== 0) lifted++;
-      placed.push(box(lift, du));
+      lifted++;
+      put(s, i, lift, du, PAD_U);
+      leaders.push(leaderTo(s, i, lift, du));
       return { lift, du, clear: pick !== undefined };
     });
   });

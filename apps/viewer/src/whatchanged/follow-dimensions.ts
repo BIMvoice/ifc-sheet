@@ -14,6 +14,7 @@
  */
 
 import { anchorsOf, encodeAnchor, shiftOf, type AnchorParam } from '@/drafting/dimension-anchor';
+import { chainOf } from '@/drafting/dimension-chain-edit';
 import type { DraftEntity, Pt } from '@/drafting/types';
 import type { ModelChange } from './compare';
 import { drawingRect, type ViewBand } from './visibility';
@@ -22,6 +23,7 @@ import { drawingRect, type ViewBand } from './visibility';
 const SAME = 1e-4;
 const EPS = 1e-9;
 const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const unit = (a: Pt, b: Pt): Pt => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
 const plus = (p: Pt, by: Pt): Pt => ({ x: p.x + by.x, y: p.y + by.y });
 
 /** The dimension line's place after its ends moved: an aligned one keeps its signed distance from the measured line, any other moves with its ends. */
@@ -52,6 +54,8 @@ export function followDimensions(drafts: readonly DraftEntity[], changes: readon
     const anchored = anchorsOf(d);
     if (anchored.length === 0) return d;
     const end: Record<AnchorParam, Pt> = { anchorA: shape.a, anchorB: shape.b };
+    // A dimension in a run keeps the run's direction (#966): its ends move along the run only, so a move across it cannot tilt the string.
+    const run = shape.variant === 'aligned' && chainOf(drafts, d.id).length > 1 ? unit(shape.a, shape.b) : null;
     const params: Record<string, string | number | boolean> = { ...d.params };
     let changed = false;
     for (const { param, anchor } of anchored) {
@@ -65,7 +69,8 @@ export function followDimensions(drafts: readonly DraftEntity[], changes: readon
       }
       const after = drawingRect(change.after, plane);
       const before = anchor.r ? { x0: anchor.r[0], y0: anchor.r[1], x1: anchor.r[2], y1: anchor.r[3] } : drawingRect(change.before, plane);
-      const by = shiftOf(anchor, before, after);
+      const shift = shiftOf(anchor, before, after);
+      const by = run ? { x: run.x * (shift.x * run.x + shift.y * run.y), y: run.y * (shift.x * run.x + shift.y * run.y) } : shift;
       if (anchor.r && Math.abs(by.x) < EPS && Math.abs(by.y) < EPS) continue;
       end[param] = plus(here, by);
       params[param] = encodeAnchor({ ...anchor, p: [end[param].x, end[param].y], r: [after.x0, after.y0, after.x1, after.y1] });

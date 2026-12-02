@@ -9,6 +9,7 @@ import { repeatToolRo } from '../catalogues/repeat-tool.ro';
 import { manualValidationRo } from '../catalogues/manual-validation.ro';
 import { measuredQuantitiesRo } from '../catalogues/measured-quantities.ro';
 import { modelReloadRo } from '../catalogues/model-reload.ro';
+import { modelReloadSourceRo } from '../catalogues/model-reload-source.ro';
 import { miscPanelsBRo } from '../catalogues/misc-panels-b.ro';
 import { miscReachableRo } from '../catalogues/misc-reachable.ro';
 import { mutationPermissionRo } from '../catalogues/mutation-permission.ro';
@@ -16,6 +17,7 @@ import { namesRo } from '../catalogues/names.ro';
 import { planDepthRo } from '../catalogues/plan-depth.ro';
 import { planOverheadRo } from '../catalogues/plan-overhead.ro';
 import { norwayRo } from '../catalogues/norway.ro';
+import { officeTemplateRo } from '../catalogues/office-template.ro';
 import { offlineRo } from '../catalogues/offline.ro';
 import { onboardingRo } from '../catalogues/onboarding.ro';
 import { pacRo } from '../catalogues/pac.ro';
@@ -28,6 +30,7 @@ import { projectPackageRo } from '../catalogues/project-package.ro';
 import { remeshRo } from '../catalogues/remesh.ro';
 import { reviewRo } from '../catalogues/review.ro';
 import { revisionsRo } from '../catalogues/revisions.ro';
+import { revisionCloudsRo } from '../catalogues/revision-clouds.ro';
 import { roofRo } from '../catalogues/roof.ro';
 import { roomScheduleRo } from '../catalogues/room-schedule.ro';
 import { regionSelectRo } from '../catalogues/region-select.ro';
@@ -98,6 +101,7 @@ import { wallRenameRo } from '../catalogues/wall-rename.ro';
 import { wallRo } from '../catalogues/wall.ro';
 import { plainHintsRo } from '../catalogues/plain-hints.ro';
 import { whatChangedRo } from '../catalogues/whatchanged.ro';
+import { selectMatchRo } from '../catalogues/select-match.ro';
 
 /** The catalogues whose file starts with `m` to `z` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const roMZ = {
@@ -105,11 +109,13 @@ export const roMZ = {
   ...plainHintsRo,
   ...measuredQuantitiesRo,
   ...modelReloadRo,
+  ...modelReloadSourceRo,
   ...miscPanelsBRo,
   ...miscReachableRo,
   ...mutationPermissionRo,
   ...namesRo,
   ...norwayRo,
+  ...officeTemplateRo,
   ...offlineRo,
   ...onboardingRo,
   ...pacRo,
@@ -124,6 +130,7 @@ export const roMZ = {
   ...remeshRo,
   ...reviewRo,
   ...revisionsRo,
+  ...revisionCloudsRo,
   ...roofRo,
   ...roomScheduleRo,
   ...regionSelectRo,
@@ -197,4 +204,5 @@ export const roMZ = {
   ...whatChangedRo,
   ...polylineCardRo,
   ...penRo,
+  ...selectMatchRo,
 } as const;

@@ -40,6 +40,7 @@ export { layoutOnSheet, layoutTableOnSheet, registerHolders, scheduleBox, schedu
 export { parsePat, serializePat, type HatchLineFamily, type HatchPattern } from '../hatch-pattern.js';
 export { hatchSegments, type HatchOptions, type HatchResult, type HatchSegment } from '../hatch-fill.js';
 export { HATCH_UNIT_M, builtInPatterns, findPattern } from '../hatch-library.js';
+export { hatchAfterPatternChange, hatchDefaults, hatchKey, type HatchDefault, type HatchOverrides } from '../hatch-defaults.js';
 // Symbols: the library, the project's own, how one is placed, and the live ones (scale bar, north arrow, coordinate point)
 export { BUILT_IN_SYMBOLS, allSymbols, findSymbol, flattenShape, isBuiltInSymbol, missingSymbolMark, placeSymbol, setSymbolLibrary, symbolDrawingScale, type DraftSymbol, type PlacedSymbol, type SymbolInstance, type SymbolShape } from '../symbols.js';
 export { readSymbol } from '../symbol-read.js';

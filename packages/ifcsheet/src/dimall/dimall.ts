@@ -11,6 +11,7 @@
 import type { StyleBook } from '../draft-look.js';
 import type { DraftEntity, EntityShape, Pt } from '../draft-types.js';
 import type { Rect } from '../text-leader.js';
+import type { SheetLocale } from '../units-and-numbers.js';
 import { dimensionDrafts, isDimAll } from './apply.js';
 import { isRoomDim, roomDrafts } from './apply-rooms.js';
 import { pieceRects, stringsThroughHeads, symbolPieces } from './avoid.js';
@@ -40,6 +41,8 @@ export interface DimAllInputs {
   /** Paper millimetres from the building to the first string (the dimension style's offset). */
   firstMm?: number | undefined;
   settings: { textHeight: number; textStyle: string; dimStyle: string };
+  /** The language and "Units and numbers" the figures are printed in; default English, the style's own unit. */
+  locale?: SheetLocale;
   /** The GlobalId of a plan part, to stamp on the dimension that measures it. */
   guidOf?: (partId: number) => string | null;
   reader: DraftReader;
@@ -94,6 +97,7 @@ export function planDimAll(inputs: DimAllInputs): DimAllResult {
   const target = {
     viewId: inputs.viewId, layerId: inputs.layerId, textHeight: settings.textHeight, textStyle: settings.textStyle, dimStyle: settings.dimStyle,
     newId: inputs.newId, book: inputs.book, paperUnit: inputs.paperUnit, reader,
+    ...(inputs.locale !== undefined ? { locale: inputs.locale } : {}),
     ...(inputs.guidOf ? { guidOf: inputs.guidOf } : {}),
     clear: rectsOf(moved.filter((d) => d.shape.type !== 'dimension' && link(d))),
   };

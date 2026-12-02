@@ -300,6 +300,8 @@ export interface ProjectSheet {
   titleBlock?: Record<string, string>;
   /** Revisions this sheet lists besides the ones its clouds name: a manual choice (`ProjectRevision.id`; `revisions.ts`). */
   revisionIds?: string[];
+  /** Drafting layers hidden for what is drawn on the sheet itself, over their own switches: the sheet's counterpart of `ProjectView.hiddenLayers` (the revision cloud switch, #970). */
+  hiddenLayers?: string[];
   /** The values this sheet gives title block parameters otherwise than the project's (`title-block-params.ts`); a name present wins. */
   titleBlockParams?: Record<string, string>;
   /** Lines the sheet prints on itself, in the frame's bottom-left corner (`sheet-notes.ts`): why its paper or scale is not the template's. */

@@ -8,6 +8,7 @@ import { repeatToolEn } from '../catalogues/repeat-tool.en';
 import { manualValidationEn } from '../catalogues/manual-validation.en';
 import { materialsEn } from '../catalogues/materials.en';
 import { norwayEn } from '../catalogues/norway.en';
+import { officeTemplateEn } from '../catalogues/office-template.en';
 import { offlineEn } from '../catalogues/offline.en';
 import { onboardingEn } from '../catalogues/onboarding.en';
 import { pacEn } from '../catalogues/pac.en';
@@ -22,6 +23,7 @@ import { modelAuthoringEn } from '../catalogues/model-authoring.en';
 import { modelChangesEn } from '../catalogues/model-changes.en';
 import { modelInspectorEn } from '../catalogues/model-inspector.en';
 import { modelReloadEn } from '../catalogues/model-reload.en';
+import { modelReloadSourceEn } from '../catalogues/model-reload-source.en';
 import { modelWorkspaceEn } from '../catalogues/model-workspace.en';
 import { modelingCommandEn } from '../catalogues/modeling-command.en';
 import { moveRotateEn } from '../catalogues/move-rotate.en';
@@ -54,6 +56,7 @@ import { repositionPanelEn } from '../catalogues/reposition-panel.en';
 import { resultViewEn } from '../catalogues/result-view.en';
 import { reviewEn } from '../catalogues/review.en';
 import { revisionsEn } from '../catalogues/revisions.en';
+import { revisionCloudsEn } from '../catalogues/revision-clouds.en';
 import { ribbonToolbarEn } from '../catalogues/ribbon-toolbar.en';
 import { roofBlockEn } from '../catalogues/roof-block.en';
 import { roofEn } from '../catalogues/roof.en';
@@ -81,6 +84,7 @@ export const enMR = {
   ...modelChangesEn,
   ...modelInspectorEn,
   ...modelReloadEn,
+  ...modelReloadSourceEn,
   ...modelWorkspaceEn,
   ...modelingCommandEn,
   ...moveRotateEn,
@@ -88,6 +92,7 @@ export const enMR = {
   ...mutationPermissionEn,
   ...namesEn,
   ...norwayEn,
+  ...officeTemplateEn,
   ...offlineEn,
   ...onboardingEn,
   ...pacEn,
@@ -117,6 +122,7 @@ export const enMR = {
   ...resultViewEn,
   ...reviewEn,
   ...revisionsEn,
+  ...revisionCloudsEn,
   ...ribbonToolbarEn,
   ...regionSelectEn,
   ...repeatToolEn,

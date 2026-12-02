@@ -8,6 +8,7 @@
  * them to drawing units (e.g. × sheet scale / 1000 for metre drawings).
  */
 
+import { concreteFamilies } from './hatch-concrete.js';
 import { parsePat, type HatchPattern } from './hatch-pattern.js';
 
 const BUILT_IN_PAT = `
@@ -32,8 +33,9 @@ const BUILT_IN_PAT = `
 0, 0,0, 0,4
 90, 0,0, 4,4, 4,-4
 
-*BRICKCUT, Masonry cut: 45 degree lines, 2.5 mm apart (a brick or block wall cut by a plan or section)
-45, 0,0, 0,2.5
+*BRICKCUT2, Masonry cut: paired 45 degree lines, 2.4 mm between pairs and 0.6 mm in a pair (a brick or block wall cut by a plan or section)
+45, 0,0, 0,2.4
+45, -0.424264,0.424264, 0,2.4
 
 *PARQUET, Parquet strips 12 x 3 mm in running bond
 0, 0,0, 0,3
@@ -42,14 +44,6 @@ const BUILT_IN_PAT = `
 *STEEL, Paired diagonal lines (steel section)
 45, 0,0, 0,4.2
 45, -0.55,0.55, 0,4.2
-
-*CONCRETE, Concrete cut: aggregate (small triangles) and sand (dots) on a 6 mm grid
-0, 0,0, 0,6, 1.4,-4.6
-90, 0,0, 0,6, 1.4,-4.6
-135, 1.4,0, 4.243,4.243, 1.98,-6.505
-0, 3.1,3.4, 0,6, 0.3,-5.7
-0, 4.9,1.2, 0,6, 0.3,-5.7
-0, 1.3,4.6, 0,6, 0.3,-5.7
 
 *INSULATION, Batt insulation zig-zag rows
 60, 0,0, -2.309401,4, 4.618802,-4.618802
@@ -72,15 +66,48 @@ const BUILT_IN_PAT = `
 74, 1.4,2.2, 2.6,3.4, 0,-2.8
 `;
 
-let cache: HatchPattern[] | null = null;
+/**
+ * Patterns an earlier build offered under these names, kept exactly as they were. A saved project stores a pattern by name, and an
+ * issued drawing must not change when the library is improved: BRICKCUT and CONCRETE still draw what they drew, and the picker
+ * offers their successors, BRICKCUT2 and CONCRETE2 (#968, #969). They are found by name, not listed ({@link builtInPatterns}).
+ */
+const LEGACY_PAT = `
+*BRICKCUT, Masonry cut: 45 degree lines, 2.5 mm apart (a brick or block wall cut by a plan or section)
+45, 0,0, 0,2.5
 
-/** The built-in patterns (fresh copies; safe to mutate). */
+*CONCRETE, Concrete cut: aggregate (small triangles) and sand (dots) on a 6 mm grid
+0, 0,0, 0,6, 1.4,-4.6
+90, 0,0, 0,6, 1.4,-4.6
+135, 1.4,0, 4.243,4.243, 1.98,-6.505
+0, 3.1,3.4, 0,6, 0.3,-5.7
+0, 4.9,1.2, 0,6, 0.3,-5.7
+0, 1.3,4.6, 0,6, 0.3,-5.7
+`;
+
+let cache: HatchPattern[] | null = null;
+let legacyCache: HatchPattern[] | null = null;
+
+const copy = (p: HatchPattern): HatchPattern => ({
+  ...p,
+  families: p.families.map((f) => ({ ...f, origin: { ...f.origin }, dashes: [...f.dashes] })),
+});
+
+function library(): HatchPattern[] {
+  if (!cache) {
+    cache = parsePat(BUILT_IN_PAT).patterns;
+    // Concrete sits where it always did, before the insulation, so the picker's order is the old one.
+    cache.splice(cache.findIndex((p) => p.name === 'INSULATION'), 0, {
+      name: 'CONCRETE2',
+      description: 'Concrete cut: aggregate (triangles of every size and angle) and sand (dots), laid out on a tile of 56 units that does not repeat inside a wall',
+      families: concreteFamilies(),
+    });
+  }
+  return cache;
+}
+
+/** The built-in patterns a user can choose (fresh copies; safe to mutate). */
 export function builtInPatterns(): HatchPattern[] {
-  if (!cache) cache = parsePat(BUILT_IN_PAT).patterns;
-  return cache.map((p) => ({
-    ...p,
-    families: p.families.map((f) => ({ ...f, origin: { ...f.origin }, dashes: [...f.dashes] })),
-  }));
+  return library().map(copy);
 }
 
 /** Case-insensitive lookup; `extra` (user-imported) patterns take precedence. */
@@ -90,7 +117,11 @@ export function findPattern(name: string, extra?: readonly HatchPattern[]): Hatc
     const hit = extra.find((p) => p.name.toUpperCase() === key);
     if (hit) return hit;
   }
-  return builtInPatterns().find((p) => p.name === key);
+  const hit = library().find((p) => p.name === key);
+  if (hit) return copy(hit);
+  if (!legacyCache) legacyCache = parsePat(LEGACY_PAT).patterns;
+  const old = legacyCache.find((p) => p.name === key);
+  return old && copy(old);
 }
 
 /** Model metres per hatch-pattern unit at scale 1: patterns are drawn in paper millimetres, views default to 1:100. */
