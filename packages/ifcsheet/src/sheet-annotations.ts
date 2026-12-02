@@ -23,8 +23,8 @@ import type { Point2D, SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { ProjectView, SheetViewport } from './document.js';
 import { clipPolyline, pointInBox } from './clip.js';
 import { cadKindOf, layerTags, lineTags, type DxfTags } from './dxf-pen-tags.js';
-import { dimensionLayout } from './dimension-figure.js';
-import { entityPen, formatDimension, layerPrints, layerShows, lookOf, type CustomLineType, type LayerGroup, type StyleBook } from './draft-look.js';
+import { dimLayoutOptions, dimensionLayout, layoutRuns } from './dimension-figure.js';
+import { entityPen, layerPrints, layerShows, lookOf, type CustomLineType, type LayerGroup, type StyleBook } from './draft-look.js';
 import { AXIS_NAME } from './drawing-frame.js';
 import { isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
 import { inDrawOrder } from './draw-order.js';
@@ -125,12 +125,18 @@ export function viewportAnnotations(
       drawSymbol(sized, mark, { own, live, axis });
     } else {
       const dim = look.dim;
-      const o = { extGap: dim.extGap * paperUnit, extOver: dim.extOver * paperUnit, format: (m: number) => formatDimension(a.locale, m, dim), locale: a.locale };
       // A figure moved off its line carries its leader, among the layout's lines (`dimension-figure.ts`).
-      const layout = dimensionLayout(sized, o, { up: upOf(frame), right: frame.kx });
+      const layout = dimensionLayout(sized, dimLayoutOptions(dim, paperUnit, a.locale), { up: upOf(frame), right: frame.kx });
       const ink = dim.color ?? colour;
       // The sheet's widths for a dimension on paper (`strokeScale` 0.25): lines 0.75 of it, ticks 1.5.
-      out.strokes.push({ colour: ink, width: 0.1875, runs: layout.lines.flatMap((l) => clip([at(l.a), at(l.b)])) });
+      const { straight, arc } = layoutRuns(layout);
+      out.strokes.push({ colour: ink, width: 0.1875, runs: straight.flatMap((l) => clip([at(l.a), at(l.b)])) });
+      // An arc leader is one run, an arc to the DXF while nothing crops it.
+      if (arc) {
+        const run = arc.map(at);
+        const pieces = clip(run);
+        out.strokes.push({ colour: ink, width: 0.1875, runs: pieces, ...(pieces.length === 1 && pieces[0].length === run.length ? { arc: true } : {}) });
+      }
       const tips = layout.ticks.map((tick) => {
         const p = at(tick.at);
         const q = at({ x: tick.at.x + tick.dir.x, y: tick.at.y + tick.dir.y });

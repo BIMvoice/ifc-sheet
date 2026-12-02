@@ -103,6 +103,7 @@ clampToRect: value
 cutToBook: value
 dashFor: value
 dashOf: value
+dimLayoutOptions: value
 dimStyleOf: value
 dimensionLayout: value
 drawingPointToLocal: value
@@ -138,6 +139,7 @@ layoutFacade: value
 layoutListSchedule: value
 layoutOnSheet: value
 layoutPagedTable: value
+layoutRuns: value
 layoutTableOnSheet: value
 leaderOf: value
 leaderStart: value

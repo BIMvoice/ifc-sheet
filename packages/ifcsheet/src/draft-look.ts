@@ -38,7 +38,7 @@ export function tablesFace(textStyles: readonly TextStyle[] | undefined): { font
 
 /** The fields an element may override, by kind. */
 export const TEXT_OVERRIDES = ['height', 'font', 'bold', 'italic', 'color'] as const;
-export const DIM_OVERRIDES = ['arrow', 'arrowSize', 'placement', 'textGap', 'precision', 'unit', 'color'] as const;
+export const DIM_OVERRIDES = ['arrow', 'arrowSize', 'placement', 'textGap', 'precision', 'unit', 'color', 'figureLeader', 'extMode', 'extLength'] as const;
 
 export const overrideKey = (field: string) => `o.${field}`;
 

@@ -30,6 +30,8 @@ export interface SheetStroke {
   opacity?: number;
   /** Ends and dots drawn round: a hatch dot is a run of no length. */
   round?: boolean;
+  /** Each run is one circular arc stroked by its points (an arc leader, #1018): the DXF writes it as an ARC when it is whole. */
+  arc?: boolean;
   /** The DXF tags of the drafting layer this was drawn on (`layerTags`, `lineTags`); the DXF writes it on that layer as the app's sheet does (#619). */
   dxf?: DxfTags;
 }

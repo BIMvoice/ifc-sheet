@@ -9,7 +9,9 @@
  * and the "what is missing" check can tell the view has been dimensioned.
  */
 
-import type { StyleBook } from '../draft-look.js';
+import { dimStyleOf, type StyleBook } from '../draft-look.js';
+import { fixedExtension } from '../draft-styles.js';
+import type { FigureOptions } from '../figure-layout.js';
 import type { AnnotationShape, DraftEntity, Pt } from '../draft-types.js';
 import { figureUp, layoutFacade } from '../figure-layout.js';
 import { makeDraft } from '../make-draft.js';
@@ -60,7 +62,7 @@ const sideOf = (s: PlannedString) => s.key.slice(s.key.indexOf(':') + 1, s.key.i
  * the strings of a side are laid out together, so a figure keeps clear of the lines and figures of all of them, those of a
  * recess and those of the front it opens in alike.
  */
-function stringShapes(plan: DimensionPlan, height: number, avoid: readonly SymbolPiece[], widthOf: (metres: number, height: number) => number): Map<PlannedString, DimShape[]> {
+function stringShapes(plan: DimensionPlan, height: number, avoid: readonly SymbolPiece[], widthOf: (metres: number, height: number) => number, style: Pick<FigureOptions, 'leader' | 'extLength'> = {}): Map<PlannedString, DimShape[]> {
   const out = new Map<PlannedString, DimShape[]>();
   const groups = new Map<string, PlannedString[]>();
   for (const s of plan.strings) groups.set(sideOf(s), [...(groups.get(sideOf(s)) ?? []), s]);
@@ -80,7 +82,7 @@ function stringShapes(plan: DimensionPlan, height: number, avoid: readonly Symbo
     const u = (p: Pt) => p.x * frame.along.x + p.y * frame.along.y;
     const places = layoutFacade(
       group.map((s, i) => ({ points: s.points.map(u), face: faceOf(s), offset: faceOf(s) + s.offset, widths: spans[i].map((d) => widthOf(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y), height)) })),
-      { height, sigma: up.x * frame.outward.x + up.y * frame.outward.y > 0 ? 1 : -1, over: height * 0.6, obstacles: avoidBoxes(avoid, frame, height) },
+      { height, sigma: up.x * frame.outward.x + up.y * frame.outward.y > 0 ? 1 : -1, over: height * 0.6, obstacles: avoidBoxes(avoid, frame, height), ...style },
     );
     group.forEach((s, i) => out.set(s, spans[i].map((d, k): DimShape => {
       const p: Fig = places[i][k];
@@ -96,7 +98,10 @@ export function dimensionDrafts(plan: DimensionPlan, target: DimensionTarget, ex
   const done = new Set(existing.flatMap((d) => (typeof d.params.dimAll === 'string' ? [d.params.dimAll] : [])));
   const out: DraftEntity[] = [];
   const boxPieces = (target.clear ?? []).map((r): SymbolPiece => ({ kind: 'head', a: { x: r.x0, y: r.y0 }, b: { x: r.x1, y: r.y1 }, box: [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }] }));
-  const shapes = stringShapes(plan, target.textHeight, [...symbolPieces(viewDrafts, target.reader), ...boxPieces], printedFigureWidth(target.reader.measure, target.book, target.dimStyle, target.locale ?? 'en'));
+  // The figures are placed against the leader and the extension lines the style draws (#975, #976, #1018).
+  const dim = dimStyleOf(target.book, target.dimStyle), fixed = fixedExtension(dim);
+  const style = { ...(dim.figureLeader ? { leader: dim.figureLeader } : {}), ...(fixed === undefined ? {} : { extLength: fixed * target.paperUnit }) };
+  const shapes = stringShapes(plan, target.textHeight, [...symbolPieces(viewDrafts, target.reader), ...boxPieces], printedFigureWidth(target.reader.measure, target.book, target.dimStyle, target.locale ?? 'en'), style);
   for (const s of plan.strings) {
     (shapes.get(s) ?? []).forEach((shape, k) => {
       const stamp = stampOf(s, shape.a, shape.b);

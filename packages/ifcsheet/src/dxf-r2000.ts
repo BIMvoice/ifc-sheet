@@ -17,6 +17,7 @@
 
 import { encodeDxfCp1252 } from '@ifc-lite/drawing-2d';
 import { dashOf, type LineType } from './draft-look.js';
+import { arcThrough } from './figure-leader.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
 
@@ -168,6 +169,13 @@ export class DxfR2000 {
     if (pts.length < 2) return;
     this.out.push(...this.head('LWPOLYLINE', layer, pen), '100', 'AcDbPolyline', '90', String(pts.length), '70', closed ? '1' : '0');
     for (const p of pts) this.out.push('10', fmt(p.x), '20', fmt(p.y));
+  }
+
+  /** A run of points stroked along one circular arc (`arcThrough`) as an exact ARC; a run that is not one stays a polyline. */
+  arc(pts: readonly P[], layer: string, pen?: PenSpec): void {
+    const a = arcThrough(pts);
+    if (!a) return this.polyline(pts, layer, pen);
+    this.out.push(...this.head('ARC', layer, pen), '100', 'AcDbCircle', '10', fmt(a.c.x), '20', fmt(a.c.y), '30', '0', '40', fmt(a.r), '100', 'AcDbArc', '50', fmt(a.startDeg), '51', fmt(a.endDeg));
   }
 
   /**

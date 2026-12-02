@@ -14,11 +14,11 @@
  */
 
 import type { DrawnCurve, DrawnText, Pt2 } from '@bimvoice/ifcsheet/annotated-ifc';
-import { liveSymbol, flattenShape, placeSymbol } from '@bimvoice/ifcsheet';
+import { dimLayoutOptions, layoutRuns, liveSymbol, flattenShape, placeSymbol } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, formatLevel, textBox, textLeader, withAnnotationScreenUp } from './annotation';
 import { leaderTextRight } from './leader-segments';
 import { witnessLine } from './level-mark';
-import { formatDimension, type DimStyle, type TextStyle } from './styles';
+import type { DimStyle, TextStyle } from './styles';
 import { textBlock } from './text-block';
 import { isGeometry, type EntityShape, type Pt } from './types';
 
@@ -141,13 +141,11 @@ function build(shape: EntityShape, ctx: IfcShapeContext): IfcShapes {
     case 'dimension':
     case 'radial':
     case 'angular': {
-      const layout = dimensionLayout(shape, {
-        extGap: dim.extGap * ctx.paperUnit,
-        extOver: dim.extOver * ctx.paperUnit,
-        format: (m) => formatDimension(ctx.locale, m, dim),
-        locale: ctx.locale,
-      });
-      for (const l of layout.lines) line([l.a, l.b]);
+      const layout = dimensionLayout(shape, dimLayoutOptions(dim, ctx.paperUnit, ctx.locale));
+      // The straight lines one by one, an arc leader as one polyline (#1018).
+      const runs = layoutRuns(layout);
+      for (const l of runs.straight) line([l.a, l.b]);
+      if (runs.arc) line(runs.arc);
       for (const t of layout.ticks) arrow(dim.arrow, t.at, t.dir, arrowSize);
       // The figure reads left to right (bottom to top on a vertical line), above the line unless the style puts it on or under it.
       const at = w(layout.textAt);
