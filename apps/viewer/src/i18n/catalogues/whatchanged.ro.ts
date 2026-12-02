@@ -51,7 +51,7 @@ export const whatChangedRo = {
     few: 'Modelul de acum este referința cu care se compară versiunile următoare. S-au eliminat {count} nori de revizie.',
     other: 'Modelul de acum este referința cu care se compară versiunile următoare. S-au eliminat {count} de nori de revizie.',
   },
-  'whatchanged.usage': 'WHATCHANGED nu primește argumente, sau primește CLEAR ori ACCEPT; „{arg}” nu este recunoscut.',
+  'whatchanged.usage': 'WHATCHANGED nu primește argumente, sau primește CLEAR, ACCEPT, HIGHLIGHT, CLOUDS, NONE, SHOW ori HIDE; „{arg}” nu este recunoscut.',
   'whatchanged.failed': 'WHATCHANGED s-a oprit: {reason}',
   'whatchanged.layer': 'Revizii',
   'whatchanged.ui.open': 'Ce s-a modificat',

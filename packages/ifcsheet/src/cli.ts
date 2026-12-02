@@ -59,6 +59,7 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
         locale: { type: 'string' },
         'include-far-elements': { type: 'boolean' },
         annotate: { type: 'string' },
+        'fail-on': { type: 'string' },
         book: { type: 'string' },
         pac: { type: 'boolean' },
         intervention: { type: 'string' },
@@ -94,8 +95,12 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
     io.stderr(`ifcsheet ${command} has no --standard; it is an option of build and materials (known: ${COMMAND_LINE_STANDARD_IDS.join(', ')}).\n`);
     return EXIT.usage;
   }
-  if (values.annotate !== undefined && command !== 'build') {
-    io.stderr(`ifcsheet ${command} has no --annotate; it is an option of build.\n`);
+  if (values.annotate !== undefined && command !== 'build' && command !== 'check-drawings') {
+    io.stderr(`ifcsheet ${command} has no --annotate; it is an option of build and check-drawings.\n`);
+    return EXIT.usage;
+  }
+  if (values['fail-on'] !== undefined && command !== 'check-drawings') {
+    io.stderr(`ifcsheet ${command} has no --fail-on; it is an option of check-drawings.\n`);
     return EXIT.usage;
   }
   if (values.ids !== undefined && command !== 'check') {

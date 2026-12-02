@@ -35,3 +35,9 @@ export { symbolMeshes, type OpeningSource } from '../opening-owners.js';
 export { modelDisciplineOf, type ModelDiscipline } from '../model-discipline.js';
 // What an elevation or a section draws of the doors and windows its drawing shows
 export { elevationOpeningSymbols, visibleEntities, type ElevationReads } from '../elevation-openings.js';
+// What an elevation or section paints on the panes of its windows (#980) and whether it draws the opening lines (#965)
+export {
+  PANE_CATEGORY, elevationSymbolOptions, openingLinesOn, paneGeometry, panePaintOf,
+  type ElevationSymbolOptions, type PaneGeometry, type PanePaint,
+} from '../pane-paint.js';
+export { PANE_CLASS, panesOnSheet } from '../pane-sheet.js';

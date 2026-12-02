@@ -10,6 +10,7 @@
  * units. Pure; the same box gives the same cloud.
  */
 
+import { outlineParams, rectCorners, scallopRing, unionOutline } from '@/drafting/cloud-outline';
 import { newDraft } from '@/drafting/draft-store';
 import type { DraftEntity, DraftParamValue, Pt } from '@/drafting/types';
 import { resolve } from '@/i18n/registry';
@@ -28,37 +29,45 @@ export function ensureRevisionsLayer(): void {
 }
 
 /**
- * A revision cloud as a drafted shape, round `box` on `viewId`: the one cloud both the WHATCHANGED run and the
- * revision cloud tool draw. `unit` is drawing units per paper millimetre where it lives (`paperUnitOf`), so
- * the scallops are 2 mm on paper whatever the scale.
+ * A revision cloud as a drafted shape, round `area` (a box, or the corners of an orthogonal outline) on `viewId`: the one
+ * cloud both the WHATCHANGED run and the revision cloud tool draw. `unit` is drawing units per paper millimetre where it
+ * lives (`paperUnitOf`), so the scallops are 2 mm on paper whatever the scale. The outline the scallops follow is kept in
+ * the cloud's parameters (`drafting/cloud-outline.ts`), so its corners and edges can be moved and the scallops rebuilt (#974).
  */
-export function cloudDraft(viewId: string, box: Rect, unit: number, params: Record<string, DraftParamValue> = {}): DraftEntity {
-  return newDraft(viewId, REVISIONS_LAYER, { type: 'polyline', pts: cloudRing(box, 2 * unit), closed: true }, params);
+export function cloudDraft(viewId: string, area: Rect | readonly Pt[], unit: number, params: Record<string, DraftParamValue> = {}): DraftEntity {
+  const outline = 'x0' in area ? rectCorners(area) : [...area];
+  const radius = 2 * unit;
+  return newDraft(viewId, REVISIONS_LAYER, { type: 'polyline', pts: scallopRing(outline, radius), closed: true }, { ...params, ...outlineParams(outline, radius) });
 }
 
-/** Points along each half circle. */
-const STEPS = 6;
-
+/** The scallops round `box`, about `radius` wide. */
 export function cloudRing(box: Rect, radius: number): Pt[] {
-  // Counter-clockwise from the lower left; outward is to the right of the walking direction.
-  const corners: Pt[] = [{ x: box.x0, y: box.y0 }, { x: box.x1, y: box.y0 }, { x: box.x1, y: box.y1 }, { x: box.x0, y: box.y1 }];
-  const out: Pt[] = [];
-  for (let s = 0; s < 4; s++) {
-    const a = corners[s], b = corners[(s + 1) % 4];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    const n = Math.max(1, Math.round(len / (2 * radius)));
-    const along = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-    const outward = { x: along.y, y: -along.x };
-    const r = len / n / 2;
-    for (let i = 0; i < n; i++) {
-      const c = { x: a.x + along.x * (2 * i + 1) * r, y: a.y + along.y * (2 * i + 1) * r };
-      for (let k = 0; k < STEPS; k++) {
-        const t = Math.PI - (Math.PI * k) / STEPS;
-        out.push({ x: c.x + along.x * r * Math.cos(t) + outward.x * r * Math.sin(t), y: c.y + along.y * r * Math.cos(t) + outward.y * r * Math.sin(t) });
-      }
+  return scallopRing(rectCorners(box), radius);
+}
+
+/**
+ * The boxes, those that touch or lie closer than `gap` (the larger of the distances across and along) made one outline
+ * each (#973): the union of the group's boxes, each grown by half the gap so the space between close boxes is closed,
+ * as an orthogonal polygon. A box with no neighbour stays a box of its own. Groups are in the order of their first box.
+ */
+export function mergeNearBoxes(boxes: readonly Rect[], gap: number): (Rect | Pt[])[] {
+  const parent = boxes.map((_, i) => i);
+  const find = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const apart = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, a0 - b1, b0 - a1);
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (Math.max(apart(a.x0, a.x1, b.x0, b.x1), apart(a.y0, a.y1, b.y0, b.y1)) < gap) parent[find(j)] = find(i);
     }
   }
-  return out;
+  const groups = new Map<number, Rect[]>();
+  boxes.forEach((b, i) => { const r = find(i); groups.set(r, [...(groups.get(r) ?? []), b]); });
+  const grow = gap / 2;
+  return [...groups.values()].map((g) => {
+    if (g.length === 1) return g[0];
+    const outline = unionOutline(g.map((b) => ({ x0: b.x0 - grow, y0: b.y0 - grow, x1: b.x1 + grow, y1: b.y1 + grow })));
+    return outline.length >= 3 ? outline : g.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }));
+  });
 }
 
 /**

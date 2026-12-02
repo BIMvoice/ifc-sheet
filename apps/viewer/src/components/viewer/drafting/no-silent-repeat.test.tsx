@@ -4,7 +4,7 @@
 
 /**
  * #168 (audit finding 6): outside AutoCAD mode Enter and Space no longer start the last
- * tool again. Repeating is the "Repeat last tool" command, which has no default key.
+ * tool again. Repeating is the "Repeat last tool" command, on Shift+Space (#983) and no bare key.
  */
 
 import '@/test/setup-dom.js';
@@ -49,7 +49,7 @@ beforeEach(() => {
   clearDraftHistory();
   resetAllBindings();
   setAutocadMode(false);
-  useDraftingSession.setState({ selection: new Set(), ortho: false, snap: true, history: [], lastCommandId: null });
+  useDraftingSession.setState({ selection: new Set(), ortho: false, snap: true, history: [], lastCommandId: null, lastToolId: null, lastToolArgs: '' });
   attachDraftingView(null, 'down', () => []);
   attachDraftingView('view-1', 'down', () => []);
 });
@@ -101,11 +101,13 @@ describe('Enter and Space with no command running (#168)', () => {
 });
 
 describe('Repeat last tool', () => {
-  it('has no default key, so nothing repeats until the person binds one', () => {
+  it('has no bare key: a letter, Enter and Space repeat nothing, and Shift+Space is the default', () => {
     render(<Drafting />);
     drawLineThenDone();
     press(document.body, 'r');
     assert.equal(commandId(), null);
+    press(document.body, ' ', { shiftKey: true });
+    assert.equal(commandId(), 'line', 'Shift+Space starts the last tool');
   });
 
   it('starts the last tool from the key the person bound to it, and only when nothing runs', () => {

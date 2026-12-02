@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { isGeometry } from '@/drafting/types';
-import { AXIS_NAME, type SectionAxisName } from '@/drafting/frame';
+import { AXIS_NAME, screenToDrawing, type SectionAxisName } from '@/drafting/frame';
 import { parsePat } from '@/drafting/hatch/pattern';
 
 import { viewPlaneConfig, viewWorkPlane } from '@/project/view-plane-config';
@@ -81,6 +81,7 @@ import { DraftPropertiesPanel } from './DraftPropertiesPanel';
 
 import { SelectionBar } from './SelectionBar';
 import { ModifyBar } from './ModifyBar';
+import { useDrawingContextMenu } from './DrawingContextMenu';
 import { TurnHandle } from './TurnHandle';
 import { gripsOf } from '@/drafting/grips';
 
@@ -90,7 +91,6 @@ import { cropClipPath, isDetailMark, selectedDetailGrips } from '@/drafting/deta
 
 import { selectedSectionBand } from '@/drafting/section-depth';
 
-import { screenToDrawing } from '@/drafting/frame';
 
 import { useModelCommandBridge } from './ModelCommandLayer';
 
@@ -140,6 +140,7 @@ import { capturePointer } from '@/lib/pointer-capture';
 
 import { useCommandRuntime } from '@/lib/commands/modeling/runtime';
 import { useLiveSymbolContext } from '@/siteplan/site-frame';
+import { useChangeHighlight } from '../whatchanged/useChangeHighlight';
 import { DEFAULT_VIEW_SCALE } from '@/project/viewport-annotation';
 
 const NO_SHEET_TRANSFORM = { current: null };
@@ -237,11 +238,8 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   const extraPatterns = useMemo(() => parsePat(patternText).patterns, [patternText]);
   const selectedModelIds = useViewerStore((s) => s.selectedEntityIds);
   const selectedModelId = useViewerStore((s) => s.selectedEntityId);
-  const highlight = useMemo(() => {
-    const ids = new Set(selectedModelIds);
-    if (selectedModelId !== null && selectedModelId !== undefined) ids.add(selectedModelId);
-    return modelHighlight(drawing, ids);
-  }, [drawing, selectedModelIds, selectedModelId]);
+  const highlight = useMemo(() => modelHighlight(drawing, new Set([...selectedModelIds, ...(selectedModelId === null || selectedModelId === undefined ? [] : [selectedModelId])])), [drawing, selectedModelIds, selectedModelId]);
+  const changed = useChangeHighlight(drawing);
 
   // The selection's grips (a handful of entities at most) and the on-canvas editing bar.
   const selected = useMemo(() => entities.filter((e) => selection.has(e.id)), [entities, selection]);
@@ -250,7 +248,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   // A selected detail mark shows the grips of its area.
   const detailMark = useMemo(() => selectedDetailGrips(selection, entities, views), [selection, entities, views]);
   const grips = useMemo(() => {
-    const own = selected.length <= 20 ? grippable(selected.filter((e) => !isDetailMark(e, views)), entities, views).flatMap((e) => gripsOf(e.id, e.shape)) : [];
+    const own = selected.length <= 20 ? grippable(selected.filter((e) => !isDetailMark(e, views)), entities, views).flatMap((e) => gripsOf(e.id, e.shape, e.params)) : [];
     return [...own, ...(sectionBand ? [sectionBand.grip] : []), ...(detailMark?.grips ?? [])];
   }, [selected, entities, views, sectionBand, detailMark]);
   const [editingText, setEditingText] = useState(false);
@@ -260,8 +258,9 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   const bim = useModelCommandBridge({ view, plane: workPlane, transform: viewTransform, axis, containerRef });
   const { showHidden, setShowHidden, pickingLine, setPickingLine, ghosts, hideLineAt, showElement, showLineEntry } = useHiddenElementsUi({ view, drawing, shown, graphics, models, containerRef, transform: viewTransform, axis });
   // A running BIM tool takes the left button; panning, zoom and the cursor stay the drafting view's.
+  const contextMenu = useDrawingContextMenu(containerRef);
   const pointer = {
-    ...handlers,
+    ...handlers, ...contextMenu.handlers,
     onPointerDown: (e: React.PointerEvent) => {
       if (pickingLine && e.button === 0) {
         hideLineAt(e);
@@ -279,15 +278,12 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
       handlers.onPointerUp(e);
     },
   };
-  const submit = () => {
-    submitTypedLine(text, state.cursor);
-    setText('');
-  };
+  const submit = () => { submitTypedLine(text, state.cursor); setText(''); };
   useDraftingKeys({ inputRef, setText, submit: () => submitTypedLine('', state.cursor) });
 
   const exportDxf = () => exportViewDxf({
     view, drawing: shown, axis, drafts: entities, layers, extraPatterns, symbols: liveSymbols,
-    overlays: [...(plane ? planOverlays(view, plane, withoutHiddenElementMeshes(phaseMeshes(runtimeGeometry?.meshes, phases), graphics, renderIdGlobalId), useProjectStore.getState().symbolFlips, hidden, shown, undefined, graphicStandardOf(useProjectStore.getState().graphicStandard).pens, detail) : []), ...contourLabels, ...membraneOverlays(shown)],
+    overlays: [...(plane ? planOverlays(view, plane, withoutHiddenElementMeshes(phaseMeshes(runtimeGeometry?.meshes, phases), graphics, renderIdGlobalId), useProjectStore.getState().symbolFlips, hidden, shown, undefined, graphicStandardOf(useProjectStore.getState().graphicStandard).pens, detail, graphics, extraPatterns) : []), ...contourLabels, ...membraneOverlays(shown)],
   });
 
   const command = runningCommand();
@@ -370,7 +366,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           cursor={state.cursor}
           orthoLabel={command?.basePoint() ? t(orthoToggled ? 'drafting.orthoCursor.on' : ortho ? 'drafting.orthoCursor.held' : 'drafting.orthoCursor.off') : null}
           window={state.window} lasso={state.lasso}
-          highlight={highlight}
+          highlight={highlight} changes={changed}
           extraPatterns={extraPatterns}
           transform={viewTransform}
           axis={axis}
@@ -394,6 +390,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         {selected.length > 0 && !state.gripDrag && !state.selectionDrag ? <ModifyBar entities={selected} transform={viewTransform} axis={axis} areaWidth={containerRef.current?.clientWidth ?? 800} /> : null}
         {bare ? (selected.length > 0 ? <SelectionStyleCard entities={selected} layers={layers} /> : null) : <DraftPropertiesPanel entities={entities.filter((e) => selection.has(e.id))} layers={layers} extraPatterns={extraPatterns} />}
       </div>
+      {contextMenu.menu}
       <DraftingPrompt ref={inputRef} value={text} onChange={setText} onSubmit={submit} onEscape={() => { setText(''); pressEscape(); }} />
     </div>
   );

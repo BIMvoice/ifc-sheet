@@ -896,5 +896,74 @@
    "additionalProperties": false
   },
   "handler": "function"
+ },
+ {
+  "name": "ifcsheet_check_drawings",
+  "description": "Check the printed sheets of a drawing set for drafting faults: a text over another text, over a line of another dimension or over the outline of a cut face (text-over-text, text-over-dimension-line, text-over-cut); the annotation of one view over the drawing of the view beside it (over-neighbour-drawing); anything outside the frame or over the title block (outside-frame, over-title-block); the ticks of a dimension or a level triangle without their figure (mark-without-figure); a dimension figure further than max_leader_mm from its line (long-leader, default 15 mm); a text under 1.8 mm high on paper (text-too-small). The set is drawn as ifcsheet_export_pdf draws it, with the drafts ifcsheet_annotate or a loaded project hold, so run ifcsheet_annotate first to check an annotated set. This is not ifcsheet_check_readiness (what the IFC lacks) nor the title block values a layout cuts short (readiness with a project). Read-only: nothing is changed and no fix is applied. Returns counts (total, errors, warnings, by_kind) and, paged by offset and limit (default 50, at most 200), faults in a fixed order (sheet order, then kind, then place on the paper): sheet, kind, severity (error or warning), at {x, y} and box {x0, y0, x1, y1} in paper millimetres from the top-left corner, items (the texts, strokes or viewports involved with the drafted entity id, view id and shape where they have one), message and safe_fix (false: no automatic fix exists yet). next_offset is set when more follow. Filter with sheets (ids or numbers), kinds and severity.",
+  "scope": "read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "document_id": {
+     "type": "string",
+     "description": "The document_id returned by ifcsheet_generate_set, ifcsheet_apply_template or ifcsheet_load_project."
+    },
+    "sheets": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Only these sheets (ids or numbers from ifcsheet_list_sheets). Default: all."
+    },
+    "kinds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "text-over-text",
+       "text-over-dimension-line",
+       "text-over-cut",
+       "over-neighbour-drawing",
+       "outside-frame",
+       "over-title-block",
+       "mark-without-figure",
+       "long-leader",
+       "text-too-small"
+      ]
+     },
+     "description": "Only these kinds of fault. Default: all."
+    },
+    "severity": {
+     "type": "string",
+     "enum": [
+      "error",
+      "warning"
+     ],
+     "description": "Only faults of this severity. Default: both."
+    },
+    "max_leader_mm": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 500,
+     "description": "The longest leader a dimension figure may have, paper millimetres. Default 15."
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "How many faults to skip (paging). Default 0."
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 200,
+     "description": "How many faults to return. Default 50."
+    }
+   },
+   "required": [
+    "document_id"
+   ],
+   "additionalProperties": false
+  },
+  "handler": "function"
  }
 ]

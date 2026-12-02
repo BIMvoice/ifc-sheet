@@ -17,6 +17,7 @@ import { germanyEn } from '../catalogues/germany.en';
 import { groupsEn } from '../catalogues/groups.en';
 import { handoverEn } from '../catalogues/handover.en';
 import { hatchAddEn } from '../catalogues/hatch-add.en';
+import { hatchJoinedEn } from '../catalogues/hatch-joined.en';
 import { hierarchyEn } from '../catalogues/hierarchy.en';
 import { hostedPlaceEn } from '../catalogues/hosted-place.en';
 import { idsPanelEn } from '../catalogues/ids-panel.en';
@@ -62,6 +63,7 @@ export const enFL = {
   ...groupsEn,
   ...handoverEn,
   ...hatchAddEn,
+  ...hatchJoinedEn,
   ...hierarchyEn,
   ...hostedPlaceEn,
   ...idsPanelEn,

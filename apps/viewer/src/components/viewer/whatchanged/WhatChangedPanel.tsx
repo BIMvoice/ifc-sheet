@@ -17,6 +17,7 @@ import { useWhatChanged } from '@/whatchanged/baseline';
 import { useProjectStore } from '@/project/project-store';
 import { stepInto, useWallNav } from '../wall/wall-nav';
 import { WALL_PILL } from '../wall/wall-type';
+import { ChangeMarkingControls } from './ChangeMarkingControls';
 import { CloudControls } from './CloudControls';
 
 const action = `${WALL_PILL} disabled:opacity-40`;
@@ -84,6 +85,7 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
             {changed.length > 0 && result.sheets.length > changed.length ? <p className="m-0 mt-1.5 text-xs text-sky-200/70">{t('whatchanged.ui.sheetsUnchanged', { count: result.sheets.length - changed.length })}</p> : null}
           </>
         ) : null}
+        <ChangeMarkingControls />
         <CloudControls sheetId={stepped} />
       </div>
       <footer className="flex flex-wrap gap-1.5 border-t border-sky-300/10 px-4 py-3">

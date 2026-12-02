@@ -17,7 +17,7 @@ import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { DraftShape, Pt } from '@/drafting/types';
 import { PEN } from '@/components/viewer/sheets/viewport-pens';
 import type { GraphicStandard } from '@/drafting/graphic-standard';
-import { OPENING_CLASS, openingPens, type DetailLevel, type ProjectLevel } from '@bimvoice/ifcsheet';
+import { elevationSymbolOptions, OPENING_CLASS, openingPens, type DetailLevel, type ProjectLevel, type ViewGraphics } from '@bimvoice/ifcsheet';
 import type { ProjectView } from './types';
 import { planRoofs } from './roof-plan';
 import { viewElevationSymbols, viewOpeningSymbols, visibleEntities } from './view-symbols';
@@ -26,6 +26,8 @@ import { corridorOverlays } from '@/civil/civil-plan';
 import type { LineType } from '@/drafting/styles';
 import { gridOverlays } from './grid-overlay';
 import { planSymbolsOn } from '@bimvoice/ifcsheet/plan-symbols';
+import type { HatchPattern } from '@/drafting/hatch/pattern';
+import { paneOverlays } from './pane-overlays';
 
 export interface PlanOverlay {
   /** The DXF layer. */
@@ -38,6 +40,8 @@ export interface PlanOverlay {
   /** The IFC class of what it draws, for the CAD layer standard: a door's symbol `IfcDoor`, a window's `IfcWindow` (#831). */
   ifcType?: string;
   shapes: DraftShape[];
+  /** A solid fill of the shapes (each a closed loop), in this colour: a window's panes (#980). Drawn under the linework. */
+  fill?: string;
   /** Labels, drawing coordinates, drawn in a small paper size: level, or turned `angle` degrees clockwise on the screen (a contour's height). */
   texts?: { at: Pt; text: string; angle?: number }[];
 }
@@ -88,12 +92,14 @@ export function roofOverlays(view: ProjectView, plane: SectionPlaneConfig, hidde
  */
 export function symbolOverlays(
   meshes: readonly MeshData[], plane: SectionPlaneConfig, flips: Record<string, number> | undefined, hidden: ReadonlySet<string>, drawing?: Drawing2D | null, pens: Pens = PEN, detail: DetailLevel = 'fine', level?: Pick<ProjectLevel, 'storeyGlobalIds'>, planSymbols = true,
+  /** The view's graphics: an elevation or section paints its windows' panes (#980) and may leave out the opening lines (#965) as they say. */
+  graphics?: ViewGraphics, patterns: readonly HatchPattern[] = [],
 ): PlanOverlay[] {
-  const symbols = plane.axis === 'y' ? viewOpeningSymbols(meshes, plane, flips, hidden, detail, level, planSymbols) : viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail);
-  return openingPens(symbols, true).map((pen) => ({
+  const symbols = plane.axis === 'y' ? viewOpeningSymbols(meshes, plane, flips, hidden, detail, level, planSymbols) : viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail, elevationSymbolOptions(graphics));
+  return [...(plane.axis === 'y' ? [] : paneOverlays(symbols, graphics, patterns, pens.hatch)), ...openingPens(symbols, true).map((pen) => ({
     layer: 'SYMBOLS', width: pen.weight === 'heavy' ? pens.cut : pens.hatch, ...(pen.dashed ? { dashed: true } : {}), shapes: pen.shapes,
     ...(pen.kind ? { ifcType: OPENING_CLASS[pen.kind] } : {}),
-  }));
+  }))];
 }
 
 /** Everything a plan view overlays: its symbols, roofs and grid; an elevation or section, its door and window symbols and the grid axes it cuts. */
@@ -105,8 +111,10 @@ export function planOverlays(
   pens: Pens = PEN,
   /** The view's detail level (#444): coarse and medium draw the openings simplified. */
   detail: DetailLevel = 'fine',
+  /** The view's resolved graphics and the hatch patterns the project has: the panes of an elevation's windows are painted from them (#980). */
+  graphics?: ViewGraphics, patterns: readonly HatchPattern[] = [],
 ): PlanOverlay[] {
-  if (view.kind === 'elevation' || view.kind === 'section') return [...(meshes && drawing ? symbolOverlays(meshes, plane, flips, hidden, drawing, pens, detail) : []), ...gridOverlays(view, plane, drawing, scale)];
+  if (view.kind === 'elevation' || view.kind === 'section') return [...(meshes && drawing ? symbolOverlays(meshes, plane, flips, hidden, drawing, pens, detail, undefined, true, graphics, patterns) : []), ...gridOverlays(view, plane, drawing, scale)];
   if (view.kind !== 'plan') return [];
   return [...(meshes ? symbolOverlays(meshes, plane, flips, hidden, undefined, pens, detail, view.level, planSymbolsOn(view.graphics)) : []), ...roofOverlays(view, plane, hidden, pens), ...corridorOverlays(view, plane, hidden), ...gridOverlays(view, plane, drawing, scale)];
 }

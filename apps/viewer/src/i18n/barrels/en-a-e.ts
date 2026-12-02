@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { drawingMenuEn } from '../catalogues/drawing-menu.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
@@ -44,6 +45,7 @@ import { contoursEn } from '../catalogues/contours.en';
 import { cadLayersEn } from '../catalogues/cad-layers.en';
 import { catalogueEn } from '../catalogues/catalogue.en';
 import { cesiumGeoEn } from '../catalogues/cesium-geo.en';
+import { changeMarkingEn } from '../catalogues/change-marking.en';
 import { changeSetsEn } from '../catalogues/change-sets.en';
 import { changesPanelEn } from '../catalogues/changes-panel.en';
 import { chartsEn } from '../catalogues/charts.en';
@@ -135,6 +137,7 @@ export const enAE = {
   ...cadLayersEn,
   ...catalogueEn,
   ...cesiumGeoEn,
+  ...changeMarkingEn,
   ...changeSetsEn,
   ...changesPanelEn,
   ...chartsEn,
@@ -166,6 +169,7 @@ export const enAE = {
   ...documentEn,
   ...creditsEn,
   ...draftSetEn,
+  ...drawingMenuEn,
   ...draftingStandardsEn,
   ...draftingEn,
   ...drawOrderEn,

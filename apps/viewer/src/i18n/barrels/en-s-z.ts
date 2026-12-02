@@ -61,6 +61,7 @@ import { validationPanelEn } from '../catalogues/validation-panel.en';
 import { viewCoveringsEn } from '../catalogues/view-coverings.en';
 import { viewGraphicsEn } from '../catalogues/view-graphics.en';
 import { viewTemplatesEn } from '../catalogues/view-templates.en';
+import { windowPanesEn } from '../catalogues/window-panes.en';
 import { viewerShellEn } from '../catalogues/viewer-shell.en';
 import { viewportLightingEn } from '../catalogues/viewport-lighting.en';
 import { visibilityReasonsEn } from '../catalogues/visibility-reasons.en';
@@ -191,6 +192,7 @@ export const enSZ = {
   ...viewContainersEn,
   ...webgpuTroubleshootingEn,
   ...whatChangedEn,
+  ...windowPanesEn,
   ...zonesPanelEn,
   ...selectMatchEn,
 } as const;

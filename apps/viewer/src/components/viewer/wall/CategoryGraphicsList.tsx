@@ -12,6 +12,7 @@
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { VIEW_CATEGORIES } from '@/project/view-graphics';
 import type { CategoryGraphics, CategoryLineWeight } from '@/project/types';
+import { PaneGraphicsRow } from './PaneGraphicsRow';
 import { WALL_FIELD } from './wall-type';
 
 const WEIGHTS: readonly CategoryLineWeight[] = ['heavy', 'medium', 'light', 'hairline'];
@@ -38,7 +39,8 @@ export function CategoryGraphicsList({ graphics, overridden, onChange }: Categor
         // An empty entry is the mark of a table written after coverings left `other` (#960), not an override.
         const own = ownGraphics && Object.keys(ownGraphics).length > 0 ? ownGraphics : undefined;
         return (
-          <li key={category.id} className="flex items-center gap-2 text-sm text-white">
+          <li key={category.id} className="text-sm text-white">
+            <div className="flex items-center gap-2">
             <input
               type="checkbox" aria-label={t('wall.gfx.show', { category: name })} checked={g?.visible !== false}
               onChange={(e) => onChange(category.id, { visible: e.target.checked })}
@@ -51,6 +53,9 @@ export function CategoryGraphicsList({ graphics, overridden, onChange }: Categor
               <option value="">{t('wall.gfx.weightSet')}</option>
               {WEIGHTS.map((w) => <option key={w} value={w}>{t(WEIGHT_KEYS[w])}</option>)}
             </select>
+            </div>
+            {/* The glass of the windows in an elevation or section (#980): the Windows row's own line. */}
+            {category.id === 'windows' ? <PaneGraphicsRow name={name} graphics={g} onChange={(patch) => onChange(category.id, patch)} /> : null}
           </li>
         );
       })}

@@ -17,6 +17,7 @@ import { sheetRevisions } from '@/project/revisions';
 import { runAsOneUndoStep } from '@/drafting/draft-store';
 import { addSheetRevision, removeSheetRevision } from '@/project/sheets';
 import type { ProjectRevision, ProjectSheet } from '@/project/types';
+import { ChangeMarkingControls } from '../whatchanged/ChangeMarkingControls';
 import { CloudControls } from '../whatchanged/CloudControls';
 import { WALL_CARD, WALL_FIELD, WALL_PILL } from './wall-type';
 
@@ -81,6 +82,7 @@ export function RevisionsCard({ sheet, onClose }: { sheet: ProjectSheet; onClose
         <button type="button" className={quiet} onClick={() => runAsOneUndoStep(() => addSheetRevision(sheet.id, addRevision()))}>{t('revision.add')}</button>
         <button type="button" className={quiet} onClick={onClose}>{t('revision.done')}</button>
       </div>
+      <ChangeMarkingControls />
       <CloudControls sheetId={sheet.id} />
     </aside>
   );

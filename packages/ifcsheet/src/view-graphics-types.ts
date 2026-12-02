@@ -23,6 +23,12 @@ export interface CategoryGraphics {
   cutHatch?: string;
   /** Hatch scale (1 = the pattern's own size in drawing millimetres). */
   hatchScale?: number;
+  /** The Windows category only: the colour (`#rrggbb`) of the glass panes in an elevation or section (#980). Absent: blank. */
+  paneFill?: string;
+  /** The Windows category only: a hatch pattern name drawn over the panes. Absent: none. */
+  paneHatch?: string;
+  /** Scale of the pane hatch; absent, the pattern's own default (`hatchDefaults`). */
+  paneHatchScale?: number;
 }
 
 /** The phase of an element (`phases.ts`): IFC Status NEW, EXISTING, DEMOLISH, TEMPORARY. */
@@ -145,6 +151,11 @@ export interface ViewGraphics {
   colourScheme?: ColourScheme;
   /** An elevation or section that fills its visible surfaces with the colours of the model's materials (#499), under the linework. Absent or false: the line and hatch styles alone. A view template carries it. */
   colouredSurfaces?: boolean;
+  /**
+   * An elevation or section draws the opening lines of its doors and windows (the marks of how each opens). Absent or `true`: it does;
+   * `false` leaves them out and keeps the frames and panels (#965). A view template carries it.
+   */
+  elevationOpeningLines?: boolean;
   /**
    * A plan draws the 2D plan symbol of an element or its type (a Plan / FootPrint or Annotation representation, `plan-symbols.ts`) in place
    * of the element's cut or projection. Absent or `true`: it does; `false` forces the 3D cut. The view's own, never a template's.
