@@ -210,6 +210,15 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
   // that opens out of the building keeps its leaf and swing. The rest of the overlays stay clipped.
   const overlays = keyPlan ? [] : content.overlays ?? [];
+  // A window's painted panes (#980) go over the surfaces and cut fills and under every line.
+  const panes = overlays.filter((o) => o.fill !== undefined);
+  const isFill = (p: (typeof pens)[number]) => p.surface || p.fill !== null;
+  const penPath = (p: (typeof pens)[number], i: number) => (
+    <Fragment key={`${isFill(p) ? 'f' : 'l'}${i}`}>
+      <path {...penTags(p.layer, p.width, !!p.dash, p.stroke ?? '#000000', p)} {...dxfIgnore(p)} data-surface={p.surface ? 'true' : undefined} data-dxf-fill={p.solid ? 'solid' : undefined} d={p.d} fill={p.fill ?? 'none'} fillRule="nonzero" stroke={p.stroke ?? 'none'} strokeWidth={p.width} strokeDasharray={p.dash} strokeLinejoin="round" />
+      <SchemeHatchDxf pen={p} />
+    </Fragment>
+  );
   const whole = symbolsClipped(view) ? [] : overlays.filter((o) => o.layer === 'SYMBOLS');
   const overhangs = whole.flatMap((o) => symbolOverhangs(o.shapes.map((s) => { const f = flattenShape(s); return (f.closed ? [...f.pts, f.pts[0]] : f.pts).map((p) => drawingToScreen(p, t, axis)); }), { x: left, y: top, w: box.width, h: box.height }));
   const markBoxes = [...(content.markBoxes ?? []).map((b) => paperBox(drawingToScreen(b.min, t, axis), drawingToScreen(b.max, t, axis))), ...overhangs];
@@ -221,13 +230,8 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
         {underlays.map((u) => <image key={u.id} data-underlay-id={u.id} data-export-ignore-dxf="true" href={u.href} x={0} y={0} width={u.widthPx} height={u.heightPx} preserveAspectRatio="none" opacity={u.opacity} transform={matrixText(underlayMatrix(u, t, axis))} />)}
         {dxfUnderlays.map((u) => <g key={u.id} data-dxf-underlay-id={u.id} opacity={u.opacity}>{dxfUnderlayRuns(u).map((run, i) => <polyline key={i} data-dxf-layer={run.layer} fill="none" stroke={run.colour} strokeWidth={DXF_UNDERLAY_PEN_MM} points={run.points.map((p) => { const q = drawingToScreen(p, t, axis); return `${q.x},${q.y}`; }).join(' ')} />)}<DxfUnderlayTexts underlay={u} toScreen={(p) => drawingToScreen(p, t, axis)} /></g>)}
         {content.raster ? <image data-raster-px={`${content.raster.widthPx}x${content.raster.heightPx}`} href={content.raster.href} x={left} y={top} width={box.width} height={box.height} preserveAspectRatio="xMidYMid slice" /> : null}
-        {pens.map((p, i) => (
-          <Fragment key={i}>
-            <path {...penTags(p.layer, p.width, !!p.dash, p.stroke ?? '#000000', p)} {...dxfIgnore(p)} data-surface={p.surface ? 'true' : undefined} data-dxf-fill={p.solid ? 'solid' : undefined} d={p.d} fill={p.fill ?? 'none'} fillRule="nonzero" stroke={p.stroke ?? 'none'} strokeWidth={p.width} strokeDasharray={p.dash} strokeLinejoin="round" />
-            <SchemeHatchDxf pen={p} />
-          </Fragment>
-        ))}
-        {overlays.length > whole.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o))} transform={t} axis={axis} /> : null}
+        {[...pens.filter(isFill).map(penPath), panes.length > 0 ? <OverlayPaths key="panes" overlays={panes} transform={t} axis={axis} /> : null, ...pens.filter((p) => !isFill(p)).map(penPath)]}
+        {overlays.length > whole.length + panes.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o) && o.fill === undefined)} transform={t} axis={axis} /> : null}
         {content.site ? <SiteOverlay site={content.site} transform={t} axis={axis} scale={vp.scale} /> : null}
         {highlight ? <KeyPlanHighlight rect={highlight} /> : null}
         {(keyPlan ? [] : drafts).map((e) => {
@@ -235,7 +239,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
           if (color === null) return null;
           return isGeometry(e.shape)
             ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} />
-            : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} /></g>;
+            : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
         })}
       </g>
       {whole.length ? <OverlayPaths overlays={whole} transform={t} axis={axis} /> : null}
@@ -338,7 +342,7 @@ export const printOnly = (layer: DraftLayer | undefined) => (layer?.print === fa
 function SheetDrafts({ sheet, projectName, issueDate, entities, layers, extraPatterns }: { sheet: ProjectSheet; projectName: string; issueDate?: string; entities: readonly DraftEntity[]; layers: readonly DraftLayer[]; extraPatterns: readonly HatchPattern[] }) {
   const { book, groups } = useDraftingStandards();
   const lookup = useSheetParamLookup(sheet, projectName, issueDate);
-  const colour = new Map(layers.map((l) => [l.id, layerShows(l, groups) ? l.color : null]));
+  const colour = new Map(layers.map((l) => [l.id, layerShows(l, groups, { view: sheet.hiddenLayers }) ? l.color : null]));
   const layerById = new Map(layers.map((l) => [l.id, l]));
   return (
     <g>

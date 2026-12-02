@@ -55,7 +55,7 @@ export type AnnotationShape =
   | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt }
   | { type: 'radial'; c: Pt; r: number; at: Pt; diameter: boolean; height: number }
   | { type: 'angular'; c: Pt; a: Pt; b: Pt; at: Pt; height: number }
-  | { type: 'level'; p: Pt; value: number; height: number; ref?: LevelRef }
+  | LevelMarkShape
   | AxisShape
   | SymbolInstanceShape
   | HatchShape;
@@ -73,6 +73,22 @@ export interface HatchShape {
   color?: string;
   opaque?: true;
   fill?: string;
+}
+
+/**
+ * A level mark. `showName` is saved: the mark prints the name of the storey at its height beside the figure (#979), as every mark the tool
+ * places does and a hand mark snapped to a storey height; a mark without it prints the figure alone, as it did when it was saved, unless its
+ * view switches names on (`ProjectViewBase.levelNames`). `storeyName` is never saved: the name read from the model at print, so a renamed
+ * storey follows on reload (`level-names.ts`).
+ */
+export interface LevelMarkShape {
+  type: 'level';
+  p: Pt;
+  value: number;
+  height: number;
+  ref?: LevelRef;
+  showName?: true;
+  storeyName?: string;
 }
 
 /**

@@ -60,6 +60,7 @@ import { validationPanelEn } from '../catalogues/validation-panel.en';
 import { viewCoveringsEn } from '../catalogues/view-coverings.en';
 import { viewGraphicsEn } from '../catalogues/view-graphics.en';
 import { viewTemplatesEn } from '../catalogues/view-templates.en';
+import { windowPanesEn } from '../catalogues/window-panes.en';
 import { viewerShellEn } from '../catalogues/viewer-shell.en';
 import { viewportLightingEn } from '../catalogues/viewport-lighting.en';
 import { visibilityReasonsEn } from '../catalogues/visibility-reasons.en';
@@ -94,6 +95,7 @@ import { viewContainersEn } from '../catalogues/view-containers.en';
 import { webgpuTroubleshootingEn } from '../catalogues/webgpu-troubleshooting.en';
 import { whatChangedEn } from '../catalogues/whatchanged.en';
 import { zonesPanelEn } from '../catalogues/zones-panel.en';
+import { selectMatchEn } from '../catalogues/select-match.en';
 
 /** The catalogues whose file starts with `s` to `z` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const enSZ = {
@@ -188,5 +190,7 @@ export const enSZ = {
   ...viewContainersEn,
   ...webgpuTroubleshootingEn,
   ...whatChangedEn,
+  ...windowPanesEn,
   ...zonesPanelEn,
+  ...selectMatchEn,
 } as const;

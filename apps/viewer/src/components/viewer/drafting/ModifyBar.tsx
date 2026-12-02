@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Copy, Move, Rotate, Flip left to right, Flip up and down, Bring to front, Send to back and Fill (#681) for the
+ * Copy, Move, Rotate, Flip left to right, Flip up and down, Bring to front, Send to back, Fill (#681), Select similar (#981) and Match properties (#982, one object selected) for the
  * selected drafted elements, on a bar under them, for a person who does not know the command line. Each button
  * starts the typed command of the same name (`drafting/commands/modify.ts`, FLIP in `flip.command.ts`) on
  * the selection, so a button and the typed command cannot differ; the bar
@@ -11,7 +11,7 @@
  */
 
 import { useState } from 'react';
-import { BringToFront, Copy, FlipHorizontal2, FlipVertical2, Merge, PaintBucket, Move, RotateCw, SendToBack } from 'lucide-react';
+import { BringToFront, Copy, FlipHorizontal2, FlipVertical2, Merge, Paintbrush, PaintBucket, Move, RotateCw, ScanSearch, SendToBack } from 'lucide-react';
 import { fillLoopsOf } from '@bimvoice/ifcsheet';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { IconButton } from '@/components/ui/icon-button';
@@ -88,6 +88,10 @@ export function ModifyBar({ entities, transform, axis, areaWidth }: Props) {
       {ORDER.map(({ id, labelKey, icon: Icon }) => (
         <IconButton key={id} label={t(labelKey)} className="size-7" onClick={() => startDraftCommand(id)}><Icon className="size-3.5" /></IconButton>
       ))}
+      <span className="mx-0.5 h-4 w-px bg-zinc-200 dark:bg-zinc-700" aria-hidden="true" />
+      {/* Everything like the selection (#981), and the selection's look given to others (#982): typed SELECTSIMILAR and MATCHPROP. */}
+      <IconButton label={t('drafting.sel.similar')} className="size-7" onClick={() => startDraftCommand('selectsimilar')}><ScanSearch className="size-3.5" /></IconButton>
+      {entities.length === 1 ? <IconButton label={t('drafting.sel.match')} className="size-7" onClick={() => startDraftCommand('matchprop')}><Paintbrush className="size-3.5" /></IconButton> : null}
       {/* A closed shape made an opaque fill that hides what is behind it (#681): white, or the colour picked. */}
       {entities.some((e) => isGeometry(e.shape) && fillLoopsOf(e.shape)) ? (
         <>

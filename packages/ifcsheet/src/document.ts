@@ -109,6 +109,11 @@ export interface ProjectViewBase {
   scale?: number;
   /** Drafting layers this view hides (by id), over their own switches. */
   hiddenLayers?: string[];
+  /**
+   * Level marks print the name of the storey at their height beside the figure (#979). `true`: every mark of the view does, `false`: none
+   * does; absent: each mark by its own `showName`, so a view saved before names existed prints what it printed.
+   */
+  levelNames?: boolean;
   /** A site plan's terrain contours (#182): metres between two contours, 0 for none; absent: 0.5 (`CONTOUR_DEFAULT_INTERVAL`), every fifth a major one. */
   contourInterval?: number;
 }
@@ -300,6 +305,8 @@ export interface ProjectSheet {
   titleBlock?: Record<string, string>;
   /** Revisions this sheet lists besides the ones its clouds name: a manual choice (`ProjectRevision.id`; `revisions.ts`). */
   revisionIds?: string[];
+  /** Drafting layers hidden for what is drawn on the sheet itself, over their own switches: the sheet's counterpart of `ProjectView.hiddenLayers` (the revision cloud switch, #970). */
+  hiddenLayers?: string[];
   /** The values this sheet gives title block parameters otherwise than the project's (`title-block-params.ts`); a name present wins. */
   titleBlockParams?: Record<string, string>;
   /** Lines the sheet prints on itself, in the frame's bottom-left corner (`sheet-notes.ts`): why its paper or scale is not the template's. */

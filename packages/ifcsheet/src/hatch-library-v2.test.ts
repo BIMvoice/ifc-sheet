@@ -132,19 +132,14 @@ describe('the concrete does not repeat (#969)', () => {
     expect(viaDxf.map(round).sort()).toEqual(direct.map(round).sort());
   });
 
-  it('is not slower than the old one by more than a plan of walls can feel', () => {
+  it('draws fewer strokes than the old one at the same drawn size, so a plan of walls is no heavier', () => {
     const walls = Array.from({ length: 300 }, (_, i) => [{ x: i % 20, y: Math.floor(i / 20) * 0.6 }, { x: (i % 20) + 0.9, y: Math.floor(i / 20) * 0.6 }, { x: (i % 20) + 0.9, y: Math.floor(i / 20) * 0.6 + 0.25 }, { x: i % 20, y: Math.floor(i / 20) * 0.6 + 0.25 }]);
-    const time = (name: string): number => {
-      const p = pattern(name);
-      const scale = hatchDefaults(name).scale * HATCH_UNIT_M;
-      const t0 = performance.now();
-      for (const loop of walls) hatchSegments([loop], p, { scale, angleDeg: 0 });
-      return performance.now() - t0;
-    };
-    time('CONCRETE2');
-    const ms = time('CONCRETE2');
-    // 300 wall pieces: a frame is 16 ms, and a drawing is hatched once.
-    expect(ms).toBeLessThan(200);
+    // Strokes, not milliseconds: what a drawing carries does not depend on how busy the machine is.
+    const strokes = (name: string, scale: number): number => walls.reduce((n, loop) => n + hatchSegments([loop], pattern(name), { scale, angleDeg: 0 }).segments.length, 0);
+    const scale = hatchDefaults('CONCRETE2').scale * HATCH_UNIT_M;
+    const now = strokes('CONCRETE2', scale);
+    expect(now).toBeGreaterThan(0);
+    expect(now).toBeLessThan(strokes('CONCRETE', scale));
   });
 });
 

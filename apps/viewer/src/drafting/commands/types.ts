@@ -16,6 +16,7 @@ import type { PlanPart } from '@bimvoice/ifcsheet';
 import type { RoomOfPlan } from '@bimvoice/ifcsheet';
 import type { ProjectView } from '@/project/types';
 import type { ObstacleBox as Box } from '@bimvoice/ifcsheet';
+import type { CutFace, HatchScope } from '@bimvoice/ifcsheet/hatch';
 import type { ElementBox } from '../dimension-anchor';
 import type { DraftEntity, DraftShape, LevelRef, Pt } from '../types';
 
@@ -49,6 +50,8 @@ export interface DraftContext {
   setSelection(ids: ReadonlySet<string>): void;
   /** Closed loops a hatch can fill: drafted closed shapes and the drawing's cut outlines. */
   closedLoops(): Pt[][];
+  /** The drawing's cut faces, each with its element's GlobalId and IfcMaterial: what HATCH JOINED and MATERIAL fill (#985). Absent: none. */
+  cutFaces?(): CutFace[];
   /** The height (m) a level mark at this drawing point reports. */
   levelAt(p: Pt): number;
   /** What a level mark placed at `p` measures, and the number a reference reads. */
@@ -91,6 +94,8 @@ export interface DraftSettings {
   hatchPattern: string;
   hatchScale: number;
   hatchAngle: number;
+  /** HATCH fills the closed area clicked, the joined cut elements there, or every cut face of the material there (#985). */
+  hatchScope: HatchScope;
   extrudeClass: string;
   extrudeDepth: number;
   roofKind: 'flat' | 'mono' | 'gable' | 'hip';
@@ -134,6 +139,8 @@ export interface DraftCommand {
   basePoint(): Pt | null;
   onPoint?(p: Pt): StepResult;
   onPick?(entity: DraftEntity, at: Pt): StepResult;
+  /** A pick step that also takes a window, crossing or lasso: the entities the region takes in (MATCHPROP's targets). A click still comes to `onPick`. */
+  onRegion?(entities: DraftEntity[]): StepResult;
   /** A pick step that found no drafted entity under the click: the model's drawing line there, if the command works on those (TRIM, EXTEND). */
   onPickModelLine?(line: ModelLinePick, at: Pt): StepResult;
   /** A bare typed number when the step wants a value (radius, angle, distance) rather than a point. */

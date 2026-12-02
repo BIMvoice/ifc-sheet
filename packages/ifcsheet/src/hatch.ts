@@ -10,5 +10,9 @@
 export { parsePat, serializePat, type HatchLineFamily, type HatchPattern } from './hatch-pattern.js';
 export { hatchSegments, type HatchOptions, type HatchResult, type HatchSegment } from './hatch-fill.js';
 export { HATCH_UNIT_M, builtInPatterns, findPattern } from './hatch-library.js';
-export { hatchAfterPatternChange, hatchDefaults, type HatchDefault } from './hatch-defaults.js';
+export { hatchAfterPatternChange, hatchDefaults, hatchKey, type HatchDefault, type HatchOverrides } from './hatch-defaults.js';
 export type { Pt } from './hatch-pt.js';
+export {
+  HATCH_FROM_PARAM, HATCH_MATERIAL_PARAM, HATCH_OF_PARAM, HATCH_SCOPES, cutFaceAt, cutFacesOf, cutHatchAt, elementSourceAt, hatchSourceOf, hatchSourceParams,
+  joinedCutFaces, materialCutFaces, pointInHatch, rebuildCutHatch, sameLoops, touchingHatches, unionHatchLoops, type CutFace, type CutHatch, type CutPolygonLike, type HatchScope, type HatchSource,
+} from './hatch-cut.js';

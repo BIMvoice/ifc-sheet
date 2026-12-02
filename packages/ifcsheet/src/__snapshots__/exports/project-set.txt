@@ -33,6 +33,7 @@ HATCH_UNIT_M: value
 HatchDefault: type (type-only)
 HatchLineFamily: type (type-only)
 HatchOptions: type (type-only)
+HatchOverrides: type (type-only)
 HatchPattern: type (type-only)
 HatchResult: type (type-only)
 HatchSegment: type (type-only)
@@ -120,6 +121,7 @@ gridNorthOf: value
 hasStandardGeoreferencing: value
 hatchAfterPatternChange: value
 hatchDefaults: value
+hatchKey: value
 hatchSegments: value
 holdsSet: value
 isBuiltInSymbol: value

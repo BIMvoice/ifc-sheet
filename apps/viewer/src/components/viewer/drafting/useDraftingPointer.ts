@@ -28,13 +28,10 @@ import { DWELL_MS, EMPTY_TRACK, hover, nearLines, tick, trackSnap, type TrackLin
 import { useTrackingPref } from '@/drafting/tracking-pref';
 import { updateProjectView, useProjectStore } from '@/project/project-store';
 
-const SNAP_PX = 10;
-const PICK_PX = 6;
+const SNAP_PX = 10, PICK_PX = 6, DRAG_PX = 4, GRIP_PX = 7;
 const wantsPointNow = (command: ReturnType<typeof runningCommand>): boolean => command?.input() === 'point';
-const DRAG_PX = 4;
 /** A lasso keeps a point each time the pointer has moved this far on screen. */
 const LASSO_STEP_PX = 3;
-const GRIP_PX = 7;
 /** A freehand stroke is simplified to within this many screen pixels of the path (#833). */
 export const STROKE_TOLERANCE_PX = 0.5;
 const SNAP_ORDER: readonly SnapMode[] = ['endpoint', 'intersection', 'midpoint', 'center', 'quadrant', 'perpendicular', 'nearest'];
@@ -279,7 +276,9 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
       return;
     }
     if (command) {
-      clickDrawing(raw, PICK_PX / transform.scale, e.shiftKey);
+      // A pick step that also takes a window starts a box on a press; a click comes back as a pick on release.
+      if (command.input() === 'pick' && command.onRegion) drag.current = { kind: e.altKey ? 'lasso' : 'window', path: [raw], startScreen: s, startDrawing: raw, startTransform: transform };
+      else clickDrawing(raw, PICK_PX / transform.scale, e.shiftKey);
       return;
     }
     const grip = gripAt(grips, raw, GRIP_PX / transform.scale);

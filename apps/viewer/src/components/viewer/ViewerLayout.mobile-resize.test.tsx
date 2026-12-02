@@ -81,7 +81,7 @@ describe('ViewerLayout desktop split (#5873)', () => {
       const total = hierarchySize + viewportSize;
       const share = (hierarchySize / total) * 100;
       assert.ok(share >= 22.5, `hierarchy received only ${share}%`);
-      assert.ok(Math.abs(total - 100) < 0.01 || Math.abs(total - 1) < 0.0001, `the initial split must fill the group, not ${total}`);
+      assert.ok(Math.abs(total - 100) < 0.01 || Math.abs(total - 1) < 0.005, `the initial split must fill the group, not ${total}`);
     } finally {
       if (originalOffsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth);
       else delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth;

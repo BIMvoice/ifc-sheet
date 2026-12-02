@@ -1,0 +1,77 @@
+{
+  "format": "bvlib",
+  "version": 1,
+  "name": "Office library",
+  "savedAt": "2026-12-01T00:00:00.000Z",
+  "layers": [
+    {
+      "id": "0",
+      "name": "0",
+      "color": "#18181b",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "l1",
+      "name": "Walls",
+      "color": "#112233",
+      "visible": true,
+      "locked": false,
+      "lineWeight": 0.5
+    }
+  ],
+  "layerGroups": [],
+  "textStyles": [
+    {
+      "id": "standard",
+      "name": "Standard",
+      "height": 2.5,
+      "font": "sans",
+      "bold": false,
+      "italic": false
+    },
+    {
+      "id": "t1",
+      "name": "Notes",
+      "height": 3.5,
+      "font": "sans",
+      "bold": false,
+      "italic": false
+    }
+  ],
+  "dimStyles": [
+    {
+      "id": "standard",
+      "name": "Standard",
+      "textStyle": "standard",
+      "arrow": "tick",
+      "arrowSize": 1.5,
+      "extGap": 1,
+      "extOver": 1.5,
+      "placement": "above",
+      "textGap": 0.8,
+      "precision": 2,
+      "unit": "m",
+      "allOffset": 20
+    }
+  ],
+  "hatchPatterns": "",
+  "materials": [
+    {
+      "id": "m1",
+      "name": "Concrete",
+      "hatch": "CONCRETE",
+      "hatchScale": 1
+    }
+  ],
+  "annotationTypes": [],
+  "symbols": [],
+  "legends": [],
+  "cadLayers": [],
+  "details": [],
+  "sheetTemplates": [],
+  "boqArticles": [],
+  "viewTemplates": [],
+  "classificationMappings": [],
+  "labelPresets": []
+}

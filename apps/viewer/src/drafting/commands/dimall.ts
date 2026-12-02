@@ -10,10 +10,12 @@
 
 import { dimStyleOf, planDimAll, type DimAllInputs } from '@bimvoice/ifcsheet';
 import { draftReader } from '@/dimall/reader';
+import { getLocale } from '@/i18n';
 import { rectsOf } from '@/labels/label-annotations';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { paperUnitOf, styleBook } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
+import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
 import { draftsOfView, editDrafts } from '../draft-store';
 import type { DraftEntity } from '../types';
@@ -33,6 +35,7 @@ export function dimAllInputs(ctx: DraftContext, newId: () => string, placed?: re
     newId,
     book,
     paperUnit: paperUnitOf(ctx.viewId),
+    locale: currentSheetLocale(getLocale()),
     firstMm: dimStyleOf(book, ctx.settings.currentDimStyle).allOffset,
     settings: { textHeight: ctx.settings.textHeight, textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle },
     guidOf: renderIdGlobalId,
