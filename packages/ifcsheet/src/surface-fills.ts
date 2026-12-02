@@ -31,7 +31,7 @@ export type SurfaceFill = DrawingPolygon & { surfaceColour: string };
 /** Classes that are not surfaces of the building: they are never drawn as a face. */
 const NOT_SURFACES = new Set(['IFCSPACE', 'IFCOPENINGELEMENT', 'IFCVIRTUALELEMENT', 'IFCGRID', 'IFCANNOTATION', 'IFCZONE', 'IFCSITE']);
 /** A type object (IfcWallType) carries the shape its occurrences share, not a thing standing in the building; the headless sheets never mesh it. */
-const notSurface = (ifcType: string): boolean => NOT_SURFACES.has(ifcType.toUpperCase()) || ifcType.toUpperCase().endsWith('TYPE');
+export const notSurface = (ifcType: string): boolean => NOT_SURFACES.has(ifcType.toUpperCase()) || ifcType.toUpperCase().endsWith('TYPE');
 
 /** Depth of one layer of the painter's order, metres. */
 const LAYER = 0.01;

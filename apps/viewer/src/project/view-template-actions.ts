@@ -123,7 +123,7 @@ export function resetViewOverrides(viewId: string): void {
 /** How many categories the view overrides of its template (for the card's "Reset overrides"); 0 without a template. */
 export function overrideCount(view: ProjectView | undefined, templates: readonly ProjectViewTemplate[]): number {
   if (!view || !templateOf(view, templates)) return 0;
-  return Object.values(view.graphics?.categories ?? {}).filter((c) => Object.keys(c).length > 0).length + (view.graphics?.presetId !== undefined ? 1 : 0) + (view.graphics?.grid ? 1 : 0) + (view.graphics?.detailLevel ? 1 : 0) + (view.graphics?.colouredSurfaces !== undefined ? 1 : 0);
+  return Object.values(view.graphics?.categories ?? {}).filter((c) => Object.keys(c).length > 0).length + (view.graphics?.presetId !== undefined ? 1 : 0) + (view.graphics?.grid ? 1 : 0) + (view.graphics?.detailLevel ? 1 : 0) + (view.graphics?.colouredSurfaces !== undefined ? 1 : 0) + (view.graphics?.elevationOpeningLines !== undefined ? 1 : 0);
 }
 
 // ---- Editing graphics ----
@@ -165,6 +165,37 @@ export function setViewColouredSurfaces(viewId: string, on: boolean): void {
     const template = templateOf(view, templatesOf());
     const given = template ? !!template.graphics.colouredSurfaces : false;
     setGraphics(viewId, on === given ? others : { ...others, colouredSurfaces: on });
+  });
+}
+
+/**
+ * Turn the opening lines of an elevation or section on or off (#965). A view with a template overrides the template's choice (a choice
+ * equal to the template's is no override); a view without one keeps the flag only while it is off, as on is the default.
+ */
+export function setViewOpeningLines(viewId: string, on: boolean): void {
+  const view = viewOf(viewId);
+  if (!view) return;
+  runAsOneUndoStep(() => {
+    const { elevationOpeningLines: _old, ...others } = view.graphics ?? {};
+    const template = templateOf(view, templatesOf());
+    const given = template ? template.graphics.elevationOpeningLines !== false : true;
+    const graphics: ViewGraphics = on === given ? others : { ...others, elevationOpeningLines: on };
+    setGraphics(viewId, Object.keys(graphics).length > 0 ? graphics : undefined);
+  });
+}
+
+/** Whether the elevations and sections that follow a template draw the opening lines of their doors and windows (default on); a drawing's own choice wins over it. */
+export function setTemplateOpeningLines(templateId: string, on: boolean): void {
+  if (!templatesOf().some((t) => t.id === templateId)) return;
+  runAsOneUndoStep(() => {
+    useProjectStore.setState({
+      viewTemplates: templatesOf().map((t) => {
+        if (t.id !== templateId) return t;
+        const { elevationOpeningLines: _was, ...rest } = t.graphics;
+        return { ...t, graphics: on ? rest : { ...rest, elevationOpeningLines: false } };
+      }),
+      dirty: true,
+    });
   });
 }
 

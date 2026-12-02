@@ -8,7 +8,7 @@ import { hatchDefaults } from './hatch/library';
 import type { DraftSettings } from './commands/types';
 
 export function defaultDraftSettings(): DraftSettings {
-  return { filletRadius: 0, chamferDistance: 0, offsetDistance: null, textHeight: 0.25, hatchPattern: 'LINES45', hatchScale: hatchDefaults('LINES45').scale, hatchAngle: hatchDefaults('LINES45').angle, extrudeClass: 'IfcBuildingElementProxy', extrudeDepth: 1,
+  return { filletRadius: 0, chamferDistance: 0, offsetDistance: null, textHeight: 0.25, hatchPattern: 'LINES45', hatchScale: hatchDefaults('LINES45').scale, hatchAngle: hatchDefaults('LINES45').angle, hatchScope: 'area', extrudeClass: 'IfcBuildingElementProxy', extrudeDepth: 1,
   roofKind: 'gable', roofSystem: true, roofPick: false, roofSlope: 30, roofThickness: 0.25, roofOverhang: 0.5,
   axisLabel: '1', axisBubble: 'circle', axisEnds: 'both', axisSize: null, axisLineType: 'dashdot',
   dimContinuous: true, dimAlign: true, currentTextStyle: 'standard', currentDimStyle: 'standard', tagField: 'mark', annotationType: null,

@@ -17,6 +17,7 @@ import { oauthCallbackRoutes } from './vite-plugins/oauth-callback';
 // Same allowlist the production relay uses, so dev and prod cannot disagree
 // about which Dalux node a request reaches (#2792).
 import { daluxRelayRoute } from './vite-plugins/dalux-relay';
+import { offlineWorker } from './vite-plugins/offline-worker';
 import { docsModuleSideEffects, editionBundle } from './vite-plugins/edition-bundle';
 import { editionBranding } from './vite-plugins/edition-branding';
 import { deploymentAssetsDir } from '../../scripts/lib/deployment-assets-dir.mjs';
@@ -247,14 +248,14 @@ export default defineConfig({
     // chunk evaluated at app start is wrapped again.
     cesiumStaticAssets(),
     oauthCallbackRoutes(),
-    // Dalux's API sends no CORS headers, so it must go through a same-origin
-    // relay. Dev runs the SAME handler production does (#2792), rather than a
-    // second proxy config that can drift from it.
+    // Dalux's API sends no CORS headers, so it must go through a same-origin relay: dev runs production's handler (#2792).
     daluxRelayRoute(),
     // The docs edition must not ship what it leaves out (modelling, infrastructure, analysis).
     editionBundle('docs'),
     // The product name in the page title and the web app manifest.
     editionBranding('docs', path.resolve(__dirname, 'public')),
+    // `sw.js` and its list of files (#993): after everything that writes into the output.
+    offlineWorker(__dirname),
   ],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
