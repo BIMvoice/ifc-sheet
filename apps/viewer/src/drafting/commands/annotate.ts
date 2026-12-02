@@ -14,7 +14,7 @@ import { editDrafts, newDraft } from '../draft-store';
 import { insertedText, styledParams } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
 import { storeyNameOf } from '@bimvoice/ifcsheet';
-import { entitySkeleton, nextAxisLabel } from '../annotation';
+import { entitySkeleton, nextAxisLabel, textBoxFromCorners } from '../annotation';
 import { continueDimension, type DimensionShape } from '../dimension-chain';
 import { alignDimensionLine, alignGlyph } from '../dimension-align';
 import { anchorParams, encodedAnchorAt } from '../dimension-anchor';
@@ -53,12 +53,20 @@ export const textCommand: DraftCommandDef = {
   labelKey: 'drafting.cmd.text',
   create(ctx) {
     let at: Pt | null = null;
+    /** The width of the box the press was dragged into (#978); none for a click, and the text does not wrap. */
+    let width: number | undefined;
     return {
       prompt: () => ({ key: at ? (autocadModeOn() ? 'textLines.prompt' : 'textOnDrawing.prompt') : 'drafting.prompt.textPoint', params: { height: ctx.settings.textHeight } }),
       input: () => 'point',
       basePoint: () => null,
       onPoint(p) {
         at = p;
+        width = undefined;
+        return 'continue';
+      },
+      onCorner(p) {
+        const box = at ? textBoxFromCorners(at, p, ctx.settings.textHeight) : null;
+        if (box) ({ p: at, width } = box);
         return 'continue';
       },
       wantsValue: () => !at,
@@ -69,7 +77,7 @@ export const textCommand: DraftCommandDef = {
       wantsText: () => at !== null,
       textAt: () => at,
       onText(text): StepResult {
-        if (at && text) add(ctx, { type: 'text', p: at, text, height: ctx.settings.textHeight, rotation: 0 });
+        if (at && text) add(ctx, { type: 'text', p: at, text, height: ctx.settings.textHeight, rotation: 0, ...(width === undefined ? {} : { width }) });
         return 'done';
       },
       preview: (cursor) => (at ? [] : skeleton({ type: 'text', p: cursor, text: 'Text', height: ctx.settings.textHeight, rotation: 0 })),

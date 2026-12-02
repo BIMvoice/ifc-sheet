@@ -52,6 +52,7 @@ import { titleBlockSourcesEn } from '../catalogues/title-block-sources.en';
 import { textAlignEn } from '../catalogues/text-align.en';
 import { textLinesEn } from '../catalogues/text-lines.en';
 import { textOnDrawingEn } from '../catalogues/text-on-drawing.en';
+import { textWrapEn } from '../catalogues/text-wrap.en';
 import { toursEn } from '../catalogues/tours.en';
 import { trimExtendEn } from '../catalogues/trim-extend.en';
 import { unitsNumbersEn } from '../catalogues/units-numbers.en';
@@ -145,6 +146,7 @@ export const enSZ = {
   ...textAlignEn,
   ...textLinesEn,
   ...textOnDrawingEn,
+  ...textWrapEn,
   ...toursEn,
   ...trimExtendEn,
   ...unitsNumbersEn,

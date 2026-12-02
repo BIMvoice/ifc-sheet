@@ -24,6 +24,7 @@ import { leaderHeadLoops, leaderHeadSize, type LeaderEnd } from './leader-head.j
 import { label, textInk, type Frame, type SheetStroke, type TextInk } from './sheet-stroke.js';
 import type { TextFace } from './text-advance.js';
 import { textBlock } from './text-block.js';
+import type { LineAlign } from './text-wrap.js';
 import type { SheetLocale } from './units-and-numbers.js';
 
 /** What a mark is drawn with: the viewport's mapping to the paper, its room, and the draft's layer colour and look. */
@@ -50,11 +51,14 @@ export const K = 0.25;
 /**
  * One label per line of the block at `at`, each a line pitch under the one before, in the text's own frame. `anchor` is the point of
  * the block `at` is, `align` how its lines lie in it (#977; absent: as it is anchored), `face` the face its width is measured in.
+ * With a `wrap` width (text heights) the text wraps in it, and a justified line is one label per word, where its words were spread (#978).
  */
-export function lines(text: string, at: Point2D, px: number, deg: number, anchor: TextAlign | undefined, shift: number, ink: TextInk, align: TextAlign = anchor ?? 'left', face?: TextFace): SheetText[] {
+export function lines(text: string, at: Point2D, px: number, deg: number, anchor: TextAlign | undefined, shift: number, ink: TextInk, align: LineAlign = anchor ?? 'left', face?: TextFace, wrap?: number): SheetText[] {
   const size = Math.max(px, 1);
-  const block = textBlock(text, size, undefined, face, undefined, { anchor, align });
-  return block.lines.map((line) => label(at, line.text, size, deg, shift + line.y, block.align, ink, line.x));
+  const block = textBlock(text, size, undefined, face, undefined, { anchor, align, ...(wrap === undefined ? {} : { width: wrap }) });
+  return block.lines.flatMap((line) => line.words
+    ? line.words.map((word) => label(at, word.text, size, deg, shift + line.y, word.align, ink, word.x))
+    : [label(at, line.text, size, deg, shift + line.y, block.align, ink, line.x)]);
 }
 
 /** A mark's text in its text style, coloured as the app colours it: the style's colour, else the layer's. */

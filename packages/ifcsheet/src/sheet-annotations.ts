@@ -37,6 +37,7 @@ import { drawTextFrame, upOf } from './sheet-text-frame.js';
 import { liveSymbolContext, COORDINATE_LABELS, type SiteFrame } from './site-frame.js';
 import { withLevelName, type NamedLevel } from './level-names.js';
 import { findSymbol, type DraftSymbol } from './symbols.js';
+import { asLineAlign, wrapWidthOf } from './text-wrap.js';
 import { label, readableAngle, textInk, tickStrokes, type Frame, type SheetStroke } from './sheet-stroke.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import { annotationAtFactor, annotationFactor, viewportPaperUnit } from './viewport-annotation.js';
@@ -114,7 +115,7 @@ export function viewportAnnotations(
     if (sized.type === 'text') {
       const px = sized.height * mmPerMetre;
       const deg = readableAngle(sized.rotation, frame);
-      out.texts.push(...lines(sized.text, at(sized.p), px, deg, sized.align, 0, textInk(look.text, look.text.color ?? colour), asTextAlign(look.text.align) ?? 'left', look.text));
+      out.texts.push(...lines(sized.text, at(sized.p), px, deg, sized.align, 0, textInk(look.text, look.text.color ?? colour), asLineAlign(look.text.align) ?? 'left', look.text, wrapWidthOf(sized)));
       drawTextFrame(sized, mark, look.text, look.text.color ?? colour);
     } else if (sized.type === 'leader') drawLeader(sized, mark);
     else if (sized.type === 'level') drawLevel(sized, mark);

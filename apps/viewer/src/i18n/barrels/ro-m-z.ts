@@ -63,6 +63,7 @@ import { titleBlockSourcesRo } from '../catalogues/title-block-sources.ro';
 import { textAlignRo } from '../catalogues/text-align.ro';
 import { textLinesRo } from '../catalogues/text-lines.ro';
 import { textOnDrawingRo } from '../catalogues/text-on-drawing.ro';
+import { textWrapRo } from '../catalogues/text-wrap.ro';
 import { toursRo } from '../catalogues/tours.ro';
 import { unitsNumbersRo } from '../catalogues/units-numbers.ro';
 import { viewCoveringsRo } from '../catalogues/view-coverings.ro';
@@ -164,6 +165,7 @@ export const roMZ = {
   ...textAlignRo,
   ...textLinesRo,
   ...textOnDrawingRo,
+  ...textWrapRo,
   ...toursRo,
   ...unitsNumbersRo,
   ...viewCoveringsRo,

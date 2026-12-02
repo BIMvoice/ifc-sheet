@@ -5,6 +5,7 @@ AxisEnds: type (type-only)
 AxisShape: type (type-only)
 BUILT_IN_SYMBOLS: value
 BlockAlign: type (type-only)
+BlockLine: type (type-only)
 BookCut: type (type-only)
 COORDINATE_LABELS: value
 COORDINATE_POINT_ID: value
@@ -41,12 +42,14 @@ HatchSegment: type (type-only)
 Json: type (type-only)
 LIFT_DOWN: value
 LIFT_UP: value
+LINE_ALIGNS: value
 LINE_PITCH: value
 LayerGroup: type (type-only)
 LayerVisibilityScope: type (type-only)
 LayoutOptions: type (type-only)
 LeaderRect: type (type-only)
 LevelRef: type (type-only)
+LineAlign: type (type-only)
 LineType: type (type-only)
 ListSheetLabels: type (type-only)
 LiveSymbolContext: type (type-only)
@@ -94,12 +97,14 @@ TextFrame: type (type-only)
 Vec3: type (type-only)
 alignFactor: value
 allSymbols: value
+anchorAlign: value
 angularLayout: value
 annotationAtFactor: value
 annotationFactor: value
 annotationFrameOf: value
 arcPoints: value
 arrowMark: value
+asLineAlign: value
 asTextAlign: value
 asTextFrame: value
 axisLayout: value
@@ -226,5 +231,9 @@ viewNormal: value
 viewportPaperUnit: value
 withBookPages: value
 withSquareFrame: value
+withWrapWidth: value
 worldToDrawing: value
+wrapHandleOf: value
 wrapNote: value
+wrapWidthAt: value
+wrapWidthOf: value

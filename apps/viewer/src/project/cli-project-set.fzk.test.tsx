@@ -226,6 +226,13 @@ const ALIGNED = (c: { x: number; y: number }): { shape: EntityShape; params: Rec
   ];
 };
 
+/** Texts that wrap in a width (#978): in a box with their lines centred, and justified, turned and with a leader. */
+const NOTE = 'The walls of the ground floor are rendered in lime plaster, painted white, with a plinth of stone.\nSee detail 4.';
+const WRAPPED = (c: { x: number; y: number }): { shape: EntityShape; params: Record<string, string> }[] => [
+  { shape: { type: 'text', p: { x: c.x - 4.5, y: c.y - 2.2 }, text: NOTE, height: 0.25, rotation: 0, frame: 'box', width: 3.2, align: 'center' }, params: { 'o.align': 'center' } },
+  { shape: { type: 'text', p: { x: c.x + 0.6, y: c.y + 2.6 }, text: NOTE, height: 0.25, rotation: 0.3, width: 3.6, leader: { x: c.x - 0.8, y: c.y + 2.2 } }, params: { 'o.align': 'justify' } },
+];
+
 /** A symbol only this project holds: a frame, a diagonal and a word, in paper millimetres. */
 const PROJECT_SYMBOL: DraftSymbol = {
   id: 'project:bay-mark', name: 'Bay mark', unit: 'paper',
@@ -278,6 +285,7 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
       newDraft(plan.id, '0', { type: 'text', p: { x: c.x, y: c.y - 2 }, text: 'Hand note', height: 0.25, rotation: 0 }),
       ...KINDS(c).map((shape) => newDraft(plan.id, '0', shape)),
       ...ALIGNED(c).map(({ shape, params }) => newDraft(plan.id, '0', shape, params)),
+      ...WRAPPED(c).map(({ shape, params }) => newDraft(plan.id, '0', shape, params)),
     ]);
     useProjectStore.setState({ symbols: [PROJECT_SYMBOL] });
     const scheduleSheetId = addListScheduleToSet('Walls by type', WALLS_BY_TYPE);
@@ -323,7 +331,27 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
     // The other kinds: each one's texts, and every corner of what the sheet strokes or fills for it, are in the PDF. The sheet draws the
     // drafts in order, each in a group of its own (a line or arc as a bare path), after the drawing: they are its last children.
     const room = svgOf(planSheet.id).querySelector(`[data-viewport-id="${vp.id}"] > g`)!;
-    const kinds = [...KINDS(c), ...ALIGNED(c).map((a) => a.shape)];
+    const kinds = [...KINDS(c), ...ALIGNED(c).map((a) => a.shape), ...WRAPPED(c).map((a) => a.shape)];
+    /**
+     * A justified line (#978) is set word by word, and the PDF reader may join the words of a line back into one text: each text it
+     * reads starts where the sheet starts its first word, holds the words that follow, and ends where the sheet ends the line.
+     */
+    const atWords = (drawn: Element, page: PdfText[], what: string) => {
+      const words = placedTexts(drawn);
+      for (let i = 0; i < words.length;) {
+        const w = words[i];
+        if (w.anchor !== 'start') { at([w], page, what); i += 1; continue; }
+        const hit = page.find((q) => q.text.startsWith(w.text) && Math.max(Math.abs(q.x - w.x), Math.abs(q.y - w.y)) < TOLERANCE);
+        assert.ok(hit, `${what}: "${w.text}" is on the sheet but no text of the PDF starts there`);
+        // The runs of the sheet the PDF's text holds: a line's words, or a line the sheet sets whole.
+        let n = 1;
+        while (n < words.length - i && hit.text.startsWith(`${words.slice(i, i + n).map((t) => t.text).join(' ')} `)) n += 1;
+        assert.equal(hit.text, words.slice(i, i + n).map((t) => t.text).join(' '), `${what}: the PDF joins the words the sheet sets on one line`);
+        const last = words[i + n - 1];
+        if (n > 1 && last.anchor === 'end') assert.ok(Math.max(Math.abs(hit.x + hit.dir.x * hit.w - last.x), Math.abs(hit.y + hit.dir.y * hit.w - last.y)) < TOLERANCE, `${what}: the line ends where the sheet ends it`);
+        i += n;
+      }
+    };
     const clipRect = svgOf(planSheet.id).querySelector(`[data-viewport-id="${vp.id}"] clipPath rect`)!;
     const [cx, cy, cw, ch] = ['x', 'y', 'width', 'height'].map((a) => Number(clipRect.getAttribute(a)));
     const clip = { x: cx, y: cy, w: cw, h: ch };
@@ -346,7 +374,9 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
       const texts = placedTexts(drawn);
       const inRoom = (t: Placed, m: number) => t.x > clip.x + m && t.x < clip.x + clip.w - m && t.y > clip.y + m && t.y < clip.y + clip.h - m;
       const outRoom = (t: Placed) => t.x < clip.x - 0.5 || t.x > clip.x + clip.w + 0.5 || t.y < clip.y - 0.5 || t.y > clip.y + clip.h + 0.5;
-      at(texts.filter((t) => inRoom(t, 0.5)), planPage, `the ${kind.type}`);
+      if (kind.type === 'text' && kind.width !== undefined) assert.ok(texts.length > 3, `the ${kind.type} wraps`);
+      if (i === kinds.length - 1) atWords(drawn, planPage, 'the justified text');
+      else at(texts.filter((t) => inRoom(t, 0.5)), planPage, `the ${kind.type}`);
       for (const t of texts.filter(outRoom)) {
         clippedAway += 1;
         const hit = nearest(t, planPage);

@@ -13,6 +13,7 @@ import { rotatePt } from './draft-vec.js';
 import type { AnnotationShape, Pt, TextAlign, TextFrame } from './draft-types.js';
 import { hexagonInset, textBlock } from './text-block.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
+import { wrapWidthOf } from './text-wrap.js';
 
 export interface Rect {
   x0: number;
@@ -65,9 +66,12 @@ export function leaderStart(outer: Rect, bubble: boolean | 'hexagon', tip: Pt): 
 
 type WidthOf = (line: string, face?: TextFace) => number;
 
-/** A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977), in a view whose screen-up is `up`. */
-export function textBoxOf(p: Pt, text: string, height: number, rotation: number, frame: TextFrame | undefined, up: 1 | -1, widthOf: WidthOf = tableWidthEm, anchor?: TextAlign): Pt[] {
-  const { outer } = textBlock(text, height, frame, undefined, widthOf, { anchor });
+/**
+ * A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977), in a
+ * view whose screen-up is `up`; `wrap` is the width the text wraps in, in text heights (#978).
+ */
+export function textBoxOf(p: Pt, text: string, height: number, rotation: number, frame: TextFrame | undefined, up: 1 | -1, widthOf: WidthOf = tableWidthEm, anchor?: TextAlign, wrap?: number): Pt[] {
+  const { outer } = textBlock(text, height, frame, undefined, widthOf, { anchor, ...(wrap === undefined ? {} : { width: wrap }) });
   const at = (x: number, y: number): Pt => ({ x: p.x + x, y: p.y - y * up });
   return [at(outer.x0, outer.y1), at(outer.x1, outer.y1), at(outer.x1, outer.y0), at(outer.x0, outer.y0)].map((c) => rotatePt(c, p, rotation));
 }
@@ -75,7 +79,7 @@ export function textBoxOf(p: Pt, text: string, height: number, rotation: number,
 /** The leader a text carries, drawing coordinates: from the edge of its frame to the tip on the element. */
 export function textLeaderOf(shape: Extract<AnnotationShape, { type: 'text' }>, up: 1 | -1, widthOf: WidthOf = tableWidthEm): { from: Pt; tip: Pt } | null {
   if (!shape.leader) return null;
-  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align);
+  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align, wrapWidthOf(shape));
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const from = leaderStart({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, shape.frame === 'hexagon' ? 'hexagon' : shape.frame === 'bubble' || shape.frame === 'circle', shape.leader);
   return from ? { from, tip: shape.leader } : null;

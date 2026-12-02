@@ -8,14 +8,15 @@
  *
  *  - dimension: its two measured points, its line (`at`) and its value
  *    (`text`: moving it sets the dimension's own text position, `textAt`);
- *  - radial / angular: the line / arc position; text: the insertion point;
+ *  - radial / angular: the line / arc position; text: the insertion point and
+ *    its width handle (#978), which sets the width it wraps in;
  *    level: the symbol (free along the horizontal on a section) and the
  *    reference it measures; leader: every vertex;
  *  - axis: its two ends (the bubbles follow);
  *  - line, polyline: every vertex; circle, arc: the centre.
  */
 
-import { dimensionLayout } from './annotation';
+import { dimensionLayout, textWithWidth, textWrapAt, textWrapHandle } from './annotation';
 import { moveReference, placeSymbol, type LevelResolver } from './level-mark';
 import type { EntityShape, Pt } from './types';
 
@@ -28,9 +29,12 @@ export interface Grip {
   section?: { viewId: string; a: Pt; b: Pt; side: Pt };
   /** A crop grip of a detail's mark: the detail it changes and its area as it is. */
   detail?: { viewId: string; rect: { min: Pt; max: Pt } };
+  /** Dragged as it is, without snaps, the ortho lock or dimension alignment (a text's width handle, #978). */
+  free?: true;
 }
 
-export function gripsOf(id: string, shape: EntityShape): Grip[] {
+/** `freeText`: the entity is a text a person wrote (`isFreeText`), which has a width handle; a tag or a label does not. */
+export function gripsOf(id: string, shape: EntityShape, freeText = false): Grip[] {
   const g = (key: string, at: Pt): Grip => ({ id, key, at });
   switch (shape.type) {
     case 'line':
@@ -38,7 +42,7 @@ export function gripsOf(id: string, shape: EntityShape): Grip[] {
     case 'polyline': return shape.pts.map((p, i) => g(`pt${i}`, p));
     case 'circle':
     case 'arc': return [g('c', shape.c)];
-    case 'text':
+    case 'text': return freeText ? [g('p', shape.p), { ...g('width', textWrapHandle(shape)), free: true }] : [g('p', shape.p)];
     case 'symbol': return [g('p', shape.p)];
     case 'level': return shape.ref ? [g('p', shape.p), g('ref', shape.ref.at)] : [g('p', shape.p)];
     case 'leader': return shape.pts.map((p, i) => g(`pt${i}`, p));
@@ -61,7 +65,7 @@ export function moveGrip(shape: EntityShape, key: string, p: Pt, resolveLevel?: 
       return { ...shape, pts: shape.pts.map((q, i) => (i === Number(vertex[1]) ? p : q)) };
     case 'circle':
     case 'arc': return key === 'c' ? { ...shape, c: p } : shape;
-    case 'text':
+    case 'text': return key === 'p' ? { ...shape, p } : key === 'width' ? textWithWidth(shape, textWrapAt(shape, p)) : shape;
     case 'symbol': return key === 'p' ? { ...shape, p } : shape;
     case 'level':
       if (key === 'p') return placeSymbol(shape, p);
