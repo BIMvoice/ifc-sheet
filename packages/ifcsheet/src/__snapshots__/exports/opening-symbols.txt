@@ -5,6 +5,7 @@ DoorStated: type (type-only)
 ElevationOptions: type (type-only)
 ElevationPlacementOptions: type (type-only)
 ElevationReads: type (type-only)
+ElevationSymbolOptions: type (type-only)
 HeadArch: type (type-only)
 JoineryStroke: type (type-only)
 ModelDiscipline: type (type-only)
@@ -16,6 +17,10 @@ OpeningSource: type (type-only)
 OpeningSources: type (type-only)
 OpeningSymbol: type (type-only)
 P2: type (type-only)
+PANE_CATEGORY: value
+PANE_CLASS: value
+PaneGeometry: type (type-only)
+PanePaint: type (type-only)
 PlanOptions: type (type-only)
 SectionOptions: type (type-only)
 StrokeWeight: type (type-only)
@@ -27,6 +32,7 @@ doorSymbol: value
 drawnBySymbol: value
 elevationOpeningSymbols: value
 elevationSymbol: value
+elevationSymbolOptions: value
 glazingBarStrokes: value
 headArch: value
 hostWallMeshes: value
@@ -35,11 +41,15 @@ hullCandidates: value
 minAreaRect: value
 modelDisciplineOf: value
 openingHostsOf: value
+openingLinesOn: value
 openingMarks: value
 openingPens: value
 openingReads: value
 openingSheetPens: value
 openingSymbols: value
+paneGeometry: value
+panePaintOf: value
+panesOnSheet: value
 planOpeningSymbols: value
 planSymbol: value
 sectionSymbol: value

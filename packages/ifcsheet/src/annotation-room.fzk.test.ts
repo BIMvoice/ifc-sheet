@@ -37,7 +37,8 @@ const dir = mkdtempSync(join(tmpdir(), 'annotation-room-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const overlap = (a: PaperBox, b: PaperBox): boolean => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.01 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.01;
-const LEVEL = /^[±+-]\d+\.\d\d$/;
+// A level mark prints its figure, and the name of its storey after it (#979).
+const LEVEL = /^[±+-]\d+\.\d\d( .+)?$/;
 
 describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Haus', () => {
   let sheets: SheetGraphic[];
@@ -65,7 +66,7 @@ describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Ha
     const s = sheet(number);
     // @source-text-assertion-ok reads the texts the sheet prints, not source text
     const texts = s.texts.filter((t) => LEVEL.test(t.text));
-    expect(texts.map((t) => t.text).sort()).toEqual(figures);
+    expect(texts.map((t) => t.text.split(' ')[0]).sort()).toEqual(figures);
     const [frame] = s.frame;
     const [x0, x1] = [Math.min(...frame.map((p) => p.x)), Math.max(...frame.map((p) => p.x))];
     for (const t of texts) {

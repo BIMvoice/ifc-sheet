@@ -13,6 +13,7 @@ import { useTranslation } from '@/i18n';
 import { baseDraftSettings, useDraftingSession } from '@/drafting/session';
 import { ToolIcon } from '../ifcsheet/ToolIcon';
 import { HatchSettings } from './HatchSettings';
+import { HatchToolScope } from './HatchScope';
 import { RevisionPick } from './RevisionsCard';
 import { ToolTypes } from './ToolTypes';
 import { DimensionChainSwitch } from './DimensionChainSwitch';
@@ -49,7 +50,7 @@ export function InfoCard({ tool, drawingOn, onDone }: { tool: string; drawingOn?
     return (
       <Card eyebrow={drawingOn ? t('wall.draw.onDrawing', { name: drawingOn }) : t('wall.draw.onSheet')} title={t(draw.labelKey)}>
         <p className="m-0 leading-relaxed">{plain(toolHelpKey(draw.command))}</p>
-        {draw.command === 'hatch' ? <><ToolTypes tool="hatch" /><HatchSettings /></> : null}
+        {draw.command === 'hatch' ? <><ToolTypes tool="hatch" /><HatchToolScope /><HatchSettings /></> : null}
         {isEditTool(draw.command) ? <ToolTypes tool={draw.command} /> : null}
         {draw.command === 'polyline' ? <PolylineToolButtons /> : null}
         {draw.command === 'revcloud' ? <RevisionPick /> : null}

@@ -26,6 +26,7 @@ import {
   isWorkerScriptSkewMessage,
   WASM_ASSET_UNAVAILABLE_EVENT,
 } from '@ifc-lite/geometry';
+import { holdAutomaticReload } from './offline-reload-hold.js';
 import { reloadKeepingOpenModels } from './reload-resume.js';
 import { reportStaleDeployment } from './stale-deployment.js';
 
@@ -75,6 +76,8 @@ export interface VersionSkewDeps {
   now: () => number;
   reload: () => void;
   hasRecentReload: (now: number) => boolean;
+  /** True when this tab must not reload itself: it runs from its offline files (#993), and the user has been told. */
+  holdReload?: () => boolean;
   /** Persist the reload attempt. Returning false VETOES the reload (storage unavailable). */
   rememberReload: (now: number) => boolean;
 }
@@ -83,6 +86,7 @@ const defaultDeps: VersionSkewDeps = {
   now: () => Date.now(),
   // Keep the open models: the boot reopens them (./reload-resume.ts).
   reload: () => reloadKeepingOpenModels('automatic'),
+  holdReload: holdAutomaticReload,
   hasRecentReload: recentlyReloaded,
   rememberReload: markReloaded,
 };
@@ -115,6 +119,7 @@ export function recoverFromWorkerScriptSkew(deps: VersionSkewDeps = defaultDeps)
 }
 
 function attemptBoundedReload(deps: VersionSkewDeps): boolean {
+  if (deps.holdReload?.()) return false;
   const now = deps.now();
   if (deps.hasRecentReload(now)) return false;
   if (!deps.rememberReload(now)) return false;

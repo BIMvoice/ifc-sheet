@@ -12,6 +12,8 @@
 import { autocadModeOn } from '@/lib/commands/autocad-mode';
 import { editDrafts, newDraft } from '../draft-store';
 import { styledParams } from '@/project/drafting-standards';
+import { useProjectStore } from '@/project/project-store';
+import { storeyNameOf } from '@bimvoice/ifcsheet';
 import { entitySkeleton, nextAxisLabel } from '../annotation';
 import { continueDimension, type DimensionShape } from '../dimension-chain';
 import { alignDimensionLine, alignGlyph } from '../dimension-align';
@@ -19,7 +21,7 @@ import { anchorParams, encodedAnchorAt } from '../dimension-anchor';
 import { orthoGuides, snapLeaderEnd } from '../leader-segments';
 import { hatchOverrides } from '@/project/hatch-defaults';
 import { findPattern, hatchAfterPatternChange } from '../hatch/library';
-import { regionAt } from '../hatch/region';
+import { hatchClick, hatchScopeOfWord } from '../hatch/hatch-click';
 import { draftSizeScale } from '../session-settings';
 import type { AnnotationShape, AxisShape, DraftParamValue, DraftShape, Pt } from '../types';
 import type { DraftCommandDef, DraftContext, StepResult } from './types';
@@ -237,7 +239,10 @@ export const levelCommand: DraftCommandDef = {
       basePoint: () => null,
       onPoint(p) {
         const ref = ctx.levelRefAt(p);
-        add(ctx, { type: 'level', p, value: ctx.resolveLevel(ref) ?? ctx.levelAt(p), height: ctx.settings.textHeight, ref });
+        const value = ctx.resolveLevel(ref) ?? ctx.levelAt(p);
+        // A mark put at a storey's height says which storey it is, beside its figure (#979); one between storeys prints the figure alone.
+        const atStorey = storeyNameOf({ value, ref }, useProjectStore.getState().levels) !== null;
+        add(ctx, { type: 'level', p, value, height: ctx.settings.textHeight, ref, ...(atStorey ? { showName: true as const } : {}) });
         return 'continue';
       },
       onEnter: () => 'done',
@@ -338,16 +343,15 @@ export const hatchCommand: DraftCommandDef = {
     let pending: 'scale' | 'angle' = 'scale';
     const s = ctx.settings;
     return {
-      prompt: () => ({ key: 'drafting.prompt.hatchPoint', params: { pattern: s.hatchPattern, scale: s.hatchScale, angle: s.hatchAngle } }),
+      prompt: () => ({ key: s.hatchScope === 'area' ? 'drafting.prompt.hatchPoint' : `hatchJoined.prompt.${s.hatchScope}`, params: { pattern: s.hatchPattern, scale: s.hatchScale, angle: s.hatchAngle } }),
       input: () => 'point',
       basePoint: () => null,
       onPoint(p) {
-        const loops = regionAt(p, ctx.closedLoops());
-        if (!loops) {
-          ctx.say('drafting.msg.noRegion');
-          return 'continue';
-        }
-        add(ctx, { type: 'hatch', loops, pattern: s.hatchPattern, scale: s.hatchScale, angle: s.hatchAngle });
+        // The area there, or ONE hatch over the joined cut elements or the material's cut faces (#985).
+        const made = hatchClick(ctx, p, s.hatchScope);
+        if ('say' in made) ctx.say(made.say);
+        else add(ctx, { type: 'hatch', loops: made.loops, pattern: s.hatchPattern, scale: s.hatchScale, angle: s.hatchAngle }, made.params);
+        if ('elements' in made && made.elements > 0) ctx.say('hatchJoined.msg.made', { count: made.elements });
         return 'continue';
       },
       wantsValue: () => true,
@@ -366,6 +370,8 @@ export const hatchCommand: DraftCommandDef = {
           pending = 'scale';
           return 'continue';
         }
+        const scope = hatchScopeOfWord(word);
+        if (scope) { s.hatchScope = scope; return 'continue'; }
         const pattern = findPattern(word);
         if (!pattern) return undefined;
         // A scale or angle the user set stays; one that was the old pattern's own default moves to the new one's (#986).

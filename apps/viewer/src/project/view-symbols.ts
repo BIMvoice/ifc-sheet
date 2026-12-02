@@ -10,7 +10,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { curtainPartsOf, doorStatedOf, drawnBySymbol as drawnByOpeningSymbol, elevationOpeningSymbols, hostedInCutWall, hostWallMeshes, modelDisciplineOf, openingHostsOf, simplifyOpeningSymbol, storeyMembersOf, symbolMeshes, visibleEntities, withOwnPlanRepresentations, type DetailLevel, type DoorStated, type ModelDiscipline, type OpeningSource, type ProjectLevel } from '@bimvoice/ifcsheet';
+import { curtainPartsOf, type ElevationSymbolOptions, doorStatedOf, drawnBySymbol as drawnByOpeningSymbol, elevationOpeningSymbols, hostedInCutWall, hostWallMeshes, modelDisciplineOf, openingHostsOf, simplifyOpeningSymbol, storeyMembersOf, symbolMeshes, visibleEntities, withOwnPlanRepresentations, type DetailLevel, type DoorStated, type ModelDiscipline, type OpeningSource, type ProjectLevel } from '@bimvoice/ifcsheet';
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import { useViewerStore } from '@/store';
 import { openingSymbols, type OpeningSymbol } from '@/drafting/opening-symbols';
@@ -122,12 +122,12 @@ export { visibleEntities };
  */
 export function viewElevationSymbols(
   meshes: readonly MeshData[], plane: SectionPlaneConfig, visible: ReadonlySet<number>, hidden: ReadonlySet<string>,
-  flips?: Record<string, number>, detail: DetailLevel = 'fine',
+  flips?: Record<string, number>, detail: DetailLevel = 'fine', options?: ElevationSymbolOptions,
 ): OpeningSymbol[] {
   const flipsOf = (id: number) => {
     const guid = flips && Object.keys(flips).length > 0 ? renderIdGlobalId(id) : null;
     return guid ? flips?.[guid] ?? 0 : 0;
   };
-  return elevationOpeningSymbols(ownSymbolMeshes(meshes), plane, visible, hidden, { typedOf: drawnJoineryOfRenderId, operationOf: doorOperationOfRenderId, flipsOf }, openingConvention())
+  return elevationOpeningSymbols(ownSymbolMeshes(meshes), plane, visible, hidden, { typedOf: drawnJoineryOfRenderId, operationOf: doorOperationOfRenderId, flipsOf }, openingConvention(), options)
     .map((s) => simplifyOpeningSymbol(s, detail));
 }

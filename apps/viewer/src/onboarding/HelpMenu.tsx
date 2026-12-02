@@ -4,7 +4,7 @@
 
 /**
  * The "?" menu of IfcSheet's top bar (#455): the keyboard shortcuts, short
- * how-to pages read in the app, the report-or-suggest form (#148), the project
+ * how-to pages read in the app, offline use (#993), the report-or-suggest form (#148), the project
  * on GitHub (opened in a new tab), the tour, and the hints setting.
  */
 
@@ -17,6 +17,7 @@ import { FeedbackDialog } from '@/components/viewer/feedback/FeedbackDialog';
 import { FEEDBACK_REPO } from '@/feedback/feedback-url';
 import { HOWTO_PAGES, howToTitleKey, type HowToId } from './howto-pages';
 import { HowToDialog } from './HowToDialog';
+import { OfflineDialog } from './OfflineDialog';
 
 const ITEM = 'cursor-pointer focus:bg-sky-400/20 focus:text-white';
 
@@ -27,6 +28,7 @@ export function HelpMenu({ className, onTour }: { className: string; onTour: () 
   const { t } = useTranslation();
   const [howTo, setHowTo] = useState<{ open: boolean; page: HowToId | null }>({ open: false, page: null });
   const [feedback, setFeedback] = useState(false);
+  const [offline, setOffline] = useState(false);
   return (
     <>
       <DropdownMenu>
@@ -41,6 +43,7 @@ export function HelpMenu({ className, onTour }: { className: string; onTour: () 
             <DropdownMenuItem key={id} className={ITEM} onSelect={() => setHowTo({ open: true, page: id })}>{t(howToTitleKey(id))}</DropdownMenuItem>
           ))}
           <DropdownMenuSeparator className="bg-sky-300/20" />
+          <DropdownMenuItem className={ITEM} onSelect={() => setOffline(true)}>{t('offline.menu')}</DropdownMenuItem>
           <DropdownMenuItem className={ITEM} onSelect={() => setFeedback(true)}>{t('onboarding.menu.report')}</DropdownMenuItem>
           <DropdownMenuItem className={ITEM} asChild>
             <a href={REPO_URL} target="_blank" rel="noopener noreferrer">{t('onboarding.menu.github')}</a>
@@ -50,6 +53,7 @@ export function HelpMenu({ className, onTour }: { className: string; onTour: () 
         </DropdownMenuContent>
       </DropdownMenu>
       <HowToDialog open={howTo.open} onOpenChange={(open) => setHowTo((h) => ({ ...h, open }))} page={howTo.page} onPage={(page) => setHowTo({ open: true, page })} />
+      <OfflineDialog open={offline} onOpenChange={setOffline} />
       <FeedbackDialog open={feedback} onOpenChange={setFeedback} />
     </>
   );

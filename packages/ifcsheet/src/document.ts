@@ -109,6 +109,11 @@ export interface ProjectViewBase {
   scale?: number;
   /** Drafting layers this view hides (by id), over their own switches. */
   hiddenLayers?: string[];
+  /**
+   * Level marks print the name of the storey at their height beside the figure (#979). `true`: every mark of the view does, `false`: none
+   * does; absent: each mark by its own `showName`, so a view saved before names existed prints what it printed.
+   */
+  levelNames?: boolean;
   /** A site plan's terrain contours (#182): metres between two contours, 0 for none; absent: 0.5 (`CONTOUR_DEFAULT_INTERVAL`), every fifth a major one. */
   contourInterval?: number;
 }
