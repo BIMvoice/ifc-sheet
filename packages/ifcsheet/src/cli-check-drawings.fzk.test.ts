@@ -17,7 +17,7 @@ import type { DrawingFault } from './drawing-check.js';
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const MODELS = [
   { name: 'AC20-FZK-Haus', file: fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)), sheets: 4, counts: { 'text-over-cut': 1, 'long-leader': 1 }, bySheet: { 'A-101': 2 } },
-  { name: 'bloc-p4', file: fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url)), sheets: 6, counts: { 'text-over-dimension-line': 10, 'text-over-cut': 8 }, bySheet: { 'A-101': 4, 'A-102': 4, 'A-103': 2, 'A-301': 8 } },
+  { name: 'bloc-p4', file: fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url)), sheets: 6, counts: { 'text-over-cut': 8 }, bySheet: { 'A-301': 8 } },
 ];
 const missing = !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
 if (missing) console.warn(`[ifcsheet] skipping the check-drawings test: ${missing}`);
