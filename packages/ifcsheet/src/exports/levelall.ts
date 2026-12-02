@@ -6,3 +6,5 @@
 
 export { planLevelAll, type LevelAllInputs, type LevelAllKey, type LevelAllMessage, type LevelAllResult } from '../levelall/levelall.js';
 export { planLevels, LEVEL_OFFSET_MM, type LevelShape, type LevelsInput, type LevelsPlan, type PlannedLevel } from '../levelall/plan.js';
+// The storey name a level mark prints beside its figure (#979): one reading for the sheet, the app's screen and DXF, and the planner.
+export { LEVEL_NAME_MAX, LEVEL_NAME_TOLERANCE, clippedName, levelLabel, printsLevelName, storeyNameOf, withLevelName, type NamedLevel } from '../level-names.js';

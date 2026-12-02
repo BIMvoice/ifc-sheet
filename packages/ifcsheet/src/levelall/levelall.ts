@@ -14,6 +14,7 @@ import type { DraftEntity, DraftParamValue, EntityShape, Pt } from '../draft-typ
 import type { ProjectLevel } from '../document.js';
 import { ringBounds } from '../labels/label-geometry.js';
 import { makeDraft } from '../make-draft.js';
+import type { SheetLocale } from '../units-and-numbers.js';
 import { planLevels, type LevelShape } from './plan.js';
 
 type Rect = { x0: number; y0: number; x1: number; y1: number };
@@ -28,6 +29,12 @@ export interface LevelAllInputs {
   existing: readonly DraftEntity[];
   /** The boxes the annotations among the drafts fill (the app's `rectsOf`). */
   rectsOf: (drafts: readonly DraftEntity[]) => Rect[];
+  /** The width of a line of text in ems, as the figure and name of a mark are measured; absent: the engine's width table. */
+  widthOf?: (line: string) => number;
+  /** +1 when drawing x grows rightward on the paper, -1 when the view is mirrored; absent: +1. */
+  screenRight?: 1 | -1;
+  /** How the figures are written; absent: English. */
+  locale?: SheetLocale;
   /** The height a drawing point stands for (metres); absent: the drawing's y. */
   heightAt?: (p: Pt) => number;
   placement: { viewId: string; layerId: string; textHeight: number; textStyle: string; dimStyle: string; paperUnit: number };
@@ -69,6 +76,9 @@ export function planLevelAll(inputs: LevelAllInputs): LevelAllResult {
     heightAt: inputs.heightAt,
     textHeight: at.textHeight,
     paperUnit: at.paperUnit,
+    ...(inputs.widthOf ? { widthOf: inputs.widthOf } : {}),
+    ...(inputs.screenRight ? { screenRight: inputs.screenRight } : {}),
+    ...(inputs.locale ? { locale: inputs.locale } : {}),
   });
   if (plan.marks.length === 0) return none('drafting.msg.levelAllHave', { count: plan.already });
   const add = plan.marks.map((m) => makeDraft(m.shape, { id: inputs.newId(), viewId: at.viewId, layerId: at.layerId, params: { ...inputs.styled(at.viewId, m.shape, { textStyle: at.textStyle, dimStyle: at.dimStyle }), levelAll: m.key } }));

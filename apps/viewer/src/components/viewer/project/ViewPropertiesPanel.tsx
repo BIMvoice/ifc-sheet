@@ -48,6 +48,7 @@ function edit(view: ProjectView, patch: Parameters<typeof updateProjectView>[1])
 export function ViewPropertiesPanel({ view }: { view: ProjectView }) {
   const { t } = useTranslation();
   const levels = useProjectStore((s) => s.levels);
+  const drafts = useProjectStore((s) => s.drafts);
   const [graphicsOpen, setGraphicsOpen] = useState(false);
   if (view.kind === '3d') return null;
 
@@ -126,6 +127,15 @@ export function ViewPropertiesPanel({ view }: { view: ProjectView }) {
         />
       </Row>
       {view.kind === 'plan' && !view.reflected ? <OverheadRows view={view} /> : null}
+      <Row label={t('levelNames.show')}>
+        <input
+          type="checkbox"
+          aria-label={t('levelNames.show')}
+          title={t('levelNames.hint')}
+          checked={view.levelNames ?? drafts.some((d) => d.viewId === view.id && d.shape.type === 'level' && d.shape.showName === true)}
+          onChange={(e) => edit(view, { levelNames: e.target.checked })}
+        />
+      </Row>
       </>}
       <Row label={t('projectNavigator.props.scale')}>
         <select

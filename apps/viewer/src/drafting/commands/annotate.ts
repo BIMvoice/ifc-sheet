@@ -12,6 +12,8 @@
 import { autocadModeOn } from '@/lib/commands/autocad-mode';
 import { editDrafts, newDraft } from '../draft-store';
 import { styledParams } from '@/project/drafting-standards';
+import { useProjectStore } from '@/project/project-store';
+import { storeyNameOf } from '@bimvoice/ifcsheet';
 import { entitySkeleton, nextAxisLabel } from '../annotation';
 import { continueDimension, type DimensionShape } from '../dimension-chain';
 import { alignDimensionLine, alignGlyph } from '../dimension-align';
@@ -237,7 +239,10 @@ export const levelCommand: DraftCommandDef = {
       basePoint: () => null,
       onPoint(p) {
         const ref = ctx.levelRefAt(p);
-        add(ctx, { type: 'level', p, value: ctx.resolveLevel(ref) ?? ctx.levelAt(p), height: ctx.settings.textHeight, ref });
+        const value = ctx.resolveLevel(ref) ?? ctx.levelAt(p);
+        // A mark put at a storey's height says which storey it is, beside its figure (#979); one between storeys prints the figure alone.
+        const atStorey = storeyNameOf({ value, ref }, useProjectStore.getState().levels) !== null;
+        add(ctx, { type: 'level', p, value, height: ctx.settings.textHeight, ref, ...(atStorey ? { showName: true as const } : {}) });
         return 'continue';
       },
       onEnter: () => 'done',

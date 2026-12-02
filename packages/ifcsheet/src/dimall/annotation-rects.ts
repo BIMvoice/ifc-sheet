@@ -10,6 +10,7 @@
 
 import type { DraftEntity, Pt } from '../draft-types.js';
 import { dimensionLayout } from '../dimension-figure.js';
+import { levelLabel, withLevelName, type NamedLevel } from '../level-names.js';
 import { textBoxOf, textLeaderOf, type Rect } from '../text-leader.js';
 import type { DimAllMeasure, RectsOf } from './measure.js';
 
@@ -18,7 +19,7 @@ const boundsOf = (pts: readonly Pt[]): Rect => ({
 });
 
 /** The box of one annotation, or none for a shape this does not measure. */
-function rectOf(shape: DraftEntity['shape'], m: DimAllMeasure): Rect | null {
+function rectOf(shape: DraftEntity['shape'], m: DimAllMeasure, levels?: readonly NamedLevel[]): Rect | null {
   const { up, right } = m.frame;
   switch (shape.type) {
     case 'text': {
@@ -34,7 +35,10 @@ function rectOf(shape: DraftEntity['shape'], m: DimAllMeasure): Rect | null {
     }
     case 'level': {
       const h = shape.height * up;
-      return boundsOf([shape.p, { x: shape.p.x - shape.height, y: shape.p.y + h }, { x: shape.p.x + shape.height, y: shape.p.y + h }, { x: shape.p.x + shape.height * 5, y: shape.p.y }]);
+      // The figure and the storey's name stand over the line, right of the symbol (`sheet-marks.ts`): the box reaches as far as they do.
+      const named = withLevelName(shape, undefined, levels);
+      const reach = (named.storeyName === undefined ? 5 : Math.max(5, 1.3 + m.widthOf(levelLabel('en', named)))) * shape.height;
+      return boundsOf([shape.p, { x: shape.p.x - shape.height, y: shape.p.y + h }, { x: shape.p.x + shape.height, y: shape.p.y + h }, { x: shape.p.x + reach, y: shape.p.y }]);
     }
     case 'dimension': case 'radial': case 'angular': {
       const layout = dimensionLayout(shape, {}, m.frame, m.widthOf);
@@ -46,6 +50,6 @@ function rectOf(shape: DraftEntity['shape'], m: DimAllMeasure): Rect | null {
 }
 
 /** `RectsOf` measured with `m`: the box of each annotation among the drafts. */
-export function annotationRects(m: DimAllMeasure): RectsOf {
-  return (drafts) => drafts.flatMap((d) => rectOf(d.shape, m) ?? []);
+export function annotationRects(m: DimAllMeasure, levels?: readonly NamedLevel[]): RectsOf {
+  return (drafts) => drafts.flatMap((d) => rectOf(d.shape, m, levels) ?? []);
 }

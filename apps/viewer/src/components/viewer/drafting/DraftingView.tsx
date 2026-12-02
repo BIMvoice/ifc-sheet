@@ -375,7 +375,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           transform={viewTransform}
           axis={axis}
           paperUnit={(view.scale ?? 100) / 1000}
-          hiddenLayers={view.hiddenLayers}
+          hiddenLayers={view.hiddenLayers} levelNames={view.levelNames}
           grips={grips}
           gripDrag={state.gripDrag}
           sectionBand={sectionBand}

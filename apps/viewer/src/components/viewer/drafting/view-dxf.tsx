@@ -83,7 +83,7 @@ export function ViewSvg({ view, drawing, axis, drafts, layers, extraPatterns, ov
         if (color === null) return null;
         return isGeometry(e.shape)
           ? <DraftLine key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, MM, axis)} color={color ?? '#000'} lineTypes={s.lineTypes ?? []} />
-          : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))}><AnnotationGraphics shape={e.shape} color={color ?? '#000'} selected={false} transform={MM} axis={axis} extraPatterns={extraPatterns} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={symbols} /></g>;
+          : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))}><AnnotationGraphics shape={e.shape} color={color ?? '#000'} selected={false} transform={MM} axis={axis} extraPatterns={extraPatterns} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={symbols} levelNames={view.levelNames} /></g>;
       })}
     </svg>
   );
