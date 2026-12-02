@@ -45,7 +45,7 @@
     "@ifc-lite/wasm": "workspace:^",
     "jszip": "^3.10.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "apache-arrow": "^21.2.0",
     "parquet-wasm": "^0.9.0"
   },
