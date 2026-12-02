@@ -40,6 +40,7 @@ export interface CliValues {
   'include-far-elements'?: boolean;
   pac?: boolean;
   annotate?: string;
+  'fail-on'?: string;
   book?: string;
   intervention?: string;
   'pac-mode'?: string;
