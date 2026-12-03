@@ -36,7 +36,7 @@ import { fitMarks, MARK_LEADER_MAX_MM, type FitMark, type FitTag } from './mark-
 import { fitRoomTags, ROOM_LEADER_MAX_MM, type PlacedRoomTag } from './room-fit.js';
 import { roomLabelPoint } from './room-point.js';
 import { roomLabelPointLeast } from './room-point-least.js';
-import { roomLabelOutside } from './room-outside.js';
+import { crosses, roomLabelOutside } from './room-outside.js';
 import { roomLabelSpill } from './room-spill.js';
 import { ALL_TAG_PARTS, AREA_FIELDS, MARK_TYPE_ID, ROOM_TYPE_ID, type TagAllSummary, type TagParts } from './types.js';
 
@@ -206,11 +206,11 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     return over;
   };
   // The box the tag's text is drawn in, which is what lies over the cut or not.
-  const drawnOverCut = (d: DraftEntity): boolean => {
-    if (d.shape.type !== 'text') return false;
-    const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf);
-    return boxOverCut({ x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
+  const textRectOf = (d: DraftEntity): Rect => {
+    const pts = d.shape.type === 'text' ? textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf) : [];
+    return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
   };
+  const drawnOverCut = (d: DraftEntity): boolean => d.shape.type === 'text' && boxOverCut(textRectOf(d));
   const roomTags: PlacedRoomTag[] = [];
   const seen = new Set<string>();
   for (const { room, shown } of rooms) {
@@ -259,7 +259,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     // The leader stays as it is drawn: the tag is not on the room, so `settleLeader` must not take it for a label with none (`leaderFixed`).
     const draft = placed && tip && placed.shape.type === 'text' ? { ...placed, shape: { ...placed.shape, leader: tip }, params: { ...placed.params, leaderFixed: true } } : placed;
     if (!draft) continue;
-    roomTags.push({ guid: room.guid, shown, extras, centre: spot.centre, ...size, draft, over: drawnOverCut(draft), fits: spot.fits, ...(tip ? { tip } : {}) });
+    roomTags.push({ guid: room.guid, shown, extras, centre: spot.centre, ...size, draft, over: drawnOverCut(draft), fits: spot.fits, ...(tip ? { tip } : {}), ...(room.preferClear?.length ? { lines: room.preferClear } : {}), ...(room.outside ? { outside: room.outside } : {}) });
     roomIndex.add(growRect(rectAround(spot.centre, size.w, size.h), 0));
     textIndex.add(rectAround(spot.centre, size.w, size.h));
     summary.rooms++;
@@ -270,7 +270,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   const moved = new Set<number>(), roomSolid = [...offCut, ringsOn(pieces)];
   const fitRooms = (marks: readonly Rect[]) => fitRoomTags(roomTags, {
     env, type: input.types.room, at, clear, obstacles: [...roomObstacles, ...marks], texts: [...base, ...marks], solid: roomSolid, offDrawn, fixtures, cut, overCut: drawnOverCut,
-    leaderMax: ROOM_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
+    leaderMax: ROOM_LEADER_MAX_MM * at.paperUnit, crop: input.crop, wholeFirst: input.cutElements !== undefined,
   }, moved);
   let fitted = fitRooms(markTags.map((m) => m.box));
   // A mark a room tag was put over, or whose leader runs over a tag, goes where it is clear (`mark-fit.ts`); a room tag still over one looks again at the place the marks left.
@@ -294,6 +294,8 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   if (marksMoved.size && roomTags.some((t) => markTags.some((m) => rectsOverlap(fitTagOf(t).box, m.box)))) fitted = fitRooms(markTags.map((m) => m.box));
   if (fitted.compact) summary.roomsCompact = fitted.compact;
   if (fitted.leader) summary.roomsLeader = fitted.leader;
+  // On a section the tags the fit left over a line are told as the first pass tells its own.
+  if (roomTags.some((t) => t.outside)) summary.roomsOverLines = roomTags.filter((t) => t.outside && t.draft.shape.type === 'text' && crosses(textRectOf(t.draft), t.outside.lines)).length;
   for (const t of roomTags) {
     drafts.push(t.draft);
     if (!t.fits) summary.roomsTooSmall++;
