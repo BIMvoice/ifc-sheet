@@ -25,7 +25,9 @@ export function doorsShown(
   meshes: readonly MeshData[], plane: SectionPlaneConfig, doors: ReadonlyMap<number, readonly number[]>, shown: (mesh: MeshData) => boolean,
 ): Set<number> {
   const faces: DoorFace[] = [];
+  const out = new Set<number>();
   for (const [id, world] of doors) {
+    if (!world || world.length < 9) { out.add(id); continue; } // no usable geometry: nothing to judge, so the door stays shown
     const pts: { x: number; y: number }[] = [];
     let depth = Infinity;
     for (let i = 0; i + 2 < world.length; i += 3) {
@@ -34,9 +36,8 @@ export function doorsShown(
       depth = Math.min(depth, -signedDepth(w, plane));
     }
     const ring = hull(pts);
-    if (ring.length >= 3) faces.push({ id, ring, depth });
+    if (ring.length >= 3) faces.push({ id, ring, depth }); else out.add(id);
   }
-  const out = new Set<number>();
   if (faces.length === 0) return out;
   const boxes = faces.map((f) => {
     const xs = f.ring.map((p) => p.x), ys = f.ring.map((p) => p.y);

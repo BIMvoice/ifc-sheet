@@ -135,6 +135,7 @@ export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig
   for (const mesh of meshes) {
     if ((!withGlass && isGlassMesh(mesh)) || (mesh.geometryClass ?? 0) === 2 || (mesh.ifcType && notSurface(mesh.ifcType)) || !shown(mesh)) continue;
     const { positions, indices, origin } = mesh;
+    if (!positions || !indices) continue; // a mesh without geometry hides nothing
     const n = positions.length / 3;
     const px = new Float64Array(n), py = new Float64Array(n), pd = new Float64Array(n);
     let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity;

@@ -62,7 +62,7 @@ export function elevationOpeningSymbols(
     entry.l2w ??= mesh.localToWorld;
     if (options.panes && kind === 'window' && isGlassMesh(mesh)) entry.glass.push(mesh);
     const [ox, oy, oz] = mesh.origin ?? [0, 0, 0];
-    const p = mesh.positions;
+    const p = mesh.positions ?? [];
     for (let i = 0; i + 2 < p.length; i += 3) entry.world.push(ox + p[i], oy + p[i + 1], oz + p[i + 2]);
     byId.set(mesh.expressId, entry);
   }

@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import { elevationOpeningSymbols } from './elevation-openings.js';
+import { doorsShown } from './elevation-door-visible.js';
 import { parseDoorOperation } from './door-operation.js';
 
 const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -47,5 +48,11 @@ describe('the doors an elevation draws opening lines for', () => {
   it('keeps a door of the facade that a wall beside it does not cover', () => {
     const side = box(2, 'IfcWall', [1, 3, 0, 3, -1, 1]);
     expect(doorSymbols([box(1, 'IfcDoor', DOOR), side])).toHaveLength(1);
+  });
+
+  it('keeps a door with no usable geometry, and ignores a mesh without positions or indices', () => {
+    const bare = { expressId: 9, ifcType: 'IfcWall' } as unknown as MeshData;
+    expect(() => doorSymbols([box(1, 'IfcDoor', DOOR), bare])).not.toThrow();
+    expect(doorsShown([bare], plane, new Map([[5, []], [6, [0, 0, 0]]]), () => true)).toEqual(new Set([5, 6]));
   });
 });
