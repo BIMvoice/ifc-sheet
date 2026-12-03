@@ -8,12 +8,16 @@
  * Sizes are paper millimetres.
  */
 
+import type { FigureLeader } from './figure-leader.js';
 import type { TextAlign } from './draft-types.js';
 
 export type FontKind = 'sans' | 'serif' | 'mono';
 export type TextPlacement = 'above' | 'centered' | 'below';
 export type ArrowKind = 'tick' | 'arrow' | 'dot' | 'none';
 export type DraftLengthUnit = 'm' | 'cm' | 'mm' | 'ft' | 'ftUS';
+export type { FigureLeader };
+/** Where an extension line starts: a gap off the object, or a set length back from the dimension line (#976). */
+export type ExtensionMode = 'gap' | 'fixed';
 
 export interface TextStyle {
   id: string;
@@ -50,6 +54,17 @@ export interface DimStyle {
   allOffset?: number;
   /** Where the figure of a linear dimension stands along its line as it reads (#977); absent: its middle. A figure moved by hand stays where it was put. */
   figureAlign?: TextAlign;
+  /** The leader of a figure moved off its line (#975, #1018). Absent: straight, as every drawing had it before the setting. */
+  figureLeader?: FigureLeader;
+  /** Absent: `gap`, the extension lines start `extGap` from the object. */
+  extMode?: ExtensionMode;
+  /** Paper millimetres from the dimension line toward the object, for `extMode: 'fixed'`; absent: `extOver`, as long below the line as above. */
+  extLength?: number;
+}
+
+/** The length of an extension line in fixed mode, paper mm, or undefined when the style starts its extension lines at a gap from the object. */
+export function fixedExtension(style: Pick<DimStyle, 'extMode' | 'extLength' | 'extOver'>): number | undefined {
+  return style.extMode === 'fixed' ? style.extLength ?? style.extOver : undefined;
 }
 
 /** The id of the project's own text and dimension style. */

@@ -22,8 +22,8 @@ import {
 import { useStandardsDialog } from '@/project/standards-dialog-store';
 import { currentStyles, setCurrentStyles, useDraftingSession } from '@/drafting/session';
 import {
-  DEFAULT_DIM_STYLE, DEFAULT_TEXT_STYLE, STANDARD, TABLES_STYLE_ID, TABLE_FONTS,
-  type ArrowKind, type DimStyle, type FontKind, type LengthUnit, type TextPlacement, type TextStyle,
+  DEFAULT_DIM_STYLE, DEFAULT_TEXT_STYLE, FIGURE_LEADERS, STANDARD, TABLES_STYLE_ID, TABLE_FONTS,
+  type ArrowKind, type DimStyle, type ExtensionMode, type FigureLeader, type FontKind, type LengthUnit, type TextPlacement, type TextStyle,
 } from '@/drafting/styles';
 import type { AnnotationShape } from '@/drafting/types';
 import { AlignSegments } from '../AlignFields';
@@ -181,7 +181,17 @@ export function DimStylesTab() {
             options={(['tick', 'arrow', 'dot', 'none'] as const).map((a) => ({ value: a, label: t(`standards.dim.arrow.${a}` as TranslationKey) }))} />
         </Row>
         <Row label={t('standards.dim.arrowSize')}><NumberField label={t('standards.dim.arrowSize')} value={style.arrowSize} onCommit={(arrowSize) => set({ arrowSize })} /></Row>
-        <Row label={t('standards.dim.extGap')}><NumberField label={t('standards.dim.extGap')} value={style.extGap} onCommit={(extGap) => set({ extGap })} /></Row>
+        <Row label={t('standards.dim.figureLeader')}>
+          <SegmentedControl size="sm" label={t('standards.dim.figureLeader')} value={style.figureLeader ?? 'straight'} onValueChange={(figureLeader: FigureLeader) => set({ figureLeader })}
+            options={FIGURE_LEADERS.map((l) => ({ value: l, label: t(`standards.dim.figureLeader.${l}` as TranslationKey) }))} />
+        </Row>
+        <Row label={t('standards.dim.extMode')}>
+          <SegmentedControl size="sm" label={t('standards.dim.extMode')} value={style.extMode ?? 'gap'} onValueChange={(extMode: ExtensionMode) => set({ extMode })}
+            options={(['gap', 'fixed'] as const).map((m) => ({ value: m, label: t(`standards.dim.extMode.${m}` as TranslationKey) }))} />
+        </Row>
+        {style.extMode === 'fixed'
+          ? <Row label={t('standards.dim.extLength')}><NumberField label={t('standards.dim.extLength')} value={style.extLength ?? style.extOver} onCommit={(extLength) => set({ extLength })} /></Row>
+          : <Row label={t('standards.dim.extGap')}><NumberField label={t('standards.dim.extGap')} value={style.extGap} onCommit={(extGap) => set({ extGap })} /></Row>}
         <Row label={t('standards.dim.extOver')}><NumberField label={t('standards.dim.extOver')} value={style.extOver} onCommit={(extOver) => set({ extOver })} /></Row>
         <Row label={t('standards.dim.allOffset')}><NumberField label={t('standards.dim.allOffset')} value={style.allOffset ?? DEFAULT_DIM_STYLE.allOffset ?? 0} onCommit={(allOffset) => set({ allOffset: Math.max(0, allOffset) })} /></Row>
         <Row label={t('standards.dim.unit')}>

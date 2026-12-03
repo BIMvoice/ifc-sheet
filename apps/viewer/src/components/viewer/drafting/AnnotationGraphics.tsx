@@ -16,7 +16,7 @@
  */
 
 import { memo, useId, useMemo } from 'react';
-import { alignFactor, arrowMark, asLineAlign, asTextAlign, wrapWidthOf, type LineAlign, flattenShape, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
+import { alignFactor, arrowMark, asLineAlign, asTextAlign, dimLayoutOptions, wrapWidthOf, type LineAlign, flattenShape, layoutRuns, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, HATCH_UNIT_M, textLeader } from '@/drafting/annotation';
 import { witnessLine } from '@/drafting/level-mark';
 import { drawingToScreen, screenSigns, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
@@ -24,7 +24,7 @@ import { leaderTextRight } from '@/drafting/leader-segments';
 import { findPattern } from '@/drafting/hatch/library';
 import { hatchSegments } from '@/drafting/hatch/fill';
 import {
-  DEFAULT_DIM_STYLE, DEFAULT_TEXT_STYLE, dashOf, fontFamily, formatDimension, readableDeg,
+  DEFAULT_DIM_STYLE, DEFAULT_TEXT_STYLE, dashOf, fontFamily, readableDeg,
   type DimStyle, type TextStyle,
 } from '@/drafting/styles';
 import { textBlock, type TextFrame } from '@/drafting/text-block';
@@ -66,9 +66,9 @@ function readableAngle(angle: number, axis: SectionAxisName): number {
   return readableDeg((Math.atan2(Math.sin(angle) * ky, Math.cos(angle) * kx) * 180) / Math.PI);
 }
 
-function polyline(pts: Pt[], t: ViewTransform, axis: SectionAxisName, close = false): string {
+function polyline(pts: Pt[], t: ViewTransform, axis: SectionAxisName, close = false, digits = 2): string {
   const s = pts.map((p) => drawingToScreen(p, t, axis));
-  return s.length ? `M${s.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}${close ? 'Z' : ''}` : '';
+  return s.length ? `M${s.map((p) => `${p.x.toFixed(digits)} ${p.y.toFixed(digits)}`).join('L')}${close ? 'Z' : ''}` : '';
 }
 
 interface LabelProps {
@@ -292,16 +292,12 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
     }
     default: {
       const dim = look.dim;
-      const layout = dimensionLayout(shape, {
-        extGap: dim.extGap * paperUnit,
-        extOver: dim.extOver * paperUnit,
-        format: (m) => formatDimension(locale, m, dim),
-        locale,
-        figureAlign: asTextAlign(dim.figureAlign),
-        figureInset: dim.arrowSize * paperUnit,
-      }, { up, right: screenSigns(axis).kx });
+      const layout = dimensionLayout(shape, dimLayoutOptions(dim, paperUnit, locale), { up, right: screenSigns(axis).kx });
       const lineColor = selected ? '#2563eb' : dim.color ?? base;
-      const lines = layout.lines.map((l) => polyline([l.a, l.b], t, axis)).join('');
+      // The straight lines in one path; an arc leader in a path of its own, which the DXF writes as one ARC (#1018), its points to
+      // 0.0001 so the circle the DXF fits to them is the one they were sampled from.
+      const runs = layoutRuns(layout);
+      const lines = runs.straight.map((l) => polyline([l.a, l.b], t, axis)).join('');
       const size = Math.max(mm(dim.arrowSize), 3 * k);
       const heads = layout.ticks.map((tick) => {
         const p = s(tick.at);
@@ -315,6 +311,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
       return (
         <g>
           <path d={lines} stroke={lineColor} strokeWidth={0.75 * k} fill="none" />
+          {runs.arc ? <path d={polyline(runs.arc, t, axis, false, 4)} stroke={lineColor} strokeWidth={0.75 * k} fill="none" data-dxf-arc="true" /> : null}
           <path d={heads.filter((h) => !h.fill).map((h) => h.d).join('')} stroke={lineColor} strokeWidth={1.5 * k} fill="none" />
           <path d={heads.filter((h) => h.fill).map((h) => h.d).join('')} fill={lineColor} />
           <Label at={s(layout.textAt)} text={layout.label} px={px} deg={readableAngle(layout.textAngle, axis)} color={selected ? '#2563eb' : look.text.color ?? dim.color ?? base} style={look.text} anchor={layout.textAlign ?? 'center'} shift={shift} mask={dim.placement === 'centered'} />

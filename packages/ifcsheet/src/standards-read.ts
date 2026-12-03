@@ -10,7 +10,8 @@
  */
 
 import { asTextAlign } from './draft-types.js';
-import { DEFAULT_DIM_STYLE, STANDARD_STYLE_ID as STANDARD, type ArrowKind, type DimStyle, type DraftLengthUnit as LengthUnit, type FontKind, type TextPlacement, type TextStyle } from './draft-styles.js';
+import { FIGURE_LEADERS, type FigureLeader } from './figure-leader.js';
+import { DEFAULT_DIM_STYLE, STANDARD_STYLE_ID as STANDARD, type ArrowKind, type ExtensionMode, type DimStyle, type DraftLengthUnit as LengthUnit, type FontKind, type TextPlacement, type TextStyle } from './draft-styles.js';
 import { DEFAULT_TEXT_STYLE, type LayerGroup } from './draft-look.js';
 import { DEFAULT_GRAPHIC_STANDARD } from './graphic-standard.js';
 
@@ -44,6 +45,10 @@ function readDim(v: Raw): DimStyle {
     precision: Math.round(num(v.precision, d.precision)), unit: oneOf<LengthUnit>(v.unit, ['m', 'cm', 'mm'], d.unit), ...color(v.color),
     ...(v.allOffset === undefined ? {} : { allOffset: Math.max(0, num(v.allOffset, d.allOffset ?? 0)) }),
     ...aligned('figureAlign', v.figureAlign, 'center'),
+    // Kept only when set, so a style saved before these settings reads, and saves, as it was.
+    ...(FIGURE_LEADERS.includes(v.figureLeader as FigureLeader) ? { figureLeader: v.figureLeader as FigureLeader } : {}),
+    ...(v.extMode === 'gap' || v.extMode === 'fixed' ? { extMode: v.extMode as ExtensionMode } : {}),
+    ...(typeof v.extLength === 'number' && Number.isFinite(v.extLength) && v.extLength >= 0 ? { extLength: v.extLength } : {}),
   };
 }
 

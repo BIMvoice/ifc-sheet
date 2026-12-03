@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { dimensionLeadersRo } from '../catalogues/dimension-leaders.ro';
 import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
@@ -154,5 +155,6 @@ export const roAL = {
   ...levelNamesRo,
   ...dimensionChainCardRo,
   ...dimensionRunRo,
+  ...dimensionLeadersRo,
   ...afterReloadRo,
 } as const;

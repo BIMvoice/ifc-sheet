@@ -31,7 +31,8 @@ export {
   readableDeg, resolveDim, resolveText, textStyleOf, unitFactor, type LayerGroup, type LayerVisibilityScope, type LineType, type StyleBook,
 } from '@bimvoice/ifcsheet';
 
-export type { ArrowKind, DimStyle, FontKind, TextPlacement, TextStyle } from '@bimvoice/ifcsheet';
+export type { ArrowKind, DimStyle, ExtensionMode, FigureLeader, FontKind, TextPlacement, TextStyle } from '@bimvoice/ifcsheet';
+export { FIGURE_LEADERS } from '@bimvoice/ifcsheet';
 export type LengthUnit = DraftLengthUnit;
 export const STANDARD = STANDARD_STYLE_ID;
 

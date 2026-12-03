@@ -57,9 +57,13 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     const chosen = layerAndPens(cad, (name) => tags[`data-dxf-${name}` as keyof typeof tags], tags['data-dxf-layer'] ?? role, colour);
     return { layer: writer.layer(chosen.name, chosen.layer), own: chosen.own };
   };
-  const runs = (list: readonly Polyline[], role: string, width: number, colour = '#000000', dashed = false, drafted?: DxfTags, subject: DxfSubject = {}, to: (p: Point2D) => Point2D = flip) => {
+  const runs = (list: readonly Polyline[], role: string, width: number, colour = '#000000', dashed = false, drafted?: DxfTags, subject: DxfSubject = {}, to: (p: Point2D) => Point2D = flip, arcs = false) => {
     const { layer, own } = pen(role, width, colour, dashed, subject, drafted);
     for (const run of list) {
+      if (arcs) {
+        writer.arc(run.map(to), layer, own);
+        continue;
+      }
       const closed = closes(run);
       writer.polyline((closed ? run.slice(0, -1) : run).map(to), layer, own, closed);
     }
@@ -93,7 +97,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   runs(sheet.marks, 'LEGEND', LEGEND_PEN);
   for (const s of sheet.strokes ?? []) {
     if (s.fill) solid(s.runs, 'SHEET', s.width, s.colour, s.dxf);
-    else runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf);
+    else runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, flip, !!s.arc);
   }
   runs(sheet.symbols.strokes, 'SITE-SYMBOLS', SYMBOL_PEN);
   solid(sheet.symbols.solids, 'SITE-SYMBOLS', SYMBOL_PEN, '#000000');

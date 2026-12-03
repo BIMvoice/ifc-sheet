@@ -59,6 +59,6 @@ export { tableWidthEm, type TextFace } from '../text-advance.js';
 export { LINE_ALIGNS, anchorAlign, asLineAlign, wrapWidthOf, type LineAlign } from '../text-wrap.js';
 export { withWrapWidth, wrapHandleOf, wrapWidthAt } from '../text-wrap-grip.js';
 export { clampToRect, leaderStart, rectCentre, textBoxOf, textLeaderOf, type Rect as LeaderRect } from '../text-leader.js';
-export { dimensionLayout, type ScreenFrame } from '../dimension-figure.js';
+export { dimLayoutOptions, dimensionLayout, layoutRuns, type ScreenFrame } from '../dimension-figure.js';
 export { LIFT_DOWN, LIFT_UP, figureUp, layoutFacade, leaderOf, type FacadeString, type FigureBox, type FigureOptions, type FigurePlace } from '../figure-layout.js';
 export { cutToBook, findSheetBook, readSheetBooks, sheetsOfBook, unknownBookMessage, withBookPages, type BookCut, type SheetBook } from '../sheet-books.js';

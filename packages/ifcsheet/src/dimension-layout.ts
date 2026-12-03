@@ -9,6 +9,7 @@
  */
 
 import type { ArrowKind } from './draft-styles.js';
+import type { FigureLeader } from './figure-leader.js';
 import { naturalDecimals, unitFactor } from './draft-look.js';
 import type { AnnotationShape, AxisShape, Pt, TextAlign } from './draft-types.js';
 import { decimalsOf, lengthUnitOf, type SheetLocale } from './units-and-numbers.js';
@@ -20,8 +21,13 @@ const scale = (a: Pt, k: number): Pt => ({ x: a.x * k, y: a.y * k });
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 export interface DimensionLayout {
-  /** Extension and dimension lines. */
+  /** Extension and dimension lines, then the leader of a moved figure (an arc leader as its chords). */
   lines: { a: Pt; b: Pt }[];
+  /**
+   * `lines[from]` to `lines[to - 1]` are the chords of one circular arc, an arc leader (#1018): a writer that can stores them as one
+   * arc (a DXF ARC). Absent without an arc.
+   */
+  arc?: { from: number; to: number };
   /** Arrow / tick tips with the direction they point. */
   ticks: { at: Pt; dir: Pt }[];
   textAt: Pt;
@@ -51,6 +57,13 @@ export function unitVector(v: Pt): Pt {
 export interface LayoutOptions {
   extGap?: number;
   extOver?: number;
+  /**
+   * Set: each extension line runs this far from the dimension line toward the object (#976), however far the object is, never
+   * past it; `extGap` is then not used. Absent: it starts `extGap` from the object.
+   */
+  extLength?: number;
+  /** The leader of a figure moved off its line (#975, #1018); absent: straight. */
+  leader?: FigureLeader;
   format?: (metres: number) => string;
   /**
    * The language of the default `format`. Left out by the callers that read
@@ -80,8 +93,12 @@ export function linearLayout(a: Pt, b: Pt, at: Pt, variant: 'aligned' | 'linear'
   const offB = (at.x - b.x) * n.x + (at.y - b.y) * n.y;
   const pa = add(a, scale(n, offA));
   const pb = add(b, scale(n, offB));
-  const extA = { a: add(a, scale(n, Math.sign(offA) * Math.min(gap, Math.abs(offA)))), b: add(pa, scale(n, Math.sign(offA) * over)) };
-  const extB = { a: add(b, scale(n, Math.sign(offB) * Math.min(gap, Math.abs(offB)))), b: add(pb, scale(n, Math.sign(offB) * over)) };
+  // From the object, a gap off it; or a set length back from the dimension line, never past the object.
+  const start = (p: Pt, foot: Pt, off: number) => (o.extLength === undefined
+    ? add(p, scale(n, Math.sign(off) * Math.min(gap, Math.abs(off))))
+    : add(foot, scale(n, -Math.sign(off) * Math.min(o.extLength, Math.abs(off)))));
+  const extA = { a: start(a, pa, offA), b: add(pa, scale(n, Math.sign(offA) * over)) };
+  const extB = { a: start(b, pb, offB), b: add(pb, scale(n, Math.sign(offB) * over)) };
   const value = Math.abs((b.x - a.x) * dir.x + (b.y - a.y) * dir.y);
   const along = unitVector(sub(pb, pa));
   return {

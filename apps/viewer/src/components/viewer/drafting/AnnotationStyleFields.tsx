@@ -17,7 +17,7 @@ import { useProjectStore } from '@/project/project-store';
 import { resetElementOverrides, setElementOverride, setElementStyle } from '@/project/drafting-standards';
 import { openStandards } from '@/project/standards-dialog-store';
 import {
-  overriddenFields, overrideKey, resolveDim, resolveText,
+  FIGURE_LEADERS, overriddenFields, overrideKey, resolveDim, resolveText,
   type ArrowKind, type FontKind, type LengthUnit, type StyleBook, type TextPlacement,
 } from '@/drafting/styles';
 import type { AnnotationShape, DraftEntity } from '@/drafting/types';
@@ -109,6 +109,13 @@ export function AnnotationStyleFields({ entity, shape }: { entity: DraftEntity; 
               {(['tick', 'arrow', 'dot', 'none'] as const).map((a) => <option key={a} value={a}>{t(`standards.dim.arrow.${a}` as TranslationKey)}</option>)}
             </select>
           </Line>
+          {shape.type === 'dimension' ? (
+            <Line label={t('standards.dim.figureLeader')} field="figureLeader" entity={entity}>
+              <select aria-label={t('standards.dim.figureLeader')} className={INPUT} value={dim.figureLeader ?? 'straight'} onChange={(e) => set('figureLeader', e.target.value)}>
+                {FIGURE_LEADERS.map((l) => <option key={l} value={l}>{t(`standards.dim.figureLeader.${l}` as TranslationKey)}</option>)}
+              </select>
+            </Line>
+          ) : null}
           <Line label={t('standards.dim.unit')} field="unit" entity={entity}>
             <select aria-label={t('standards.dim.unit')} className={INPUT} value={dim.unit} onChange={(e) => set('unit', e.target.value as LengthUnit)}>
               {(['m', 'cm', 'mm'] as const).map((u) => <option key={u} value={u}>{u}</option>)}

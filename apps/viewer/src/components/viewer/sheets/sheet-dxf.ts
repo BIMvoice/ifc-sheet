@@ -234,8 +234,14 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     const layer = writer.layer(pens.name, pens.layer);
     const clip = clipOf(el);
     const inside = (p: P) => !clip || (p.x >= clip.x0 && p.x <= clip.x1 && p.y >= clip.y0 && p.y <= clip.y1);
+    // A dimension's arc leader (`data-dxf-arc`, #1018): one ARC while nothing clips it.
+    const arc = el.getAttribute('data-dxf-arc') === 'true';
     for (const sub of subpaths) {
       const pts = sub.pts.map(map);
+      if (arc && !sub.closed && pts.every(inside)) {
+        writer.arc(pts, layer, pens.own);
+        continue;
+      }
       // A closed outline nothing clips stays one closed polyline.
       if (sub.closed && pts.length > 2 && pts.every(inside)) {
         writer.polyline(pts, layer, pens.own, true);

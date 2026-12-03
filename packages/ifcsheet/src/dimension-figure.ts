@@ -5,15 +5,20 @@
 /**
  * A dimension's layout with the leader of a figure moved off its line (#479): the app's drafting and sheet and the engine's PDF all lay
  * a dimension out here. A figure moved above, below or past the end of its string (`textAt`) carries a short leader from the middle of
- * the dimension line to the figure's near edge; nothing for a figure left on its line. The leader is among the layout's lines.
+ * the dimension line to the figure's near edge; nothing for a figure left on its line. The leader is among the layout's lines: straight,
+ * an arc (its chords, marked by the layout's `arc`) or none, as the style says (`LayoutOptions.leader`, #975, #1018).
  *
  * It depends on which way the view's screen runs (`frame`: `up` +1 for sections and elevations, -1 for plans; `right` -1 for a side
  * view), because the figure reads on the upper side of its line on the screen. The caller says which view it is.
  */
 
 import { angularLayout, linearLayout, radialLayout, type DimensionLayout, type LayoutOptions } from './dimension-layout.js';
-import type { AnnotationShape, Pt } from './draft-types.js';
+import { asTextAlign, type AnnotationShape, type Pt } from './draft-types.js';
+import { formatDimension } from './draft-look.js';
+import { fixedExtension, type DimStyle } from './draft-styles.js';
+import type { SheetLocale } from './units-and-numbers.js';
 import { figureUp, leaderOf } from './figure-layout.js';
+import { leaderPieces, leaderSegments, type LeaderPieces } from './figure-leader.js';
 import { textRun } from './text-align.js';
 import { textBlock } from './text-block.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
@@ -24,14 +29,32 @@ export interface ScreenFrame {
   right: 1 | -1;
 }
 
+/**
+ * The layout options a dimension style gives, in drawing units (`paperUnit` of them a paper millimetre): its extension lines, the
+ * leader of a moved figure, the figure's number and where it stands along its line (#977). The app's screen and sheet and the engine's sheet take them from here.
+ */
+export function dimLayoutOptions(dim: DimStyle, paperUnit: number, locale: SheetLocale): LayoutOptions {
+  const fixed = fixedExtension(dim);
+  return {
+    extGap: dim.extGap * paperUnit,
+    extOver: dim.extOver * paperUnit,
+    ...(fixed === undefined ? {} : { extLength: fixed * paperUnit }),
+    ...(dim.figureLeader ? { leader: dim.figureLeader } : {}),
+    format: (m: number) => formatDimension(locale, m, dim),
+    locale,
+    figureAlign: asTextAlign(dim.figureAlign),
+    figureInset: dim.arrowSize * paperUnit,
+  };
+}
+
 const half = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 /** The leader of a figure moved off its dimension line, in the layout's units: from the middle of the line to the figure's near edge. */
-function figureLeader(layout: DimensionLayout, textAt: Pt, height: number, frame: ScreenFrame, widthOf: (line: string, face?: TextFace) => number): { a: Pt; b: Pt }[] {
+function figureLeader(layout: DimensionLayout, textAt: Pt, height: number, frame: ScreenFrame, widthOf: (line: string, face?: TextFace) => number, kind: LayoutOptions['leader']): LeaderPieces {
   const line = layout.lines[2];
   const along = { x: Math.cos(layout.textAngle), y: Math.sin(layout.textAngle) };
   const l = leaderOf(half(line.a, line.b), textAt, height, figureUp(along, frame.up, frame.right), along, textBlock(layout.label, height, undefined, undefined, widthOf).outer.x1);
-  return l ? [l] : [];
+  return l ? leaderPieces(kind, l.a, l.b, along) : { arc: [], line: null };
 }
 
 /** `layout` with its figure at the left or the right end of the dimension line, as it reads on the screen (#977), an inset in from the end; as it is when centred. */
@@ -55,8 +78,23 @@ export function dimensionLayout(
   if (shape.type === 'dimension') {
     const layout = linearLayout(shape.a, shape.b, shape.at, shape.variant, shape.text, o);
     if (!shape.textAt) return alignedFigure(layout, o, frame);
-    return { ...layout, lines: [...layout.lines, ...figureLeader(layout, shape.textAt, shape.height, frame, widthOf)], textAt: shape.textAt };
+    const leader = figureLeader(layout, shape.textAt, shape.height, frame, widthOf, o.leader);
+    const from = layout.lines.length;
+    return {
+      ...layout, lines: [...layout.lines, ...leaderSegments(leader)], textAt: shape.textAt,
+      ...(leader.arc.length > 1 ? { arc: { from, to: from + leader.arc.length - 1 } } : {}),
+    };
   }
   if (shape.type === 'radial') return radialLayout(shape.c, shape.r, shape.at, shape.diameter, o);
   return angularLayout(shape.c, shape.a, shape.b, shape.at, o);
+}
+
+/** A layout's lines split for a writer: the straight ones, each a segment, and an arc leader as one run of points (null without one). */
+export function layoutRuns(layout: DimensionLayout): { straight: { a: Pt; b: Pt }[]; arc: Pt[] | null } {
+  const arc = layout.arc;
+  if (!arc) return { straight: layout.lines, arc: null };
+  return {
+    straight: [...layout.lines.slice(0, arc.from), ...layout.lines.slice(arc.to)],
+    arc: [layout.lines[arc.from].a, ...layout.lines.slice(arc.from, arc.to).map((l) => l.b)],
+  };
 }

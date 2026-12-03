@@ -22,6 +22,7 @@
 import { clipSegment } from './clip.js';
 import { readableDeg } from './draft-look.js';
 import type { Pt } from './draft-types.js';
+import { leaderPieces, leaderSegments, type FigureLeader } from './figure-leader.js';
 
 /** An axis-aligned obstacle in the facade frame. */
 export interface FigureBox { u0: number; u1: number; v0: number; v1: number }
@@ -56,6 +57,10 @@ export interface FigureOptions {
   over: number;
   /** Other things the figures must keep clear of (section lines and marks, other annotation). */
   obstacles?: readonly FigureBox[];
+  /** The shape of a moved figure's leader (#975, #1018): which leaders cross a figure is judged on it. Absent: straight. */
+  leader?: FigureLeader;
+  /** Set: the extension lines run this far from the dimension line toward the face, not from the face (#976). */
+  extLength?: number;
 }
 
 /** Lift above and below the line, in text heights: past the extension lines' overshoot on the outward side, short of the next string. */
@@ -103,9 +108,11 @@ function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBo
   return strings.flatMap((s) => {
     if (s.points.length < 2) return [];
     const far = s.offset + o.over, face = s.face ?? 0;
+    // A set length runs back from the line toward the face, never past it.
+    const near = o.extLength === undefined ? face : s.offset - Math.sign(s.offset - face) * Math.min(o.extLength, Math.abs(s.offset - face));
     return [
       { u0: s.points[0], u1: s.points[s.points.length - 1], v0: s.offset - t, v1: s.offset + t },
-      ...s.points.map((u) => ({ u0: u - t, u1: u + t, v0: Math.min(face, far), v1: Math.max(face, far) })),
+      ...s.points.map((u) => ({ u0: u - t, u1: u + t, v0: Math.min(near, far), v1: Math.max(near, far) })),
     ];
   });
 }
@@ -120,7 +127,7 @@ export function layoutFacade(strings: readonly FacadeString[], o: FigureOptions)
   const fixed = [...lineBoxes(strings, o), ...(o.obstacles ?? [])];
   const placed: FigureBox[] = [];
   /** What the placed figures' glyphs fill, and the leaders of the moved ones. */
-  const glyphs: FigureBox[] = [], leaders: { a: Pt; b: Pt }[] = [];
+  const glyphs: FigureBox[] = [], leaders: { a: Pt; b: Pt }[][] = [];
   const free = (b: FigureBox) => !fixed.some((q) => hits(b, q)) && !placed.some((q) => hits(b, q));
   const boxOf = (s: FacadeString, i: number, lift: number, du: number, pad: number): FigureBox => {
     const at = (s.points[i] + s.points[i + 1]) / 2 + du, half = s.widths[i] / 2 + pad * h;
@@ -135,13 +142,14 @@ export function layoutFacade(strings: readonly FacadeString[], o: FigureOptions)
     placed.push(boxOf(s, i, lift, du, pad));
     glyphs.push(glyphsOf(s, i, lift, du));
   };
-  /** The leader a moved figure carries, as `leaderOf` draws it, in the facade's frame. */
+  /** The leader a moved figure carries, as `leaderOf` and the style's shape draw it, in the facade's frame: its segments. */
   const leaderTo = (s: FacadeString, i: number, lift: number, du: number) => {
     const u = (s.points[i] + s.points[i + 1]) / 2, half = s.widths[i] / 2;
     const end = lift * h + (lift < 0 ? (GAP + ASCENT) * h : 0);
-    return { a: { x: u, y: s.offset }, b: { x: u + du + Math.max(-half, Math.min(half, -du)), y: s.offset + o.sigma * end } };
+    const a = { x: u, y: s.offset }, b = { x: u + du + Math.max(-half, Math.min(half, -du)), y: s.offset + o.sigma * end };
+    return leaderSegments(leaderPieces(o.leader, a, b, { x: 1, y: 0 }));
   };
-  const crosses = (l: { a: Pt; b: Pt }, b: FigureBox) => clipSegment(l.a, l.b, { x: b.u0, y: b.v0, w: b.u1 - b.u0, h: b.v1 - b.v0 }) !== null;
+  const crosses = (l: readonly { a: Pt; b: Pt }[], b: FigureBox) => l.some((g) => clipSegment(g.a, g.b, { x: b.u0, y: b.v0, w: b.u1 - b.u0, h: b.v1 - b.v0 }) !== null);
   const out: (FigurePlace | undefined)[][] = strings.map((s) => s.widths.map(() => undefined));
   /** Leave on the line, at the first of its `shifts` that is free, every figure still without a place. */
   const onLine = (shifts: (s: FacadeString, i: number) => readonly number[]) => strings.forEach((s, n) => s.widths.forEach((_, i) => {
