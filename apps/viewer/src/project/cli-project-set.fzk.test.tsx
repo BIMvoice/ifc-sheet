@@ -336,16 +336,18 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
      * A justified line (#978) is set word by word, and the PDF reader may join the words of a line back into one text: each text it
      * reads starts where the sheet starts its first word, holds the words that follow, and ends where the sheet ends the line.
      */
+    // Whether a text the PDF holds begins with `head`.
+    const begins = (text: string, head: string) => text.slice(0, head.length) === head;
     const atWords = (drawn: Element, page: PdfText[], what: string) => {
       const words = placedTexts(drawn);
       for (let i = 0; i < words.length;) {
         const w = words[i];
         if (w.anchor !== 'start') { at([w], page, what); i += 1; continue; }
-        const hit = page.find((q) => q.text.startsWith(w.text) && Math.max(Math.abs(q.x - w.x), Math.abs(q.y - w.y)) < TOLERANCE);
+        const hit = page.find((q) => begins(q.text, w.text) && Math.max(Math.abs(q.x - w.x), Math.abs(q.y - w.y)) < TOLERANCE);
         assert.ok(hit, `${what}: "${w.text}" is on the sheet but no text of the PDF starts there`);
         // The runs of the sheet the PDF's text holds: a line's words, or a line the sheet sets whole.
         let n = 1;
-        while (n < words.length - i && hit.text.startsWith(`${words.slice(i, i + n).map((t) => t.text).join(' ')} `)) n += 1;
+        while (n < words.length - i && begins(hit.text, `${words.slice(i, i + n).map((t) => t.text).join(' ')} `)) n += 1;
         assert.equal(hit.text, words.slice(i, i + n).map((t) => t.text).join(' '), `${what}: the PDF joins the words the sheet sets on one line`);
         const last = words[i + n - 1];
         if (n > 1 && last.anchor === 'end') assert.ok(Math.max(Math.abs(hit.x + hit.dir.x * hit.w - last.x), Math.abs(hit.y + hit.dir.y * hit.w - last.y)) < TOLERANCE, `${what}: the line ends where the sheet ends it`);
