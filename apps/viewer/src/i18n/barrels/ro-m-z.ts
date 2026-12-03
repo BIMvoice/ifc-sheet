@@ -61,6 +61,7 @@ import { symbolToolFieldsRo } from '../catalogues/symbol-tool-fields.ro';
 import { titleBlockParamsRo } from '../catalogues/title-block-params.ro';
 import { titleBlockRoRo } from '../catalogues/title-block-ro.ro';
 import { titleBlockSourcesRo } from '../catalogues/title-block-sources.ro';
+import { textAlignRo } from '../catalogues/text-align.ro';
 import { textLinesRo } from '../catalogues/text-lines.ro';
 import { textOnDrawingRo } from '../catalogues/text-on-drawing.ro';
 import { toursRo } from '../catalogues/tours.ro';
@@ -163,6 +164,7 @@ export const roMZ = {
   ...titleBlockParamsRo,
   ...titleBlockRoRo,
   ...titleBlockSourcesRo,
+  ...textAlignRo,
   ...textLinesRo,
   ...textOnDrawingRo,
   ...toursRo,

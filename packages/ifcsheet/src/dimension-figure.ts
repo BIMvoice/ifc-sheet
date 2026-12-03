@@ -13,12 +13,13 @@
  */
 
 import { angularLayout, linearLayout, radialLayout, type DimensionLayout, type LayoutOptions } from './dimension-layout.js';
-import type { AnnotationShape, Pt } from './draft-types.js';
+import { asTextAlign, type AnnotationShape, type Pt } from './draft-types.js';
 import { formatDimension } from './draft-look.js';
 import { fixedExtension, type DimStyle } from './draft-styles.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import { figureUp, leaderOf } from './figure-layout.js';
 import { leaderPieces, leaderSegments, type LeaderPieces } from './figure-leader.js';
+import { textRun } from './text-align.js';
 import { textBlock } from './text-block.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
 
@@ -30,7 +31,7 @@ export interface ScreenFrame {
 
 /**
  * The layout options a dimension style gives, in drawing units (`paperUnit` of them a paper millimetre): its extension lines, the
- * leader of a moved figure and the figure's number. The app's screen and sheet and the engine's sheet take them from here.
+ * leader of a moved figure, the figure's number and where it stands along its line (#977). The app's screen and sheet and the engine's sheet take them from here.
  */
 export function dimLayoutOptions(dim: DimStyle, paperUnit: number, locale: SheetLocale): LayoutOptions {
   const fixed = fixedExtension(dim);
@@ -41,6 +42,8 @@ export function dimLayoutOptions(dim: DimStyle, paperUnit: number, locale: Sheet
     ...(dim.figureLeader ? { leader: dim.figureLeader } : {}),
     format: (m: number) => formatDimension(locale, m, dim),
     locale,
+    figureAlign: asTextAlign(dim.figureAlign),
+    figureInset: dim.arrowSize * paperUnit,
   };
 }
 
@@ -54,13 +57,27 @@ function figureLeader(layout: DimensionLayout, textAt: Pt, height: number, frame
   return l ? leaderPieces(kind, l.a, l.b, along) : { arc: [], line: null };
 }
 
+/** `layout` with its figure at the left or the right end of the dimension line, as it reads on the screen (#977), an inset in from the end; as it is when centred. */
+function alignedFigure(layout: DimensionLayout, o: LayoutOptions, frame: ScreenFrame): DimensionLayout {
+  const align = o.figureAlign;
+  if (align !== 'left' && align !== 'right') return layout;
+  const line = layout.lines[2];
+  const run = textRun(layout.textAngle, frame);
+  // The line goes from its first point along `textAngle`; read the other way, its last point is the left one.
+  const along = run.x * (line.b.x - line.a.x) + run.y * (line.b.y - line.a.y) >= 0;
+  const [left, right] = along ? [line.a, line.b] : [line.b, line.a];
+  const inset = o.figureInset ?? 0;
+  const textAt = align === 'left' ? { x: left.x + run.x * inset, y: left.y + run.y * inset } : { x: right.x - run.x * inset, y: right.y - run.y * inset };
+  return { ...layout, textAt, textAlign: align };
+}
+
 /** The layout of a linear, radial or angular dimension; a linear one's moved figure (`textAt`) is placed with its leader. `widthOf` measures the figure (default: the table). */
 export function dimensionLayout(
   shape: Extract<AnnotationShape, { type: 'dimension' | 'radial' | 'angular' }>, o: LayoutOptions, frame: ScreenFrame, widthOf: (line: string, face?: TextFace) => number = tableWidthEm,
 ): DimensionLayout {
   if (shape.type === 'dimension') {
     const layout = linearLayout(shape.a, shape.b, shape.at, shape.variant, shape.text, o);
-    if (!shape.textAt) return layout;
+    if (!shape.textAt) return alignedFigure(layout, o, frame);
     const leader = figureLeader(layout, shape.textAt, shape.height, frame, widthOf, o.leader);
     const from = layout.lines.length;
     return {

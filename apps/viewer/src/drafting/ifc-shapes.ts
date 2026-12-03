@@ -14,7 +14,7 @@
  */
 
 import type { DrawnCurve, DrawnText, Pt2 } from '@bimvoice/ifcsheet/annotated-ifc';
-import { dimLayoutOptions, layoutRuns, liveSymbol, flattenShape, placeSymbol } from '@bimvoice/ifcsheet';
+import { alignFactor, asTextAlign, dimLayoutOptions, layoutRuns, liveSymbol, flattenShape, placeSymbol, type TextAlign } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, formatLevel, textBox, textLeader, withAnnotationScreenUp } from './annotation';
 import { leaderTextRight } from './leader-segments';
 import { witnessLine } from './level-mark';
@@ -51,10 +51,10 @@ function build(shape: EntityShape, ctx: IfcShapeContext): IfcShapes {
   const line = (pts: readonly Pt[], closed = false) => { if (pts.length >= 2) out.curves.push({ type: 'polyline', points: pts.map(w), closed }); };
   const circle = (c: Pt, r: number) => out.curves.push({ type: 'circle', centre: w(c), radius: r });
 
-  /** A text whose first baseline starts at `p`, turned `rotation` (drawing, radians). */
-  const text = (p: Pt, value: string, height: number, rotation: number) => {
+  /** A text whose first baseline starts at `p` (or has its middle or end there, `anchor`, #977), turned `rotation` (drawing, radians). */
+  const text = (p: Pt, value: string, height: number, rotation: number, anchor?: TextAlign) => {
     if (!value.trim()) return;
-    const [bl, br] = textBox(p, value, height, rotation);
+    const [bl, br] = textBox(p, value, height, rotation, undefined, anchor);
     const block = textBlock(value, height, undefined, ctx.look.text);
     out.texts.push({ position: w(bl), direction: unit({ x: w(br).x - w(bl).x, y: w(br).y - w(bl).y }), text: value, width: block.box.x1, height: block.box.y1 - block.box.y0 });
   };
@@ -89,7 +89,7 @@ function build(shape: EntityShape, ctx: IfcShapeContext): IfcShapes {
   const arrowSize = dim.arrowSize * ctx.paperUnit;
   switch (shape.type) {
     case 'text': {
-      text(shape.p, shape.text, shape.height, shape.rotation);
+      text(shape.p, shape.text, shape.height, shape.rotation, shape.align);
       const lead = textLeader(shape);
       if (lead) { line([lead.from, lead.tip]); arrow(shape.leaderEnd ?? 'arrow', lead.tip, { x: lead.tip.x - lead.from.x, y: lead.tip.y - lead.from.y }, arrowSize * 1.2); }
       break;
@@ -135,7 +135,7 @@ function build(shape: EntityShape, ctx: IfcShapeContext): IfcShapes {
         else if (g.type === 'line') line([g.a, g.b]);
         else { const f = flattenShape(g); line(f.pts, f.closed); }
       }
-      for (const t of placed.texts) text(t.p, t.text, t.height, t.rotation);
+      for (const t of placed.texts) text(t.p, t.text, t.height, t.rotation, t.align);
       break;
     }
     case 'dimension':
@@ -155,8 +155,10 @@ function build(shape: EntityShape, ctx: IfcShapeContext): IfcShapes {
       const above = { x: -along.y, y: along.x };
       const block = textBlock(layout.label, shape.height, undefined, ctx.look.text);
       const lift = dim.placement === 'centered' ? -shape.height * 0.35 : dim.placement === 'below' ? -(dim.textGap * ctx.paperUnit + shape.height * 0.8) : dim.textGap * ctx.paperUnit;
+      // How much of the figure lies before its point: half of it, or all or none of it when it is set to an end of its line (#977).
+      const back = block.box.x1 * alignFactor(layout.textAlign ?? 'center');
       out.texts.push({
-        position: { x: at.x - along.x * (block.box.x1 / 2) + above.x * lift, y: at.y - along.y * (block.box.x1 / 2) + above.y * lift },
+        position: { x: at.x - along.x * back + above.x * lift, y: at.y - along.y * back + above.y * lift },
         direction: along, text: layout.label, width: block.box.x1, height: block.box.y1 - block.box.y0,
       });
       break;

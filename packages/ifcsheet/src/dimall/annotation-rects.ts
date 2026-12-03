@@ -24,7 +24,7 @@ function rectOf(shape: DraftEntity['shape'], m: DimAllMeasure, levels?: readonly
   switch (shape.type) {
     case 'text': {
       const leader = textLeaderOf(shape, up, m.widthOf);
-      return boundsOf([...textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, m.widthOf), ...(leader ? [leader.from, leader.tip] : [])]);
+      return boundsOf([...textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, m.widthOf, shape.align), ...(leader ? [leader.from, leader.tip] : [])]);
     }
     case 'leader': {
       const end = shape.pts[shape.pts.length - 1];

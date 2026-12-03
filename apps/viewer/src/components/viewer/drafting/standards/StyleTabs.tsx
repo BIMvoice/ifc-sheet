@@ -26,6 +26,7 @@ import {
   type ArrowKind, type DimStyle, type ExtensionMode, type FigureLeader, type FontKind, type LengthUnit, type TextPlacement, type TextStyle,
 } from '@/drafting/styles';
 import type { AnnotationShape } from '@/drafting/types';
+import { AlignSegments } from '../AlignFields';
 import { AnnotationGraphics } from '../AnnotationGraphics';
 
 const INPUT = 'h-7 w-32 rounded-sm border border-zinc-300 dark:border-zinc-700 bg-transparent px-1 text-xs';
@@ -117,6 +118,7 @@ export function TextStylesTab() {
         {tables ? <p className="text-2xs text-zinc-500">{t('standards.tables.fontsNote')}</p> : null}
         {tables ? null : <Row label={t('standards.text.bold')}><input type="checkbox" checked={style.bold} onChange={(e) => set({ bold: e.target.checked })} /></Row>}
         <Row label={t('standards.text.italic')}><input type="checkbox" checked={style.italic} onChange={(e) => set({ italic: e.target.checked })} /></Row>
+        {tables ? null : <Row label={t('textAlign.label')}><AlignSegments field="align" value={style.align ?? 'left'} onChange={(align) => set({ align: align === 'left' ? undefined : align })} /></Row>}
         {tables ? null : <Row label={t('standards.text.color')}><ColorChoice label={t('standards.text.color')} value={style.color} onChange={(color) => set({ color })} /></Row>}
         <Button size="sm" variant="outline" disabled={currentStyles().textStyle === style.id} onClick={() => setCurrentStyles({ textStyle: style.id, textHeightMm: style.height })}>
           {t('standards.style.makeCurrent')}
@@ -172,6 +174,7 @@ export function DimStylesTab() {
           <SegmentedControl size="sm" label={t('standards.dim.placement')} value={style.placement} onValueChange={(placement: TextPlacement) => set({ placement })}
             options={(['above', 'centered', 'below'] as const).map((p) => ({ value: p, label: t(`standards.dim.placement.${p}` as TranslationKey) }))} />
         </Row>
+        <Row label={t('textAlign.figure')}><AlignSegments field="figureAlign" value={style.figureAlign ?? 'center'} onChange={(a) => set({ figureAlign: a === 'center' ? undefined : a })} /></Row>
         <Row label={t('standards.dim.textGap')}><NumberField label={t('standards.dim.textGap')} value={style.textGap} onCommit={(textGap) => set({ textGap })} /></Row>
         <Row label={t('standards.dim.arrow')}>
           <SegmentedControl size="sm" label={t('standards.dim.arrow')} value={style.arrow} onValueChange={(arrow: ArrowKind) => set({ arrow })}

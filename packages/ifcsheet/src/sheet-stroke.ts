@@ -70,10 +70,10 @@ export function textInk(style: Pick<TextStyle, 'font' | 'bold' | 'italic'>, colo
   return { ...(style.bold ? { bold: true as const } : {}), ...(style.font !== 'sans' || style.italic ? { face: { font: style.font, italic: style.italic } } : {}), colour };
 }
 
-/** A text on the paper as the sheet's label draws it: at `p`, turned `deg` (screen, clockwise), its baseline moved `shift` in its own frame, in `ink`. */
-export function label(p: Point2D, text: string, size: number, deg: number, shift: number, align: SheetText['align'], ink: TextInk = {}): SheetText {
+/** A text on the paper as the sheet's label draws it: at `p`, turned `deg` (screen, clockwise), its baseline moved `shift` across and `along` in its own frame, in `ink`. */
+export function label(p: Point2D, text: string, size: number, deg: number, shift: number, align: SheetText['align'], ink: TextInk = {}, along = 0): SheetText {
   const r = (deg * Math.PI) / 180;
-  return { at: { x: p.x - shift * Math.sin(r), y: p.y + shift * Math.cos(r) }, text, size, align, ...(deg ? { angle: -deg } : {}), ...ink };
+  return { at: { x: p.x - shift * Math.sin(r) + along * Math.cos(r), y: p.y + shift * Math.cos(r) + along * Math.sin(r) }, text, size, align, ...(deg ? { angle: -deg } : {}), ...ink };
 }
 
 /** A dot as a closed ring of points, for writers that fill paths. */

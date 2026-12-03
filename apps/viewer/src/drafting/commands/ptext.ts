@@ -9,7 +9,7 @@
  * declines and says so rather than draft text that prints its braces.
  */
 
-import { styledParams } from '@/project/drafting-standards';
+import { insertedText, styledParams } from '@/project/drafting-standards';
 import { PARAMETRIC_TEXT } from '@/project/parametric-text';
 import { useProjectStore } from '@/project/project-store';
 import { editDrafts, newDraft } from '../draft-store';
@@ -41,7 +41,7 @@ export const pTextCommand: DraftCommandDef = {
         if (at && text) {
           const shape = { type: 'text' as const, p: at, text, height: ctx.settings.textHeight, rotation: 0 };
           const params = { ...styledParams(ctx.viewId, shape, { textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle }), [PARAMETRIC_TEXT]: true };
-          editDrafts({ add: [newDraft(ctx.viewId, ctx.layerId, shape, params)] });
+          editDrafts({ add: [newDraft(ctx.viewId, ctx.layerId, insertedText(shape, params), params)] });
         }
         return 'done';
       },

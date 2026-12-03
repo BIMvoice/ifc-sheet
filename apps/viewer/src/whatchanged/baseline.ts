@@ -10,6 +10,7 @@
  */
 
 import { create } from 'zustand';
+import type { NewElement } from './new-elements';
 import type { SheetChanges } from './report';
 
 export interface WhatChangedResult {
@@ -22,6 +23,10 @@ export interface WhatChangedResult {
   clouds: number;
   /** Annotations, in any view, whose element is no longer in the model (#922); absent: none. */
   lost?: number;
+  /** Rooms, doors and windows the new model has and the reference did not (#991); absent: none. */
+  added?: NewElement[];
+  /** The GlobalIds of every element that changed, for the typed values the model now contradicts (#992); absent: none. */
+  changedGuids?: string[];
 }
 
 interface WhatChangedState {
@@ -29,12 +34,14 @@ interface WhatChangedState {
   running: boolean;
   /** The first thing the last run said: what it compared with, or why it did not. */
   message: string | null;
+  /** The rooms, doors and windows the last reload brought, which the result offers to tag (#991). */
+  fresh: NewElement[];
   /** The GlobalIds of the elements the last run highlights on screen (#972); not saved with the project. */
   highlightGuids: ReadonlySet<string>;
   /** Whether the highlight is shown: hiding keeps what it marks. */
   highlightShown: boolean;
 }
 
-export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null, highlightGuids: new Set<string>(), highlightShown: true }));
+export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null, fresh: [], highlightGuids: new Set<string>(), highlightShown: true }));
 
 export const setResult = (result: WhatChangedResult | null): void => useWhatChanged.setState({ result });

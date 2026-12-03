@@ -16,7 +16,7 @@
  */
 
 import { memo, useId, useMemo } from 'react';
-import { arrowMark, dimLayoutOptions, flattenShape, layoutRuns, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext } from '@bimvoice/ifcsheet';
+import { alignFactor, arrowMark, asTextAlign, dimLayoutOptions, flattenShape, layoutRuns, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, HATCH_UNIT_M, textLeader } from '@/drafting/annotation';
 import { witnessLine } from '@/drafting/level-mark';
 import { drawingToScreen, screenSigns, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
@@ -78,38 +78,44 @@ interface LabelProps {
   deg: number;
   color: string;
   style: TextStyle;
-  anchor?: 'start' | 'middle' | 'end';
+  /** The point of the text's block `at` is. */
+  anchor?: TextAlign;
+  /** How the lines lie in the block (#977); absent: as it is anchored. */
+  align?: TextAlign;
   /** Baseline shift in the text's own frame, px (negative: up, toward the reader's "above"). */
   shift?: number;
   /** Paper behind the text (a dimension value centred on its line). */
   mask?: boolean;
-  /** An outline round the text (a text anchored at its start only). */
+  /** An outline round the text. */
   frame?: TextFrame;
 }
 
-function Label({ at, text, px, deg, color, style, anchor = 'middle', shift = 0, mask = false, frame }: LabelProps) {
+/** SVG's words for how a line lies about its point. */
+const SVG_ANCHOR = { left: 'start', center: 'middle', right: 'end' } as const satisfies Record<TextAlign, string>;
+
+function Label({ at, text, px, deg, color, style, anchor = 'center', align = anchor, shift = 0, mask = false, frame }: LabelProps) {
   const size = Math.max(px, 1);
-  const block = textBlock(text, size, frame, style);
-  const width = block.box.x1;
+  const block = textBlock(text, size, frame, style, { anchor, align });
+  const width = block.box.x1 - block.box.x0;
   const shape = block.frame;
   const stroke = { fill: 'none', stroke: color, strokeWidth: Math.max(size * 0.06, 0.5) };
   return (
     <g transform={`rotate(${deg.toFixed(2)} ${at.x} ${at.y}) translate(0 ${shift.toFixed(2)})`}>
-      {mask ? <rect x={at.x - (anchor === 'middle' ? width / 2 : 0) - size * 0.2} y={at.y - size * 0.85} width={width + size * 0.4} height={size * 1.1} fill="#fff" /> : null}
+      {mask ? <rect x={at.x - alignFactor(anchor) * width - size * 0.2} y={at.y - size * 0.85} width={width + size * 0.4} height={size * 1.1} fill="#fff" /> : null}
       {shape?.kind === 'rect' ? <rect x={at.x + shape.x} y={at.y + shape.y} width={shape.w} height={shape.h} rx={shape.radius} {...stroke} /> : null}
       {shape?.kind === 'ellipse' ? <ellipse cx={at.x + shape.cx} cy={at.y + shape.cy} rx={shape.rx} ry={shape.ry} {...stroke} /> : null}
       {shape?.kind === 'polygon' ? <polygon points={shape.points.map((p) => `${(at.x + p.x).toFixed(3)},${(at.y + p.y).toFixed(3)}`).join(' ')} {...stroke} /> : null}
       {block.lines.map((line, i) => (
         <text
           key={i}
-          x={at.x}
+          x={at.x + line.x}
           y={at.y + line.y}
           fill={color}
           fontSize={size}
           fontFamily={fontFamily(style.font)}
           fontWeight={style.bold ? 700 : 400}
           fontStyle={style.italic ? 'italic' : 'normal'}
-          textAnchor={anchor}
+          textAnchor={SVG_ANCHOR[block.align]}
           // The width the frame was measured for: a renderer that hints advances at small sizes would otherwise run the text past it.
           // Not for a single character: the spacing is spread over the gaps between characters, and one character has none, so the
           // PDF writer divides by zero and writes `-Infinity Tc` (#292).
@@ -184,7 +190,7 @@ function Symbol({ shape, color, t, axis, k, look, live }: { shape: Extract<Annot
       <path d={d} stroke={color} strokeWidth={k} fill="none" strokeLinejoin="round" strokeDasharray={def ? undefined : `${3 * k} ${2 * k}`} />
       {placed?.texts.map((x, i) => {
         const at = drawingToScreen(x.p, t, axis);
-        return <Label key={i} at={at} text={x.text} px={x.height * t.scale} deg={readableAngle(x.rotation, axis)} color={color} style={look.text} anchor="start" />;
+        return <Label key={i} at={at} text={x.text} px={x.height * t.scale} deg={readableAngle(x.rotation, axis)} color={color} style={look.text} anchor={x.align ?? 'left'} />;
       })}
     </g>
   );
@@ -207,7 +213,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
   switch (shape.type) {
     case 'text': {
       const line = textLeader(shape, up);
-      const label = <Label at={s(shape.p)} text={shape.text} px={px} deg={readableAngle(shape.rotation, axis)} color={textColor} style={look.text} anchor="start" frame={shape.frame} />;
+      const label = <Label at={s(shape.p)} text={shape.text} px={px} deg={readableAngle(shape.rotation, axis)} color={textColor} style={look.text} anchor={shape.align ?? 'left'} align={asTextAlign(look.text.align) ?? 'left'} frame={shape.frame} />;
       if (!line) return label;
       // The same line and head an element tag's leader has.
       const [from, tip] = [s(line.from), s(line.tip)];
@@ -232,7 +238,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
         <g>
           <path d={polyline(shape.pts, t, axis)} stroke={lineColor} strokeWidth={k} fill="none" />
           <LeaderHead end={shape.leaderEnd} tip={a} dir={{ x: a.x - b.x, y: a.y - b.y }} size={leaderHeadSize(mm(look.dim.arrowSize), 4 * k)} color={lineColor} />
-          <Label at={{ x: end.x + (textRight ? 3 : -3) * k, y: end.y }} text={shape.text} px={px} deg={0} color={textColor} style={look.text} anchor={textRight ? 'start' : 'end'} shift={px * 0.35} />
+          <Label at={{ x: end.x + (textRight ? 3 : -3) * k, y: end.y }} text={shape.text} px={px} deg={0} color={textColor} style={look.text} anchor={textRight ? 'left' : 'right'} align={asTextAlign(look.text.align)} shift={px * 0.35} />
         </g>
       );
     }
@@ -250,7 +256,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
             <path d={`M${p.x} ${p.y}L${p.x - h} ${p.y - h}L${p.x + h} ${p.y - h}Z`} fill={lineColor} fillOpacity={0.25} />
             <path d={`M${p.x - h} ${p.y}L${p.x + h * 5} ${p.y}`} />
           </g>
-          <Label at={{ x: p.x + h * 1.3, y: p.y - h * 1.15 }} text={levelLabel(locale, withLevelName(shape, { levelNames }, levels))} px={px} deg={0} color={textColor} style={look.text} anchor="start" />
+          <Label at={{ x: p.x + h * 1.3, y: p.y - h * 1.15 }} text={levelLabel(locale, withLevelName(shape, { levelNames }, levels))} px={px} deg={0} color={textColor} style={look.text} anchor="left" />
         </g>
       );
     }
@@ -302,7 +308,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
           {runs.arc ? <path d={polyline(runs.arc, t, axis, false, 4)} stroke={lineColor} strokeWidth={0.75 * k} fill="none" data-dxf-arc="true" /> : null}
           <path d={heads.filter((h) => !h.fill).map((h) => h.d).join('')} stroke={lineColor} strokeWidth={1.5 * k} fill="none" />
           <path d={heads.filter((h) => h.fill).map((h) => h.d).join('')} fill={lineColor} />
-          <Label at={s(layout.textAt)} text={layout.label} px={px} deg={readableAngle(layout.textAngle, axis)} color={selected ? '#2563eb' : look.text.color ?? dim.color ?? base} style={look.text} shift={shift} mask={dim.placement === 'centered'} />
+          <Label at={s(layout.textAt)} text={layout.label} px={px} deg={readableAngle(layout.textAngle, axis)} color={selected ? '#2563eb' : look.text.color ?? dim.color ?? base} style={look.text} anchor={layout.textAlign ?? 'center'} shift={shift} mask={dim.placement === 'centered'} />
         </g>
       );
     }

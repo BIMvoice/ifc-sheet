@@ -132,7 +132,7 @@ const GEOMETRY: { [K in DraftShape['type']]: Required<Extract<DraftShape, { type
 };
 // A level mark's `storeyName` is read from the model when it is drawn and never saved (#979): the saved shape is without it.
 const ANNOTATION: { [K in AnnotationShape['type']]: Required<Omit<Extract<AnnotationShape, { type: K }>, 'storeyName'>> } = {
-  text: { type: 'text', p: pt(1, 1), text: 'Kitchen\n12.50 m²', height: 0.25, rotation: 1.2, frame: 'bubble', leader: pt(4, 1), leaderEnd: 'dot' },
+  text: { type: 'text', p: pt(1, 1), text: 'Kitchen\n12.50 m²', height: 0.25, rotation: 1.2, frame: 'bubble', leader: pt(4, 1), leaderEnd: 'dot', align: 'right' },
   leader: { type: 'leader', pts: [pt(0, 0), pt(1, 1)], text: 'W1', height: 0.25, leaderEnd: 'none' },
   dimension: { type: 'dimension', variant: 'linear', a: pt(0, 0), b: pt(5, 0), at: pt(2, 1), height: 0.25, text: 'EQ', textAt: pt(3, 1.5) },
   radial: { type: 'radial', c: pt(0, 0), r: 2, at: pt(3, 3), diameter: true, height: 0.25 },
@@ -280,9 +280,9 @@ const FULL = {
   drafts,
   draftLayers: [{ id: '0', name: '0', color: '#18181b', visible: true, locked: false }, layer],
   hatchPatterns: '*MY-LINES, test\n0, 0,0, 0,2\n',
-  textStyles: [{ ...DEFAULT_TEXT_STYLE }, { id: 'big', name: 'Big', height: 5, font: 'serif', bold: true, italic: true, color: '#aa0000' }],
+  textStyles: [{ ...DEFAULT_TEXT_STYLE }, { id: 'big', name: 'Big', height: 5, font: 'serif', bold: true, italic: true, color: '#aa0000', align: 'center' }],
   dimStyles: [{ ...DEFAULT_DIM_STYLE }, {
-    id: 'arch', name: 'Arch', textStyle: 'big', arrow: 'arrow', arrowSize: 2, extGap: 0.5, extOver: 2, placement: 'below', textGap: 0.8, precision: 0, unit: 'mm', color: '#0000aa',
+    id: 'arch', name: 'Arch', textStyle: 'big', arrow: 'arrow', arrowSize: 2, extGap: 0.5, extOver: 2, placement: 'below', textGap: 0.8, precision: 0, unit: 'mm', color: '#0000aa', figureAlign: 'left',
   }],
   layerGroups: [{ id: 'g1', name: 'Annotation', visible: false, locked: true }],
   graphicStandard: 'ro-practice',

@@ -9,6 +9,7 @@
  */
 
 import type { FigureLeader } from './figure-leader.js';
+import type { TextAlign } from './draft-types.js';
 
 export type FontKind = 'sans' | 'serif' | 'mono';
 export type TextPlacement = 'above' | 'centered' | 'below';
@@ -28,6 +29,8 @@ export interface TextStyle {
   italic: boolean;
   /** CSS colour; absent = the entity's layer colour. */
   color?: string;
+  /** How the lines are aligned (#977); absent: left, and a leader's towards its line. */
+  align?: TextAlign;
 }
 
 export interface DimStyle {
@@ -49,6 +52,8 @@ export interface DimStyle {
    * Absent in a style saved before the setting existed: DIMALL then uses the default below.
    */
   allOffset?: number;
+  /** Where the figure of a linear dimension stands along its line as it reads (#977); absent: its middle. A figure moved by hand stays where it was put. */
+  figureAlign?: TextAlign;
   /** The leader of a figure moved off its line (#975, #1018). Absent: straight, as every drawing had it before the setting. */
   figureLeader?: FigureLeader;
   /** Absent: `gap`, the extension lines start `extGap` from the object. */

@@ -21,6 +21,7 @@ import {
   type ArrowKind, type FontKind, type LengthUnit, type StyleBook, type TextPlacement,
 } from '@/drafting/styles';
 import type { AnnotationShape, DraftEntity } from '@/drafting/types';
+import { AlignSegments, alignLabelKey, alignmentOf } from './AlignFields';
 
 const INPUT = 'h-6 w-24 rounded-sm border border-zinc-300 dark:border-zinc-700 bg-transparent px-1';
 
@@ -58,6 +59,7 @@ export function AnnotationStyleFields({ entity, shape }: { entity: DraftEntity; 
   const styles = dimensional ? book.dimStyles : book.textStyles;
   const text = resolveText(book, entity.params);
   const dim = resolveDim(book, entity.params);
+  const aligned = alignmentOf(shape, { text, dim });
   const set = (field: string, value: string | number | boolean) => setElementOverride(ids, field, value);
   const overridden = overriddenFields(entity.params).length > 0;
   return (
@@ -88,6 +90,11 @@ export function AnnotationStyleFields({ entity, shape }: { entity: DraftEntity; 
       <Line label={t('standards.text.italic')} field="italic" entity={entity}>
         <input type="checkbox" aria-label={t('standards.text.italic')} checked={text.italic} onChange={(e) => set('italic', e.target.checked)} />
       </Line>
+      {aligned ? (
+        <Line label={t(alignLabelKey(aligned.field))} field={aligned.field} entity={entity}>
+          <AlignSegments field={aligned.field} value={aligned.value} onChange={(v) => set(aligned.field, v)} />
+        </Line>
+      ) : null}
       {dimensional ? (
         <>
           <Line label={t('standards.dim.placement')} field="placement" entity={entity}>

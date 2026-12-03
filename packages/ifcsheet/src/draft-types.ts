@@ -25,6 +25,13 @@ export type TextFrame = (typeof TEXT_FRAMES)[number];
 /** The frames a stored value may name, else none. */
 export const asTextFrame = (v: unknown): TextFrame | undefined => (TEXT_FRAMES as readonly unknown[]).includes(v) ? (v as TextFrame) : undefined;
 
+/** How a text's lines are aligned, and which point of its block its insertion point is (#977); left is the absence of the field. */
+export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
+/** The alignment a stored value may name, else none. */
+export const asTextAlign = (v: unknown): TextAlign | undefined => ((TEXT_ALIGNS as readonly unknown[]).includes(v) ? (v as TextAlign) : undefined);
+
 /** The ends a leader may carry at its tip (#842); the arrow is the absence of the field. */
 export const LEADER_ENDS = ['arrow', 'dot', 'none'] as const;
 /** The end a leader carries at its tip: an arrow (the default), a dot, or nothing. */
@@ -50,7 +57,7 @@ export type DraftShape =
  * 0.25). A dimension measures between its points; `at` places its line.
  */
 export type AnnotationShape =
-  | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'> }
+  | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'>; align?: Exclude<TextAlign, 'left'> }
   | { type: 'leader'; pts: Pt[]; text: string; height: number; leaderEnd?: Exclude<LeaderEnd, 'arrow'> }
   | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt }
   | { type: 'radial'; c: Pt; r: number; at: Pt; diameter: boolean; height: number }
