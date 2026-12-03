@@ -36,6 +36,7 @@ import { followDimensions } from './follow-dimensions';
 import { annotationImpacts } from './impact';
 import { sheetChanges, type SheetChanges } from './report';
 import { sheetLines } from './say';
+import { taggedKindOf, type NewElement } from './new-elements';
 import { replaceReference, type ModelSnapshot, type SnapshotBody } from './snapshot';
 import { toRenderFrame, type ViewBand } from './visibility';
 
@@ -155,7 +156,8 @@ export async function runWhatChanged(mode: Mode, say: (text: string) => void, re
   else clearHighlight();
   // Annotations whose element is gone are kept, and counted wherever they are drawn, on a sheet or not (#922).
   const lost = new Set(annotationImpacts(drafts.filter((d) => !isCloud(d)), changes).filter((i) => i.how === 'lost').map((i) => i.draftId)).size;
-  setResult({ changed: changes.length, sheets: report, unread: unread.length, clouds: clouds.length, lost });
+  const added = changes.flatMap((c): NewElement[] => { const kind = c.kinds.includes('added') ? taggedKindOf(c.className) : null; return kind ? [{ guid: c.guid, kind }] : []; });
+  setResult({ changed: changes.length, sheets: report, unread: unread.length, clouds: clouds.length, lost, added, changedGuids: changes.map((c) => c.guid) });
   say(marking === 'clouds' ? t('clouds', { count: clouds.length }) : marking === 'highlight' ? m('highlighted', { count: changes.length }) : m('marksOff'));
   if (unread.length > 0) say(t('unread', { count: unread.length }));
 }

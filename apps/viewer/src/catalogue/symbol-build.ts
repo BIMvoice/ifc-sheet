@@ -41,7 +41,7 @@ export function buildSymbolShapes(shapes: readonly EntityShape[], origin: Pt, up
           ? { type: 'arc', c: map(s.c), r: s.r / unitSize, start: s.start, end: s.end }
           : { type: 'arc', c: map(s.c), r: s.r / unitSize, start: -s.end, end: -s.start });
         break;
-      case 'text': out.push({ type: 'text', p: map(s.p), text: s.text, height: s.height / unitSize, rotation: s.rotation * up }); break;
+      case 'text': out.push({ type: 'text', p: map(s.p), text: s.text, height: s.height / unitSize, rotation: s.rotation * up, ...(s.align ? { align: s.align } : {}) }); break;
       default: skipped++;
     }
   }

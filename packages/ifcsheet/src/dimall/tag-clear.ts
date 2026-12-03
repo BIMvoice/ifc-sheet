@@ -56,7 +56,7 @@ export function clearTags(plan: DimensionPlan, drafts: readonly DraftEntity[], b
   const tags = drafts.filter((d) => d.shape.type === 'text' && reader.sectionLink(d) === null);
   const boxOf = (d: DraftEntity, dx: number, dy: number): Rect => {
     const s = d.shape as Extract<EntityShape, { type: 'text' }>;
-    return rectOf(textBoxIn(reader.measure, { x: s.p.x + dx, y: s.p.y + dy }, s.text, s.height, s.rotation, s.frame));
+    return rectOf(textBoxIn(reader.measure, { x: s.p.x + dx, y: s.p.y + dy }, s.text, s.height, s.rotation, s.frame, s.align));
   };
   // Tags already moved count as obstacles for the ones after them.
   const placed: Rect[] = tags.map((d) => boxOf(d, 0, 0));

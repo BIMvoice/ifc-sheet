@@ -12,7 +12,7 @@
 import { nearestOnShape, shapeBounds } from './curves';
 import { placeSymbol as placeLevelMark } from './level-mark';
 import { mirrorShape, rotateShape, translateShape } from './transform';
-import { findSymbol, missingSymbolMark, placeSymbol, axisLayout as engineAxisLayout, dimensionLayout as engineDimensionLayout, formatLength, formatLevel, textBoxOf, textLeaderOf, type DimensionLayout, type LayoutOptions } from '@bimvoice/ifcsheet';
+import { findSymbol, missingSymbolMark, placeSymbol, axisLayout as engineAxisLayout, dimensionLayout as engineDimensionLayout, formatLength, formatLevel, textBoxOf, textLeaderOf, type DimensionLayout, type LayoutOptions, type TextAlign } from '@bimvoice/ifcsheet';
 import { add, mirrorPt, rotatePt } from './vec';
 import { leaderTextRight } from './leader-segments';
 import { textBlock, type TextFrame } from './text-block';
@@ -88,9 +88,9 @@ export function textLeader(shape: Extract<AnnotationShape, { type: 'text' }>, up
   return textLeaderOf(shape, up, textWidthEm);
 }
 
-/** A text box's corners (frame included), as the text block lays it out. */
-export function textBox(p: Pt, text: string, height: number, rotation: number, frame?: TextFrame): Pt[] {
-  return textBoxOf(p, text, height, rotation, frame, screenUp, textWidthEm);
+/** A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977). */
+export function textBox(p: Pt, text: string, height: number, rotation: number, frame?: TextFrame, anchor?: TextAlign): Pt[] {
+  return textBoxOf(p, text, height, rotation, frame, screenUp, textWidthEm, anchor);
 }
 
 export const axisLayout: (shape: AxisShape) => { bubbles: Pt[]; r: number } = engineAxisLayout;
@@ -118,7 +118,7 @@ export function entitySkeleton(shape: EntityShape): DraftShape[] {
   if (isGeometry(shape)) return [shape];
   switch (shape.type) {
     case 'text': {
-      const box: DraftShape = { type: 'polyline', pts: textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame), closed: true };
+      const box: DraftShape = { type: 'polyline', pts: textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align), closed: true };
       const line = textLeader(shape);
       return line ? [box, { type: 'polyline', pts: [line.from, line.tip], closed: false }] : [box];
     }
@@ -141,7 +141,7 @@ export function entitySkeleton(shape: EntityShape): DraftShape[] {
       const def = findSymbol(shape.symbolId);
       if (!def) return missingSymbolMark(shape);
       const { geometry, texts } = placeSymbol(def, shape, screenUp);
-      return [...geometry, ...texts.map((t): DraftShape => ({ type: 'polyline', pts: textBox(t.p, t.text, t.height, t.rotation), closed: true }))];
+      return [...geometry, ...texts.map((t): DraftShape => ({ type: 'polyline', pts: textBox(t.p, t.text, t.height, t.rotation, undefined, t.align), closed: true }))];
     }
     case 'hatch':
       return shape.loops.filter((l) => l.length >= 3).map((pts) => ({ type: 'polyline', pts, closed: true }));

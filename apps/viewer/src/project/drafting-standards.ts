@@ -11,7 +11,9 @@
  * snapping measure); a style holds them in paper millimetres. So whenever a
  * style, an element's style or a view's scale changes, the heights of the
  * annotations it governs are recomputed — except where the element
- * overrides its height (`o.height`, paper mm).
+ * overrides its height (`o.height`, paper mm). The insertion point of a text
+ * follows its alignment the same way (#977): it moves along the block, which
+ * stays where it is.
  */
 
 import {
@@ -21,8 +23,10 @@ import {
 import { commitDrafts } from '@/drafting/draft-store';
 import type { CustomLineType } from '@/drafting/line-types';
 import type { DraftEntity, DraftLayer, DraftParamValue, EntityShape } from '@/drafting/types';
-import { findSymbol, isSizedShape, paperUnitFor, styleBookOf, styledParamsIn, symbolDrawingScale } from '@bimvoice/ifcsheet';
+import { asTextAlign, findSymbol, isFreeText, isSizedShape, paperUnitFor, reanchored, storedAlign, styleBookOf, styledParamsIn, symbolDrawingScale } from '@bimvoice/ifcsheet';
+import { textBlock } from '@/drafting/text-block';
 import { useProjectStore } from './project-store';
+import { viewScreenFrame } from './view-screen-up';
 import { freshProjectId } from './view-defaults';
 
 type State = ReturnType<typeof useProjectStore.getState>;
@@ -47,7 +51,22 @@ function styledHeight(entity: DraftEntity, s: State): number | null {
   return mm * paperUnitOf(entity.viewId, s);
 }
 
-/** Re-apply style heights to `drafts` (all, or those `which` selects). Returns the same array when nothing changes. */
+/** A text written by hand with its insertion point where its alignment (its style's or its own) puts it (#977); any other entity as it is. */
+function anchored(d: DraftEntity, s: State): DraftEntity {
+  if (!isFreeText(d)) return d;
+  const style = resolveText(book(s), d.params);
+  const align = asTextAlign(style.align);
+  if (storedAlign(align).align === d.shape.align) return d;
+  const { box } = textBlock(d.shape.text, d.shape.height, undefined, style);
+  return { ...d, shape: reanchored(d.shape, align, box.x1 - box.x0, viewScreenFrame(d.viewId, s)) };
+}
+
+/** A text `shape` a person places with `params`: the point they gave is the insertion point of its alignment (#977). */
+export function insertedText<S extends EntityShape>(shape: S, params: Record<string, DraftParamValue>): S {
+  return shape.type === 'text' ? { ...shape, ...storedAlign(asTextAlign(resolveText(styleBook(), params).align)) } : shape;
+}
+
+/** Re-apply style heights and alignments to `drafts` (all, or those `which` selects). Returns the same array when nothing changes. */
 function restyle(s: State, drafts: readonly DraftEntity[], which: (d: DraftEntity) => boolean = () => true): DraftEntity[] {
   let changed = false;
   const next = drafts.map((d) => {
@@ -60,10 +79,12 @@ function restyle(s: State, drafts: readonly DraftEntity[], which: (d: DraftEntit
       changed = true;
       return { ...d, shape: { ...d.shape, scale } };
     }
-    const h = styledHeight(d, s);
-    if (h === null || !sized(d.shape) || Math.abs(d.shape.height - h) < 1e-9) return d;
+    const placed = anchored(d, s);
+    if (placed !== d) changed = true;
+    const h = styledHeight(placed, s);
+    if (h === null || !sized(placed.shape) || Math.abs(placed.shape.height - h) < 1e-9) return placed;
     changed = true;
-    return { ...d, shape: { ...d.shape, height: h } };
+    return { ...placed, shape: { ...placed.shape, height: h } };
   });
   return changed ? next : (drafts as DraftEntity[]);
 }

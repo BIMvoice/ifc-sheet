@@ -13,6 +13,9 @@ import type { DraftEntity } from './types';
 
 export const TAG_OVERRIDE = 'tagOverride';
 
+/** The model's text the person has seen and chose to keep their typed text against (#992): the mark on the tag stays away until the model says something else. */
+export const TYPED_KEPT = 'typedKept';
+
 /** A parametric label (`labelOf`, stamped with its label type): a text read from its element, as TAGALL places them. */
 export const isParametricLabel = (d: DraftEntity): boolean => d.shape.type === 'text' && typeof d.params.labelOf === 'string' && typeof d.params.atype === 'string';
 
@@ -36,11 +39,17 @@ export function withTagOverride(d: DraftEntity, text: string): DraftEntity {
 /** The tag showing the model's text again (`modelText`; null when the element is gone, or for a label, which the label sync re-reads, keeps the text it has). */
 export function withoutTagOverride(d: DraftEntity, modelText: string | null): DraftEntity {
   if (tagOverrideOf(d) === null || !carriesText(d)) return d;
-  const { [TAG_OVERRIDE]: _gone, ...params } = d.params;
+  const { [TAG_OVERRIDE]: _gone, [TYPED_KEPT]: _kept, ...params } = d.params;
   return { ...d, shape: modelText === null ? d.shape : { ...d.shape, text: modelText }, params } as DraftEntity;
 }
 
 /** What a tag should read now: its override, else the model's text (null when neither is known). */
 export function tagTextNow(d: DraftEntity, modelText: string | null): string | null {
   return tagOverrideOf(d) ?? modelText;
+}
+
+/** What the model said when the person chose to keep the typed text; null when they have not. */
+export function typedKeptOf(d: DraftEntity): string | null {
+  const v = d.params[TYPED_KEPT];
+  return typeof v === 'string' ? v : null;
 }

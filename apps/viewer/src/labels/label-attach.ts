@@ -18,7 +18,7 @@ type TextShape = Extract<AnnotationShape, { type: 'text' }>;
 
 /** The box a text and its frame fill, drawing coordinates. */
 export function textRect(shape: TextShape): Rect {
-  const pts = textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame);
+  const pts = textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align);
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }

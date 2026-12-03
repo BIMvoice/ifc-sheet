@@ -43,6 +43,13 @@ function templateOf(text: string): ParsedTemplate {
   return t;
 }
 
+/** What the model says a parametric label should read now, whatever text is written over it; null when its type or its element is not there. */
+export function labelModelText(d: DraftEntity, types: readonly AnnotationType[], element: (globalId: string) => LabelElement | null, locale: SheetLocale): string | null {
+  const spec = types.find((t) => t.id === d.params.atype)?.label;
+  const el = spec ? element(String(d.params.labelOf)) : null;
+  return spec && el ? resolveWithExtras(templateOf(spec.template), el, locale, spec.missing, extrasOf(d.params)) : null;
+}
+
 /** `drafts` with every parametric label brought in line with its element and type; the same array when nothing changed. */
 export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationType[], element: (globalId: string) => LabelElement | null, locale: SheetLocale, paperUnit: (viewId: string) => number = () => 0.1, screenUp: (viewId: string) => 1 | -1 = () => -1): DraftEntity[] {
   let changed = false;

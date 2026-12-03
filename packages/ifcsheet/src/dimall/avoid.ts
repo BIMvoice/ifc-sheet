@@ -45,7 +45,7 @@ export function symbolPieces(drafts: readonly DraftEntity[], reader: DraftReader
       // A stem is four text heights; the cut line is the one piece longer than any stem or barb of its symbol.
       out.push({ kind: length(d) >= longest.get(link)! ? 'cut' : 'head', a: s.a, b: s.b });
     } else if (s.type === 'text') {
-      const box = textBoxIn(reader.measure, s.p, s.text, s.height, s.rotation);
+      const box = textBoxIn(reader.measure, s.p, s.text, s.height, s.rotation, undefined, s.align);
       out.push({ kind: 'head', a: box[0], b: box[2], box });
     }
   }

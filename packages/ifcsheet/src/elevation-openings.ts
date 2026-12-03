@@ -22,6 +22,7 @@ import type { DraftShape } from './draft-types.js';
 import type { ElevationSymbolOptions } from './pane-paint.js';
 import { boxOfShapes, glassPanes, isGlassMesh, occluders, visiblePanes } from './pane-regions.js';
 import { signedDepth } from '@ifc-lite/drawing-2d';
+import { doorsShown } from './elevation-door-visible.js';
 
 /** Door and window classes, by the mesh's IFC type. */
 const JOINERY_CLASS = /^IFC(DOOR|WINDOW)(STANDARDCASE)?$/i;
@@ -61,10 +62,14 @@ export function elevationOpeningSymbols(
     entry.l2w ??= mesh.localToWorld;
     if (options.panes && kind === 'window' && isGlassMesh(mesh)) entry.glass.push(mesh);
     const [ox, oy, oz] = mesh.origin ?? [0, 0, 0];
-    const p = mesh.positions;
+    const p = mesh.positions ?? [];
     for (let i = 0; i + 2 < p.length; i += 3) entry.world.push(ox + p[i], oy + p[i + 1], oz + p[i + 2]);
     byId.set(mesh.expressId, entry);
   }
+  // A door of which only a sliver is seen (through a window, behind a wall) is not on this facade: no symbol.
+  const doorWorld = new Map([...byId].filter(([, e]) => e.kind === 'door').map(([id, e]) => [id, e.world] as const));
+  const onFacade = doorsShown(meshes, plane, doorWorld, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()));
+  for (const id of doorWorld.keys()) if (!onFacade.has(id)) byId.delete(id);
   const out: OpeningSymbol[] = [];
   /** The panes of a window: its symbol's lights when it has a type, else its translucent glass (`pane-regions.ts`). */
   const found: { index: number; panes: DraftShape[]; depth: number; id: number }[] = [];

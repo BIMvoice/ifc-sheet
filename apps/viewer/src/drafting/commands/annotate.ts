@@ -11,7 +11,7 @@
 
 import { autocadModeOn } from '@/lib/commands/autocad-mode';
 import { editDrafts, newDraft } from '../draft-store';
-import { styledParams } from '@/project/drafting-standards';
+import { insertedText, styledParams } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
 import { storeyNameOf } from '@bimvoice/ifcsheet';
 import { entitySkeleton, nextAxisLabel } from '../annotation';
@@ -42,7 +42,7 @@ function add(ctx: DraftContext, shape: AnnotationShape, extra: Record<string, st
   const params: Record<string, DraftParamValue> = { ...styledParams(ctx.viewId, shape, { textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle }), ...extra };
   const type = ctx.settings.annotationType;
   if (type && type.tool === toolOfShape(shape)) params.atype = type.id;
-  editDrafts({ add: [newDraft(ctx.viewId, ctx.layerId, shape, params)] });
+  editDrafts({ add: [newDraft(ctx.viewId, ctx.layerId, insertedText(shape, params), params)] });
 }
 
 const skeleton = (shape: AnnotationShape): DraftShape[] => entitySkeleton(shape);

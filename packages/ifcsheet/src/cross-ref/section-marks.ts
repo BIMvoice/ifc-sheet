@@ -87,11 +87,11 @@ export function sectionReferenceDrafts(
     }
     const n = normals.get(id);
     if (!n) continue;
-    letterBoxes ??= drafts.map((o) => (o.shape.type === 'text' ? boxOfPoints(textBoxIn(measure, o.shape.p, o.shape.text, o.shape.height * factor, o.shape.rotation)) : null));
+    letterBoxes ??= drafts.map((o) => (o.shape.type === 'text' ? boxOfPoints(textBoxIn(measure, o.shape.p, o.shape.text, o.shape.height * factor, o.shape.rotation, undefined, o.shape.align)) : null));
     const letter = d.shape;
     const label = referenceLabel(ref);
     const height = letter.height * REF_TEXT_SHARE;
-    const letterBox = textBoxIn(measure, letter.p, letter.text, letter.height, letter.rotation);
+    const letterBox = textBoxIn(measure, letter.p, letter.text, letter.height, letter.rotation, undefined, letter.align);
     const c0 = centreOf(letterBox);
     // The reference starts past the letter and past the head round it: a circle and its triangle, a flag and its point (#447).
     const reach = Math.max(halfAlong(letterBox, n), markHeadReach(options.markStyle ?? 'arrow', letter.height, halfAlong(letterBox, n))) + halfAlong(textBoxIn(measure, { x: 0, y: 0 }, label, height, 0), n) + height * 0.3;
