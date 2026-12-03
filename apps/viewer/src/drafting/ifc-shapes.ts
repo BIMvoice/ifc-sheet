@@ -14,7 +14,7 @@
  */
 
 import type { DrawnCurve, DrawnText, Pt2 } from '@bimvoice/ifcsheet/annotated-ifc';
-import { alignFactor, asTextAlign, dimLayoutOptions, layoutRuns, liveSymbol, flattenShape, placeSymbol, type TextAlign } from '@bimvoice/ifcsheet';
+import { alignFactor, dimLayoutOptions, layoutRuns, liveSymbol, flattenShape, placeSymbol, type TextAlign } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, formatLevel, textBox, textLeader, withAnnotationScreenUp } from './annotation';
 import { leaderTextRight } from './leader-segments';
 import { witnessLine } from './level-mark';
