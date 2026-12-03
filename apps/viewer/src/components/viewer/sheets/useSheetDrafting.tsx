@@ -18,7 +18,7 @@ import { paperOf } from '@/project/sheets';
 import { draftsOfView } from '@/drafting/draft-store';
 import { findSnap } from '@/drafting/snaps';
 import {
-  attachDraftingView, clickDrawing, constrainPoint, pickEntity, runningCommand, setAnnotationProviders, setDraftSelection, strokeEnd, strokeMove,
+  attachDraftingView, clickDrawing, constrainPoint, cornerDrawing, pickEntity, runningCommand, setAnnotationProviders, setDraftSelection, strokeEnd, strokeMove,
   setWorkPlaneProvider, useDraftingSession,
 } from '@/drafting/session';
 import { isGeometry, type Pt, type SnapHit, type SnapMode } from '@/drafting/types';
@@ -29,6 +29,8 @@ import { OnDrawingText } from '../drafting/OnDrawingText';
 
 const SNAP_PX = 10;
 const PICK_PX = 6;
+/** A press let go further than this from where it went down, screen pixels, is a drag. */
+const DRAG_PX = 4;
 const MODES: ReadonlySet<SnapMode> = new Set(['endpoint', 'intersection', 'midpoint', 'center', 'quadrant', 'perpendicular', 'nearest']);
 /** Annotation sizes on paper: millimetres, as on a 1:100 view. */
 const SHEET_UNITS = 10;
@@ -74,6 +76,8 @@ export function useSheetDrafting(sheetId: string, pan: Pan, extraPatterns: reado
     }
     if (runningCommand()) {
       clickDrawing(resolve(p).p, tolerance, additive);
+      // A step that takes a box (TEXT's paragraph, #978): where the press is let go is the box's other corner.
+      pressed.current = runningCommand()?.onCorner ? p : null;
       return true;
     }
     if (pickEntity(p, tolerance)) {
@@ -85,8 +89,12 @@ export function useSheetDrafting(sheetId: string, pan: Pan, extraPatterns: reado
   };
 
   const stroking = useRef(false);
-  /** The press ended: a freehand stroke (#833) is saved, simplified to within half a screen pixel. */
+  const pressed = useRef<Pt | null>(null);
+  /** The press ended: a freehand stroke (#833) is saved, simplified to within half a screen pixel; a box dragged gets its corner (#978). */
   const up = (p: Pt): void => {
+    const from = pressed.current;
+    pressed.current = null;
+    if (from && Math.hypot(p.x - from.x, p.y - from.y) * pan.k > DRAG_PX) cornerDrawing(resolve(p).p);
     if (!stroking.current) return;
     stroking.current = false;
     strokeMove(p);

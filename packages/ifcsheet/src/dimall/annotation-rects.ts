@@ -12,6 +12,7 @@ import type { DraftEntity, Pt } from '../draft-types.js';
 import { dimensionLayout } from '../dimension-figure.js';
 import { levelLabel, withLevelName, type NamedLevel } from '../level-names.js';
 import { textBoxOf, textLeaderOf, type Rect } from '../text-leader.js';
+import { wrapWidthOf } from '../text-wrap.js';
 import type { DimAllMeasure, RectsOf } from './measure.js';
 
 const boundsOf = (pts: readonly Pt[]): Rect => ({
@@ -24,7 +25,7 @@ function rectOf(shape: DraftEntity['shape'], m: DimAllMeasure, levels?: readonly
   switch (shape.type) {
     case 'text': {
       const leader = textLeaderOf(shape, up, m.widthOf);
-      return boundsOf([...textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, m.widthOf, shape.align), ...(leader ? [leader.from, leader.tip] : [])]);
+      return boundsOf([...textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, m.widthOf, shape.align, wrapWidthOf(shape)), ...(leader ? [leader.from, leader.tip] : [])]);
     }
     case 'leader': {
       const end = shape.pts[shape.pts.length - 1];

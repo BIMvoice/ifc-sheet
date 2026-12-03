@@ -55,9 +55,10 @@ export type DraftShape =
  * Annotation shapes (phase 4d): drawn on a view like geometry, but read as
  * notation. Text heights are model metres (2.5 mm on paper at 1:100 is
  * 0.25). A dimension measures between its points; `at` places its line.
+ * A text with a `width` (model metres, like its height) wraps its words in it (#978).
  */
 export type AnnotationShape =
-  | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'>; align?: Exclude<TextAlign, 'left'> }
+  | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'>; align?: Exclude<TextAlign, 'left'>; width?: number }
   | { type: 'leader'; pts: Pt[]; text: string; height: number; leaderEnd?: Exclude<LeaderEnd, 'arrow'> }
   | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt }
   | { type: 'radial'; c: Pt; r: number; at: Pt; diameter: boolean; height: number }

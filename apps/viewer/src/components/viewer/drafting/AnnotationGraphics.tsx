@@ -16,7 +16,7 @@
  */
 
 import { memo, useId, useMemo } from 'react';
-import { alignFactor, arrowMark, asTextAlign, flattenShape, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
+import { alignFactor, arrowMark, asLineAlign, asTextAlign, wrapWidthOf, type LineAlign, flattenShape, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, HATCH_UNIT_M, textLeader } from '@/drafting/annotation';
 import { witnessLine } from '@/drafting/level-mark';
 import { drawingToScreen, screenSigns, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
@@ -80,8 +80,10 @@ interface LabelProps {
   style: TextStyle;
   /** The point of the text's block `at` is. */
   anchor?: TextAlign;
-  /** How the lines lie in the block (#977); absent: as it is anchored. */
-  align?: TextAlign;
+  /** How the lines lie in the block (#977); absent: as it is anchored. Justified only with a `wrap` (#978). */
+  align?: LineAlign;
+  /** The width the text wraps in, in text heights (#978); absent: it does not wrap. */
+  wrap?: number;
   /** Baseline shift in the text's own frame, px (negative: up, toward the reader's "above"). */
   shift?: number;
   /** Paper behind the text (a dimension value centred on its line). */
@@ -93,9 +95,13 @@ interface LabelProps {
 /** SVG's words for how a line lies about its point. */
 const SVG_ANCHOR = { left: 'start', center: 'middle', right: 'end' } as const satisfies Record<TextAlign, string>;
 
-function Label({ at, text, px, deg, color, style, anchor = 'center', align = anchor, shift = 0, mask = false, frame }: LabelProps) {
+/** The width a run of text is drawn to: the one its block was laid out with. Not for a single character: the spacing is spread over the gaps between characters, and one character has none, so the PDF writer divides by zero and writes `-Infinity Tc` (#292). */
+const runLength = (text: string, width: number): number | undefined => ([...text.trim()].length > 1 ? width || undefined : undefined);
+
+function Label({ at, text, px, deg, color, style, anchor = 'center', align = anchor, shift = 0, mask = false, frame, wrap }: LabelProps) {
   const size = Math.max(px, 1);
-  const block = textBlock(text, size, frame, style, { anchor, align });
+  const block = textBlock(text, size, frame, style, { anchor, align, ...(wrap === undefined ? {} : { width: wrap }) });
+  const font = { fill: color, fontSize: size, fontFamily: fontFamily(style.font), fontWeight: style.bold ? 700 : 400, fontStyle: style.italic ? 'italic' : 'normal' } as const;
   const width = block.box.x1 - block.box.x0;
   const shape = block.frame;
   const stroke = { fill: 'none', stroke: color, strokeWidth: Math.max(size * 0.06, 0.5) };
@@ -105,26 +111,26 @@ function Label({ at, text, px, deg, color, style, anchor = 'center', align = anc
       {shape?.kind === 'rect' ? <rect x={at.x + shape.x} y={at.y + shape.y} width={shape.w} height={shape.h} rx={shape.radius} {...stroke} /> : null}
       {shape?.kind === 'ellipse' ? <ellipse cx={at.x + shape.cx} cy={at.y + shape.cy} rx={shape.rx} ry={shape.ry} {...stroke} /> : null}
       {shape?.kind === 'polygon' ? <polygon points={shape.points.map((p) => `${(at.x + p.x).toFixed(3)},${(at.y + p.y).toFixed(3)}`).join(' ')} {...stroke} /> : null}
-      {block.lines.map((line, i) => (
-        <text
-          key={i}
-          x={at.x + line.x}
-          y={at.y + line.y}
-          fill={color}
-          fontSize={size}
-          fontFamily={fontFamily(style.font)}
-          fontWeight={style.bold ? 700 : 400}
-          fontStyle={style.italic ? 'italic' : 'normal'}
-          textAnchor={SVG_ANCHOR[block.align]}
-          // The width the frame was measured for: a renderer that hints advances at small sizes would otherwise run the text past it.
-          // Not for a single character: the spacing is spread over the gaps between characters, and one character has none, so the
-          // PDF writer divides by zero and writes `-Infinity Tc` (#292).
-          textLength={[...line.text.trim()].length > 1 ? textWidthEm(line.text, style) * size || undefined : undefined}
-          lengthAdjust="spacing"
-        >
-          {line.text}
-        </text>
-      ))}
+      {block.lines.map((line, i) => (line.words
+        // A justified line (#978): each word set on its own where the line breaker spread it, as the PDF and the DXF set it.
+        ? line.words.map((word, j) => (
+          <text key={`${i}.${j}`} x={at.x + word.x} y={at.y + line.y} {...font} textAnchor={SVG_ANCHOR[word.align]} textLength={runLength(word.text, word.w)} lengthAdjust="spacing">{word.text}</text>
+        ))
+        : (
+          <text
+            key={i}
+            x={at.x + line.x}
+            y={at.y + line.y}
+            {...font}
+            textAnchor={SVG_ANCHOR[block.align]}
+            // The width the frame was measured for (a wrapped line: the width the line breaker measured, #978): a renderer that hints
+            // advances at small sizes, or a screen face other than the PDF's, would otherwise run the text past it.
+            textLength={runLength(line.text, line.w ?? textWidthEm(line.text, style) * size)}
+            lengthAdjust="spacing"
+          >
+            {line.text}
+          </text>
+        )))}
     </g>
   );
 }
@@ -213,7 +219,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
   switch (shape.type) {
     case 'text': {
       const line = textLeader(shape, up);
-      const label = <Label at={s(shape.p)} text={shape.text} px={px} deg={readableAngle(shape.rotation, axis)} color={textColor} style={look.text} anchor={shape.align ?? 'left'} align={asTextAlign(look.text.align) ?? 'left'} frame={shape.frame} />;
+      const label = <Label at={s(shape.p)} text={shape.text} px={px} deg={readableAngle(shape.rotation, axis)} color={textColor} style={look.text} anchor={shape.align ?? 'left'} align={asLineAlign(look.text.align) ?? 'left'} frame={shape.frame} wrap={wrapWidthOf(shape)} />;
       if (!line) return label;
       // The same line and head an element tag's leader has.
       const [from, tip] = [s(line.from), s(line.tip)];

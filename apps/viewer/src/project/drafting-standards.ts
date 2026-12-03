@@ -23,7 +23,7 @@ import {
 import { commitDrafts } from '@/drafting/draft-store';
 import type { CustomLineType } from '@/drafting/line-types';
 import type { DraftEntity, DraftLayer, DraftParamValue, EntityShape } from '@/drafting/types';
-import { asTextAlign, findSymbol, isFreeText, isSizedShape, paperUnitFor, reanchored, storedAlign, styleBookOf, styledParamsIn, symbolDrawingScale } from '@bimvoice/ifcsheet';
+import { alignFactor, anchorAlign, asLineAlign, findSymbol, isFreeText, wrapWidthOf, isSizedShape, paperUnitFor, reanchored, storedAlign, styleBookOf, styledParamsIn, symbolDrawingScale } from '@bimvoice/ifcsheet';
 import { textBlock } from '@/drafting/text-block';
 import { useProjectStore } from './project-store';
 import { viewScreenFrame } from './view-screen-up';
@@ -55,15 +55,24 @@ function styledHeight(entity: DraftEntity, s: State): number | null {
 function anchored(d: DraftEntity, s: State): DraftEntity {
   if (!isFreeText(d)) return d;
   const style = resolveText(book(s), d.params);
-  const align = asTextAlign(style.align);
+  // A justified text is held by its left (#978).
+  const align = anchorAlign(asLineAlign(style.align));
   if (storedAlign(align).align === d.shape.align) return d;
-  const { box } = textBlock(d.shape.text, d.shape.height, undefined, style);
+  const wrap = wrapWidthOf(d.shape);
+  const { box } = textBlock(d.shape.text, d.shape.height, undefined, style, { ...(wrap === undefined ? {} : { width: wrap }) });
   return { ...d, shape: reanchored(d.shape, align, box.x1 - box.x0, viewScreenFrame(d.viewId, s)) };
 }
 
-/** A text `shape` a person places with `params`: the point they gave is the insertion point of its alignment (#977). */
+/**
+ * A text `shape` a person places with `params`: the point they gave is the insertion point of its alignment (#977). For a text in a
+ * box (#978) it is the box's left edge, and the insertion point is as far along the box as the alignment says.
+ */
 export function insertedText<S extends EntityShape>(shape: S, params: Record<string, DraftParamValue>): S {
-  return shape.type === 'text' ? { ...shape, ...storedAlign(asTextAlign(resolveText(styleBook(), params).align)) } : shape;
+  if (shape.type !== 'text') return shape;
+  const align = storedAlign(anchorAlign(asLineAlign(resolveText(styleBook(), params).align)));
+  const along = shape.width === undefined ? 0 : alignFactor(align.align) * shape.width;
+  const p = { x: shape.p.x + along * Math.cos(shape.rotation), y: shape.p.y + along * Math.sin(shape.rotation) };
+  return { ...shape, ...align, p };
 }
 
 /** Re-apply style heights and alignments to `drafts` (all, or those `which` selects). Returns the same array when nothing changes. */
