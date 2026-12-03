@@ -132,7 +132,7 @@ const GEOMETRY: { [K in DraftShape['type']]: Required<Extract<DraftShape, { type
 };
 // A level mark's `storeyName` is read from the model when it is drawn and never saved (#979): the saved shape is without it.
 const ANNOTATION: { [K in AnnotationShape['type']]: Required<Omit<Extract<AnnotationShape, { type: K }>, 'storeyName'>> } = {
-  text: { type: 'text', p: pt(1, 1), text: 'Kitchen\n12.50 m²', height: 0.25, rotation: 1.2, frame: 'bubble', leader: pt(4, 1), leaderEnd: 'dot', align: 'right' },
+  text: { type: 'text', p: pt(1, 1), text: 'Kitchen\n12.50 m²', height: 0.25, rotation: 1.2, frame: 'bubble', leader: pt(4, 1), leaderEnd: 'dot', align: 'right', width: 3 },
   leader: { type: 'leader', pts: [pt(0, 0), pt(1, 1)], text: 'W1', height: 0.25, leaderEnd: 'none' },
   dimension: { type: 'dimension', variant: 'linear', a: pt(0, 0), b: pt(5, 0), at: pt(2, 1), height: 0.25, text: 'EQ', textAt: pt(3, 1.5) },
   radial: { type: 'radial', c: pt(0, 0), r: 2, at: pt(3, 3), diameter: true, height: 0.25 },

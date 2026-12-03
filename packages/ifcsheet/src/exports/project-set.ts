@@ -53,9 +53,11 @@ export { planTurn, turnDrawing, turnedPlane, withSquareFrame } from '../plan-ori
 export { EPS, TAU, normAngle, polar, rotatePt, sweepOf } from '../draft-vec.js';
 export { hasStandardGeoreferencing } from '../georef-gate.js';
 // A text's frame and leader and a moved dimension figure's leader, which the app's sheet and the engine's PDF both place (#479)
-export { GLYPH_ASCENT, GLYPH_DESCENT, LINE_PITCH, textBlock, textLines, type BlockAlign, type FrameShape, type TextBlock } from '../text-block.js';
+export { GLYPH_ASCENT, GLYPH_DESCENT, LINE_PITCH, textBlock, textLines, type BlockAlign, type BlockLine, type FrameShape, type TextBlock } from '../text-block.js';
 export { alignFactor, isFreeText, reanchored, storedAlign } from '../text-align.js';
 export { tableWidthEm, type TextFace } from '../text-advance.js';
+export { LINE_ALIGNS, anchorAlign, asLineAlign, wrapWidthOf, type LineAlign } from '../text-wrap.js';
+export { withWrapWidth, wrapHandleOf, wrapWidthAt } from '../text-wrap-grip.js';
 export { clampToRect, leaderStart, rectCentre, textBoxOf, textLeaderOf, type Rect as LeaderRect } from '../text-leader.js';
 export { dimLayoutOptions, dimensionLayout, layoutRuns, type ScreenFrame } from '../dimension-figure.js';
 export { LIFT_DOWN, LIFT_UP, figureUp, layoutFacade, leaderOf, type FacadeString, type FigureBox, type FigureOptions, type FigurePlace } from '../figure-layout.js';

@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenToDrawing, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
-import { baseDraftSettings, clickDrawing, constrainFrom, constrainPoint, pickEntity, resolveLevelRef, runningCommand, selectIn, setDraftSelection, setOrthoHeld, strokeEnd, strokeMove, useDraftingSession, visibleEntities, windowSelect } from '@/drafting/session';
+import { clickDrawing, constrainFrom, cornerDrawing, constrainPoint, pickEntity, resolveLevelRef, runningCommand, selectIn, setDraftSelection, setOrthoHeld, strokeEnd, strokeMove, useDraftingSession, visibleEntities, windowSelect } from '@/drafting/session';
 import { commitSelectionDrag, dragSelectionTo, dragSnapTargets, selectionDragPreview, startSelectionDrag, type DragAim, type SelectionDrag } from '@/drafting/drag-selection';
 import { commitSelectionTurn, onTurnHandle, selectionTurnPreview, startSelectionTurn, turnHandleOf, turnSelectionTo, type SelectionTurn } from '@/drafting/turn-selection';
 import { thinPath } from '@/drafting/region-select';
@@ -20,7 +20,7 @@ import { referencesIn, type ReferenceSet } from '@/drafting/references';
 import type { DraftShape, Pt, SnapHit, SnapMode } from '@/drafting/types';
 import { gripAt, type Grip } from '@/drafting/grips';
 import { applyGripMove } from '@/drafting/grip-edit';
-import { alignDraggedGrip } from '@/drafting/dimension-align';
+import { alignedDragPoint, orthoPivot } from './grip-drag';
 import { runAsOneUndoStep } from '@/drafting/draft-store';
 import { depthFromPoint } from '@/drafting/section-depth';
 import { moveDetailGrip } from '@/drafting/detail-mark';
@@ -92,21 +92,6 @@ export function gripCursor(state: Pick<DraftingPointerState, 'gripDrag' | 'gripH
   return state.gripDrag ? 'grabbing' : state.gripHover ? 'grab' : null;
 }
 
-/** A dimension line dragged near another dimension line goes onto it, unless the toggle is off (`dimAlign`). */
-function alignedDragPoint(grip: Grip, p: Pt): Pt {
-  return baseDraftSettings().dimAlign ? alignDraggedGrip(useProjectStore.getState().drafts, grip.id, grip.key, p).at : p;
-}
-
-/** Where the ortho lock measures a dragged grip from: the fixed end of a line (a section mark's end must stay straight, #650), else the grip's own start. */
-function orthoPivot(grip: Grip): Pt {
-  const shape = useProjectStore.getState().drafts.find((d) => d.id === grip.id)?.shape;
-  if (shape?.type === 'line' || shape?.type === 'axis') {
-    if (grip.key === 'a') return shape.b;
-    if (grip.key === 'b') return shape.a;
-  }
-  return grip.at;
-}
-
 export function useDraftingPointer({ containerRef, transform, setTransform, axis, entityShapes, references, grips = [] }: Params) {
   const snapOn = useDraftingSession((s) => s.snap);
   const trackOn = useTrackingPref((s) => s.on);
@@ -116,7 +101,7 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
   const [state, setState] = useState<DraftingPointerState>({ tracking: NO_TRACKING, cursor: null, snap: null, hoverId: null, window: null, lasso: null, gripDrag: null, gripHover: null, selectionDrag: null });
   /** A grip picked up by a click and carried until the next click drops it (#454). */
   const carry = useRef<Grip | null>(null);
-  const drag = useRef<{ kind: 'pan' | 'window' | 'lasso' | 'grip' | 'selection' | 'turn' | 'stroke'; path?: readonly Pt[]; startScreen: Pt; startDrawing: Pt; startTransform: ViewTransform; grip?: Grip; selection?: SelectionDrag; turn?: SelectionTurn; moved?: boolean } | null>(null);
+  const drag = useRef<{ kind: 'pan' | 'window' | 'lasso' | 'grip' | 'selection' | 'turn' | 'stroke' | 'corner'; path?: readonly Pt[]; startScreen: Pt; startDrawing: Pt; startTransform: ViewTransform; grip?: Grip; selection?: SelectionDrag; turn?: SelectionTurn; moved?: boolean } | null>(null);
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -232,9 +217,9 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
       // A dragged grip snaps like a point does, to the same drafted and model lines (#925), and keeps to horizontal / vertical under the ortho lock (from the opposite end of a line, else from where it started)
       // (a detail's crop corner moves freely on both axes, and a section's depth is measured along the section's normal,
       // which a horizontal / vertical hold would only project onto, so neither is held).
-      const hit = snapOn ? objectSnap(raw, null) : null;
+      const hit = snapOn && !held.free ? objectSnap(raw, null) : null;
       const free = hit?.point ?? raw;
-      const at = held.detail || held.section ? free : alignedDragPoint(held, constrainFrom(orthoPivot(held), free));
+      const at = held.detail || held.section || held.free ? free : alignedDragPoint(held, constrainFrom(orthoPivot(held), free));
       setState({ tracking: NO_TRACKING, cursor: at, snap: hit, hoverId: null, window: null, lasso: null, gripDrag: { grip: held, at }, gripHover: null, selectionDrag: null });
       return;
     }
@@ -274,6 +259,8 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
     }
     if (command && command.input() === 'point') {
       clickDrawing(resolve(raw).point, PICK_PX / transform.scale, e.shiftKey);
+      // A step that takes a box (TEXT's paragraph, #978): let go away from the press, and that is the box's other corner.
+      if (command.onCorner) drag.current = { kind: 'corner', startScreen: s, startDrawing: raw, startTransform: transform };
       return;
     }
     if (command) {
@@ -308,6 +295,11 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
     const d = drag.current;
     drag.current = null;
     if (!d || d.kind === 'pan') return;
+    if (d.kind === 'corner') {
+      const at = local(e);
+      if (Math.hypot(at.x - d.startScreen.x, at.y - d.startScreen.y) > DRAG_PX) cornerDrawing(resolve(screenToDrawing(at, transform, axis)).point);
+      return;
+    }
     if (d.kind === 'stroke') {
       strokeMove(screenToDrawing(local(e), transform, axis));
       strokeEnd(STROKE_TOLERANCE_PX / transform.scale);
@@ -316,9 +308,10 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
     if (d.kind === 'grip' && d.grip) {
       const at = local(e);
       if (Math.hypot(at.x - d.startScreen.x, at.y - d.startScreen.y) <= DRAG_PX) {
-        // A click, not a drag: the grip is picked up and follows the cursor until the next click drops it.
-        carry.current = d.grip;
-        setState((prev) => ({ ...prev, gripDrag: { grip: d.grip!, at: d.grip!.at }, gripHover: null }));
+        // A click, not a drag: the grip is picked up and follows the cursor until the next click drops it. A width handle is only
+        // dragged, so a double-click on it (which takes the width off, #978) changes nothing first.
+        carry.current = d.grip.free ? null : d.grip;
+        setState((prev) => ({ ...prev, gripDrag: d.grip!.free ? null : { grip: d.grip!, at: d.grip!.at }, gripHover: null }));
         return;
       }
       commitGrip(d.grip, state.gripDrag);
@@ -349,7 +342,7 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
       clickDrawing(raw, PICK_PX / transform.scale, e.shiftKey);
     }
     setState((prev) => ({ ...prev, window: null, lasso: null }));
-  }, [transform, axis, state.gripDrag, commitGrip]);
+  }, [transform, axis, state.gripDrag, commitGrip, resolve]);
 
   useEffect(() => () => { if (dwell.current) clearTimeout(dwell.current); }, []);
 

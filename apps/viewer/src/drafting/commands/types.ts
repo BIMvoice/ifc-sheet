@@ -160,6 +160,8 @@ export interface DraftCommand {
   /** A typed keyword (e.g. "C" to close); `undefined` if not understood. */
   onKeyword?(word: string): StepResult | undefined;
   onEnter?(): StepResult;
+  /** A point step whose press can be dragged into a box (TEXT's paragraph, #978): where it was let go, after `onPoint` took the press. */
+  onCorner?(p: Pt): StepResult;
   /** A freehand step (`input()` is 'stroke'): points of the pointer's path while it is down, then its end; `tolerance` is how far the saved line may stray, drawing units. */
   stroke?: { move(p: Pt): void; end(tolerance: number): StepResult };
   preview?(cursor: Pt): DraftShape[];

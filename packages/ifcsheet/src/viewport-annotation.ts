@@ -33,6 +33,7 @@ export function annotationAtFactor(shape: AnnotationShape, factor: number, paper
   if (factor === 1 || shape.type === 'hatch') return shape;
   // A paper symbol is millimetres of paper and follows the factor; a model symbol is metres and stays put.
   if (shape.type === 'symbol') return paperSymbol(shape.symbolId) ? { ...shape, scale: shape.scale * factor } : shape;
-  const sized = { ...shape, height: shape.height * factor };
+  // A text's wrapping width grows with its height, so it breaks after the same words at any scale (#978).
+  const sized = shape.type === 'text' && shape.width !== undefined ? { ...shape, height: shape.height * factor, width: shape.width * factor } : { ...shape, height: shape.height * factor };
   return sized.type === 'axis' ? { ...sized, size: sized.size * factor } : sized;
 }

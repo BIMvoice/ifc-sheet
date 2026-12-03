@@ -22,6 +22,8 @@ import {
 } from '@/drafting/styles';
 import type { AnnotationShape, DraftEntity } from '@/drafting/types';
 import { AlignSegments, alignLabelKey, alignmentOf } from './AlignFields';
+import { TextWidthField } from './TextWidthField';
+import { isFreeText } from '@bimvoice/ifcsheet';
 
 const INPUT = 'h-6 w-24 rounded-sm border border-zinc-300 dark:border-zinc-700 bg-transparent px-1';
 
@@ -92,9 +94,10 @@ export function AnnotationStyleFields({ entity, shape }: { entity: DraftEntity; 
       </Line>
       {aligned ? (
         <Line label={t(alignLabelKey(aligned.field))} field={aligned.field} entity={entity}>
-          <AlignSegments field={aligned.field} value={aligned.value} onChange={(v) => set(aligned.field, v)} />
+          <AlignSegments field={aligned.field} value={aligned.value} options={aligned.options} onChange={(v) => set(aligned.field, v)} />
         </Line>
       ) : null}
+      {shape.type === 'text' && isFreeText(entity) ? <TextWidthField entity={entity} shape={shape} /> : null}
       {dimensional ? (
         <>
           <Line label={t('standards.dim.placement')} field="placement" entity={entity}>

@@ -84,6 +84,7 @@ import { ModifyBar } from './ModifyBar';
 import { useDrawingContextMenu } from './DrawingContextMenu';
 import { TurnHandle } from './TurnHandle';
 import { gripsOf } from '@/drafting/grips';
+import { dropWidthAt } from '@/drafting/text-wrap-edit';
 
 import { grippable } from '@/drafting/section-link';
 
@@ -125,7 +126,7 @@ import { membraneOverlays } from '@/project/membrane-overlays';
 import { partHostType } from '@/project/part-host';
 
 import { phaseMeshes, phaseViewOf } from '@/project/phase-view';
-import { resolveDetailLevel, resolveViewGraphics } from '@bimvoice/ifcsheet';
+import { isFreeText, resolveDetailLevel, resolveViewGraphics } from '@bimvoice/ifcsheet';
 import { cutHatches, hiddenClasses, styledDrawing } from '@/project/view-graphics';
 import { materialOf } from '@/project/view-styler';
 import { useViewCanvasStyler } from './useViewCanvasStyler';
@@ -248,7 +249,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   // A selected detail mark shows the grips of its area.
   const detailMark = useMemo(() => selectedDetailGrips(selection, entities, views), [selection, entities, views]);
   const grips = useMemo(() => {
-    const own = selected.length <= 20 ? grippable(selected.filter((e) => !isDetailMark(e, views)), entities, views).flatMap((e) => gripsOf(e.id, e.shape, e.params)) : [];
+    const own = selected.length <= 20 ? grippable(selected.filter((e) => !isDetailMark(e, views)), entities, views).flatMap((e) => gripsOf(e.id, e.shape, e.params, isFreeText(e))) : [];
     return [...own, ...(sectionBand ? [sectionBand.grip] : []), ...(detailMark?.grips ?? [])];
   }, [selected, entities, views, sectionBand, detailMark]);
   const [editingText, setEditingText] = useState(false);
@@ -319,9 +320,10 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         data-grip-cursor={gripCursor(state) ?? undefined}
         {...pointer}
         onDoubleClick={(e) => {
-          // Double-click an annotation: select it and edit its text in place.
           const rect = containerRef.current?.getBoundingClientRect();
           const p = screenToDrawing({ x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) }, viewTransform, axis);
+          // Double-click a text's width handle: it unwraps (#978); an annotation: select it and edit its text in place.
+          if (!runningCommand() && dropWidthAt(grips, p, 7 / viewTransform.scale)) return;
           const hit = runningCommand() ? null : pickEntity(p, 6 / viewTransform.scale);
           if (hit && !isGeometry(hit.shape)) {
             setDraftSelection(new Set([hit.id]));

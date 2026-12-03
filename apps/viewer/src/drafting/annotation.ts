@@ -12,7 +12,7 @@
 import { nearestOnShape, shapeBounds } from './curves';
 import { placeSymbol as placeLevelMark } from './level-mark';
 import { mirrorShape, rotateShape, translateShape } from './transform';
-import { findSymbol, missingSymbolMark, placeSymbol, axisLayout as engineAxisLayout, dimensionLayout as engineDimensionLayout, formatLength, formatLevel, textBoxOf, textLeaderOf, type DimensionLayout, type LayoutOptions, type TextAlign } from '@bimvoice/ifcsheet';
+import { findSymbol, missingSymbolMark, placeSymbol, axisLayout as engineAxisLayout, dimensionLayout as engineDimensionLayout, formatLength, formatLevel, textBoxOf, textLeaderOf, withWrapWidth, wrapHandleOf, wrapWidthAt, wrapWidthOf, type DimensionLayout, type LayoutOptions, type TextAlign } from '@bimvoice/ifcsheet';
 import { add, mirrorPt, rotatePt } from './vec';
 import { leaderTextRight } from './leader-segments';
 import { textBlock, type TextFrame } from './text-block';
@@ -88,9 +88,27 @@ export function textLeader(shape: Extract<AnnotationShape, { type: 'text' }>, up
   return textLeaderOf(shape, up, textWidthEm);
 }
 
-/** A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977). */
-export function textBox(p: Pt, text: string, height: number, rotation: number, frame?: TextFrame, anchor?: TextAlign): Pt[] {
-  return textBoxOf(p, text, height, rotation, frame, screenUp, textWidthEm, anchor);
+/** A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977; `wrap`: the width it wraps in, text heights, #978). */
+export function textBox(p: Pt, text: string, height: number, rotation: number, frame?: TextFrame, anchor?: TextAlign, wrap?: number): Pt[] {
+  return textBoxOf(p, text, height, rotation, frame, screenUp, textWidthEm, anchor, wrap);
+}
+
+type TextShape = Extract<AnnotationShape, { type: 'text' }>;
+
+/** A text's width handle (#978), the width a drag of it to `q` gives, and the text wrapped in a width (none: unwrapped), its box's left edge kept. */
+export const textWrapHandle = (shape: TextShape): Pt => wrapHandleOf(shape, screenUp, textWidthEm);
+export const textWrapAt = (shape: TextShape, q: Pt): number => wrapWidthAt(shape, q, textWidthEm);
+export const textWithWidth = (shape: TextShape, width: number | undefined): TextShape => withWrapWidth(shape, width, textWidthEm);
+
+/**
+ * A text box dragged from `a` to `b` (TEXT, #978): its width, and the text's insertion point in it, the start of the first line, one
+ * text height under the box's top on the screen. Null for a box narrower than a text height, which is a click.
+ */
+export function textBoxFromCorners(a: Pt, b: Pt, height: number): { p: Pt; width: number } | null {
+  const width = Math.abs(b.x - a.x);
+  if (width < height) return null;
+  const top = screenUp > 0 ? Math.max(a.y, b.y) : Math.min(a.y, b.y);
+  return { p: { x: Math.min(a.x, b.x), y: top - screenUp * height }, width };
 }
 
 export const axisLayout: (shape: AxisShape) => { bubbles: Pt[]; r: number } = engineAxisLayout;
@@ -118,7 +136,7 @@ export function entitySkeleton(shape: EntityShape): DraftShape[] {
   if (isGeometry(shape)) return [shape];
   switch (shape.type) {
     case 'text': {
-      const box: DraftShape = { type: 'polyline', pts: textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align), closed: true };
+      const box: DraftShape = { type: 'polyline', pts: textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align, wrapWidthOf(shape)), closed: true };
       const line = textLeader(shape);
       return line ? [box, { type: 'polyline', pts: [line.from, line.tip], closed: false }] : [box];
     }

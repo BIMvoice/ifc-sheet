@@ -43,6 +43,13 @@ function readLeaderEnd(v: Json, path: string): { leaderEnd?: 'dot' | 'none' } {
   return end === 'arrow' ? {} : { leaderEnd: end };
 }
 
+/** A text's wrapping width (#978): absent, none; anything but a positive number fails. */
+function readWidth(v: Json, path: string): { width?: number } {
+  if (v.width === undefined) return {};
+  if (!isNumber(v.width) || v.width <= 0) fail(`${path}.width`, 'must be a positive width');
+  return { width: v.width };
+}
+
 function readAnnotation(v: Json, path: string): AnnotationShape | null {
   const pt = (key: string) => readPt(v[key], `${path}.${key}`);
   switch (v.type) {
@@ -51,7 +58,7 @@ function readAnnotation(v: Json, path: string): AnnotationShape | null {
       {
       const frame = asTextFrame(v.frame);
       if (v.frame !== undefined && !frame) fail(`${path}.frame`, `must be ${TEXT_FRAMES.slice(0, -1).join(', ')} or ${TEXT_FRAMES[TEXT_FRAMES.length - 1]}`);
-      return { type: 'text', p: pt('p'), text: v.text, height: readHeight(v, path), rotation: isNumber(v.rotation) ? v.rotation : 0, ...(frame ? { frame } : {}), ...(isObject(v.leader) ? { leader: readPt(v.leader, `${path}.leader`) } : {}), ...readLeaderEnd(v, path), ...storedAlign(asTextAlign(v.align)) };
+      return { type: 'text', p: pt('p'), text: v.text, height: readHeight(v, path), rotation: isNumber(v.rotation) ? v.rotation : 0, ...(frame ? { frame } : {}), ...(isObject(v.leader) ? { leader: readPt(v.leader, `${path}.leader`) } : {}), ...readLeaderEnd(v, path), ...storedAlign(asTextAlign(v.align)), ...readWidth(v, path) };
     }
     case 'leader':
       if (!Array.isArray(v.pts) || v.pts.length < 2 || !isString(v.text)) fail(path, 'must be a leader { pts, text }');

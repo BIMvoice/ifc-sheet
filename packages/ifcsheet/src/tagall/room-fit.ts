@@ -11,6 +11,7 @@
  *   (2) just outside the room with a short leader to its deepest point (`room-beside.ts`): the whole tag, else compact;
  *       in a run of rooms too small for their tags (a row of WCs) compact first. The leader is at most `leaderMax` long and
  *       crosses no cut piece but the wall it enters the room through, and no text;
+ *   On a section (`wholeFirst`) the whole tag is tried inside and beside before any compact one.
  *   (3) the number alone at the room's best place, when that leaves the tag in less trouble than it was (in a run of tiny
  *       rooms, in no more);
  *   (4) as it was.
@@ -30,7 +31,7 @@ import { growRect, nearestOnRing, rectAround, rectHitsRing, rectsOverlap, ringBo
 import { RectIndex } from '../labels/rect-index.js';
 import { leaderStart, textBoxOf } from '../text-leader.js';
 import { roomLabelBeside } from './room-beside.js';
-import { crossing, ENTRY_BAND, segmentHitsRect } from './room-outside.js';
+import { crossing, ENTRY_BAND, crosses, leaderCrossesOutsideEntry, roomLabelOutside, segmentHitsRect, type OutsideScene } from './room-outside.js';
 import { roomLabelPoint } from './room-point.js';
 
 /** A room tag placed in the first pass. */
@@ -49,6 +50,10 @@ export interface PlacedRoomTag {
   fits: boolean;
   /** Where its leader ends, when it has one. */
   tip?: Pt;
+  /** The lines of the view inside its room (a section's) a tag keeps clear of when it can. */
+  lines?: readonly Rect[];
+  /** The drawing's lines and extent, for a section: where a tag goes outside its room whole, with a leader. */
+  outside?: OutsideScene;
 }
 
 export interface RoomFitScene {
@@ -73,6 +78,8 @@ export interface RoomFitScene {
   overCut: (draft: DraftEntity) => boolean;
   /** The longest leader, drawing units. */
   leaderMax: number;
+  /** A section: the whole tag is tried inside and beside the room with a leader before any compact one. */
+  wholeFirst?: boolean;
   crop?: { min: Pt; max: Pt };
 }
 
@@ -202,30 +209,54 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
     for (const r of [...scene.texts, ...others(i)]) { taken.add(r); texts.add(r); }
     const modes = modesOf(tag);
     const compactOk = modes.length > 1;
-    // (1) Inside, no leader: clear of everything, else of the texts only (never of the cut or a door swing).
-    for (const mode of modes) {
-      const s = sizeOf(tag, mode);
-      if (!s) continue;
-      for (const avoid of [taken, texts]) {
-        const spot = scene.solid.map((ringIndex) => roomLabelPoint(tag.shown, s.w, s.h, { rects: [], rings: [], rectIndex: avoid, ringIndex }, clear)).find((p) => p.fits);
-        if (spot && place(i, tag, s, spot.centre)) return;
-      }
-    }
-    // (2) Beside the room, a short leader to its deepest point that crosses neither the cut nor a text; clear of everything, else of the texts only.
-    const tip = roomLabelPoint(tag.shown, 1e-3, 1e-3, { rects: [], rings: [] }, 0).centre;
+    // On a section the leader ends at the deepest point off the cut (a slab can fill most of the room), else at the deepest point.
+    const free = scene.wholeFirst ? roomLabelPoint(tag.shown, 1e-3, 1e-3, { rects: [], rings: [], ringIndex: scene.solid[scene.solid.length - 1] }, 0) : null;
+    const tip = free?.fits ? free.centre : roomLabelPoint(tag.shown, 1e-3, 1e-3, { rects: [], rings: [] }, 0).centre;
     const textList = [...scene.texts, ...others(i)];
-    const besideModes = inRun[i] ? [...modes.slice(1), undefined] : modes;
-    for (const mode of besideModes) {
-      const s = sizeOf(tag, mode);
-      if (!s) continue;
-      const leaderOk = (c: Pt) => !leaderBad(i, rectAround(c, s.w, s.h), tip, textList);
-      for (const annotations of [taken, texts]) {
-        for (const solid of scene.solid) {
-          const centre = roomLabelBeside(tag.shown, s.w, s.h, clear, { solid, annotations, crop: scene.crop, accept: leaderOk });
-          if (centre && place(i, tag, s, centre, tip)) return;
+    // A section's lines are kept clear of as long as a place clear of them is found.
+    let linesTaken: RectIndex | undefined;
+    if (tag.lines?.length) {
+      linesTaken = new RectIndex(4 * at.textHeight);
+      for (const r of [...scene.obstacles, ...scene.texts, ...others(i), ...tag.lines]) linesTaken.add(r);
+    }
+    const attempt = (inside: readonly (CompactMode | undefined)[], beside: readonly (CompactMode | undefined)[], noLinesOnly = false, lines?: OutsideScene['lines']): boolean => {
+      const avoids = (rest: RectIndex[]): RectIndex[] => (linesTaken ? (noLinesOnly ? [linesTaken] : [linesTaken, ...rest]) : rest);
+      // (1) Inside, no leader: clear of everything, else of the texts only (never of the cut or a door swing).
+      for (const mode of inside) {
+        const s = sizeOf(tag, mode);
+        if (!s) continue;
+        for (const avoid of avoids([taken, texts])) {
+          const spot = scene.solid.map((ringIndex) => roomLabelPoint(tag.shown, s.w, s.h, { rects: [], rings: [], rectIndex: avoid, ringIndex }, clear)).find((p) => p.fits);
+          if (spot && place(i, tag, s, spot.centre)) return true;
         }
       }
-    }
+      // (2) Beside the room, a short leader to its deepest point that crosses neither the cut nor a text; clear of everything, else of the texts only.
+      for (const mode of beside) {
+        const s = sizeOf(tag, mode);
+        if (!s) continue;
+        const leaderOk = (c: Pt) => !leaderBad(i, rectAround(c, s.w, s.h), tip, textList) && (!lines || (!crosses(rectAround(c, s.w, s.h), lines) && !leaderCrossesOutsideEntry(tag.shown, c, tip, lines)));
+        for (const annotations of avoids([taken, texts])) {
+          for (const solid of scene.solid) {
+            const centre = roomLabelBeside(tag.shown, s.w, s.h, clear, { solid, annotations, crop: scene.crop, accept: leaderOk });
+            if (centre && place(i, tag, s, centre, tip)) return true;
+          }
+        }
+      }
+      return false;
+    };
+    const besideModes = inRun[i] ? [...modes.slice(1), undefined] : modes;
+    // On a section the whole tag keeps its name and area: whole inside clear of the lines, else whole outside with a leader the way the
+    // first pass does it (`room-outside.ts`), and only then cut down.
+    if (process.env.DBG && tag.guid.startsWith('0e_hbk')) console.error('DBG', trouble(i, tag), scene.overCut(tag.draft), tag.w, tag.h, JSON.stringify(ringBounds(tag.shown)), !!tag.outside, tag.lines?.length, tag.tip);
+    if (scene.wholeFirst && !inRun[i]) {
+      if (attempt([undefined], [], true)) return;
+      const whole = sizeOf(tag, undefined);
+      const out = whole && tag.outside ? roomLabelOutside(tag.shown, whole.w, whole.h, tag.outside, taken, clear) : null;
+      if (whole && out && place(i, tag, whole, out.centre, out.tip)) return;
+      if (attempt([], [undefined], false, tag.outside?.lines)) return;
+      // No place clear of the lines: the whole tag over a line (the run says so) rather than a cut down one.
+      if (attempt([undefined], [undefined]) || attempt(modes.slice(1), modes.slice(1))) return;
+    } else if (attempt(modes, besideModes)) return;
     // (3) The number alone at the room's best place, when that is less trouble.
     const s = compactOk ? sizeOf(tag, 'number') : null;
     if (!s) return;

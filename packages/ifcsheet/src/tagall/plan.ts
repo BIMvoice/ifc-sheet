@@ -36,7 +36,7 @@ import { fitMarks, MARK_LEADER_MAX_MM, type FitMark, type FitTag } from './mark-
 import { fitRoomTags, ROOM_LEADER_MAX_MM, type PlacedRoomTag } from './room-fit.js';
 import { roomLabelPoint } from './room-point.js';
 import { roomLabelPointLeast } from './room-point-least.js';
-import { roomLabelOutside } from './room-outside.js';
+import { crosses, roomLabelOutside } from './room-outside.js';
 import { roomLabelSpill } from './room-spill.js';
 import { ALL_TAG_PARTS, AREA_FIELDS, MARK_TYPE_ID, ROOM_TYPE_ID, type TagAllSummary, type TagParts } from './types.js';
 
@@ -46,6 +46,11 @@ const SPILL_GAP = 0.5;
 export interface TagAllDrafts {
   /** Every element the view draws, and the doors and windows among them. */
   elements: readonly ViewElement[];
+  /**
+   * What a section or an elevation cuts (the elements of the drawing that are `cut`): a room tag there keeps off it as on a plan,
+   * where `elements` carries it. A section tags no doors or windows, so these are not `elements`.
+   */
+  cutElements?: readonly ViewElement[];
   targets: readonly LabelTarget[];
   /** Each room of the plan: its footprint and the GlobalId of its space. */
   rooms: readonly RoomOfPlan[];
@@ -176,7 +181,8 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   for (const ring of rings) ringIndex.add(ringBounds(ring), ring);
   // What a room tag keeps its text off (#897's rule for the marks): every piece the plan cuts, not only each element's biggest
   // (`solidPieces`); the door swings and what is seen beyond the cut too when it looks for a place.
-  const pieces = solidPieces(input.elements.filter((e) => e.cut).map(layoutElementOf));
+  const roomElements = [...input.elements, ...(input.cutElements ?? [])];
+  const pieces = solidPieces(roomElements.filter((e) => e.cut).map(layoutElementOf));
   const ringsOn = (list: readonly { b: Rect; ring: readonly Pt[] }[]) => {
     const index = new RectIndex<readonly Pt[]>(4 * at.textHeight);
     for (const r of list) index.add(r.b, r.ring);
@@ -184,13 +190,13 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   };
   const swingRings = swings.map((s) => ({ b: ringBounds(s.ring), ring: s.ring }));
   // Whether a tag lies over the cut is read from the cut as drawn (`cutOutlines`), not from the hulls the search keeps clear of.
-  const cut = ringsOn(input.elements.flatMap((e) => (e.cut ? (e.cutOutlines ?? e.pieces ?? [e.ring]) : [])).map((ring) => ({ b: ringBounds(ring), ring })));
+  const cut = ringsOn(roomElements.flatMap((e) => (e.cut ? (e.cutOutlines ?? e.pieces ?? [e.ring]) : [])).map((ring) => ({ b: ringBounds(ring), ring })));
   // Where an off-the-cut tag may go: clear of everything drawn, else clear of the cut and the swings only.
-  const drawn = solidPieces(input.elements.map(layoutElementOf));
+  const drawn = solidPieces(roomElements.map(layoutElementOf));
   const offCut = [ringsOn([...drawn, ...swingRings]), ringsOn([...pieces, ...swingRings])];
   // Clear of everything drawn, the door swings as the plan draws them (`obstacles`), not the squares their doors may sweep: in a
   // WC those squares leave no place at all. The squares only when the caller gives no drawn ones.
-  const cutIds = new Set(input.elements.flatMap((e) => (e.cut ? [String(e.renderId)] : [])));
+  const cutIds = new Set(roomElements.flatMap((e) => (e.cut ? [String(e.renderId)] : [])));
   const fixtures = new Set(drawn.flatMap((o) => (cutIds.has(o.id) ? [] : [o.ring])));
   const offDrawn = input.obstacles?.length ? ringsOn(drawn) : offCut[0]!;
   const overCut = (c: Pt, w: number, h: number): boolean => boxOverCut(rectAround(c, w, h));
@@ -200,11 +206,11 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     return over;
   };
   // The box the tag's text is drawn in, which is what lies over the cut or not.
-  const drawnOverCut = (d: DraftEntity): boolean => {
-    if (d.shape.type !== 'text') return false;
-    const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align);
-    return boxOverCut({ x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
+  const textRectOf = (d: DraftEntity): Rect => {
+    const pts = d.shape.type === 'text' ? textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align) : [];
+    return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
   };
+  const drawnOverCut = (d: DraftEntity): boolean => d.shape.type === 'text' && boxOverCut(textRectOf(d));
   const roomTags: PlacedRoomTag[] = [];
   const seen = new Set<string>();
   for (const { room, shown } of rooms) {
@@ -253,7 +259,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     // The leader stays as it is drawn: the tag is not on the room, so `settleLeader` must not take it for a label with none (`leaderFixed`).
     const draft = placed && tip && placed.shape.type === 'text' ? { ...placed, shape: { ...placed.shape, leader: tip }, params: { ...placed.params, leaderFixed: true } } : placed;
     if (!draft) continue;
-    roomTags.push({ guid: room.guid, shown, extras, centre: spot.centre, ...size, draft, over: drawnOverCut(draft), fits: spot.fits, ...(tip ? { tip } : {}) });
+    roomTags.push({ guid: room.guid, shown, extras, centre: spot.centre, ...size, draft, over: drawnOverCut(draft), fits: spot.fits, ...(tip ? { tip } : {}), ...(room.preferClear?.length ? { lines: room.preferClear } : {}), ...(room.outside ? { outside: room.outside } : {}) });
     roomIndex.add(growRect(rectAround(spot.centre, size.w, size.h), 0));
     textIndex.add(rectAround(spot.centre, size.w, size.h));
     summary.rooms++;
@@ -264,7 +270,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   const moved = new Set<number>(), roomSolid = [...offCut, ringsOn(pieces)];
   const fitRooms = (marks: readonly Rect[]) => fitRoomTags(roomTags, {
     env, type: input.types.room, at, clear, obstacles: [...roomObstacles, ...marks], texts: [...base, ...marks], solid: roomSolid, offDrawn, fixtures, cut, overCut: drawnOverCut,
-    leaderMax: ROOM_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
+    leaderMax: ROOM_LEADER_MAX_MM * at.paperUnit, crop: input.crop, wholeFirst: input.cutElements !== undefined,
   }, moved);
   let fitted = fitRooms(markTags.map((m) => m.box));
   // A mark a room tag was put over, or whose leader runs over a tag, goes where it is clear (`mark-fit.ts`); a room tag still over one looks again at the place the marks left.
@@ -288,6 +294,8 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   if (marksMoved.size && roomTags.some((t) => markTags.some((m) => rectsOverlap(fitTagOf(t).box, m.box)))) fitted = fitRooms(markTags.map((m) => m.box));
   if (fitted.compact) summary.roomsCompact = fitted.compact;
   if (fitted.leader) summary.roomsLeader = fitted.leader;
+  // On a section the tags the fit left over a line are told as the first pass tells its own.
+  if (roomTags.some((t) => t.outside)) summary.roomsOverLines = roomTags.filter((t) => t.outside && t.draft.shape.type === 'text' && crosses(textRectOf(t.draft), t.outside.lines)).length;
   for (const t of roomTags) {
     drafts.push(t.draft);
     if (!t.fits) summary.roomsTooSmall++;

@@ -11,6 +11,7 @@
 import type { TextAlign, TextFrame } from './draft-types.js';
 import { alignFactor } from './text-align.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
+import { justifiedWords, wrapLines, type LineAlign } from './text-wrap.js';
 
 /** Line pitch, in text heights. */
 export const LINE_PITCH = 1.25;
@@ -49,8 +50,26 @@ function hexagonOf(outer: { x0: number; y0: number; x1: number; y1: number }, ro
   ];
 }
 
+/** A word of a justified line (#978), set on its own: from `x` (`left`), or up to it (`right`, the last word, so the line ends flush). */
+export interface BlockWord {
+  text: string;
+  x: number;
+  /** Its width by the line breaker (`wrapWidthEm`), in the block's units. */
+  w: number;
+  align: 'left' | 'right';
+}
+
+/** A line of the block. A wrapped one (#978) also says how wide the line breaker measured it, `w`, and a justified one gives its `words`. */
+export interface BlockLine {
+  text: string;
+  x: number;
+  y: number;
+  w?: number;
+  words?: BlockWord[];
+}
+
 export interface TextBlock {
-  lines: { text: string; x: number; y: number }[];
+  lines: BlockLine[];
   /** How every line lies about its `x` (#977): from it, about it, up to it. */
   align: TextAlign;
   /** The text without its frame. */
@@ -60,23 +79,47 @@ export interface TextBlock {
   outer: { x0: number; y0: number; x1: number; y1: number };
 }
 
-/** How a block is aligned (#977): `anchor` is the point of the block its origin is, `align` how its lines lie in it. Both left when absent. */
+/**
+ * How a block is aligned (#977): `anchor` is the point of the block its origin is, `align` how its lines lie in it. Both left when
+ * absent. With a `width` (in text heights) the text wraps in it and the block is that wide (#978); justified lines fill it.
+ */
 export interface BlockAlign {
   anchor?: TextAlign;
-  align?: TextAlign;
+  align?: LineAlign;
+  width?: number;
+}
+
+/** The lines of a text wrapped in `width` (block units) for a block whose left is `left`, as `align` lays them (#978). */
+function wrappedLines(text: string, height: number, width: number, face: TextFace | undefined, left: number, align: LineAlign): BlockLine[] {
+  return wrapLines(text, width / height, face).map((line, i) => {
+    const y = i * LINE_PITCH * height;
+    const words = align === 'justify' ? justifiedWords(line, width / height) : null;
+    if (words) {
+      const last = words.length - 1;
+      return {
+        text: line.text, x: left, y, w: line.width * height,
+        words: words.map((word, j) => (j === last ? { text: word.text, x: left + width, w: word.width * height, align: 'right' as const } : { text: word.text, x: left + word.x * height, w: word.width * height, align: 'left' as const })),
+      };
+    }
+    const along = align === 'justify' ? 'left' : align;
+    return { text: line.text, x: left + alignFactor(along) * width, y, w: line.width * height };
+  });
 }
 
 /** `face` is the font the text is drawn in; `widthOf` measures a line of it in text heights (the app's browser measurer; the table, `tableWidthEm`, without one). */
 export function textBlock(text: string, height: number, frame?: TextFrame, face?: TextFace, widthOf: (line: string, face?: TextFace) => number = tableWidthEm, aligned: BlockAlign = {}): TextBlock {
-  const lines = textLines(text);
-  const width = Math.max(0.5, ...lines.map((l) => widthOf(l, face))) * height;
-  const last = (lines.length - 1) * LINE_PITCH * height;
-  const anchor = aligned.anchor ?? 'left', align = aligned.align ?? 'left';
+  const anchor = aligned.anchor ?? 'left', lie = aligned.align ?? 'left';
+  const wrap = aligned.width !== undefined && aligned.width > 0 ? aligned.width * height : undefined;
+  const lines = wrap === undefined ? textLines(text) : null;
+  const width = wrap ?? Math.max(0.5, ...(lines ?? []).map((l) => widthOf(l, face))) * height;
   const left = anchor === 'left' ? 0 : -alignFactor(anchor) * width;
-  const box = { x0: left, y0: -BOX_ASCENT * height, x1: left + width, y1: last };
+  // A justified line lies from the left, and so does the last line of a paragraph; the words of a spread one say where they go.
+  const align: TextAlign = lie === 'justify' ? 'left' : lie;
   // Aligned as it is anchored, a line lies about the insertion point itself, so it is there to the digit whatever measures the width.
   const x = align === anchor ? 0 : left + alignFactor(align) * width;
-  const placed = lines.map((t, i) => ({ text: t, x, y: i * LINE_PITCH * height }));
+  const placed: BlockLine[] = lines ? lines.map((t, i) => ({ text: t, x, y: i * LINE_PITCH * height })) : wrappedLines(text, height, width, face, left, lie);
+  const last = (placed.length - 1) * LINE_PITCH * height;
+  const box = { x0: left, y0: -BOX_ASCENT * height, x1: left + width, y1: last };
   if (!frame) return { lines: placed, align, box, frame: null, outer: box };
   const pad = PAD * height;
   const outer = { x0: box.x0 - pad, y0: -GLYPH_ASCENT * height - pad, x1: box.x1 + pad, y1: last + GLYPH_DESCENT * height + pad };

@@ -18,6 +18,7 @@ import { readableAngle, type Frame } from './sheet-stroke.js';
 import { textBlock, type FrameShape } from './text-block.js';
 import { textLeaderOf } from './text-leader.js';
 import type { TextFace } from './text-advance.js';
+import { wrapWidthOf } from './text-wrap.js';
 
 /** Segments of a quarter of a rounded corner. */
 const CORNER_STEPS = 6;
@@ -52,7 +53,8 @@ export function frameOutline(shape: FrameShape): Pt[] {
 export function drawTextFrame(shape: Extract<AnnotationShape, { type: 'text' }>, c: MarkContext, face: TextFace, textColour: string): void {
   const size = Math.max(shape.height * c.mmPerMetre, 1);
   const origin = c.at(shape.p);
-  const block = textBlock(shape.text, size, shape.frame, face, undefined, { anchor: shape.align });
+  const wrap = wrapWidthOf(shape);
+  const block = textBlock(shape.text, size, shape.frame, face, undefined, { anchor: shape.align, ...(wrap === undefined ? {} : { width: wrap }) });
   if (block.frame) {
     const r = (readableAngle(shape.rotation, c.frame) * Math.PI) / 180;
     const [cos, sin] = [Math.cos(r), Math.sin(r)];

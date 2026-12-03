@@ -41,6 +41,7 @@ export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: Tag
   return tagAllInputsOf({
     onPlan,
     elements,
+    ...(onPlan ? {} : { cutElements: ctx.viewElements().filter((e) => e.cut) }),
     targets: labelTargets(elements),
     rooms: ctx.rooms(),
     existing: ctx.entities(),

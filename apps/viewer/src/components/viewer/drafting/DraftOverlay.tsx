@@ -193,7 +193,7 @@ export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps)
       {grips.filter((g) => g.key !== 'depth').map((g) => {
         const p = drawingToScreen(g.at, t, axis);
         const active = gripDrag?.grip.id === g.id && gripDrag.grip.key === g.key;
-        return <rect key={`${g.id}:${g.key}`} x={p.x - 4} y={p.y - 4} width={8} height={8} fill={active ? '#2563eb' : '#fff'} stroke="#2563eb" strokeWidth={1.5} />;
+        return <rect key={`${g.id}:${g.key}`} data-grip={g.key} x={p.x - 4} y={p.y - 4} width={8} height={8} fill={active ? '#2563eb' : '#fff'} stroke="#2563eb" strokeWidth={1.5} />;
       })}
       {preview.map((shape, i) => (
         <path key={`p${i}`} d={shapePath(shape, t, axis)} fill="none" stroke="#2563eb" strokeWidth={1.25} strokeDasharray="4 3" />
