@@ -127,7 +127,7 @@ describe('room tags on sections (#677), on AC20-FZK-Haus', { skip: planModelMiss
         // A whole tag with no clear place stands over a line, in its room, and the run says so; one with a clear place keeps it.
         const leaderless = tag.shape.type !== 'text' || !tag.shape.leader;
         if (seen.some((l) => lineThrough(box, l.line.start, l.line.end))) { over.push(name); if (leaderless) inside++; continue; }
-        if (leaderless) { inside++; continue; }
+        if (tag.shape.type !== 'text' || !tag.shape.leader) { inside++; continue; }
         outside++;
         const tip = tag.shape.leader;
         assert.ok(pointInRing(ring, tip), `${section.name}: the leader of "${name}" ends inside its room`);
