@@ -62,7 +62,7 @@ function nearLines(lines: OutsideScene['lines'], r: Rect, visit: (l: OutsideScen
 }
 const growBox = (r: Rect): Rect => ({ x0: r.x0 - 1e-6, y0: r.y0 - 1e-6, x1: r.x1 + 1e-6, y1: r.y1 + 1e-6 });
 
-const crosses = (r: Rect, lines: OutsideScene['lines']): boolean => {
+export const crosses = (r: Rect, lines: OutsideScene['lines']): boolean => {
   let hit = false;
   nearLines(lines, r, (l) => (hit = segmentHitsRect(r, l.a, l.b)));
   return hit;

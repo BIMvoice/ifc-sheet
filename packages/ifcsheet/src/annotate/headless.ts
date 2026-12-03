@@ -216,7 +216,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       for (const r of rooms) byGuid.set(r.guid, r.renderId);
       const [mark, room] = tagAllTypes ? [tagAllTypes.mark, tagAllTypes.room] : TAGALL_TYPES;
       return {
-        onPlan, elements, targets, rooms, existing: c.placed, obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
+        onPlan, elements, ...(onPlan ? {} : { cutElements: viewElementsOf(c.drawing).filter((e) => e.cut) }), targets, rooms, existing: c.placed, obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
         // A detail tags only what its crop shows, as the app passes the view's own.
         ...(detailOf(c) ? { crop: detailOf(c) } : {}),
         env: { read, up: measureOf(c.drawing).frame.up, styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId },
