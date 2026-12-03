@@ -9,6 +9,7 @@
  * are always there. The app's file reader and the engine's (`project-set.ts`) both read them with this.
  */
 
+import { asTextAlign } from './draft-types.js';
 import { DEFAULT_DIM_STYLE, STANDARD_STYLE_ID as STANDARD, type ArrowKind, type DimStyle, type DraftLengthUnit as LengthUnit, type FontKind, type TextPlacement, type TextStyle } from './draft-styles.js';
 import { DEFAULT_TEXT_STYLE, type LayerGroup } from './draft-look.js';
 import { DEFAULT_GRAPHIC_STANDARD } from './graphic-standard.js';
@@ -18,13 +19,18 @@ const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null &
 const str = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v : fallback);
 const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback);
 const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T => (values.includes(v as T) ? (v as T) : fallback);
+/** An alignment other than the one its absence means (#977). */
+const aligned = <K extends string>(key: K, v: unknown, none: string) => {
+  const align = asTextAlign(v);
+  return align && align !== none ? ({ [key]: align } as Record<K, typeof align>) : {};
+};
 const color = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? { color: v } : {});
 
 function readText(v: Raw): TextStyle {
   const d = DEFAULT_TEXT_STYLE;
   return {
     id: str(v.id, d.id), name: str(v.name, d.name), height: num(v.height, d.height) || d.height,
-    font: oneOf<FontKind>(v.font, ['sans', 'serif', 'mono'], d.font), bold: v.bold === true, italic: v.italic === true, ...color(v.color),
+    font: oneOf<FontKind>(v.font, ['sans', 'serif', 'mono'], d.font), bold: v.bold === true, italic: v.italic === true, ...color(v.color), ...aligned('align', v.align, 'left'),
   };
 }
 
@@ -37,6 +43,7 @@ function readDim(v: Raw): DimStyle {
     placement: oneOf<TextPlacement>(v.placement, ['above', 'centered', 'below'], d.placement), textGap: num(v.textGap, d.textGap),
     precision: Math.round(num(v.precision, d.precision)), unit: oneOf<LengthUnit>(v.unit, ['m', 'cm', 'mm'], d.unit), ...color(v.color),
     ...(v.allOffset === undefined ? {} : { allOffset: Math.max(0, num(v.allOffset, d.allOffset ?? 0)) }),
+    ...aligned('figureAlign', v.figureAlign, 'center'),
   };
 }
 

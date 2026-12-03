@@ -202,7 +202,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   // The box the tag's text is drawn in, which is what lies over the cut or not.
   const drawnOverCut = (d: DraftEntity): boolean => {
     if (d.shape.type !== 'text') return false;
-    const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf);
+    const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align);
     return boxOverCut({ x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
   };
   const roomTags: PlacedRoomTag[] = [];

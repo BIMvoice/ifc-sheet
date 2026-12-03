@@ -10,7 +10,7 @@
 
 import type { ArrowKind } from './draft-styles.js';
 import { naturalDecimals, unitFactor } from './draft-look.js';
-import type { AnnotationShape, AxisShape, Pt } from './draft-types.js';
+import type { AnnotationShape, AxisShape, Pt, TextAlign } from './draft-types.js';
 import { decimalsOf, lengthUnitOf, type SheetLocale } from './units-and-numbers.js';
 import { sheetLevel, sheetNumber } from './sheet-number.js';
 
@@ -28,6 +28,8 @@ export interface DimensionLayout {
   /** Text direction in drawing space (radians). */
   textAngle: number;
   label: string;
+  /** How the figure lies about `textAt` along its reading direction (#977); absent: centred on it. */
+  textAlign?: 'left' | 'right';
 }
 
 const EXT_GAP = 0.1;
@@ -56,6 +58,10 @@ export interface LayoutOptions {
    * label passes `format` itself.
    */
   locale?: SheetLocale;
+  /** Where a linear dimension's figure stands along its line as it reads (#977); absent: its middle. */
+  figureAlign?: TextAlign;
+  /** How far from the line's end a figure set to the left or the right stands, clear of the end's mark. */
+  figureInset?: number;
 }
 
 /** A linear / aligned dimension: extension lines from the points to the dimension line through `at`. */

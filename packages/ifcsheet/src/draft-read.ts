@@ -7,7 +7,8 @@
  * malformed entry fails with its path, like the rest of `project-file.ts`.
  */
 
-import { TEXT_FRAMES, asLeaderEnd, asTextFrame, type AnnotationShape, type DraftEntity, type DraftLayer, type LevelRef, type DraftParamValue, type DraftShape, type EntityShape, type Pt } from './draft-types.js';
+import { TEXT_FRAMES, asLeaderEnd, asTextAlign, asTextFrame, type AnnotationShape, type DraftEntity, type DraftLayer, type LevelRef, type DraftParamValue, type DraftShape, type EntityShape, type Pt } from './draft-types.js';
+import { storedAlign } from './text-align.js';
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -50,7 +51,7 @@ function readAnnotation(v: Json, path: string): AnnotationShape | null {
       {
       const frame = asTextFrame(v.frame);
       if (v.frame !== undefined && !frame) fail(`${path}.frame`, `must be ${TEXT_FRAMES.slice(0, -1).join(', ')} or ${TEXT_FRAMES[TEXT_FRAMES.length - 1]}`);
-      return { type: 'text', p: pt('p'), text: v.text, height: readHeight(v, path), rotation: isNumber(v.rotation) ? v.rotation : 0, ...(frame ? { frame } : {}), ...(isObject(v.leader) ? { leader: readPt(v.leader, `${path}.leader`) } : {}), ...readLeaderEnd(v, path) };
+      return { type: 'text', p: pt('p'), text: v.text, height: readHeight(v, path), rotation: isNumber(v.rotation) ? v.rotation : 0, ...(frame ? { frame } : {}), ...(isObject(v.leader) ? { leader: readPt(v.leader, `${path}.leader`) } : {}), ...readLeaderEnd(v, path), ...storedAlign(asTextAlign(v.align)) };
     }
     case 'leader':
       if (!Array.isArray(v.pts) || v.pts.length < 2 || !isString(v.text)) fail(path, 'must be a leader { pts, text }');

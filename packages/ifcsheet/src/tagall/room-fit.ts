@@ -90,7 +90,7 @@ export const FIXTURES_COMPACT = 4;
 /** Whether a tag's text box as drawn lies over one of the texts (a frameless text's is a quarter of its height lower than the box it is placed by). */
 const textBoxOver = (d: DraftEntity, texts: readonly Rect[], env: LabelEnv): boolean => {
   if (d.shape.type !== 'text') return false;
-  const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf);
+  const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align);
   const box = { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
   return texts.some((r) => rectsOverlap(box, r));
 };

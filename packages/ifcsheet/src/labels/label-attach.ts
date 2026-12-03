@@ -21,7 +21,7 @@ export type WidthOf = (line: string, face?: TextFace) => number;
 
 /** The box a text and its frame fill, drawing coordinates; `up` is the drawing's screen-up sign. */
 export function textRectOf(shape: TextShape, up: 1 | -1, widthOf?: WidthOf): Rect {
-  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf);
+  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align);
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }

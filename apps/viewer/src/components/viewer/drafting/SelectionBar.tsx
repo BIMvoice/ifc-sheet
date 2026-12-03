@@ -27,10 +27,11 @@ import { overrideTagText, resetTagText } from '@/project/tag-override-actions';
 import { openStandards } from '@/project/standards-dialog-store';
 import { flipDimensionSide } from '@/drafting/dimension-flip';
 import { isDimensional, useStyleBook } from './AnnotationStyleFields';
+import { AlignButtons, alignmentOf } from './AlignFields';
 import { InlineTextEditor } from './InlineTextEditor';
 
 const BTN = 'h-7 whitespace-nowrap rounded-sm px-1.5 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800';
-const BAR_HALF = 250;
+const BAR_HALF = 295;
 const SELECT = 'h-7 rounded-sm border border-zinc-300 dark:border-zinc-700 bg-transparent px-1 text-xs';
 
 /** The text an annotation shows (and the inline editor edits); null for those without one. */
@@ -73,12 +74,13 @@ export function SelectionBar({ entity, transform, axis, editing, onEditingChange
   const kind = dimensional ? 'dimStyle' : 'textStyle';
   const text = resolveText(book, entity.params);
   const dim = resolveDim(book, entity.params);
+  const aligned = alignmentOf(shape, { text, dim });
   const bounds = entityBounds(shape);
   // Above the element on screen: the top of its screen-space bounds.
   const corners: Pt[] = [bounds.min, bounds.max, { x: bounds.min.x, y: bounds.max.y }, { x: bounds.max.x, y: bounds.min.y }].map((p) => drawingToScreen(p, transform, axis));
   const top = Math.min(...corners.map((p) => p.y));
   const centre = (Math.min(...corners.map((p) => p.x)) + Math.max(...corners.map((p) => p.x))) / 2;
-  // Centred over the element, but never past the drawing area's edges (half the bar is ~240 px).
+  // Centred over the element, but never past the drawing area's edges (half the bar is ~285 px).
   const left = Math.min(Math.max(centre, BAR_HALF), Math.max(BAR_HALF, areaWidth - BAR_HALF));
   // A section symbol's name is the section view's: rename the view to change it.
   const editable = isLockedToView(entity, useProjectStore.getState().views) ? null : editableText(shape);
@@ -113,6 +115,7 @@ export function SelectionBar({ entity, transform, axis, editing, onEditingChange
         ) : null}
         <IconButton label={t('standards.text.bold')} className="size-7" aria-pressed={text.bold} onClick={() => setElementOverride(ids, 'bold', !text.bold)}><Bold className="size-3.5" /></IconButton>
         <IconButton label={t('standards.text.italic')} className="size-7" aria-pressed={text.italic} onClick={() => setElementOverride(ids, 'italic', !text.italic)}><Italic className="size-3.5" /></IconButton>
+        {aligned ? <AlignButtons field={aligned.field} value={aligned.value} onChange={(v) => setElementOverride(ids, aligned.field, v)} /> : null}
         <IconButton label={`${t('standards.el.height')} −`} className="size-7" onClick={() => setElementOverride(ids, 'height', Math.max(0.5, text.height - 0.5))}><Minus className="size-3.5" /></IconButton>
         <span className="min-w-8 text-center text-xs tabular-nums">{text.height.toFixed(1)}</span>
         <IconButton label={`${t('standards.el.height')} +`} className="size-7" onClick={() => setElementOverride(ids, 'height', text.height + 0.5)}><Plus className="size-3.5" /></IconButton>

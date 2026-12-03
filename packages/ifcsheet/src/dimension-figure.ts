@@ -14,6 +14,7 @@
 import { angularLayout, linearLayout, radialLayout, type DimensionLayout, type LayoutOptions } from './dimension-layout.js';
 import type { AnnotationShape, Pt } from './draft-types.js';
 import { figureUp, leaderOf } from './figure-layout.js';
+import { textRun } from './text-align.js';
 import { textBlock } from './text-block.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
 
@@ -33,13 +34,28 @@ function figureLeader(layout: DimensionLayout, textAt: Pt, height: number, frame
   return l ? [l] : [];
 }
 
+/** `layout` with its figure at the left or the right end of the dimension line, as it reads on the screen (#977), an inset in from the end; as it is when centred. */
+function alignedFigure(layout: DimensionLayout, o: LayoutOptions, frame: ScreenFrame): DimensionLayout {
+  const align = o.figureAlign;
+  if (align !== 'left' && align !== 'right') return layout;
+  const line = layout.lines[2];
+  const run = textRun(layout.textAngle, frame);
+  // The line goes from its first point along `textAngle`; read the other way, its last point is the left one.
+  const along = run.x * (line.b.x - line.a.x) + run.y * (line.b.y - line.a.y) >= 0;
+  const [left, right] = along ? [line.a, line.b] : [line.b, line.a];
+  const inset = o.figureInset ?? 0;
+  const textAt = align === 'left' ? { x: left.x + run.x * inset, y: left.y + run.y * inset } : { x: right.x - run.x * inset, y: right.y - run.y * inset };
+  return { ...layout, textAt, textAlign: align };
+}
+
 /** The layout of a linear, radial or angular dimension; a linear one's moved figure (`textAt`) is placed with its leader. `widthOf` measures the figure (default: the table). */
 export function dimensionLayout(
   shape: Extract<AnnotationShape, { type: 'dimension' | 'radial' | 'angular' }>, o: LayoutOptions, frame: ScreenFrame, widthOf: (line: string, face?: TextFace) => number = tableWidthEm,
 ): DimensionLayout {
   if (shape.type === 'dimension') {
     const layout = linearLayout(shape.a, shape.b, shape.at, shape.variant, shape.text, o);
-    return shape.textAt ? { ...layout, lines: [...layout.lines, ...figureLeader(layout, shape.textAt, shape.height, frame, widthOf)], textAt: shape.textAt } : layout;
+    if (!shape.textAt) return alignedFigure(layout, o, frame);
+    return { ...layout, lines: [...layout.lines, ...figureLeader(layout, shape.textAt, shape.height, frame, widthOf)], textAt: shape.textAt };
   }
   if (shape.type === 'radial') return radialLayout(shape.c, shape.r, shape.at, shape.diameter, o);
   return angularLayout(shape.c, shape.a, shape.b, shape.at, o);
