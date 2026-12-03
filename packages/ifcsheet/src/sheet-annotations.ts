@@ -26,7 +26,7 @@ import { cadKindOf, layerTags, lineTags, type DxfTags } from './dxf-pen-tags.js'
 import { dimLayoutOptions, dimensionLayout, layoutRuns } from './dimension-figure.js';
 import { entityPen, layerPrints, layerShows, lookOf, type CustomLineType, type LayerGroup, type StyleBook } from './draft-look.js';
 import { AXIS_NAME } from './drawing-frame.js';
-import { asTextAlign, isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
+import { isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
 import { inDrawOrder } from './draw-order.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import type { Rect } from './sheet-frame.js';
