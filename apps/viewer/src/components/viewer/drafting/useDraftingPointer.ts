@@ -18,9 +18,10 @@ import { findSnap } from '@/drafting/snaps';
 import { capturePointer } from '@/lib/pointer-capture';
 import { referencesIn, type ReferenceSet } from '@/drafting/references';
 import type { DraftShape, Pt, SnapHit, SnapMode } from '@/drafting/types';
-import { gripAt, moveGrip, type Grip } from '@/drafting/grips';
+import { gripAt, type Grip } from '@/drafting/grips';
+import { applyGripMove } from '@/drafting/grip-edit';
 import { alignedDragPoint, orthoPivot } from './grip-drag';
-import { editDrafts, runAsOneUndoStep } from '@/drafting/draft-store';
+import { runAsOneUndoStep } from '@/drafting/draft-store';
 import { depthFromPoint } from '@/drafting/section-depth';
 import { moveDetailGrip } from '@/drafting/detail-mark';
 import { setDetailRect } from '@/drafting/commands/detail';
@@ -179,7 +180,7 @@ export function useDraftingPointer({ containerRef, transform, setTransform, axis
       return;
     }
     const entity = useProjectStore.getState().drafts.find((x) => x.id === grip.id);
-    if (target && entity) editDrafts({ update: new Map([[entity.id, moveGrip(entity.shape, grip.key, target.at, resolveLevelRef)]]) });
+    if (target && entity) applyGripMove(entity, grip.key, target.at, resolveLevelRef);
   }, []);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {

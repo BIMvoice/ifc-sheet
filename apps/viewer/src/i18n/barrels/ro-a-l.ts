@@ -2,11 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
 import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
+import { afterReloadRo } from '../catalogues/after-reload.ro';
 import { annotateAllRo } from '../catalogues/annotate-all.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
 import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
@@ -22,6 +24,7 @@ import { boqRo } from '../catalogues/boq.ro';
 import { byggesaksbimRo } from '../catalogues/byggesaksbim.ro';
 import { cadLayersRo } from '../catalogues/cad-layers.ro';
 import { catalogueRo } from '../catalogues/catalogue.ro';
+import { changeMarkingRo } from '../catalogues/change-marking.ro';
 import { checkLineEditRo } from '../catalogues/check-line-edit.ro';
 import { checkRo } from '../catalogues/check.ro';
 import { classificationRo } from '../catalogues/classification.ro';
@@ -53,6 +56,7 @@ import { geometryExportDialogsRo } from '../catalogues/geometry-export-dialogs.r
 import { germanyRo } from '../catalogues/germany.ro';
 import { handoverRo } from '../catalogues/handover.ro';
 import { hatchAddRo } from '../catalogues/hatch-add.ro';
+import { hatchJoinedRo } from '../catalogues/hatch-joined.ro';
 import { hierarchyRo } from '../catalogues/hierarchy.ro';
 import { idsPanelRo } from '../catalogues/ids-panel.ro';
 import { ionUploadRo } from '../catalogues/ion-upload.ro';
@@ -94,6 +98,7 @@ export const roAL = {
   ...byggesaksbimRo,
   ...cadLayersRo,
   ...catalogueRo,
+  ...changeMarkingRo,
   ...checkLineEditRo,
   ...checkRo,
   ...classificationRo,
@@ -104,6 +109,7 @@ export const roAL = {
   ...documentRo,
   ...draftingRo,
   ...drawOrderRo,
+  ...drawingMenuRo,
   ...drawingMainThreadRo,
   ...draftingStandardsRo,
   ...dxfViewRo,
@@ -126,6 +132,7 @@ export const roAL = {
   ...germanyRo,
   ...handoverRo,
   ...hatchAddRo,
+  ...hatchJoinedRo,
   ...hierarchyRo,
   ...idsPanelRo,
   ...ionUploadRo,
@@ -147,4 +154,5 @@ export const roAL = {
   ...levelNamesRo,
   ...dimensionChainCardRo,
   ...dimensionRunRo,
+  ...afterReloadRo,
 } as const;

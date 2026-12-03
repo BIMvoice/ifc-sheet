@@ -45,7 +45,10 @@ import { sheetNoteLines } from './sheet-notes.js';
 import { crossRefAnnotations } from './sheet-cross-refs.js';
 import type { DxfTags } from './dxf-pen-tags.js';
 import { viewportAnnotations, type SheetAnnotations, type SheetStroke } from './sheet-annotations.js';
+import type { SheetRef } from './sheet-stroke.js';
 import { placedListSchedule, scheduleGraphics, type SheetSchedules } from './sheet-schedules.js';
+import { panesOnSheet } from './pane-sheet.js';
+import { panePaintOf } from './pane-paint.js';
 import { openingSheetPens, symbolOverhangs, symbolsClipped, withoutOpeningBodies } from './plan-openings.js';
 import type { OpeningSymbol } from './opening-symbols.js';
 import { materialDrawing, materialFaces, type MaterialResolver } from './material-drawing.js';
@@ -83,6 +86,8 @@ export interface SheetText {
   layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS';
   /** A drafted text's drafting layer, as the app's sheet tags it (`layerTags`); it wins over `layer` and names the DXF layer (#619). */
   dxf?: DxfTags;
+  /** The drafted entity this text belongs to (`SheetRef`, read by the drawing check); absent for the sheet's own texts. */
+  ref?: SheetRef;
 }
 
 const onLayer = (texts: readonly SheetText[], layer: NonNullable<SheetText['layer']>): SheetText[] => texts.map((t) => ({ ...t, layer }));
@@ -264,6 +269,9 @@ export function sheetGraphic(
       // One by one: a large model's faces are hundreds of thousands, more than a spread can pass to `push`.
       if (surface) for (const fill of viewportSurfaceFills(surface, at, box)) out.fills.push(fill);
       if (scheme) out.fills.push(...viewportFills(drawing, scheme, at, box, patterns, pens.materialHatch.hairline));
+      // The panes of the windows the view paints (#980), over the surfaces and under the linework.
+      const panes = panesOnSheet(symbols ?? [], panePaintOf(graphics), patterns, at, box, pens.pens.hatch);
+      out.fills.push(...panes.fills);
       // How the view draws (its template's graphics, then its own, `resolveViewGraphics`; its single elements and lines, `element-graphics.ts`; its preset's
       // rules), through the one styler the app's sheets use: what it hides is not on the sheet, and the rest carries the app's pens. Elements are known by
       // GlobalId (`globalIdOf`), never by the express id the drawing carries.
@@ -292,7 +300,7 @@ export function sheetGraphic(
         const runs = g.lines.flatMap((l) => clipPolyline([at(l.line.start), at(l.line.end)], box));
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0]) });
       }
-      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns));
+      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (dxf.modelFrames) for (const p of out.pens.slice(firstPen)) p.frame = { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale };
       for (const label of contoured?.texts ?? []) {

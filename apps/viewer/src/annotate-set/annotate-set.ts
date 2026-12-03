@@ -20,6 +20,7 @@ import { getLocale } from '@/i18n';
 import { openUndoSpan, runAsStartingState, editDrafts } from '@/drafting/draft-store';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import type { DraftEntity } from '@/drafting/types';
 import { useProjectStore } from '@/project/project-store';
 import { freshProjectId } from '@/project/view-defaults';
 import { annotateViews, type AnnotateProgress, type SetSummary, type TagParts, type ViewSummary } from '@bimvoice/ifcsheet';
@@ -36,6 +37,8 @@ export interface AnnotateRun {
   tagParts?: TagParts;
   /** Only these views (a preset applied to one plan); absent: every view of the right kind. */
   viewIds?: ReadonlySet<string>;
+  /** Only the drafts this accepts are kept (labels for the new elements of a reload, #991); absent: all. */
+  keep?: (view: AnnotatableView, draft: DraftEntity) => boolean;
   onProgress?: (progress: AnnotateProgress) => void;
   /** Called with true once the view's drawing has been waited for {@link WAIT_NOTICE_MS}, and with false when the wait ends (#869). */
   onDrawingWait?: (waiting: boolean) => void;
@@ -99,8 +102,9 @@ export async function annotateSet(run: AnnotateRun): Promise<SetSummary> {
       },
       onProgress: run.onProgress,
       beforeView: (_view, i, targets) => { for (const next of targets.slice(i, i + 1 + LOOKAHEAD)) ask(next); },
-      afterCommand: (_view, _command, change) => {
-        if (change.add.length > 0) draft(() => { editDrafts({ add: [...change.add], update: new Map(change.update) }); });
+      afterCommand: (view, _command, change) => {
+        const add = run.keep ? change.add.filter((d) => run.keep!(view, d)) : change.add;
+        if (add.length > 0) draft(() => { editDrafts({ add: [...add], update: new Map(change.update) }); });
       },
       pause: yieldToPage,
       // The view's drawing is let go, unless a tab or a sheet on the screen holds it.

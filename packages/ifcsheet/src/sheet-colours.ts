@@ -24,6 +24,8 @@ export interface SheetFill {
   colour: string;
   /** A coloured surface of an elevation or section (#499): painted in the PDF, kept out of the DXF, which carries the lines only. */
   surface?: true;
+  /** The class of what the fill is of (a window's panes, `IfcWindow`), for the CAD layer standard (#980). */
+  ifcType?: string;
   /** The pattern drawn over the colour (#493): its name, and its strokes on the paper (each a run of two points), clipped to the region. */
   hatch?: { pattern: string; strokes: Polyline[]; /** Pen of the strokes, paper mm. */ width: number };
 }

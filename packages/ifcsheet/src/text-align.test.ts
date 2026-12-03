@@ -91,7 +91,7 @@ describe('a text on the paper', () => {
         // The annotation is drawn for the view's own scale, so it prints at that size.
         const px = 0.25 * (1000 / scale);
         const p = { x: 1 * (1000 / scale), y: 2 * (1000 / scale) };
-        expect(texts.map(({ dxf: _, ...t }) => t)).toEqual(ROOM.split('\n').map((line, i) => {
+        expect(texts.map(({ dxf: _, ref: __, ...t }) => t)).toEqual(ROOM.split('\n').map((line, i) => {
           const shift = i * 1.25 * px;
           return { at: { x: p.x - shift * Math.sin(r), y: p.y + shift * Math.cos(r) }, text: line, size: px, align: 'left', ...(deg ? { angle: -deg } : {}), colour: '#000' };
         }));

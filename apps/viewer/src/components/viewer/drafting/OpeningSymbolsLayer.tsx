@@ -24,6 +24,8 @@ import type { PhaseView } from '@/project/view-graphics';
 import { shapePath } from './DraftOverlay';
 import { DoorFlipButtons } from './DoorFlipButtons';
 import { planSymbolsOn } from '@bimvoice/ifcsheet/plan-symbols';
+import { elevationSymbolOptions, PANE_CLASS, paneGeometry, panePaintOf } from '@bimvoice/ifcsheet';
+import { parsePat } from '@/drafting/hatch/pattern';
 
 const NO_FLIPS: Record<string, number> = {};
 
@@ -59,11 +61,14 @@ export const OpeningSymbolsLayer = memo(function OpeningSymbolsLayer({ plane, dr
       if (!plane || !geometryResult?.meshes) return [];
       const meshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult.meshes, phases ?? null), graphics, renderIdGlobalId) ?? geometryResult.meshes;
       if (plane.axis === 'y') return viewOpeningSymbols(meshes, plane, flips, hidden, detail, level, planSymbolsOn(graphics));
-      return drawing ? viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail) : [];
+      return drawing ? viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail, elevationSymbolOptions(graphics)) : [];
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- catalogue / mapping / convention are read through the project store
     [plane, drawing, geometryResult, flips, hidden, phases, graphics, detail, level, catalogue, mapping, convention],
   );
+  // The panes of the windows, painted as the view says (#980): drawn under the symbols, the colour a little see-through so the drawing's own lines show.
+  const patternText = useProjectStore((s) => s.hatchPatterns ?? '');
+  const panes = useMemo(() => (plane && plane.axis !== 'y' ? paneGeometry(symbols, panePaintOf(graphics), parsePat(patternText).patterns) : null), [plane, symbols, graphics, patternText]);
   if (symbols.length === 0) return null;
   const path = (shapes: DraftShape[]) => shapes.map((s) => shapePath(s, transform, axis)).join('');
   // A symbol turned on this drawing (#491) is drawn in the accent colour here (the sheet, PDF and DXF print it as the others).
@@ -81,6 +86,12 @@ export const OpeningSymbolsLayer = memo(function OpeningSymbolsLayer({ plane, dr
   return (
     <>
     <svg data-opening-symbols className="absolute inset-0 h-full w-full pointer-events-none text-zinc-800 dark:text-zinc-200" aria-hidden="true">
+      {panes ? (
+        <g data-window-panes data-class={PANE_CLASS}>
+          {panes.fill ? <path d={path(panes.loops.map((pts) => ({ type: 'polyline', pts, closed: true })))} fill={panes.fill} fillOpacity={0.6} fillRule="evenodd" stroke="none" /> : null}
+          {panes.segments.length > 0 ? <path d={path(panes.segments.map((s) => ({ type: 'line', a: s.a, b: s.b })))} fill="none" stroke="currentColor" strokeWidth={0.5} /> : null}
+        </g>
+      ) : null}
       {draw(group(symbols.filter((s) => !turned(s))), '')}
       {draw(group(symbols.filter(turned)), 'text-primary', 'data-flipped-symbols')}
     </svg>

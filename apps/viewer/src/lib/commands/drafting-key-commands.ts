@@ -27,7 +27,7 @@ export const DRAFTING_KEY_COMMANDS = [
   { id: 'drafting.cancel', labelKey: 'commands.drafting.cancel', category: 'drafting', when: 'drafting', keys: [{ key: 'escape' }] },
   { id: 'drafting.erase', labelKey: 'commands.drafting.erase', category: 'drafting', when: 'drafting', keys: [{ key: 'delete' }, { key: 'backspace' }] },
   { id: 'drafting.confirm', labelKey: 'commands.drafting.confirm', category: 'drafting', when: 'drafting', keys: [{ key: 'enter' }, { key: ' ' }] },
-  { id: 'drafting.repeat', labelKey: 'commands.drafting.repeat', category: 'drafting', when: 'drafting', keys: [] },
+  { id: 'drafting.repeat', labelKey: 'commands.drafting.repeat', category: 'drafting', when: 'drafting', keys: [{ key: ' ', shift: true }] },
 ] as const satisfies readonly KeyCommandDefinition[];
 
 export type DraftingKeyId = (typeof DRAFTING_KEY_COMMANDS)[number]['id'];
@@ -37,4 +37,4 @@ export type DraftingKeyId = (typeof DRAFTING_KEY_COMMANDS)[number]['id'];
  * held, as the drafting view always has (Shift+Enter still confirms, and Ctrl
  * held for ortho does not stop F3 or Escape).
  */
-export const DRAFTING_EXACT_MODIFIERS: ReadonlySet<DraftingKeyId> = new Set(['drafting.undo', 'drafting.redo', 'drafting.copy', 'drafting.paste', 'drafting.duplicate']);
+export const DRAFTING_EXACT_MODIFIERS: ReadonlySet<DraftingKeyId> = new Set(['drafting.undo', 'drafting.redo', 'drafting.copy', 'drafting.paste', 'drafting.duplicate', 'drafting.repeat']);

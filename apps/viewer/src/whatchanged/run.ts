@@ -25,7 +25,8 @@ import { ALL_CLOUDS, deleteClouds } from '@/project/revision-clouds';
 import { useViewerStore } from '@/store';
 import { setResult, useWhatChanged } from './baseline';
 import { viewBands } from './bands';
-import { cloudBoxes, cloudDraft, ensureRevisionsLayer, groupBoxes, REVISIONS_LAYER } from './cloud';
+import { cloudBoxes, cloudDraft, ensureRevisionsLayer, groupBoxes, mergeNearBoxes, REVISIONS_LAYER } from './cloud';
+import { changeMarkingOf, clearHighlight, setChangeMarking, setHighlight, showHighlight, type ChangeMarking } from './marking';
 import { isAutomaticCloud, latestRevisionId, REVISION_ID_PARAM, REVISION_STAMP } from '@/project/revisions';
 import { compareStates, type ModelChange } from './compare';
 import { currentSnapshot } from './current';
@@ -35,19 +36,23 @@ import { followDimensions } from './follow-dimensions';
 import { annotationImpacts } from './impact';
 import { sheetChanges, type SheetChanges } from './report';
 import { sheetLines } from './say';
+import { taggedKindOf, type NewElement } from './new-elements';
 import { replaceReference, type ModelSnapshot, type SnapshotBody } from './snapshot';
 import { toRenderFrame, type ViewBand } from './visibility';
 
 export { REVISION_STAMP };
 export { REVISIONS_LAYER };
-export type Mode = 'compare' | 'clear' | 'accept';
+/** `highlight`, `clouds` and `none` choose how the changes are shown (`changeMarking`) and then compare; `show` and `hide` switch the highlight. */
+export type Mode = 'compare' | 'clear' | 'accept' | 'show' | 'hide' | ChangeMarking;
 
 const t = (key: string, params: Record<string, string | number> = {}) => resolve(`whatchanged.${key}` as TranslationKey, params);
+const m = (key: string, params: Record<string, string | number> = {}) => resolve(`changemark.msg.${key}` as TranslationKey, params);
 
-/** The mode the words after WHATCHANGED mean: nothing, CLEAR or ACCEPT; none for anything else. */
+const MODE_WORDS: Record<string, Mode> = { '': 'compare', clear: 'clear', accept: 'accept', show: 'show', hide: 'hide', highlight: 'highlight', clouds: 'clouds', none: 'none' };
+
+/** The mode the words after WHATCHANGED mean: nothing, CLEAR, ACCEPT, SHOW, HIDE, HIGHLIGHT, CLOUDS or NONE; none for anything else. */
 export function parseMode(args: string): Mode | null {
-  const arg = args.trim().toLowerCase();
-  return arg === '' ? 'compare' : arg === 'clear' ? 'clear' : arg === 'accept' ? 'accept' : null;
+  return MODE_WORDS[args.trim().toLowerCase()] ?? null;
 }
 
 const isCloud = isAutomaticCloud;
@@ -74,13 +79,17 @@ export function sheetImpact(changes: readonly ModelChange[]): { report: SheetCha
 /** At most this many clouds in one view: past it, changes that lie near each other share one. */
 export const CLOUD_LIMIT = 100;
 
+/** Clouds whose boxes touch or lie closer than this on paper (millimetres) are drawn as one outline. */
+export const CLOUD_MERGE_MM = 3;
+
 /** Revision clouds round each changed element in each view that shows it; `revisionId` is the revision they belong to, when the project has one. */
 export function cloudsFor(changes: readonly ModelChange[], bands: readonly ViewBand[], revisionId: string | null = null): DraftEntity[] {
   return bands.flatMap((band) => {
     const unit = paperUnitOf(band.viewId);
     const pad = 1.5 * unit;
     const boxes = cloudBoxes(changes, band).map((r) => ({ x0: r.x0 - pad, y0: r.y0 - pad, x1: r.x1 + pad, y1: r.y1 + pad }));
-    return groupBoxes(boxes, CLOUD_LIMIT).map((rect) => cloudDraft(band.viewId, rect, unit, { revision: REVISION_STAMP, ...(revisionId ? { [REVISION_ID_PARAM]: revisionId } : {}) }));
+    // Changes that lie together get one cloud round them (#973); one that stands alone keeps its own.
+    return mergeNearBoxes(groupBoxes(boxes, CLOUD_LIMIT), CLOUD_MERGE_MM * unit).map((rect) => cloudDraft(band.viewId, rect, unit, { revision: REVISION_STAMP, ...(revisionId ? { [REVISION_ID_PARAM]: revisionId } : {}) }));
   });
 }
 
@@ -92,7 +101,13 @@ function stillLoading(): boolean {
 
 /** `read` gives the model as it is now (`currentSnapshot`: from the viewer's models). */
 export async function runWhatChanged(mode: Mode, say: (text: string) => void, read: () => Promise<ModelSnapshot | null> = currentSnapshot): Promise<void> {
+  if (mode === 'show' || mode === 'hide') {
+    showHighlight(mode === 'show');
+    say(useWhatChanged.getState().highlightGuids.size === 0 ? m('noneHighlighted') : m(mode === 'show' ? 'shown' : 'hidden'));
+    return;
+  }
   if (mode === 'clear') {
+    clearHighlight();
     const count = removeClouds();
     const last = useWhatChanged.getState().result;
     if (last) setResult({ ...last, clouds: 0 });
@@ -104,6 +119,7 @@ export async function runWhatChanged(mode: Mode, say: (text: string) => void, re
   if (!current) { say(t('noModel')); return; }
   if (mode === 'accept') {
     const removed = removeClouds();
+    clearHighlight();
     useProjectStore.setState({ modelState: replaceReference(useProjectStore.getState().modelState, current), dirty: true });
     setResult(null);
     say(t('accepted', { count: removed }));
@@ -129,15 +145,20 @@ export async function runWhatChanged(mode: Mode, say: (text: string) => void, re
   // Dimensions snapped to an element that changed are measured again on the new version (#459).
   const followed = followDimensions(followMovedElements(drafts, changes, bandOf), changes, bandOf);
   if (followed !== drafts) useProjectStore.setState({ drafts: followed as typeof drafts, dirty: true });
-  // Clouds replace the last run's.
-  ensureRevisionsLayer();
-  const clouds = cloudsFor(changes, bands, latestRevisionId(useProjectStore.getState()));
+  // How the changes are shown is the project's choice (#972); a word after WHATCHANGED makes it. Clouds replace the last run's.
+  const marking = mode === 'compare' ? changeMarkingOf() : mode;
+  if (mode !== 'compare') setChangeMarking(marking);
+  if (marking === 'clouds') ensureRevisionsLayer();
+  const clouds = marking === 'clouds' ? cloudsFor(changes, bands, latestRevisionId(useProjectStore.getState())) : [];
   const old = new Set(useProjectStore.getState().drafts.filter(isCloud).map((d) => d.id));
   editDrafts({ remove: old, add: clouds });
+  if (marking === 'highlight') setHighlight(changes.map((c) => c.guid));
+  else clearHighlight();
   // Annotations whose element is gone are kept, and counted wherever they are drawn, on a sheet or not (#922).
   const lost = new Set(annotationImpacts(drafts.filter((d) => !isCloud(d)), changes).filter((i) => i.how === 'lost').map((i) => i.draftId)).size;
-  setResult({ changed: changes.length, sheets: report, unread: unread.length, clouds: clouds.length, lost });
-  say(t('clouds', { count: clouds.length }));
+  const added = changes.flatMap((c): NewElement[] => { const kind = c.kinds.includes('added') ? taggedKindOf(c.className) : null; return kind ? [{ guid: c.guid, kind }] : []; });
+  setResult({ changed: changes.length, sheets: report, unread: unread.length, clouds: clouds.length, lost, added, changedGuids: changes.map((c) => c.guid) });
+  say(marking === 'clouds' ? t('clouds', { count: clouds.length }) : marking === 'highlight' ? m('highlighted', { count: changes.length }) : m('marksOff'));
   if (unread.length > 0) say(t('unread', { count: unread.length }));
 }
 

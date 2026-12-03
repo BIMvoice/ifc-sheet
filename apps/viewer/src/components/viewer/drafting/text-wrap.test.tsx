@@ -61,7 +61,7 @@ const REFERENCES: ReferenceSet = { shapes: [MODEL_LINE], owners: [1], index: new
 function Harness({ free = true }: { free?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const entity = useProjectStore((s) => s.drafts.find((d) => d.id === id));
-  const grips = entity ? gripsOf(entity.id, entity.shape, free) : [];
+  const grips = entity ? gripsOf(entity.id, entity.shape, undefined, free) : [];
   const { state, handlers } = useDraftingPointer({ containerRef: ref, transform: T, setTransform: () => {}, axis: 'down', entityShapes: [], references: REFERENCES, grips });
   return <div ref={ref} data-testid="surface" {...handlers}><output data-testid="carried">{state.gripDrag ? state.gripDrag.grip.key : 'none'}</output></div>;
 }
@@ -112,14 +112,14 @@ afterEach(() => {
 describe('the width handle of a text (#978)', () => {
   it('a text written by hand has one; a tag does not', () => {
     put(TEXT);
-    assert.deepEqual(gripsOf(id, text(), true).map((g) => g.key), ['p', 'width']);
+    assert.deepEqual(gripsOf(id, text(), undefined, true).map((g) => g.key), ['p', 'width']);
     assert.deepEqual(gripsOf(id, text()).map((g) => g.key), ['p']);
   });
 
   it('dragged, wraps the text in the width from its left edge to where it was let go, without snapping, in one undo step', () => {
     put(TEXT);
     const before = draft();
-    const handle = gripsOf(id, text(), true)[1].at;
+    const handle = gripsOf(id, text(), undefined, true)[1].at;
     const ui = render(<Harness />);
     const surface = ui.querySelector('[data-testid=surface]')!;
     fire(surface, 'pointerdown', handle.x * 100, handle.y * 100);
@@ -137,7 +137,7 @@ describe('the width handle of a text (#978)', () => {
 
   it('a click on it picks nothing up, so a double-click changes nothing before it takes the width off', () => {
     put({ ...TEXT, width: 3 });
-    const handle = gripsOf(id, text(), true)[1].at;
+    const handle = gripsOf(id, text(), undefined, true)[1].at;
     const ui = render(<Harness />);
     const surface = ui.querySelector('[data-testid=surface]')!;
     fire(surface, 'pointerdown', handle.x * 100, handle.y * 100);

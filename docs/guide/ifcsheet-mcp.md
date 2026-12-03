@@ -116,6 +116,10 @@ Wrote 4 pages (270,489 bytes) to /full/path/to/my-project/fzk-set.pdf.
 
 The assistant tells you where the PDF is. The title block fields are kept in the set. The plain PDF title block prints the project, sheet number and name, scale and date. The other fields are used by the title block layouts of the app.
 
+### Check the drawing
+
+`ifcsheet_check_drawings` draws the set as the PDF is drawn (with the drafts `ifcsheet_annotate` or a loaded project hold) and lists the drafting faults on the paper: a text over another text, over a line of another dimension or over the outline of a cut face; the annotation of one view over the drawing beside it; anything outside the frame or over the title block; the ticks of a dimension or a level triangle without their figure; a figure far from its line; a text under 1.8 mm. Each fault has its sheet, kind, `severity` (`error` or `warning`), place on the paper in millimetres, the texts and drafted entities involved and `safe_fix` (always `false` for now: no fix is applied). The list is in a fixed order and paged with `offset` and `limit`; `sheets`, `kinds` and `severity` narrow it. It is not `ifcsheet_check_readiness`, which says what the IFC lacks, and the title block values a layout cuts short stay with that check. The command line has the same check: `ifcsheet check-drawings`.
+
 ### Try before you change: dry run
 
 `ifcsheet_annotate` adds the dimensions, tags and level marks of "Annotate the set" to the views (`commands`: `dimension`, `tag`, `level`, or a project `preset`). They are kept in the set, so the next PDF, DXF or issue prints them, and a second call adds only what is missing. The reply lists per view what was added and what was left out and why. It is one undo step.
@@ -162,6 +166,7 @@ The folder `issue/` holds the PDF, `dxf/` with a DXF per sheet, `register.csv` (
 | `ifcsheet_list_sheets` | The sheets, their views and scales, the views not yet on a sheet. |
 | `ifcsheet_add_view` | Adds a plan, elevation, section or axonometric view. |
 | `ifcsheet_annotate` | Annotates the set: dimensions and tags on plans, level marks on elevations and sections. |
+| `ifcsheet_check_drawings` | Lists the drafting faults on the printed sheets, per sheet with their place on the paper. Read-only. |
 | `ifcsheet_place_view` | Puts a view on a sheet at a scale. |
 | `ifcsheet_set_title_block` | Sets title block fields for the project or one sheet. |
 | `ifcsheet_renumber` | Renumbers sheets (`default` A-101 or `sequential` A01). |

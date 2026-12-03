@@ -26,6 +26,7 @@ import { phaseHiddenIds, phaseViewOf } from '@/project/phase-view';
 import { containerHiddenIds } from '@/project/view-containers';
 import { sectionPlaneForView } from '@/project/view-plane';
 import { drawingShownBy } from '@/project/view-shown';
+import { followHatchesOnDrawing } from '@/drafting/hatch/follow-cut-hatches';
 import { dropViewDrawing, generatesFromModel, patchViewDrawing, planeKey, useViewDrawings, viewDisplayOverrides } from '@/project/view-drawings';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { ProjectView } from '@/project/types';
@@ -101,10 +102,16 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
     [view.kind, view.showHidden, view.detail, view.kind === 'plan' ? view.cutHeight : undefined, view.kind === 'plan' ? view.showLowerFloor : undefined, interior, discipline, disciplineLevel]);
   const setDrawing = useCallback((d: Drawing2D | null) => {
     generated.current = d;
-    patchViewDrawing(viewId, { drawing: d ? shownOf(d) : null });
+    const shown = d ? shownOf(d) : null;
+    patchViewDrawing(viewId, { drawing: shown });
+    // Hatches made from cut elements follow the new drawing (#988).
+    if (shown) followHatchesOnDrawing(viewId, shown);
   }, [viewId, shownOf]);
   useEffect(() => {
-    if (generated.current) patchViewDrawing(viewId, { drawing: shownOf(generated.current) });
+    if (!generated.current) return;
+    const shown = shownOf(generated.current);
+    patchViewDrawing(viewId, { drawing: shown });
+    followHatchesOnDrawing(viewId, shown);
   }, [viewId, shownOf]);
   const setDrawingStatus = useCallback((status: 'idle' | 'generating' | 'ready' | 'error') => patchViewDrawing(viewId, { status }), [viewId]);
   const setDrawingProgress = useCallback((progress: number, phase: string) => patchViewDrawing(viewId, { progress, phase }), [viewId]);

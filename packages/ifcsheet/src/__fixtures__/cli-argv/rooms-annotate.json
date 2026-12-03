@@ -6,5 +6,5 @@
  ],
  "code": 2,
  "stdout": "",
- "stderr": "ifcsheet rooms has no --annotate; it is an option of build.\n"
+ "stderr": "ifcsheet rooms has no --annotate; it is an option of build and check-drawings.\n"
 }

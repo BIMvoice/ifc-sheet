@@ -18,6 +18,7 @@ import { planDepthRo } from '../catalogues/plan-depth.ro';
 import { planOverheadRo } from '../catalogues/plan-overhead.ro';
 import { norwayRo } from '../catalogues/norway.ro';
 import { officeTemplateRo } from '../catalogues/office-template.ro';
+import { offlineRo } from '../catalogues/offline.ro';
 import { onboardingRo } from '../catalogues/onboarding.ro';
 import { pacRo } from '../catalogues/pac.ro';
 import { panelTitlesRo } from '../catalogues/panel-titles.ro';
@@ -68,6 +69,7 @@ import { toursRo } from '../catalogues/tours.ro';
 import { unitsNumbersRo } from '../catalogues/units-numbers.ro';
 import { viewCoveringsRo } from '../catalogues/view-coverings.ro';
 import { viewTemplatesRo } from '../catalogues/view-templates.ro';
+import { windowPanesRo } from '../catalogues/window-panes.ro';
 import { viewerShellRo } from '../catalogues/viewer-shell.ro';
 import { visibilityReasonsRo } from '../catalogues/visibility-reasons.ro';
 import { wallArrangeRo } from '../catalogues/wall-arrange.ro';
@@ -117,6 +119,7 @@ export const roMZ = {
   ...namesRo,
   ...norwayRo,
   ...officeTemplateRo,
+  ...offlineRo,
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,
@@ -170,6 +173,7 @@ export const roMZ = {
   ...unitsNumbersRo,
   ...viewCoveringsRo,
   ...viewTemplatesRo,
+  ...windowPanesRo,
   ...viewerShellRo,
   ...visibilityReasonsRo,
   ...wallArrangeRo,

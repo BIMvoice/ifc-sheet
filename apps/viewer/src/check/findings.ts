@@ -12,6 +12,7 @@ import { entityBounds } from '@/drafting/annotation';
 import { anchorsOf } from '@/drafting/dimension-anchor';
 import { sectionLink } from '@/drafting/section-symbol';
 import type { DraftEntity } from '@/drafting/types';
+import { hatchSourceOf } from '@bimvoice/ifcsheet/hatch';
 import { titleBlockOf } from '@/project/title-block';
 import type { ProjectSheet } from '@/project/types';
 import { orphanedLineEdits } from './orphaned-line-edits';
@@ -106,7 +107,10 @@ export function danglingAnnotations(input: CheckInput): Finding[] {
     const named = NAMED.map(([param, what]) => ({ guid: d.params[param], what })).filter((x): x is { guid: string; what: 'tag' | 'label' | 'dimension' } => typeof x.guid === 'string');
     // A dimension snapped to model geometry is attached to the elements at its ends (#459): either one gone is a dimension that no longer measures anything.
     const attached = anchorsOf(d).map(({ anchor }) => ({ guid: anchor.g, what: 'dimension' as const }));
-    const found = named.length > 0 ? (input.elementExists(named[0].guid) ? undefined : named[0]) : attached.find((x) => !input.elementExists(x.guid));
+    // A hatch made from cut elements (#988) has lost them when none of them is in the model any more.
+    const source = d.shape.type === 'hatch' ? hatchSourceOf(d.params) : null;
+    const hatchLost = source && source.guids.length > 0 && source.guids.every((g) => !input.elementExists(g)) ? { guid: source.guids[0], what: 'hatch' as const } : undefined;
+    const found = source ? hatchLost : named.length > 0 ? (input.elementExists(named[0].guid) ? undefined : named[0]) : attached.find((x) => !input.elementExists(x.guid));
     if (!found) return [];
     const view = input.views.find((v) => v.id === d.viewId);
     const sheets = view ? input.sheets.filter((s) => (s.viewports ?? []).some((vp) => vp.viewId === view.id)) : [];
@@ -116,7 +120,7 @@ export function danglingAnnotations(input: CheckInput): Finding[] {
     const element = [known?.className, known?.name ? `"${known.name}"` : '', found.guid].filter(Boolean).join(' · ');
     return [{
       kind: 'danglingAnnotation', key: 'check.danglingAnnotation', viewId: d.viewId, sheetId: sheets[0]?.id, draftId: d.id, guids: [found.guid],
-      box: entityBounds(shape), remedies: found.what === 'dimension' ? ['delete'] : ['delete', 'reattach'],
+      box: entityBounds(shape), remedies: found.what === 'dimension' || found.what === 'hatch' ? ['delete'] : ['delete', 'reattach'],
       params: { what: found.what, text: written || known?.name || found.guid, element, view: view?.name ?? '', sheet: [...new Set(sheets.map((s) => s.number))].join(', ') },
     }];
   });

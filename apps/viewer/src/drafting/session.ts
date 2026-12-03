@@ -58,6 +58,8 @@ interface SessionState {
   orthoHeld: boolean;
   snap: boolean;
   lastCommandId: string | null;
+  /** The last TOOL started (not a modify action, which acts on a selection, nor project-wide), with what followed its name: what "Repeat" starts again (#983). */
+  lastToolId: string | null; lastToolArgs: string;
   /** Bumped whenever the running command's internal state changes (preview refresh). */
   revision: number;
 }
@@ -74,6 +76,7 @@ export const useDraftingSession = create<SessionState>()(() => ({
   orthoHeld: false,
   snap: true,
   lastCommandId: null,
+  lastToolId: null, lastToolArgs: '',
   revision: 0,
 }));
 
@@ -207,6 +210,7 @@ export function startDraftCommand(id: string, args = ''): boolean {
   say({ key: def.labelKey });
   // Enter repeats a drawing command; it must not issue the set again.
   if (!def.projectWide) set({ lastCommandId: def.id });
+  if (!def.projectWide && !def.needsSelection) set({ lastToolId: def.id, lastToolArgs: args });
   if (def.needsSelection && get().selection.size === 0) {
     pending = def;
     set({ selecting: true, commandId: def.id });
@@ -382,19 +386,13 @@ export function submitCommandLine(text: string, cursor: Pt | null): void {
   else if (result) finish(result);
 }
 
-export function toggleOrtho(): void {
-  set({ ortho: !get().ortho });
-}
+export function toggleOrtho(): void { set({ ortho: !get().ortho }); }
 
 /** The view reports Ctrl going down or up (key and pointer events). */
 export function setOrthoHeld(held: boolean): void {
   if (get().orthoHeld !== held) set({ orthoHeld: held });
 }
 
-export function toggleSnap(): void {
-  set({ snap: !get().snap });
-}
+export function toggleSnap(): void { set({ snap: !get().snap }); }
 
-export function setDraftSelection(ids: ReadonlySet<string>): void {
-  set({ selection: ids });
-}
+export function setDraftSelection(ids: ReadonlySet<string>): void { set({ selection: ids }); }

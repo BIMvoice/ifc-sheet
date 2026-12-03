@@ -34,7 +34,7 @@ export type ViewTemplateKind = 'plan' | 'section' | 'elevation';
 export const VIEW_TEMPLATE_KINDS: readonly ViewTemplateKind[] = ['plan', 'section', 'elevation'];
 
 /** The part of a view's graphics a template carries. */
-export type TemplateGraphics = Pick<ViewGraphics, 'presetId' | 'grid' | 'categories' | 'styleRules' | 'colourScheme' | 'detailLevel' | 'colouredSurfaces'>;
+export type TemplateGraphics = Pick<ViewGraphics, 'presetId' | 'grid' | 'categories' | 'styleRules' | 'colourScheme' | 'detailLevel' | 'colouredSurfaces' | 'elevationOpeningLines'>;
 
 export interface ProjectViewTemplate {
   id: string;
@@ -93,9 +93,11 @@ function layered(template: TemplateGraphics, own: ViewGraphics | undefined): Res
   const colourScheme = own?.colourScheme ?? template.colourScheme;
   const detailLevel = own?.detailLevel ?? template.detailLevel;
   const coloured = own?.colouredSurfaces !== undefined ? own.colouredSurfaces : template.colouredSurfaces;
+  const openingLines = own?.elevationOpeningLines !== undefined ? own.elevationOpeningLines : template.elevationOpeningLines;
   return {
     ...(detailLevel ? { detailLevel } : {}),
     ...(coloured !== undefined ? { colouredSurfaces: coloured } : {}),
+    ...(openingLines !== undefined ? { elevationOpeningLines: openingLines } : {}),
     ...(grid ? { grid } : {}),
     ...(rules ? { styleRules: rules, ...(own?.categories ? { ownCategories: own.categories } : {}) } : {}),
     ...(presetId !== undefined ? { presetId } : {}),
@@ -158,6 +160,7 @@ export function templateGraphicsOf(graphics: ViewGraphics | undefined): Template
   if (graphics?.colourScheme) out.colourScheme = structuredClone(graphics.colourScheme);
   if (graphics?.detailLevel) out.detailLevel = graphics.detailLevel;
   if (graphics?.colouredSurfaces !== undefined) out.colouredSurfaces = graphics.colouredSurfaces;
+  if (graphics?.elevationOpeningLines !== undefined) out.elevationOpeningLines = graphics.elevationOpeningLines;
   return out;
 }
 

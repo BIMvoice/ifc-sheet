@@ -369,14 +369,21 @@ describe('the palette and the Wall\'s actions', () => {
   beforeEach(() => {
     resetProject();
     startDrawingSet(null, HOUSE);
+    // Earlier tests leave a tool run in the session; this one starts from none, so "Repeat last tool" (#983) is offered only where it says.
+    useDraftingSession.setState({ viewId: null, lastToolId: null, lastToolArgs: '' });
   });
 
   it('offers, while a sheet is stepped into, exactly the actions on offer, each with its key, and runs one the way the key does', () => {
     assert.deepEqual(buildWallCommands([]), []);
     const ui = render(<SteppedSheet sheet={useProjectStore.getState().sheets[1]} extent={HOUSE} proposals={[]} onBack={() => {}} onStep={() => {}} />);
+    // With a drawing in front and a tool run, "Repeat last tool" is offered too, first of the actions, with its key (Shift+Space).
+    useDraftingSession.setState({ viewId: 'view-1', lastToolId: 'line', lastToolArgs: '' });
     const actions = buildWallCommands([]);
-    assert.deepEqual(actions.map((c) => c.id), availableWallCommands().map((id) => `wall:${id}`));
+    assert.deepEqual(actions.map((c) => c.id), ['wall:drafting.repeat', ...availableWallCommands().map((id) => `wall:${id}`)]);
     for (const c of actions) assert.equal(c.id, `wall:${c.shortcut}`);
+    const repeat = DRAFTING_KEY_COMMANDS.find((c) => c.id === 'drafting.repeat');
+    assert.deepEqual(repeat?.keys, [{ key: ' ', shift: true }], 'Repeat last tool is Shift+Space');
+    assert.equal(actions[0]?.shortcut, repeat?.id);
     const add = [...ui.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent?.trim() === 'Add a drawing');
     assert.equal(add?.getAttribute('aria-pressed'), 'false');
     act(() => actions.find((c) => c.shortcut === 'wall.addDrawing')?.action());
