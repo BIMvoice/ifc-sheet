@@ -116,6 +116,8 @@ async function reloadFileAndSay(file: File, handle: FileSystemFileHandle | undef
     const reloadedId = useViewerStore.getState().activeModelId;
     if (model && reloadedId) restoreModelTags(useViewerStore.getState(), carry, model.id, reloadedId);
     toast.success(reloadNotice(outcome, file.name), { label: resolve('modelReload.show'), onClick: () => setPanel('changed') });
+    // New rooms, doors and windows: the one-click offer to tag them (#991).
+    (await import('@/whatchanged/tag-new-say')).announceNewElements();
   } catch (err: unknown) {
     console.warn('[ifcsheet] the model could not be reloaded', err);
     toast.error(resolve('modelReload.failed', { reason: err instanceof Error ? err.message : String(err) }));

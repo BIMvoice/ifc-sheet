@@ -11,7 +11,9 @@
 import { beginModelVersionSwap, endModelVersionSwap } from '@/project/model-version';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
+import { useWhatChanged } from './baseline';
 import { currentSnapshot } from './current';
+import { loadedTaggedGuids, newElementsOf } from './new-elements';
 import { runGuarded } from './run';
 
 /** Resolves when the models are read and drawn; rejects with the load's error, or when it takes longer than `timeoutMs`. */
@@ -42,6 +44,9 @@ async function ensureReference(): Promise<boolean> {
 
 export async function loadNewVersion(file: File, load: (file: File) => Promise<void>, say: (text: string) => void): Promise<void> {
   if (!(await ensureReference())) throw new Error('there is no model loaded to compare the new version with');
+  // The rooms, doors and windows the version before has: what the new one adds to them is offered for tagging (#991).
+  const before = loadedTaggedGuids();
+  useWhatChanged.setState({ fresh: [] });
   beginModelVersionSwap();
   try {
     await load(file);
@@ -50,4 +55,5 @@ export async function loadNewVersion(file: File, load: (file: File) => Promise<v
     endModelVersionSwap();
   }
   await runGuarded('compare', say);
+  useWhatChanged.setState({ fresh: newElementsOf(useWhatChanged.getState().result?.added ?? [], before) });
 }
