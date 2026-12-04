@@ -261,6 +261,10 @@ jobs:
       # Each turbo run writes .turbo/runs/<id>.json, which the cache pruning
       # below reads.
       TURBO_RUN_SUMMARY: 'true'
+      # The viewer's tsc ran out of Node's default heap on 2026-12-03/04
+      # (exit 134, "JavaScript heap out of memory") on main, in the merge queue
+      # and on #1025; the runner has 16 GB, as for the production build below.
+      NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - uses: actions/checkout@v7
 
