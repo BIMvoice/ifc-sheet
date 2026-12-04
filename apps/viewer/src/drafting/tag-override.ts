@@ -20,7 +20,7 @@ export const TYPED_KEPT = 'typedKept';
 export const isParametricLabel = (d: DraftEntity): boolean => d.shape.type === 'text' && typeof d.params.labelOf === 'string' && typeof d.params.atype === 'string';
 
 /** A text that follows its element and so can be written over: a tag (a leader that names an element) or a parametric label (#542). */
-export const isElementTag = (d: DraftEntity): boolean => (typeof d.params.tagOf === 'string' && d.shape.type === 'leader') || isParametricLabel(d);
+export const isElementTag = (d: DraftEntity): boolean => (typeof d.params.tagOf === 'string' && (d.shape.type === 'leader' || d.shape.type === 'text')) || isParametricLabel(d);
 
 const carriesText = (d: DraftEntity): d is DraftEntity & { shape: { type: 'leader' | 'text'; text: string } } => d.shape.type === 'leader' || d.shape.type === 'text';
 

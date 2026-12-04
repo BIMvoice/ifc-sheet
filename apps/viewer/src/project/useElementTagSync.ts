@@ -20,7 +20,7 @@ export function refreshElementTags(): void {
   let changed = false;
   const next = drafts.map((d) => {
     const guid = d.params.tagOf;
-    if (typeof guid !== 'string' || d.shape.type !== 'leader') return d;
+    if (typeof guid !== 'string' || d.shape.type !== 'leader' && d.shape.type !== 'text') return d;
     const field = (TAG_FIELDS as readonly string[]).includes(String(d.params.tagField)) ? (d.params.tagField as TagField) : 'mark';
     // A tag the person has written over keeps their text (#445); only the model's is refreshed.
     const text = tagTextNow(d, elementLabel(guid, field));

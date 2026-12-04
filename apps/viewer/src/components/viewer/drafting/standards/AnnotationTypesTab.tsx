@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { addAnnotationTypeFromCurrent, duplicateAnnotationType, labelAllWithType, removeAnnotationType, updateAnnotationType, useAnnotationType } from '@/catalogue/annotation-type-actions';
 import { toast } from '@/components/ui/toast';
+import { LEADER_MODES, type LeaderMode } from '@bimvoice/ifcsheet';
 import { ANNOTATION_TOOLS, DEFAULT_LABEL, TAG_FIELDS, type AnnotationTool, type AnnotationType } from '@/catalogue/types';
 import { builtInPatterns } from '@/drafting/hatch/library';
 import { parsePat } from '@/drafting/hatch/pattern';
@@ -114,11 +115,19 @@ function Editor({ type }: { type: AnnotationType }) {
         </>
       ) : null}
       {type.tool === 'tag' ? (
-        <Row label={t('atype.tag.field')}>
-          <select aria-label={t('atype.tag.field')} className={INPUT} value={type.tagField ?? 'mark'} onChange={(e) => set({ tagField: e.target.value as (typeof TAG_FIELDS)[number] })}>
-            {TAG_FIELDS.map((f) => <option key={f} value={f}>{t(`atype.tag.${f}` as TranslationKey)}</option>)}
-          </select>
-        </Row>
+        <>
+          <Row label={t('atype.tag.field')}>
+            <select aria-label={t('atype.tag.field')} className={INPUT} value={type.tagField ?? 'mark'} onChange={(e) => set({ tagField: e.target.value as (typeof TAG_FIELDS)[number] })}>
+              {TAG_FIELDS.map((f) => <option key={f} value={f}>{t(`atype.tag.${f}` as TranslationKey)}</option>)}
+            </select>
+          </Row>
+          {/* The leader of a tag shows as a label's does (#1028); none chosen is the leader every tag had. */}
+          <Row label={t('label.leader')}>
+            <select aria-label={t('label.leader')} className={INPUT} value={type.tagLeader ?? 'always'} onChange={(e) => set({ tagLeader: e.target.value === 'always' ? undefined : (e.target.value as LeaderMode) })}>
+              {LEADER_MODES.map((m) => <option key={m} value={m}>{t(`label.leader.${m}` as TranslationKey)}</option>)}
+            </select>
+          </Row>
+        </>
       ) : null}
       {type.tool === 'label' ? <LabelTypeFields label={type.label ?? DEFAULT_LABEL} onChange={(label) => set({ label })} /> : null}
       <div className="flex gap-2">

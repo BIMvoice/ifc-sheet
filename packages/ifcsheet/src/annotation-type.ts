@@ -61,6 +61,8 @@ export interface AnnotationType {
   hatch?: { pattern: string; scale: number; angle: number };
   /** Tag: what the label shows. */
   tagField?: TagFieldName;
+  /** Tag: when its leader shows (#1028), as a label's does: never, once displaced from its element, or always. Absent: always, the tag drawn as a leader. */
+  tagLeader?: LeaderMode;
   /** Label: the template, its frame and what shows for a missing value. */
   label?: LabelSpec;
 }
