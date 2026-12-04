@@ -37,6 +37,7 @@ import { AnalyzeTab } from './tabs/AnalyzeTab';
 import { AuthorTab } from './tabs/AuthorTab';
 import { DesignTab } from './tabs/DesignTab';
 import { AnnotationsTab } from './tabs/AnnotationsTab';
+import { RibbonStandardsButtons } from './RibbonStandardsButtons';
 import { RibbonSwitchNotice } from './RibbonSwitchNotice';
 import { useRibbonContextualTab } from './useRibbonContextualTab';
 import { emitOpenCommandPalette } from '@/lib/tours/events';
@@ -164,6 +165,8 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
             reading position and slides sideways whenever the tab set
             changes. Docked to the right it lands where a search field is
             looked for, beside the rest of the always-on chrome. */}
+        <RibbonStandardsButtons />
+
         <div className="mr-2">
           <SearchInline />
         </div>
