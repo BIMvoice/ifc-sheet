@@ -152,7 +152,7 @@ const drafts: DraftEntity[] = SHAPES.map((shape, i) => ({
 
 const annotationType: Required<AnnotationType> = {
   id: 'at1', name: 'Grid axis', tool: 'axis', textStyle: 'big', dimStyle: 'arch', layer: 'L-pen',
-  axis: { bubble: 'square', ends: 'start', size: 0.8, lineType: 'dashed' }, hatch: { pattern: 'ANSI31', scale: 2, angle: 45 }, tagField: 'class',
+  axis: { bubble: 'square', ends: 'start', size: 0.8, lineType: 'dashed' }, hatch: { pattern: 'ANSI31', scale: 2, angle: 45 }, tagField: 'class', tagLeader: 'displaced',
   label: { template: 'Fire {Pset_WallCommon.FireRating}\n{Qto_WallBaseQuantities.Length:0.00 m|n/a}', frame: 'rounded', classFrames: { IfcDoor: 'circle', IfcWindow: 'none' }, missing: 'field', leader: 'always', leaderEnd: 'dot', gap: 4 },
 };
 const symbols: Required<DraftSymbol>[] = [

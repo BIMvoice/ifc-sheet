@@ -16,7 +16,10 @@ import { editDrafts, newDraft } from '../draft-store';
 import { useProjectStore } from '@/project/project-store';
 import { styledParams } from '@/project/drafting-standards';
 import { entitySkeleton } from '../annotation';
+import { tagShape } from '@/labels/tag-leader';
+import { labelTargets } from '@/labels/label-all';
 import type { Pt } from '../types';
+import { ringToRef } from '@bimvoice/ifcsheet';
 import type { DraftCommandDef } from './types';
 
 const FIELDS: Record<string, TagField> = { MARK: 'mark', NAME: 'name', CLASS: 'class', TYPE: 'class', TYPENAME: 'typeName', CODE: 'classification', CODETITLE: 'classificationTitle' };
@@ -29,7 +32,10 @@ export const tagCommand: DraftCommandDef = {
     // What a typed keyword chose, else: a tag type brings its own field; with none, the project's choice, read at each click so the Tag card changes a running tool (#676), else what the session last used.
     let typed: TagField | null = null;
     const currentField = (): TagField => typed ?? (ctx.settings.annotationType?.tool === 'tag' ? ctx.settings.tagField : useProjectStore.getState().tagField ?? ctx.settings.tagField);
-    let anchor: { p: Pt; guid: string; text: string } | null = null;
+    let anchor: { p: Pt; guid: string; text: string; ring: Pt[] | null } | null = null;
+    // A tag type that sets when its leader shows (#1028) draws the tag as a label does: a text, with a leader or none by where it is.
+    const typeOf = () => (ctx.settings.annotationType?.tool === 'tag' ? (useProjectStore.getState().annotationTypes ?? []).find((t) => t.id === ctx.settings.annotationType?.id) : undefined);
+    const shapeAt = (a: NonNullable<typeof anchor>, to: Pt, text: string) => tagShape(a.p, a.ring, to, text, ctx.settings.textHeight, typeOf()?.tagLeader, ctx.viewId);
     return {
       prompt: () => ({ key: anchor ? 'drafting.prompt.tagLabel' : 'drafting.prompt.tagElement', params: { field: currentField().toUpperCase(), tagField: currentField() } }),
       input: () => 'point',
@@ -50,18 +56,19 @@ export const tagCommand: DraftCommandDef = {
             ctx.say('drafting.msg.notAnElement');
             return 'continue';
           }
-          anchor = { p, guid, text };
+          const ring = labelTargets(ctx.viewElements()).find((t) => t.renderId === id)?.ring ?? null;
+          anchor = { p, guid, text, ring };
           return 'continue';
         }
         const field = currentField();
-        const shape = { type: 'leader' as const, pts: [anchor.p, p], text: elementLabel(anchor.guid, field) ?? anchor.text, height: ctx.settings.textHeight };
+        const shape = shapeAt(anchor, p, elementLabel(anchor.guid, field) ?? anchor.text);
         const styled = styledParams(ctx.viewId, shape, { textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle });
-        editDrafts({ add: [newDraft(ctx.viewId, ctx.layerId, shape, { ...styled, tagOf: anchor.guid, tagField: field, ...(ctx.settings.annotationType?.tool === 'tag' ? { atype: ctx.settings.annotationType.id } : {}) })] });
+        editDrafts({ add: [newDraft(ctx.viewId, ctx.layerId, shape, { ...styled, tagOf: anchor.guid, tagField: field, ...(shape.type === 'text' && anchor.ring ? { labelRef: ringToRef(anchor.ring) } : {}), ...(ctx.settings.annotationType?.tool === 'tag' ? { atype: ctx.settings.annotationType.id } : {}) })] });
         anchor = null;
         return 'continue';
       },
       onEnter: () => 'done',
-      preview: (cursor) => (anchor ? entitySkeleton({ type: 'leader', pts: [anchor.p, cursor], text: anchor.text, height: ctx.settings.textHeight }) : []),
+      preview: (cursor) => (anchor ? entitySkeleton(shapeAt(anchor, cursor, anchor.text)) : []),
     };
   },
 };

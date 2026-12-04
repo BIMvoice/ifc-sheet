@@ -16,7 +16,7 @@ import {
   ANNOTATION_TOOLS, DEFAULT_LEGEND, LEGEND_CATEGORIES, TAG_FIELDS,
   type AnnotationTool, type AnnotationType, type LegendCategory, type ProjectLegend, type TagFieldName,
 } from './types';
-import { readLabelSpec } from '@bimvoice/ifcsheet';
+import { asLeaderMode, readLabelSpec } from '@bimvoice/ifcsheet';
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -50,6 +50,8 @@ export function readAnnotationType(v: unknown, path: string, what?: string): Ann
   }
   const field = oneOf<TagFieldName>(v.tagField, TAG_FIELDS);
   if (field) out.tagField = field;
+  const tagLeader = asLeaderMode(v.tagLeader);
+  if (tagLeader) out.tagLeader = tagLeader;
   // The engine reads a label the same way (`ifcsheet build --project`, #842).
   const label = readLabelSpec(v.label);
   if (label) out.label = label;
