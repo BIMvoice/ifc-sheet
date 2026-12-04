@@ -11,7 +11,9 @@
  */
 
 import { useEffect } from 'react';
-import { PanelBottom, Table2 } from 'lucide-react';
+import { Layers, PanelBottom, Table2 } from 'lucide-react';
+import { DraftingStandards } from '@/icons';
+import { openStandards } from '@/project/standards-dialog-store';
 import { useTranslation } from '@/i18n';
 import { IFCLITE_URL } from '@/lib/credits';
 import { STAR_URL } from '@/lib/star';
@@ -71,6 +73,9 @@ export function IfcSheetShell() {
             {/* The drawer's schedules and title block, one click away (#923): icons with their name as label and tooltip, so the bar stays one row at 1280 px. */}
             <button type="button" aria-label={t('wall.group.schedules')} title={t('wall.group.schedules')} aria-pressed={panel === 'schedules'} className={icon} onClick={() => setPanel(panel === 'schedules' ? null : 'schedules')}><Table2 aria-hidden className="size-4" /></button>
             <button type="button" aria-label={t('wall.tb.title')} title={t('wall.tb.title')} aria-pressed={panel === 'title-block'} className={icon} onClick={() => setPanel(panel === 'title-block' ? null : 'title-block')}><PanelBottom aria-hidden className="size-4" /></button>
+            {/* Drafting standards and its Layers tab, in reach from the bar (#1027): the one dialog, through `openStandards`. */}
+            <button type="button" aria-label={t('standards.open')} title={t('standards.open')} className={icon} onClick={() => openStandards('text')}><DraftingStandards aria-hidden className="size-4" /></button>
+            <button type="button" aria-label={t('standards.tab.layers')} title={t('standards.tab.layers')} className={icon} onClick={() => openStandards('layers')}><Layers aria-hidden className="size-4" /></button>
             <button type="button" aria-pressed={panel === 'missing'} className={quiet} onClick={() => setPanel(panel === 'missing' ? null : 'missing')}>{t('check.section')}</button>
             <button type="button" {...tourAnchor(TOUR_ANCHORS.wallIssue)} aria-pressed={panel === 'issue'} className={quiet} onClick={() => setPanel(panel === 'issue' ? null : 'issue')}>{t('issue.section')}</button>
           </>
