@@ -56,7 +56,9 @@ export const tagCommand: DraftCommandDef = {
             ctx.say('drafting.msg.notAnElement');
             return 'continue';
           }
-          const ring = labelTargets(ctx.viewElements()).find((t) => t.renderId === id)?.ring ?? null;
+          // The outline is looked up only for a type that sets the leader (#1028); the default tag needs none.
+          const mode = typeOf()?.tagLeader;
+          const ring = mode && mode !== 'always' ? labelTargets(ctx.viewElements()).find((t) => t.renderId === id)?.ring ?? null : null;
           anchor = { p, guid, text, ring };
           return 'continue';
         }
