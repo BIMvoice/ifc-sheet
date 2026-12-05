@@ -109,7 +109,7 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
     expect(all.counts).toEqual({ total: 2, errors: 0, warnings: 2, by_kind: { 'text-over-cut': 1, 'long-leader': 1 } });
     expect(all.faults.map((f) => f.kind)).toEqual(['text-over-cut', 'long-leader']);
     for (const f of all.faults) {
-      expect(f).toMatchObject({ sheet: 'A-101', severity: 'warning', safe_fix: false });
+      expect(f).toMatchObject({ sheet: 'A-101', severity: 'warning', safe_fix: f.kind === 'long-leader' });
       expect(f.at.x).toBeGreaterThan(0);
       expect(f.items[0].entity).toMatch(/^draft-/);
       expect(f.message).toMatch(/mm|outline/);
@@ -130,6 +130,24 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
     // Read-only: undo takes back the annotation, not a check.
     await ok('ifcsheet_undo', { document_id });
     expect((await ok('ifcsheet_check_drawings', { document_id })).counts.total).toBe(0);
+  }, 300_000);
+
+  it('ifcsheet_fix_drawings puts the far figure back in one step, proved on the redrawn sheets; a dry run and an undo change nothing', async () => {
+    const document_id = await generate();
+    await refused('ifcsheet_fix_drawings', { document_id }, /no drafted annotation/);
+    await ok('ifcsheet_annotate', { document_id });
+    type Fixed = { applied: { kind: string; do: string; entity: string }[]; reverted: unknown[]; before: { total: number; by_kind: Record<string, number> }; after: { total: number; by_kind: Record<string, number> } };
+    const dry = (await ok('ifcsheet_fix_drawings', { document_id, dry_run: true })) as unknown as Fixed;
+    expect(dry.applied.map((a) => [a.kind, a.do])).toEqual([['long-leader', 'default-figure-place']]);
+    expect((await ok('ifcsheet_check_drawings', { document_id })).counts.by_kind).toEqual({ 'text-over-cut': 1, 'long-leader': 1 });
+    const fixed = (await ok('ifcsheet_fix_drawings', { document_id })) as unknown as Fixed;
+    expect(fixed.reverted).toEqual([]);
+    expect(fixed.before.by_kind).toEqual({ 'text-over-cut': 1, 'long-leader': 1 });
+    expect(fixed.after.by_kind).toEqual({ 'text-over-cut': 1 });
+    expect((await ok('ifcsheet_check_drawings', { document_id })).counts.by_kind).toEqual({ 'text-over-cut': 1 });
+    expect(((await ok('ifcsheet_fix_drawings', { document_id })) as unknown as Fixed).applied).toEqual([]);
+    await ok('ifcsheet_undo', { document_id });
+    expect((await ok('ifcsheet_check_drawings', { document_id })).counts.by_kind).toEqual({ 'text-over-cut': 1, 'long-leader': 1 });
   }, 300_000);
 
   it('refuses a sheet, a kind or a limit it does not know', async () => {

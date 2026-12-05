@@ -5,8 +5,8 @@
 /**
  * `ifcsheet_check_drawings` (#994): the drafting faults on the printed sheets of the session's drawing set. The set is drawn as the
  * PDF and DXF tools draw it (`drawSet`, the drafts of ifcsheet_annotate or a loaded project included) and the engine's drawing check
- * (`@bimvoice/ifcsheet` `checkDrawings`) lists what is wrong on the paper. Read-only: nothing in the set changes, and no fault has a
- * fix applied (each says `safe_fix: false`). The list is paged.
+ * (`@bimvoice/ifcsheet` `checkDrawings`) lists what is wrong on the paper. Read-only: nothing in the set changes. A fault with a safe fix says
+ * `safe_fix: true` and what the fix is; `ifcsheet_fix_drawings` applies them. The list is paged.
  */
 
 import { checkDrawings, countFaults, DEFAULT_MAX_LEADER_MM, DEFAULT_MIN_TEXT_MM, describeDrawingFault, DRAWING_FAULT_KINDS, type DrawingFaultKind } from '@bimvoice/ifcsheet';
@@ -31,7 +31,7 @@ function list(input: Record<string, unknown>, key: string): string[] | undefined
 export const ifcsheetCheckDrawings: Tool = {
   name: 'ifcsheet_check_drawings',
   description:
-    `Check the printed sheets of a drawing set for drafting faults: a text over another text, over a line of another dimension or over the outline of a cut face (text-over-text, text-over-dimension-line, text-over-cut); the annotation of one view over the drawing of the view beside it (over-neighbour-drawing); anything outside the frame or over the title block (outside-frame, over-title-block); the ticks of a dimension or a level triangle without their figure (mark-without-figure); a dimension figure further than max_leader_mm from its line (long-leader, default ${DEFAULT_MAX_LEADER_MM} mm); a text under ${DEFAULT_MIN_TEXT_MM} mm high on paper (text-too-small). The set is drawn as ifcsheet_export_pdf draws it, with the drafts ifcsheet_annotate or a loaded project hold, so run ifcsheet_annotate first to check an annotated set. This is not ifcsheet_check_readiness (what the IFC lacks) nor the title block values a layout cuts short (readiness with a project). Read-only: nothing is changed and no fix is applied. Returns counts (total, errors, warnings, by_kind) and, paged by offset and limit (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT}), faults in a fixed order (sheet order, then kind, then place on the paper): sheet, kind, severity (error or warning), at {x, y} and box {x0, y0, x1, y1} in paper millimetres from the top-left corner, items (the texts, strokes or viewports involved with the drafted entity id, view id and shape where they have one), message and safe_fix (false: no automatic fix exists yet). next_offset is set when more follow. Filter with sheets (ids or numbers), kinds and severity.`,
+    `Check the printed sheets of a drawing set for drafting faults: a text over another text, over a line of another dimension or over the outline of a cut face (text-over-text, text-over-dimension-line, text-over-cut); the annotation of one view over the drawing of the view beside it (over-neighbour-drawing); anything outside the frame or over the title block (outside-frame, over-title-block); the ticks of a dimension or a level triangle without their figure (mark-without-figure); a dimension figure further than max_leader_mm from its line (long-leader, default ${DEFAULT_MAX_LEADER_MM} mm); a text under ${DEFAULT_MIN_TEXT_MM} mm high on paper (text-too-small). The set is drawn as ifcsheet_export_pdf draws it, with the drafts ifcsheet_annotate or a loaded project hold, so run ifcsheet_annotate first to check an annotated set. This is not ifcsheet_check_readiness (what the IFC lacks) nor the title block values a layout cuts short (readiness with a project). Read-only: nothing is changed (ifcsheet_fix_drawings applies the safe fixes). Returns counts (total, errors, warnings, by_kind) and, paged by offset and limit (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT}), faults in a fixed order (sheet order, then kind, then place on the paper): sheet, kind, severity (error or warning), at {x, y} and box {x0, y0, x1, y1} in paper millimetres from the top-left corner, items (the texts, strokes or viewports involved with the drafted entity id, view id and shape where they have one), message and safe_fix (true when a fix that cannot make the drawing worse exists: a dimension figure far from its line goes back to its place, a text over another text moves to a free place; then fix says which) . next_offset is set when more follow. Filter with sheets (ids or numbers), kinds and severity.`,
   scope: 'read',
   inputSchema: {
     type: 'object',
@@ -72,7 +72,7 @@ export const ifcsheetCheckDrawings: Tool = {
         counts: { total: counts.total, errors: counts.errors, warnings: counts.warnings, by_kind: counts.byKind },
         offset,
         ...(next !== undefined ? { next_offset: next } : {}),
-        faults: page.map((f) => ({ sheet: f.sheet, kind: f.kind, severity: f.severity, at: f.at, box: f.box, items: f.items, ...(f.value !== undefined ? { value: f.value } : {}), message: describeDrawingFault(f, language), safe_fix: f.safeFix })),
+        faults: page.map((f) => ({ sheet: f.sheet, kind: f.kind, severity: f.severity, at: f.at, box: f.box, items: f.items, ...(f.value !== undefined ? { value: f.value } : {}), message: describeDrawingFault(f, language), safe_fix: f.safeFix, ...(f.fix ? { fix: f.fix } : {}) })),
       },
     );
   },

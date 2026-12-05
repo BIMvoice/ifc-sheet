@@ -60,6 +60,7 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
         'include-far-elements': { type: 'boolean' },
         annotate: { type: 'string' },
         'fail-on': { type: 'string' },
+        fix: { type: 'boolean' },
         book: { type: 'string' },
         pac: { type: 'boolean' },
         intervention: { type: 'string' },
@@ -101,6 +102,10 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
   }
   if (values['fail-on'] !== undefined && command !== 'check-drawings') {
     io.stderr(`ifcsheet ${command} has no --fail-on; it is an option of check-drawings.\n`);
+    return EXIT.usage;
+  }
+  if (values.fix && command !== 'check-drawings') {
+    io.stderr(`ifcsheet ${command} has no --fix; it is an option of check-drawings.\n`);
     return EXIT.usage;
   }
   if (values.ids !== undefined && command !== 'check') {

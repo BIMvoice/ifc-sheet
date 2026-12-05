@@ -27,6 +27,8 @@ const OPTIONS = `Options:
                    (dimension,tag), or the name of an annotation preset of the --project. What the project already drew is kept; a second
                    run adds only what is missing.
   --fail-on <s>    For check-drawings: exit 1 when a fault of that severity (error or warning) is found; without it the exit code is 0 whatever is found.
+  --fix            For check-drawings with a --project: apply the safe fixes (a dimension figure far from its line goes back to its place; a text
+                   over another text moves to the nearest free place), prove on the redrawn sheets that none leaves a new fault, and write the project file.
   --book <name>    For build with a --project: print only that book of the project (a named selection of sheets, in its order; the id works too) as one PDF,
                    the project's drawing register first when it has one, listing only the book's sheets; page numbers follow the book, sheet numbers stay.
   --name <name>    The project name for the title blocks (default: the model's).

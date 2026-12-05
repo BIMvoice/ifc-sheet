@@ -267,10 +267,11 @@ In daily work you save the project from the app instead of writing it by hand.
 ifcsheet check-drawings AC20-FZK-Haus.ifc --annotate
 ```
 
-`check-drawings` draws the sheets as `build` draws them and lists the drafting faults on the paper: a text over another text, over a line of another dimension or over the outline of a cut face; the annotation of one view over the drawing beside it; anything outside the frame or over the title block; the ticks of a dimension or a level triangle without their figure; a figure further than 15 mm from its line; a text under 1.8 mm. Each fault has its sheet, kind, severity (`error` or `warning`), place on the paper in millimetres and the texts involved. Nothing is written and no fix is applied. It is not `check`, which reports what the IFC lacks; the title block values a layout cuts short are reported by `check --project`.
+`check-drawings` draws the sheets as `build` draws them and lists the drafting faults on the paper: a text over another text, over a line of another dimension or over the outline of a cut face; the annotation of one view over the drawing beside it; anything outside the frame or over the title block; the ticks of a dimension or a level triangle without their figure; a figure further than 15 mm from its line; a text under 1.8 mm. Each fault has its sheet, kind, severity (`error` or `warning`), place on the paper in millimetres and the texts involved. Nothing is written unless `--fix` is given. It is not `check`, which reports what the IFC lacks; the title block values a layout cuts short are reported by `check --project`.
 
 - `--project file` draws the project's own sheets. `--annotate` annotates first, as `build --annotate` does.
-- `--json` prints `{ file, sheets, counts, faults }`, every fault with `at`, `box`, `items`, `message` and `safe_fix` (always `false` for now).
+- `--json` prints `{ file, sheets, counts, faults }`, every fault with `at`, `box`, `items`, `message` and `safe_fix` (`true` with the `fix` that `--fix` applies).
+- `--fix` (with `--project`, not with `--annotate`) applies the safe fixes to the project's drafts and saves the project file: a dimension figure further than 15 mm from its line goes back to its place on the line, and a plain text printed over another text moves to the nearest free place on the paper. The sheets are drawn and checked again, a fix that leaves a fault the first check did not have is taken back, and the faults left are listed; with `--json` the result has `fix: { applied, reverted, before }`. Every other kind of fault needs a decision and is left alone.
 - `--fail-on error` (or `warning`) exits 1 when a fault of that severity is found. Without it the exit code is 0 whatever is found.
 
 ## Exit codes

@@ -45,7 +45,7 @@ describe.skipIf(missing !== null)('ifcsheet check-drawings on the annotated samp
         for (const f of first.report.faults) per[f.sheet] = (per[f.sheet] ?? 0) + 1;
         expect(per).toEqual(bySheet);
         for (const f of first.report.faults) {
-          expect(f.safeFix).toBe(false);
+          expect(f.safeFix).toBe(f.kind === 'long-leader');
           expect(f.at.x).toBeGreaterThan(0);
           expect(f.items.length).toBeGreaterThan(0);
           expect(f.message.length).toBeGreaterThan(10);

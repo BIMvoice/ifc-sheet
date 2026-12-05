@@ -27,6 +27,8 @@ export interface SheetRef {
   part?: 'line' | 'tick' | 'figure';
   /** A dimension figure moved off its line: the length of the leader that joins them, paper mm. */
   leaderMm?: number;
+  /** A plain text draft (no leader): the paper mm one drawing metre along x and along y moves it by, so a move on the paper is a move of the draft (`drawing-fix.ts`). */
+  paper?: { ex: Point2D; ey: Point2D };
 }
 
 /** Runs drawn with one pen on the paper: a drafted line's layer pen, a dimension's lines or its filled ticks. */

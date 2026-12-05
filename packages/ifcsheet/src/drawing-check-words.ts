@@ -5,6 +5,7 @@
 /** The sentence a drawing fault is told in (#994), English and Romanian, as the command line and the MCP tool give it. */
 
 import { fillTemplate } from './boq-words.js';
+import type { DrawingFixChange } from './drawing-fix.js';
 import type { DrawingFault, DrawingFaultItem, DrawingFaultKind } from './drawing-check-types.js';
 
 const EN: Record<DrawingFaultKind, string> = {
@@ -48,4 +49,12 @@ export function describeDrawingFault(fault: DrawingFault, language: string, minM
   const [a, b] = fault.items;
   const text = fillTemplate((ro ? RO : EN)[fault.kind], { a: name(a, ro), b: name(b, ro), value: fault.value ?? '', min: minMm });
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** What a fix changed, as one sentence in `language` (`ro`, else English). */
+export function describeFixChange(change: DrawingFixChange, language: string): string {
+  const ro = /^ro\b/i.test(language);
+  if (change.do === 'default-figure-place') return ro ? 'Cifra cotei a revenit la locul ei pe linia de cotă.' : 'The dimension figure is back at its own place on the line.';
+  const [x, y] = [change.byMm?.x ?? 0, change.byMm?.y ?? 0];
+  return ro ? `Textul a fost mutat cu ${x}, ${y} mm pe hârtie, într-un loc liber.` : `The text is moved ${x}, ${y} mm on the paper, to a free place.`;
 }

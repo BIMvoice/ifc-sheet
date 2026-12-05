@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--fix"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build has no --fix; it is an option of check-drawings.\n"
+}

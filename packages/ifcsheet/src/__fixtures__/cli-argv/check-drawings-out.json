@@ -7,5 +7,5 @@
  ],
  "code": 2,
  "stdout": "",
- "stderr": "ifcsheet check-drawings takes one model, --project, --annotate, --fail-on, --json, --include-far-elements and --locale only: ifcsheet check-drawings <model.ifc> [--project <file>] [--annotate[=<what>]] [--fail-on <error|warning>] [--json]\n"
+ "stderr": "ifcsheet check-drawings takes one model, --project, --annotate, --fail-on, --fix, --json, --include-far-elements and --locale only: ifcsheet check-drawings <model.ifc> [--project <file>] [--annotate[=<what>]] [--fail-on <error|warning>] [--fix] [--json]\n"
 }

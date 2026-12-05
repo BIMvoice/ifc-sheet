@@ -64,6 +64,15 @@ export interface SheetAnnotations {
 
 export type { SheetStroke };
 
+const ROUND = 1e6;
+
+/** What one drawing metre along x and along y is on the paper (`SheetRef.paper`): the mapping is affine, so these two steps say it all. */
+function paperPerMetre(at: (p: Pt) => Point2D): NonNullable<SheetRef['paper']> {
+  const o = at({ x: 0, y: 0 }), x = at({ x: 1, y: 0 }), y = at({ x: 0, y: 1 });
+  const r = (v: number): number => Math.round(v * ROUND) / ROUND + 0;
+  return { ex: { x: r(x.x - o.x), y: r(x.y - o.y) }, ey: { x: r(y.x - o.x), y: r(y.y - o.y) } };
+}
+
 /**
  * The drafts on `vp`'s view, on the paper. `at` maps a drawing point to the paper; `box` is what a crop or a detail shows (none: a
  * viewport that fits its content, `viewport-room.ts`). It cuts the lines and leaves off what is outside: a text whose anchor is, a tick
@@ -99,7 +108,7 @@ export function viewportAnnotations(
     const shape = e.shape;
     const [s0, t0] = [out.strokes.length, out.texts.length];
     /** What each stroke and text this entity prints belongs to, for the drawing check (`SheetRef`). */
-    const ref = (part?: SheetRef['part'], leaderMm?: number): SheetRef => ({ viewId: vp.viewId, entity: e.id, kind: e.shape.type, ...(part ? { part } : {}), ...(leaderMm ? { leaderMm } : {}) });
+    const ref = (part?: SheetRef['part'], leaderMm?: number): SheetRef => ({ viewId: vp.viewId, entity: e.id, kind: e.shape.type, ...(part ? { part } : {}), ...(leaderMm ? { leaderMm } : {}), ...(e.shape.type === 'text' && !e.shape.leader ? { paper: paperPerMetre(at) } : {}) });
     /** Everything this entity drew goes on its drafting layer in the DXF, as the app's sheet tags it (#619). */
     const tagged = (tags: DxfTags) => {
       for (let i = s0; i < out.strokes.length; i++) out.strokes[i] = { ...out.strokes[i], dxf: tags };
