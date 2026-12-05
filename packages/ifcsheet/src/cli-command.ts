@@ -41,6 +41,7 @@ export interface CliValues {
   pac?: boolean;
   annotate?: string;
   'fail-on'?: string;
+  fix?: boolean;
   book?: string;
   intervention?: string;
   'pac-mode'?: string;

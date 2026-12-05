@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "check-drawings",
+  "m.ifc",
+  "--fix"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet check-drawings --fix needs a --project (the drafts it changes are saved there) and takes no --annotate (annotated drafts are not in the project).\n"
+}

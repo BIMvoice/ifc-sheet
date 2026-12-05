@@ -1,14 +1,23 @@
 DEFAULT_MAX_LEADER_MM: value
 DEFAULT_MIN_TEXT_MM: value
 DRAWING_FAULT_KINDS: value
+DraftPatch: type (type-only)
 DrawingCheckCounts: type (type-only)
 DrawingCheckOptions: type (type-only)
 DrawingFault: type (type-only)
 DrawingFaultItem: type (type-only)
 DrawingFaultKind: type (type-only)
+DrawingFix: type (type-only)
+DrawingFixChange: type (type-only)
 DrawingSeverity: type (type-only)
+FixDrawingsInput: type (type-only)
+FixDrawingsResult: type (type-only)
 SheetRef: type (type-only)
+applySafeFixes: value
 checkDrawings: value
 checkSheet: value
 countFaults: value
 describeDrawingFault: value
+describeFixChange: value
+fixDrawings: value
+newFaults: value

@@ -14,6 +14,7 @@ import { commandLanguage } from './cli-language.js';
 import { EXIT, type CliIo } from './cli-command.js';
 import { buildStandard, unknownStandardMessage, withTitleBlock } from './cli-standard.js';
 import { annotateSetHeadless, annotationsOf, openModel, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, type ProjectFacts, type SheetGraphic } from './headless.js';
+import type { DraftEntity } from './draft-types.js';
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from './exports/annotate.js';
 import { projectTagAllTypes } from './labels/label-spec-read.js';
 import { projectSetOf } from './project-set.js';
@@ -24,6 +25,10 @@ import { basename } from 'node:path';
 export interface DrawnForCheck {
   sheets: SheetGraphic[];
   language: 'en' | 'ro';
+  /** The drafts the sheets print (the project's, and with `--annotate` the annotated ones). */
+  drafts: DraftEntity[];
+  /** The sheets drawn again with other drafts (`--fix` proves a fix on them). */
+  redraw: (drafts: readonly DraftEntity[]) => Promise<SheetGraphic[]>;
 }
 
 const unreadable = (file: string, error: unknown): string => `ifcsheet: cannot read ${file}: ${(error as NodeJS.ErrnoException).code === 'ENOENT' ? 'no such file' : (error as Error).message}\n`;
@@ -90,6 +95,9 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
     annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
     sheets = done.sheets;
   }
-  const drawn = await sheetGraphics({ ...set, document: { ...document, sheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}) });
-  return { sheets: drawn, language };
+  const drawWith = (drafts: readonly DraftEntity[] | undefined): Promise<SheetGraphic[]> => {
+    const own = drafts && annotations ? { ...annotations, drafts: [...drafts] } : annotations;
+    return sheetGraphics({ ...set, document: { ...document, sheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(own ? { annotations: own } : {}) });
+  };
+  return { sheets: await drawWith(undefined), language, drafts: [...(annotations?.drafts ?? [])], redraw: (drafts) => drawWith(drafts) };
 }

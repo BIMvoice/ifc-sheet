@@ -39,6 +39,17 @@ export interface DrawingFaultItem {
   part?: string;
 }
 
+/**
+ * A fix that is safe to apply by itself (`drawing-fix.ts`): it changes one drafted entity and the check, run again on the drawn result,
+ * finds no fault that was not there before (`fixDrawings` takes back a fix for which it does).
+ * - `default-figure-place`: the dimension's figure goes back to its own place on its line (the dimension's `textAt` is dropped).
+ * - `move-text`: a plain text moves to the nearest place on the paper that is clear of every other text, line, view and the frame: `byMm`
+ *   on the paper, `by` the same move in the view's drawing metres.
+ */
+export type DrawingFix =
+  | { do: 'default-figure-place'; entity: string }
+  | { do: 'move-text'; entity: string; byMm: Point2D; by: Point2D };
+
 export interface DrawingFault {
   /** The sheet's number and id. */
   sheet: string;
@@ -50,8 +61,10 @@ export interface DrawingFault {
   /** What the fault covers on the paper, mm. */
   box: PaperBox;
   items: DrawingFaultItem[];
-  /** Whether a fix that is safe to apply by itself exists. No fix is made or offered yet: always false in this first slice. */
+  /** Whether a fix that is safe to apply by itself exists (`fix` says which); `fixDrawings` applies it. */
   safeFix: boolean;
+  /** The safe fix, where there is one. */
+  fix?: DrawingFix;
   /** The kind's one number, where it has one: a leader's length or a text's height, paper mm. */
   value?: number;
 }
@@ -79,4 +92,4 @@ export const SEVERITY_OF: Readonly<Record<DrawingFaultKind, DrawingSeverity>> = 
 };
 
 /** A fault as a rule finds it: the sheet and the severity are added by `checkDrawings`. */
-export type FoundFault = Omit<DrawingFault, 'sheet' | 'sheetId' | 'severity' | 'safeFix'>;
+export type FoundFault = Omit<DrawingFault, 'sheet' | 'sheetId' | 'severity' | 'safeFix' | 'fix'>;

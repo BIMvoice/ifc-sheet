@@ -118,7 +118,9 @@ The assistant tells you where the PDF is. The title block fields are kept in the
 
 ### Check the drawing
 
-`ifcsheet_check_drawings` draws the set as the PDF is drawn (with the drafts `ifcsheet_annotate` or a loaded project hold) and lists the drafting faults on the paper: a text over another text, over a line of another dimension or over the outline of a cut face; the annotation of one view over the drawing beside it; anything outside the frame or over the title block; the ticks of a dimension or a level triangle without their figure; a figure far from its line; a text under 1.8 mm. Each fault has its sheet, kind, `severity` (`error` or `warning`), place on the paper in millimetres, the texts and drafted entities involved and `safe_fix` (always `false` for now: no fix is applied). The list is in a fixed order and paged with `offset` and `limit`; `sheets`, `kinds` and `severity` narrow it. It is not `ifcsheet_check_readiness`, which says what the IFC lacks, and the title block values a layout cuts short stay with that check. The command line has the same check: `ifcsheet check-drawings`.
+`ifcsheet_check_drawings` draws the set as the PDF is drawn (with the drafts `ifcsheet_annotate` or a loaded project hold) and lists the drafting faults on the paper: a text over another text, over a line of another dimension or over the outline of a cut face; the annotation of one view over the drawing beside it; anything outside the frame or over the title block; the ticks of a dimension or a level triangle without their figure; a figure far from its line; a text under 1.8 mm. Each fault has its sheet, kind, `severity` (`error` or `warning`), place on the paper in millimetres, the texts and drafted entities involved and `safe_fix` (`true` with the `fix` that `ifcsheet_fix_drawings` applies). The list is in a fixed order and paged with `offset` and `limit`; `sheets`, `kinds` and `severity` narrow it. It is not `ifcsheet_check_readiness`, which says what the IFC lacks, and the title block values a layout cuts short stay with that check. The command line has the same check: `ifcsheet check-drawings`.
+
+`ifcsheet_fix_drawings` applies the safe fixes in one step: a dimension figure further than `max_leader_mm` from its line goes back to its place on the line, and a plain text printed over another text moves to the nearest free place on the paper. The sheets are then drawn and checked again, and a fix that leaves a fault the first check did not have is taken back (`reverted`). One undo step; `dry_run` says what would change. Every other kind of fault needs a decision and is left alone.
 
 ### Try before you change: dry run
 
@@ -167,6 +169,7 @@ The folder `issue/` holds the PDF, `dxf/` with a DXF per sheet, `register.csv` (
 | `ifcsheet_add_view` | Adds a plan, elevation, section or axonometric view. |
 | `ifcsheet_annotate` | Annotates the set: dimensions and tags on plans, level marks on elevations and sections. |
 | `ifcsheet_check_drawings` | Lists the drafting faults on the printed sheets, per sheet with their place on the paper. Read-only. |
+| `ifcsheet_fix_drawings` | Applies the safe fixes of the check to the set's drafts and proves none leaves a new fault. One undo step. |
 | `ifcsheet_place_view` | Puts a view on a sheet at a scale. |
 | `ifcsheet_set_title_block` | Sets title block fields for the project or one sheet. |
 | `ifcsheet_renumber` | Renumbers sheets (`default` A-101 or `sequential` A01). |

@@ -17,10 +17,11 @@
 
 import { boxOfPoints } from './drawing-check-geometry.js';
 import { entryOf, longLeader, markWithoutFigure, outsideFrame, overNeighbourDrawing, overTitleBlock, textOverCut, textOverDimensionLine, textOverText, textTooSmall, type SheetScene } from './drawing-check-rules.js';
+import { fixOf, textMover } from './drawing-fix-place.js';
 import { DEFAULT_MAX_LEADER_MM, DEFAULT_MIN_TEXT_MM, DRAWING_FAULT_KINDS, SEVERITY_OF, type DrawingCheckOptions, type DrawingFault, type FoundFault } from './drawing-check-types.js';
 import type { SheetGraphic } from './sheet-graphic.js';
 
-export { DRAWING_FAULT_KINDS, DEFAULT_MAX_LEADER_MM, DEFAULT_MIN_TEXT_MM, type DrawingCheckOptions, type DrawingFault, type DrawingFaultItem, type DrawingFaultKind, type DrawingSeverity } from './drawing-check-types.js';
+export { DRAWING_FAULT_KINDS, DEFAULT_MAX_LEADER_MM, DEFAULT_MIN_TEXT_MM, type DrawingCheckOptions, type DrawingFault, type DrawingFaultItem, type DrawingFix, type DrawingFaultKind, type DrawingSeverity } from './drawing-check-types.js';
 
 function sceneOf(sheet: SheetGraphic): SheetScene {
   const [frame, ...block] = sheet.frame;
@@ -42,8 +43,12 @@ export function checkSheet(sheet: SheetGraphic, options: DrawingCheckOptions = {
     ...textOverText(scene), ...textOverDimensionLine(scene), ...textOverCut(scene), ...overNeighbourDrawing(scene), ...outsideFrame(scene), ...overTitleBlock(scene),
     ...markWithoutFigure(scene), ...longLeader(scene, options.maxLeaderMm ?? DEFAULT_MAX_LEADER_MM), ...textTooSmall(scene, options.minTextMm ?? DEFAULT_MIN_TEXT_MM),
   ];
+  const moveOf = textMover(scene);
   return found
-    .map((f): DrawingFault => ({ sheet: sheet.number, sheetId: sheet.sheetId, severity: SEVERITY_OF[f.kind], safeFix: false, ...f }))
+    .map((f): DrawingFault => {
+      const fix = fixOf(f, moveOf);
+      return { sheet: sheet.number, sheetId: sheet.sheetId, severity: SEVERITY_OF[f.kind], safeFix: fix !== undefined, ...f, ...(fix ? { fix } : {}) };
+    })
     .sort((a, b) => DRAWING_FAULT_KINDS.indexOf(a.kind) - DRAWING_FAULT_KINDS.indexOf(b.kind) || a.at.y - b.at.y || a.at.x - b.at.x || (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0));
 }
 
