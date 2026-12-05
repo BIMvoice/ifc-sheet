@@ -19,11 +19,7 @@ export function addDrawingToSheet(sheet: ProjectSheet, viewId: string, extent: M
     if (added.sheetId !== sheet.id) step(added.sheetId);
     return;
   }
-  if (added.kind === 'placed') {
-    choose(added.viewportId);
-    return;
-  }
-  if (added.kind === 'none') return;
+  if (added.kind === 'placed' || added.kind === 'none') return;
   const name = useProjectStore.getState().views.find((v) => v.id === viewId)?.name ?? '';
   if (added.kind === 'here') {
     toast.info(t('placedElsewhere.here', { name }));

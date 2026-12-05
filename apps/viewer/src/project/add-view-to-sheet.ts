@@ -28,13 +28,13 @@ export type AddedView =
   | { kind: 'none' };
 
 /** Place `viewId` in the middle of the drawing area of `sheetId`, at its own scale, else that of the sheet's first drawing, else 1:100. The viewport's id. */
-export function placeViewHere(sheetId: string, viewId: string): string | null {
+export function placeViewHere(sheetId: string, viewId: string, fixedScale?: number): string | null {
   const { sheets, views } = useProjectStore.getState();
   const sheet = sheets.find((s) => s.id === sheetId);
   const view = views.find((v) => v.id === viewId);
   if (!sheet || !view) return null;
   const area = drawingArea(sheet);
-  const scale = view.scale ?? sheet.viewports?.[0]?.scale ?? 100;
+  const scale = fixedScale ?? view.scale ?? sheet.viewports?.[0]?.scale ?? 100;
   return addViewport(sheetId, viewId, { x: area.x + area.w / 2, y: area.y + area.h / 2 }, scale);
 }
 
@@ -43,13 +43,16 @@ export function addViewToSheet(sheetId: string, viewId: string, extent: ModelExt
   const { sheets, views } = useProjectStore.getState();
   const view = views.find((v) => v.id === viewId);
   if (!view) return { kind: 'none' };
+  // A 3D view (a cut-away axonometric, #97) belongs to no series: it goes on the sheet in front at 1:100, again if it is there already, as it always did.
+  if (view.kind === '3d') {
+    const viewportId = placeViewHere(sheetId, viewId, 100);
+    return viewportId ? { kind: 'placed', viewportId } : { kind: 'none' };
+  }
   const showing = sheetsShowing(viewId, sheets);
   const here = showing.find((s) => s.id === sheetId)?.viewports?.find((vp) => vp.viewId === viewId);
   if (here) return { kind: 'here', viewportId: here.id };
   if (showing.length > 0) return { kind: 'elsewhere', sheets: showing };
   const landed = extent ? hangView(viewId, extent) : null;
   if (landed) return { kind: 'hung', sheetId: landed };
-  // A 3D view (a cut-away axonometric, #97) belongs to no series: it goes on the sheet in front.
-  const viewportId = view.kind === '3d' ? placeViewHere(sheetId, viewId) : null;
-  return viewportId ? { kind: 'placed', viewportId } : { kind: 'none' };
+  return { kind: 'none' };
 }

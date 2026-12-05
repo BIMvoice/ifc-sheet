@@ -26,6 +26,7 @@ import { sheetsShowing } from '@/project/sheets';
 import { useViewerStore } from '@/store';
 import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
 import { SteppedSheet } from './SteppedSheet.js';
+import { addDrawingToSheet } from './add-drawing-to-sheet.js';
 
 const button = (ui: HTMLElement, text: RegExp): HTMLButtonElement => {
   const b = [...ui.querySelectorAll('button')].find((x) => text.test(x.textContent ?? ''));
@@ -76,5 +77,17 @@ describe('Add a drawing: a plan that is on another sheet already (AC20-FZK-Haus)
     assert.deepEqual(vps.map((v) => v.viewId), [plan.id], 'the original view is on the new sheet');
     assert.equal(after.views.length, views.length, 'no copy of the view was made');
     assert.equal(sheetsShowing(plan.id, after.sheets).length, 2, 'it is on its first sheet and on the new one');
+  });
+
+  it('a 3D view picked again adds another viewport to the sheet, as it did before', () => {
+    const { views } = useProjectStore.getState();
+    const threeD = views.find((v) => v.kind === '3d');
+    assert.ok(threeD, 'the starting set has a 3D view');
+    const sheetId = addProjectSheet('New sheet', 'other');
+    const twice = () => { addDrawingToSheet(useProjectStore.getState().sheets.find((s) => s.id === sheetId)!, threeD.id, null, () => {}, () => {}, (k) => k); };
+    twice();
+    twice();
+    const vps = useProjectStore.getState().sheets.find((s) => s.id === sheetId)?.viewports ?? [];
+    assert.deepEqual(vps.map((v) => [v.viewId, v.scale]), [[threeD.id, 100], [threeD.id, 100]], 'two viewports of the same 3D view, at 1:100');
   });
 });
