@@ -15,6 +15,7 @@ import { miscReachableRo } from '../catalogues/misc-reachable.ro';
 import { mutationPermissionRo } from '../catalogues/mutation-permission.ro';
 import { namesRo } from '../catalogues/names.ro';
 import { planDepthRo } from '../catalogues/plan-depth.ro';
+import { placedElsewhereRo } from '../catalogues/placed-elsewhere.ro';
 import { planOverheadRo } from '../catalogues/plan-overhead.ro';
 import { norwayRo } from '../catalogues/norway.ro';
 import { officeTemplateRo } from '../catalogues/office-template.ro';
@@ -123,6 +124,7 @@ export const roMZ = {
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,
+  ...placedElsewhereRo,
   ...planOverheadRo,
   ...panelTitlesRo,
   ...phasesRo,
