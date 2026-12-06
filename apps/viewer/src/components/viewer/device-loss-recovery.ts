@@ -50,6 +50,9 @@ export function startDeviceLossRecovery(
     for (let waits = 0; settled && !cancelled && waits < MAX_SETTLE_WAITS &&
       !result.ok && result.reason === 'scene-not-settled'; waits++) {
       await settled();
+      // The store can read settled while the renderer's finalize still runs:
+      // pause so a second refusal does not retry back to back.
+      if (waits > 0) await delay(500);
       if (!cancelled) result = await attempt();
     }
     if (!result.ok && RETRYABLE.has(result.reason)) {
