@@ -36,7 +36,7 @@ export type FileOpenRejectReason = 'unsupported_format' | 'unrecognized_format';
 
 /** `welcome_card` = the no-model start screen in the viewport;
  *  `panel_empty_state` = a model-dependent panel opened with no model. */
-export type OnboardingSurfaceId = 'tour_invite' | 'ribbon_notice' | 'welcome_card' | 'panel_empty_state';
+export type OnboardingSurfaceId = 'tour_invite' | 'ribbon_notice' | 'welcome_card' | 'panel_empty_state' | 'ifcsheet_tour_invite';
 /** `shown` = an impression (the panel empty state, once per mount), so the
  *  `load_sample` / `open_file` clicks have a denominator. */
 export type OnboardingAction = 'dismiss' | 'start_tour' | 'keep_classic' | 'shown' | 'load_sample' | 'open_file';

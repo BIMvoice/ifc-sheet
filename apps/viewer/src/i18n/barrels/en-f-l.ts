@@ -22,6 +22,7 @@ import { hierarchyEn } from '../catalogues/hierarchy.en';
 import { hostedPlaceEn } from '../catalogues/hosted-place.en';
 import { idsPanelEn } from '../catalogues/ids-panel.en';
 import { ifcsheetTourEn } from '../catalogues/ifcsheet-tour.en';
+import { ifcsheetTourInviteEn } from '../catalogues/ifcsheet-tour-invite.en';
 import { ionUploadEn } from '../catalogues/ion-upload.en';
 import { issueChangesEn } from '../catalogues/issue-changes.en';
 import { issueEn } from '../catalogues/issue.en';
@@ -68,6 +69,7 @@ export const enFL = {
   ...hostedPlaceEn,
   ...idsPanelEn,
   ...ifcsheetTourEn,
+  ...ifcsheetTourInviteEn,
   ...ionUploadEn,
   ...issueChangesEn,
   ...issueEn,

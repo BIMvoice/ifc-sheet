@@ -25,7 +25,7 @@ import { IfcSheetShell } from './IfcSheetShell.js';
 import { IFCSHEET_TOUR_SEEN } from './useIfcSheetTour.js';
 
 /**
- * The IfcSheet tour as a user meets it: shown on the first run, remembered
+ * The IfcSheet tour as a user meets it: offered on the first run, remembered
  * once dismissed, reopened from the header, harmless without storage, closed
  * by Esc, and deaf to the drafting keys while it has focus.
  */
@@ -38,6 +38,13 @@ const running = (): boolean => useTourStore.getState().status === 'running';
 
 function Wall() {
   return <><IfcSheetShell /><TourHost /></>;
+}
+
+/** The tour never starts by itself (see IfcSheetTourInvite.test.tsx for the invite): these tests ask for it with the header's help button. */
+function startFromHelp(): void {
+  const help = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Show the tour');
+  assert.ok(help, 'the header offers the tour');
+  click(help);
 }
 
 beforeEach(() => {
@@ -58,7 +65,8 @@ afterEach(() => {
 describe('IfcSheet tour: first run, seen, help button', () => {
   it('shows on the first run, stores "seen" when dismissed, and the help button reopens it', async () => {
     render(<Wall />);
-    await waitFor(() => card() !== null, 'the tour shows on the first run');
+    startFromHelp();
+    await waitFor(() => card() !== null, 'the tour shows once asked for');
     assert.match(card()?.textContent ?? '', /Open a model/);
     assert.equal(seen(), false, 'not seen while it is showing');
 
@@ -76,9 +84,7 @@ describe('IfcSheet tour: first run, seen, help button', () => {
     assert.equal(card(), null);
 
     // The help button in the header brings it back.
-    const help = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Show the tour');
-    assert.ok(help, 'the header has a help button');
-    click(help);
+    startFromHelp();
     await waitFor(() => card() !== null, 'the help button reopens the tour');
   });
 
@@ -89,6 +95,7 @@ describe('IfcSheet tour: first run, seen, help button', () => {
     proto.setItem = () => { throw new Error('storage blocked'); };
     try {
       render(<Wall />);
+      startFromHelp();
       await waitFor(() => card() !== null, 'the tour still shows without storage');
       const end = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'End tour');
       assert.ok(end);
@@ -112,6 +119,7 @@ function Keys() {
 describe('IfcSheet tour: keys', () => {
   it('Esc with the tour focused closes it', async () => {
     render(<Wall />);
+    startFromHelp();
     await waitFor(() => card() !== null, 'the tour shows');
     const c = card();
     assert.ok(c);
@@ -127,6 +135,7 @@ describe('IfcSheet tour: keys', () => {
     t.after(() => setAutocadMode(false));
     act(() => { useDraftingSession.setState({ viewId }); });
     render(<><Keys /><Wall /></>);
+    startFromHelp();
     await waitFor(() => card() !== null, 'the tour shows');
     const c = card();
     assert.ok(c);
