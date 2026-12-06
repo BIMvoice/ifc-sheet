@@ -245,6 +245,22 @@ export function reportPersistentRenderDegradation(
   });
 }
 
+/** Resolves once no model load or geometry stream is running (immediately if none is). */
+function waitForLoadSettled(): Promise<void> {
+  const isSettled = () => {
+    const state = useViewerStore.getState();
+    return !state.loading && !state.geometryStreamingActive;
+  };
+  if (isSettled()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = useViewerStore.subscribe(() => {
+      if (!isSettled()) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
 /**
  * The minimum of a `Renderer` this module needs. Structural so the wiring can
  * be tested without a GPU (and without a React harness the viewer deliberately
@@ -330,6 +346,8 @@ export function subscribeViewportHealth(
             },
             failed: (result) => reportDeviceRecovery(result, () => { reported = false; }),
           },
+          undefined,
+          waitForLoadSettled,
         );
         recovery = run;
         const clearRecovery = () => {

@@ -13,10 +13,19 @@ export interface DeviceRecoveryCallbacks {
   failed(result: Extract<DeviceRecoveryResult, { ok: false }>): void;
 }
 
+/** Resolves when the scene has stopped loading, so a refused recovery can be retried. */
+export type SettledWaiter = () => Promise<void>;
+
+/** Waits at most this many times: a load that restarts must not hold recovery forever. */
+const MAX_SETTLE_WAITS = 3;
+
 const RETRYABLE = new Set(['device-init-failed', 'scene-restore-failed']);
 
 /**
- * One immediate replacement-device attempt plus one delayed retry. The caller
+ * One immediate replacement-device attempt plus one delayed retry. A refusal
+ * with 'scene-not-settled' (the device died mid-load) is temporary: the
+ * attempt waits for `settled` and tries again instead of ending in "reload".
+ * The caller
  * owns cancellation; cancelling suppresses UI/telemetry callbacks but cannot
  * abort browser requestAdapter/requestDevice promises already in flight.
  */
@@ -24,6 +33,7 @@ export function startDeviceLossRecovery(
   source: DeviceRecoverySource,
   callbacks: DeviceRecoveryCallbacks,
   delay: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  settled?: SettledWaiter,
 ): { promise: Promise<DeviceRecoveryResult>; cancel(): void } {
   let cancelled = false;
   const attempt = async (): Promise<DeviceRecoveryResult> => {
@@ -37,6 +47,11 @@ export function startDeviceLossRecovery(
   };
   const promise = (async (): Promise<DeviceRecoveryResult> => {
     let result = await attempt();
+    for (let waits = 0; settled && !cancelled && waits < MAX_SETTLE_WAITS &&
+      !result.ok && result.reason === 'scene-not-settled'; waits++) {
+      await settled();
+      if (!cancelled) result = await attempt();
+    }
     if (!result.ok && RETRYABLE.has(result.reason)) {
       await delay(500);
       if (!cancelled) result = await attempt();
