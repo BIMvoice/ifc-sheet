@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { generateDefaultSet, type DefaultSet } from './index.js';
+import { GROUND_OVERHANG_M } from './ground.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -45,7 +46,8 @@ describe.skipIf(missing !== null)('the elevations and sections of AC20-FZK-Haus 
     const height = e.max.y - e.min.y;
     const w = drawing.bounds.max.x - drawing.bounds.min.x;
     const h = drawing.bounds.max.y - drawing.bounds.min.y;
-    expect(w).toBeLessThanOrEqual(width + 0.1);
+    // The ground line runs GROUND_OVERHANG_M past the walls on each side.
+    expect(w).toBeLessThanOrEqual(width + 0.1 + 2 * GROUND_OVERHANG_M);
     expect(w).toBeGreaterThan(width * 0.9);
     expect(h).toBeLessThanOrEqual(height + 0.1);
     expect(h).toBeGreaterThan(height * 0.9);

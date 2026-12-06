@@ -25,7 +25,7 @@ import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-
 import { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
 import { automaticDepthOfSpan, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
 import { levelFloorY, resolvePlanLevel } from './view-defaults.js';
-import { drawingWithGround } from './ground.js';
+import { drawingWithGround, groundLevelY } from './ground.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
@@ -182,7 +182,10 @@ export async function generateViewDrawings(
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
           outlineProvider: cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined,
         });
-        const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section') : turnDrawing(raw, config.plane);
+        // A facade elevation without terrain stands on a ground line at the ground storey (as the app: `drawingWithGround`).
+        const facade = view.kind === 'elevation' && !view.interior;
+        const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section')
+          : facade ? drawingWithGround(turnDrawing(raw, config.plane), 'elevation', { groundY: groundLevelY(levels) }) : turnDrawing(raw, config.plane);
         // The hidden lines it found are drawn unless the view leaves them out (`viewShowsHidden`, as the app), and a
         // plan that leaves the floor below out drops its dashed lines (as the app).
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => l.visibility !== 'hidden' && l.category !== 'hidden') };

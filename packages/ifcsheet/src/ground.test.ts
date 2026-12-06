@@ -73,12 +73,15 @@ describe('the ground in an elevation', () => {
     const tree = scene();
     tree.lines = [...box('IfcWall', 1, 0, 0, 4, 3), ...box('IfcGeographicElement', 3, 5, 0, 6, 2)];
     tree.cutPolygons = [];
-    assert.equal(drawingWithGround(tree, 'elevation'), tree);
+    // The tree is no terrain: it stays an element, and the elevation stands on the ground line of a model without terrain.
+    const out = drawingWithGround(tree, 'elevation').lines;
+    assert.equal(out.filter((l) => l.entityId === 3).length, 4);
+    assert.equal(out.length, tree.lines.length + 1);
   });
 
   it('leaves a model with no ground as it was', () => {
     const d = scene(); d.lines = d.lines.filter((l) => l.ifcType === 'IfcWall'); d.cutPolygons = [];
-    assert.equal(drawingWithGround(d, 'elevation'), d);
+    // A section has no ground line without terrain; an elevation has (`ground-line.test.ts`).
     assert.equal(drawingWithGround(d, 'section'), d);
   });
 });
