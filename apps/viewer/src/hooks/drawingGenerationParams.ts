@@ -9,6 +9,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { GeometryResult } from '@ifc-lite/geometry';
 import type { SpatialHierarchy } from '@ifc-lite/data';
 import type { TypeVisibilityGate } from '@/store/typeVisibilityFilter';
+import type { PlanLevelFloors } from '@bimvoice/ifcsheet';
 
 export interface UseDrawingGenerationParams {
   geometryResult: GeometryResult | null | undefined;
@@ -39,7 +40,7 @@ export interface UseDrawingGenerationParams {
       bitangent: [number, number, number];
     };
   };
-  displayOptions: { showHiddenLines: boolean; useSymbolicRepresentations: boolean; show3DOverlay: boolean; scale: number; showConstructionProjection: boolean; constructionProjectionDepth?: number | null; /** A plan's overhead range above its cut (`viewOverheadHeight`, #490); absent: up to the floor above. */ overheadHeight?: number | null };
+  displayOptions: { showHiddenLines: boolean; useSymbolicRepresentations: boolean; show3DOverlay: boolean; scale: number; showConstructionProjection: boolean; constructionProjectionDepth?: number | null; /** A plan's overhead range above its cut (`viewOverheadHeight`, #490); absent: up to the floor above. */ overheadHeight?: number | null; /** A plan's level floor and the next one up (`planLevelFloors`): its overhead stops where the storey above begins. */ levelFloors?: PlanLevelFloors | null };
   /**
    * Class-level Visibility toggles (Spaces, Openings, Site, Virtual Elements,
    * Spatial Zones, Annotations). Global, not 3D-only — see the filter in

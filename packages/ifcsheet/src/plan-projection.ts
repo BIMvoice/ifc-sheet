@@ -10,8 +10,8 @@
  */
 
 import { currentFloorBands, storeyFloorsFromMeshes, type StoreyFloorMesh } from '@ifc-lite/drawing-2d';
-import type { ProjectView } from './document.js';
-import { planDepthBelowCut } from './view-defaults.js';
+import type { ProjectLevel, ProjectView } from './document.js';
+import { LEVEL_MATCH_TOLERANCE_M, levelFloorY, planDepthBelowCut, resolvePlanLevel } from './view-defaults.js';
 
 /** How deep the projection reaches on each side of the cut, metres: `below` toward the floor, `above` toward the ceiling. */
 export interface ProjectionBands {
@@ -48,6 +48,38 @@ export function viewOverheadHeight(view: Pick<ProjectView, 'kind'> & { overheadH
   if (view.kind !== 'plan' || view.reflected) return null;
   const height = view.overheadHeight;
   return typeof height === 'number' && Number.isFinite(height) && height >= 0 ? height : null;
+}
+
+/** The floors (`levelFloorY`, the frame the cut is in) of a plan's own level and of the level above it. */
+export interface PlanLevelFloors {
+  own: number;
+  next: number;
+}
+
+/** `view`'s level floor and the next one up, for `planProjectionBands`; `null` on the top level, for a plan whose level is not loaded and for any other view. */
+export function planLevelFloors(view: ProjectView, levels: readonly ProjectLevel[]): PlanLevelFloors | null {
+  if (view.kind !== 'plan' || view.reflected) return null;
+  const level = resolvePlanLevel(view, levels);
+  if (!level) return null;
+  const own = levelFloorY(level);
+  let next: number | null = null;
+  for (const other of levels) {
+    const y = levelFloorY(other);
+    if (y > own + LEVEL_MATCH_TOLERANCE_M && (next === null || y < next)) next = y;
+  }
+  return next === null ? null : { own, next };
+}
+
+/**
+ * Where the storey above a plan's level begins, as its meshes have it: the highest storey floor (`storeyFloorsOf`) between
+ * the plan's own level and the level above, each within the tolerance one level is matched by; the level above's own
+ * floor when no storey floor lies there. A storey floor is its lowest mesh, so it sits under its level by the floor's
+ * build-up, and a column standing on the foundations takes it lower still.
+ */
+export function nextStoreyFloor(floors: readonly number[], levels: PlanLevelFloors): number {
+  let best: number | null = null;
+  for (const f of floors) if (f > levels.own + LEVEL_MATCH_TOLERANCE_M && f <= levels.next + LEVEL_MATCH_TOLERANCE_M && (best === null || f > best)) best = f;
+  return best ?? levels.next;
 }
 
 export interface BoundedBandsInput {
@@ -105,6 +137,8 @@ export interface PlanBandsInput {
   automaticDepth?: number | null;
   /** The plan's overhead range above its cut (`viewOverheadHeight`): `null` or absent for the automatic one, 0 for none. */
   overhead?: number | null;
+  /** The plan's level floor and the next one up (`planLevelFloors`): a plan scoped to its storey sees overhead only up to where the storey above begins (`nextStoreyFloor`). */
+  levelFloors?: PlanLevelFloors | null;
 }
 
 /** What `createSectionConfig` takes from the bands: spread it into the config. */
@@ -140,7 +174,11 @@ export function planProjectionBands(i: PlanBandsInput): PlanBandOptions {
   if (bounded) ({ below, above } = boundedProjectionBands({ below, above }, { depth: i.depth as number, position: i.position, axisMax: i.axisMax, down: i.down, plainPlan: i.down && !i.custom && !i.flipped && !i.reflected }));
   // A plan's own overhead range replaces the automatic one (up to the floor above), 0 drawing nothing overhead (#490).
   const own = i.overhead;
-  if (typeof own === 'number' && Number.isFinite(own) && own >= 0 && i.projectionOn && i.down && !i.custom && !i.flipped && !i.reflected) above = own;
+  const plain = i.projectionOn && i.down && !i.custom && !i.flipped && !i.reflected;
+  if (typeof own === 'number' && Number.isFinite(own) && own >= 0 && plain) above = own;
+  // The storey the cut sits in is the plan's own: a cut the storey above reaches under (its floor's build-up, a column on the
+  // foundations) sees nothing of that storey overhead. Taken by the cut alone, a foundation plan drew the ground floor dashed.
+  else if (plain && i.levelFloors && i.floors && i.floors.length >= 2) above = Math.min(above, Math.max(nextStoreyFloor(i.floors, i.levelFloors) - i.position, 1e-3));
   if (i.reflected) above = 1e-3; // a reflected ceiling plan sees only above its cut
   return { projectionDepth: bounded ? below : (i.axisMax - i.axisMin) * 0.5, clipProjectionBands: bounded, projectionBelowDepth: below, projectionAboveDepth: above };
 }

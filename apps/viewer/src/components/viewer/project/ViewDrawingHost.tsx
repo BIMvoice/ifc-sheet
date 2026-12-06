@@ -29,6 +29,7 @@ import { drawingShownBy } from '@/project/view-shown';
 import { followHatchesOnDrawing } from '@/drafting/hatch/follow-cut-hatches';
 import { dropViewDrawing, generatesFromModel, patchViewDrawing, planeKey, useViewDrawings, viewDisplayOverrides } from '@/project/view-drawings';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { planLevelFloors } from '@bimvoice/ifcsheet';
 import type { ProjectView } from '@/project/types';
 
 const NO_HIDDEN = new Set<number>();
@@ -85,9 +86,14 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
   );
 
   const { showConstructionProjection, constructionProjectionDepth, overheadHeight } = viewDisplayOverrides(view);
+  // A plan sees overhead only up to where the storey above begins, as the engine's sheets do (`planLevelFloors`).
+  const floorsAround = planLevelFloors(view, levels);
+  const ownFloor = floorsAround?.own;
+  const nextFloor = floorsAround?.next;
+  const levelFloors = useMemo(() => (ownFloor === undefined || nextFloor === undefined ? null : { own: ownFloor, next: nextFloor }), [ownFloor, nextFloor]);
   const displayOptions = useMemo(
-    () => ({ ...sharedOptions, showConstructionProjection, constructionProjectionDepth, overheadHeight }),
-    [sharedOptions, showConstructionProjection, constructionProjectionDepth, overheadHeight],
+    () => ({ ...sharedOptions, showConstructionProjection, constructionProjectionDepth, overheadHeight, levelFloors }),
+    [sharedOptions, showConstructionProjection, constructionProjectionDepth, overheadHeight, levelFloors],
   );
 
   // The generator's drawing is kept whole; the view stores it as it shows it (hidden lines, outline).
