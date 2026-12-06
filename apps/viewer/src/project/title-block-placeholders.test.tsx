@@ -47,9 +47,11 @@ describe('the title block treats exporter defaults as not in the model, on scree
     const store = await parseStep(REVIT_DEFAULTS);
     seedModel('m', 0, store, 1);
     const app = effectiveTitleBlock({});
-    assert.deepEqual(app, projectTitleFields({}, undefined, readStoreFacts(store)));
-    for (const f of ['project', 'phase', 'organisation', 'address']) assert.equal(app[f], undefined, f);
-    assert.deepEqual(fieldsWithoutSource(['project', 'phase', 'organisation', 'address'], resolvedTitleBlock({}, undefined)), ['project', 'phase', 'organisation', 'address']);
+    // The default is no name, so the project reads the file's name (the model here is called "m"); the engine does the same (`projectNameOf`).
+    assert.deepEqual(app, projectTitleFields({}, undefined, { ...readStoreFacts(store), file: () => 'm' }));
+    assert.equal(app.project, 'm');
+    for (const f of ['phase', 'organisation', 'address']) assert.equal(app[f], undefined, f);
+    assert.deepEqual(fieldsWithoutSource(['phase', 'organisation', 'address'], resolvedTitleBlock({}, undefined)), ['phase', 'organisation', 'address']);
   });
 
   it('a default in LongName falls back to Name, and only the default address line goes', async () => {

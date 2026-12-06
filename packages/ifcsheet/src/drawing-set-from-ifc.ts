@@ -39,6 +39,8 @@ import { sheetFormat } from './units-and-numbers.js';
 export interface DrawingSetFromIfcOptions {
   /** The project's name, on the set and in every title block; default: the name the model gives its IfcProject. */
   name?: string;
+  /** The model's file name: the project's name when the IfcProject has none. */
+  fileName?: string;
   /** The language of the sheet and view names, the labels and the figures; default English. */
   language?: NameLanguage;
   /** A drawing standard by id (`ro`, `de`): its pens, title block and sheet numbering; default: the engine's own. */
@@ -114,7 +116,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
   const spec = options.annotate === undefined || options.annotate === false ? null : readAnnotateSpec(options.annotate === true ? 'all' : options.annotate);
   if (spec && 'error' in spec) throw new DrawingSetRefusal(`annotate: ${spec.error}`);
 
-  const model = await openModel(bytes, { includeFarElements: options.includeFarElements === true });
+  const model = await openModel(bytes, { includeFarElements: options.includeFarElements === true, ...(options.fileName ? { fileName: options.fileName } : {}) });
   const generated = generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(options.name ? { name: options.name } : {}), language });
   if (!generated) throw new DrawingSetRefusal('The model has no geometry to lay a drawing set out on.');
   const set = withTitleBlock(generated, standard);

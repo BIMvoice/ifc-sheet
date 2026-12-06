@@ -114,7 +114,8 @@ describe('an IFC model (FZK-Haus)', () => {
     const old = resolvedTitleBlock(undefined, before as never);
     assert.deepEqual(now, old);
     assert.equal(lacksProjectData(), false);
-    assert.equal(modelFacts().file?.() ?? '', '');
+    // The file's name is on offer for an IFC project too, but last: a project that names itself never reads it.
+    assert.equal(modelFacts().file?.() ?? '', 'AC20 FZK Haus');
     assert.notEqual(now.project.source?.kind, 'file');
   });
 });
