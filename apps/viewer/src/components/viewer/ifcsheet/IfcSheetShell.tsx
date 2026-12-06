@@ -34,6 +34,7 @@ import { LanguagePicker } from './LanguagePicker';
 import { HelpMenu } from '@/onboarding/HelpMenu';
 import { EVENT_SHOW_SHORTCUTS } from '@/lib/tours/events';
 import { useIfcSheetTour } from './useIfcSheetTour';
+import { IfcSheetTourInvite } from './IfcSheetTourInvite';
 import { HEADER_ICON_PILL, HEADER_PILL } from '../wall/wall-type';
 
 // Tighter than the Wall's pill (`HEADER_PILL`): the header carries about fifteen of them and, measured at 1280 and 1400 px, they added up to more than the window, which put Feedback, Tour and Help out of reach. The model's name and the sheet count (information, not controls) show from 1536 px; below that they were squeezed to nothing anyway.
@@ -80,7 +81,10 @@ export function IfcSheetShell() {
             <button type="button" {...tourAnchor(TOUR_ANCHORS.wallIssue)} aria-pressed={panel === 'issue'} className={quiet} onClick={() => setPanel(panel === 'issue' ? null : 'issue')}>{t('issue.section')}</button>
           </>
         ) : null}
-        <button type="button" {...tourAnchor(TOUR_ANCHORS.wallDemo)} className={quiet} onClick={() => void openDemoModel().catch((err: unknown) => console.warn('[ifcsheet] could not open the demo project', err))}>{t('wall.shell.demo')}</button>
+        <span className="relative inline-flex">
+          <button type="button" {...tourAnchor(TOUR_ANCHORS.wallDemo)} className={quiet} onClick={() => void openDemoModel().catch((err: unknown) => console.warn('[ifcsheet] could not open the demo project', err))}>{t('wall.shell.demo')}</button>
+          {sheets.length === 0 ? <IfcSheetTourInvite onStart={reopenTour} /> : null}
+        </span>
         <LanguagePicker />
         <button type="button" className={quiet} onClick={() => void files.handleOpenClick()}>{t('wall.shell.open')}</button>
         {sheets.length > 0 ? (
