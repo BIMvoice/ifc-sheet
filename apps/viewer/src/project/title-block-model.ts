@@ -80,9 +80,9 @@ export function modelFacts(): ModelFacts {
  * facts: the project's own name, typed since, decides whether a file name is offered.
  */
 function withFileName(facts: ModelFacts, modelId: string): ModelFacts {
-  if (projectNamed()) return facts;
   const name = projectNameFromFile(useViewerStore.getState().models.get(modelId)?.name);
-  return name ? { ...facts, file: () => name } : facts;
+  // Read lazily: the person's project name is read only when the sources before the file's name came up empty.
+  return name ? { ...facts, file: () => (projectNamed() ? '' : name) } : facts;
 }
 
 /**
