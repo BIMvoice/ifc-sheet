@@ -41,6 +41,7 @@ PROJECT_FILE_VERSION: value
 PROPOSAL_WALL_TYPES: value
 PlanBandOptions: type (type-only)
 PlanBandsInput: type (type-only)
+PlanLevelFloors: type (type-only)
 Point3: type (type-only)
 Point3D: type (type-only)
 ProjectionBands: type (type-only)
@@ -132,6 +133,7 @@ paperSigns: value
 placeViewports: value
 placer: value
 planDepthBelowCut: value
+planLevelFloors: value
 planProjectionBands: value
 planRenumber: value
 planViewFor: value

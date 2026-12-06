@@ -23,7 +23,7 @@ import { drawAxonometricView, isVectorAxonometric } from './axonometric.js';
 import * as IfcWasm from '@ifc-lite/wasm';
 import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-provider.js';
 import { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
-import { automaticDepthOfSpan, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
+import { automaticDepthOfSpan, planLevelFloors, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
 import { levelFloorY, resolvePlanLevel } from './view-defaults.js';
 import { drawingWithGround } from './ground.js';
 import { isTerrainMesh } from './contours.js';
@@ -85,12 +85,12 @@ function storedPlane(view: ProjectView, plane: SectionProjectPlane, extent: Mode
  * storey the cut sits in when the model's spatial hierarchy gives two or more floors (`floors`, from
  * `storeyFloorsOf`), and over the whole extent otherwise (#615, #623). A reflected plan looks up from its cut.
  */
-function planConfig(view: PlanProjectView, cut: number, extent: ModelExtent, floors: readonly number[] | null): SectionConfig {
+function planConfig(view: PlanProjectView, cut: number, extent: ModelExtent, floors: readonly number[] | null, levels: readonly ProjectLevel[]): SectionConfig {
   const { showConstructionProjection, constructionProjectionDepth } = viewProjection(view);
   const bands = planProjectionBands({
     depth: constructionProjectionDepth, projectionOn: showConstructionProjection, floors, position: cut,
     axisMin: extent.min.y, axisMax: extent.max.y, down: true, custom: false, flipped: false, reflected: view.reflected === true,
-    overhead: viewOverheadHeight(view),
+    overhead: viewOverheadHeight(view), levelFloors: planLevelFloors(view, levels),
   });
   const config = createSectionConfig('y', cut, { ...bands, includeHiddenLines: false });
   if (view.reflected) config.plane.reflected = true;
@@ -108,7 +108,7 @@ export function sectionConfigFor(view: ProjectView, levels: readonly ProjectLeve
       if (!level) return null;
       // A cut above the model stays there and cuts nothing (#226).
       const cut = levelFloorY(level) + view.cutHeight;
-      return planConfig(view, cut, extent, floors);
+      return planConfig(view, cut, extent, floors, levels);
     }
     case 'elevation': {
       if (view.interior) return storedPlane(view, view.interior.plane, extent);
