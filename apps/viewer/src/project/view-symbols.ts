@@ -94,7 +94,7 @@ export function viewOpeningSymbols(
     const guid = flips && Object.keys(flips).length > 0 ? renderIdGlobalId(id) : null;
     return guid ? flips?.[guid] ?? 0 : 0;
   };
-  const made = openingSymbols(ownSymbolMeshes(meshes), plane, flipsOf, drawnJoineryOfRenderId, doorOperationOfRenderId, hostedInCutWall(meshes, hostWallRenderId, onPlanStorey(level), curtainPartRenderIds), hostWallMeshes(meshes, hostWallRenderId), (id) => hostWallRenderId(id) !== undefined, doorStatedRenderId)
+  const made = openingSymbols(ownSymbolMeshes(meshes), plane, flipsOf, drawnJoineryOfRenderId, doorOperationOfRenderId, hostedInCutWall(meshes, hostWallRenderId, onPlanStorey(level), curtainPartRenderIds), hostWallMeshes(meshes, hostWallRenderId, curtainPartRenderIds), (id) => hostWallRenderId(id) !== undefined, doorStatedRenderId)
     .filter((s) => !hidden.has(s.kind === 'door' ? 'IFCDOOR' : 'IFCWINDOW'));
   const own = planSymbols ? loadedPlanSymbols('openings') : null;
   const drawn = own && own.size > 0 ? withOwnPlanRepresentations(made, plane, (id) => own.get(id), (id) => drawnJoineryOfRenderId(id) !== null).symbols : made;

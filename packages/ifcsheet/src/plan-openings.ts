@@ -104,7 +104,7 @@ export function planOpeningSymbols(
   const hosts = openingHostsOf(sources.live.dataStore);
   const curtainParts = curtainPartsOf(sources.live.dataStore);
   const own = level ? storeyMembersOf(sources.live.dataStore, level.storeyGlobalIds) : new Set<number>();
-  const made = openingSymbols(shown, plane, reads.flipsOf, reads.typedOf, reads.operationOf, hostedInCutWall(meshes, (id) => hosts.get(id), (id) => own.has(id), (host) => curtainParts.get(host) ?? []), hostWallMeshes(meshes, (id) => hosts.get(id)), (id) => hosts.has(id), doorStatedOf(sources.live.dataStore))
+  const made = openingSymbols(shown, plane, reads.flipsOf, reads.typedOf, reads.operationOf, hostedInCutWall(meshes, (id) => hosts.get(id), (id) => own.has(id), (host) => curtainParts.get(host) ?? []), hostWallMeshes(meshes, (id) => hosts.get(id), (host) => curtainParts.get(host) ?? []), (id) => hosts.has(id), doorStatedOf(sources.live.dataStore))
     .filter((s) => !hidden.has(s.kind === 'door' ? 'IFCDOOR' : 'IFCWINDOW'));
   // A door or window with its own plan representation is drawn from it, unless a configured type draws it or the view says not to (#831).
   if (!planSymbolsOn(graphics)) return made;
