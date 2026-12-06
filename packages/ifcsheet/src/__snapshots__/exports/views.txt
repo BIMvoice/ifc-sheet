@@ -45,6 +45,7 @@ FINE_UP_TO_SCALE: value
 GROUND_OVERHANG_M: value
 GlobalId: type (type-only)
 GridEnds: type (type-only)
+GroundLine: type (type-only)
 GroupPattern: type (type-only)
 HIDDEN_DASH_MM: value
 InteriorElevation: type (type-only)
@@ -126,6 +127,7 @@ elementProperties: value
 elementShown: value
 fillColourOf: value
 fillLoopsOf: value
+groundLevelY: value
 hasContainerFilter: value
 hasElementGraphics: value
 hiddenClassesOf: value

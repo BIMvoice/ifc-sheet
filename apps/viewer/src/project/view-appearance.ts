@@ -29,6 +29,8 @@ type Shown = Pick<ProjectView, 'kind' | 'showHidden' | 'detail'> & {
   /** Whether the plan draws the dashed lines of the floor below (`viewShowsLowerFloor`). */
   showLowerFloor?: boolean;
   interior?: InteriorElevation;
+  /** Where a facade elevation of a model without terrain puts its ground line (`groundLevelY` of the levels); absent: its lowest point. */
+  groundY?: number | null;
   /**
    * What a discipline plan leaves out (`viewOmits`). The sheet and the tab draw the drawing without those elements, so the
    * drawing is framed on what is left: its bounds are the extent of the lines and cut faces that stay, not the model's.
@@ -52,7 +54,7 @@ function boundsKept(drawing: Drawing2D, omits: NonNullable<Shown['omits']>): Dra
 
 function withoutOverlays(source: Drawing2D, view: Shown): Drawing2D {
   // The ground line is a facade's: an interior elevation looks at a wall from inside the room.
-  const drawing = (view.kind === 'elevation' && !view.interior) || view.kind === 'section' ? drawingWithGround(source, view.kind) : source;
+  const drawing = (view.kind === 'elevation' && !view.interior) || view.kind === 'section' ? drawingWithGround(source, view.kind, { groundY: view.groundY }) : source;
   if (view.kind === 'elevation') {
     const lines = viewShowsHidden(view) ? drawing.lines : drawing.lines.filter((l) => !occluded(l));
     const outline = outlineLines({ ...drawing, lines });

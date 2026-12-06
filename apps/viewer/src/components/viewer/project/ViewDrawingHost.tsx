@@ -96,10 +96,10 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
   // A discipline plan is framed on what its filter keeps (#257); `drawingShownBy` is the one place that says how.
   const discipline = view.kind === 'plan' ? view.discipline : undefined;
   const disciplineLevel = view.kind === 'plan' ? view.level.elevation : undefined;
-  const shownOf = useCallback((d: Drawing2D) => drawingShownBy(view, d),
+  const shownOf = useCallback((d: Drawing2D) => drawingShownBy(view, d, levels),
     // `view` is read through `drawingShownBy`; it is re-read when one of the parts of it that decide the drawing changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view.kind, view.showHidden, view.detail, view.kind === 'plan' ? view.cutHeight : undefined, view.kind === 'plan' ? view.showLowerFloor : undefined, interior, discipline, disciplineLevel]);
+    [view.kind, view.showHidden, view.detail, view.kind === 'plan' ? view.cutHeight : undefined, view.kind === 'plan' ? view.showLowerFloor : undefined, interior, discipline, disciplineLevel, levels]);
   const setDrawing = useCallback((d: Drawing2D | null) => {
     generated.current = d;
     const shown = d ? shownOf(d) : null;

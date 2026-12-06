@@ -479,9 +479,9 @@
     "hash": "e3b0c44298fc1c14"
    },
    "lines": {
-    "paths": 2713,
-    "points": 5426,
-    "hash": "9e6be15c4b41479f"
+    "paths": 2715,
+    "points": 5430,
+    "hash": "bf0b6dd8e6359ee1"
    },
    "marks": {
     "paths": 0,
@@ -495,7 +495,7 @@
      "paths": 1244,
      "regions": 0,
      "points": 2488,
-     "hash": "511ca2baf556f21a"
+     "hash": "fcf554fcc81f43c4"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -503,11 +503,27 @@
      "paths": 1469,
      "regions": 0,
      "points": 2938,
-     "hash": "2bddf36fb6718dcb"
+     "hash": "074bc2b43d4e7bb2"
+    },
+    "SEEN stroke=#000000 fill=- #3": {
+     "width": 0.5,
+     "dash": "",
+     "paths": 1,
+     "regions": 0,
+     "points": 2,
+     "hash": "4326b9317165a075"
+    },
+    "SEEN stroke=#000000 fill=- #4": {
+     "width": 0.5,
+     "dash": "",
+     "paths": 1,
+     "regions": 0,
+     "points": 2,
+     "hash": "268c3df7420dd015"
     }
    },
    "texts": [
-    "1 @58.55,267.3 h2.8 center",
+    "1 @54.55,267.3 h2.8 center",
     "1:100 @536,405.5 h4.5",
     "2 @311.75,267.3 h2.8 center",
     "2026-10-21 @406,408 h3.5",
@@ -525,7 +541,7 @@
     "Revision @471,403.2 h2",
     "Scale @536,397.2 h2",
     "Sheet no. @536,377.2 h2",
-    "South Elevation  1:100 @62.8,267.5 h3.5",
+    "South Elevation  1:100 @58.8,267.5 h3.5",
     "Title @406,383.2 h2",
     "ifc-lite @471,378 h3.5"
    ],
@@ -558,9 +574,9 @@
     "hash": "e3b0c44298fc1c14"
    },
    "lines": {
-    "paths": 2047,
-    "points": 4094,
-    "hash": "4d85233c26975283"
+    "paths": 2049,
+    "points": 4098,
+    "hash": "03ac5432fece60fb"
    },
    "marks": {
     "paths": 0,
@@ -574,7 +590,7 @@
      "paths": 1021,
      "regions": 0,
      "points": 2042,
-     "hash": "f4b3a2c2249ba97d"
+     "hash": "b352f002a9d74b29"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -582,11 +598,27 @@
      "paths": 1026,
      "regions": 0,
      "points": 2052,
-     "hash": "8b94f95d2db094e4"
+     "hash": "0e63fd8d7313ff83"
+    },
+    "SEEN stroke=#000000 fill=- #3": {
+     "width": 0.5,
+     "dash": "",
+     "paths": 1,
+     "regions": 0,
+     "points": 2,
+     "hash": "1812969b955936ba"
+    },
+    "SEEN stroke=#000000 fill=- #4": {
+     "width": 0.5,
+     "dash": "",
+     "paths": 1,
+     "regions": 0,
+     "points": 2,
+     "hash": "09cc90b197942356"
     }
    },
    "texts": [
-    "1 @134.15,267.3 h2.8 center",
+    "1 @130.15,267.3 h2.8 center",
     "1:100 @536,405.5 h4.5",
     "2 @311.75,267.3 h2.8 center",
     "2026-10-21 @406,408 h3.5",
@@ -597,7 +629,7 @@
     "Client @406,373.2 h2",
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
-    "East Elevation  1:100 @138.4,267.5 h3.5",
+    "East Elevation  1:100 @134.4,267.5 h3.5",
     "Elevations, east and west @406,388 h3.5",
     "Organisation @471,373.2 h2",
     "Project @406,363.2 h2",

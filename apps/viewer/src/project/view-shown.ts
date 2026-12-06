@@ -11,14 +11,16 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { viewOmits } from './discipline-facts';
 import { drawingAsViewShows } from './view-appearance';
-import type { ProjectView } from './types';
+import { groundLevelY } from '@bimvoice/ifcsheet';
+import type { ProjectLevel, ProjectView } from './types';
 
-export function drawingShownBy(view: ProjectView, generated: Drawing2D): Drawing2D {
+export function drawingShownBy(view: ProjectView, generated: Drawing2D, levels: readonly ProjectLevel[] = []): Drawing2D {
   const omits = view.kind === 'plan' && view.discipline ? viewOmits(view) : undefined;
   return drawingAsViewShows(generated, {
     kind: view.kind, showHidden: view.showHidden, detail: view.detail,
     ...(view.kind === 'plan' ? { cutHeight: view.cutHeight, showLowerFloor: view.showLowerFloor } : {}),
     interior: view.kind === 'elevation' ? view.interior : undefined,
     ...(omits ? { omits } : {}),
+    groundY: groundLevelY(levels),
   });
 }
