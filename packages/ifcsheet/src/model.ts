@@ -25,7 +25,7 @@ import { storeyFloorY } from './storey-origin.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
 import type { StoreyInput } from './view-defaults.js';
 import { withSquareFrame } from './plan-orientation.js';
-import { isPlaceholder } from './title-block-sources.js';
+import { isPlaceholder, projectNameFromFile } from './title-block-sources.js';
 
 export interface OpenModelOptions {
   /**
@@ -36,6 +36,8 @@ export interface OpenModelOptions {
   geometry?: boolean;
   /** Frame the views on everything the storeys contain, small far-away elements too (the project setting "include far-away elements in framing", `framing.ts`). Default false. */
   includeFarElements?: boolean;
+  /** The model's file name: the project's name when the IfcProject has no usable Name or LongName (`projectNameOf`). */
+  fileName?: string;
 }
 
 /** A small element the views are framed without, because it lies far from the building (`framing.ts`). */
@@ -45,6 +47,14 @@ export interface FarElementInfo {
   label: string;
   /** Metres from the building (the frame without it). */
   distance: number;
+}
+
+/**
+ * The project's name: the LongName, else the Name (an exporter's default or a blank is no name, `isPlaceholder`), else the file's
+ * name without its extension; empty only when there is no file name either (an in-memory model).
+ */
+export function projectNameOf(names: readonly (string | undefined)[], fileName?: string): string {
+  return names.find((n) => n && n.trim() && !isPlaceholder(n))?.trim() ?? projectNameFromFile(fileName);
 }
 
 /** A model opened by {@link openModel}. */
@@ -245,7 +255,7 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
   const project = ds.spatialHierarchy?.project;
   return {
     // An exporter's default ("Project Number") is not a name: the set is named by the next source (`isPlaceholder`).
-    projectName: [project?.longName, project?.name].find((n) => n && !isPlaceholder(n)) ?? '',
+    projectName: projectNameOf([project?.longName, project?.name], options.fileName),
     storeys,
     meshes,
     buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)),

@@ -132,7 +132,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     return EXIT.usage;
   }
   for (const note of standard.notes) io.stderr(`${note}\n`);
-  const model = await openModel(bytes, { includeFarElements: args.includeFarElements });
+  const model = await openModel(bytes, { includeFarElements: args.includeFarElements, fileName: basename(args.model) });
   // The project's own set (#479): its views, sheets, drafts and placed schedules, unless --template or --pac asks for a set of their rules.
   const own = project && !setTemplate ? projectSetOf({ ...project, ...(args.name ? { name: args.name } : {}) }, model) : null;
   if (project) io.stderr(own ? `ifcsheet: printing the drawing set of ${args.project}: ${own.document.sheets.length} sheet${own.document.sheets.length === 1 ? '' : 's'}, ${own.document.views.length} view${own.document.views.length === 1 ? '' : 's'}.\n`

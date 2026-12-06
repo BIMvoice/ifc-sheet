@@ -68,10 +68,21 @@ export function modelFacts(): ModelFacts {
   const found = projectStore();
   if (!found) return fileFacts();
   const version = useViewerStore.getState().mutationVersion;
-  if (shared && shared.store === found.store && shared.modelId === found.modelId && shared.version === version) return shared.facts;
-  const facts = readModelFacts(found.modelId, found.store);
-  shared = { store: found.store, modelId: found.modelId, version, facts };
-  return facts;
+  if (!(shared && shared.store === found.store && shared.modelId === found.modelId && shared.version === version)) {
+    shared = { store: found.store, modelId: found.modelId, version, facts: readModelFacts(found.modelId, found.store) };
+  }
+  return withFileName(shared.facts, found.modelId);
+}
+
+/**
+ * An IFC project that names itself keeps its name (`project` reads the file last); one with no Name and no LongName
+ * prints its file's name, never "Untitled project", as the command line does (`projectNameOf`). Not cached with the
+ * facts: the project's own name, typed since, decides whether a file name is offered.
+ */
+function withFileName(facts: ModelFacts, modelId: string): ModelFacts {
+  const name = projectNameFromFile(useViewerStore.getState().models.get(modelId)?.name);
+  // Read lazily: the person's project name is read only when the sources before the file's name came up empty.
+  return name ? { ...facts, file: () => (projectNamed() ? '' : name) } : facts;
 }
 
 /**
