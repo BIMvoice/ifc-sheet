@@ -90,6 +90,7 @@ defaultViews: value
 detailedScaleThatFits: value
 drawingArea: value
 drawingAreaIn: value
+drawingWithRoofOutline: value
 drawingWithoutLowerFloor: value
 elevationDepth: value
 elevationName: value
@@ -123,6 +124,7 @@ nextNumber: value
 numberAt: value
 numberGroupOf: value
 numberSheets: value
+overheadRoofsOf: value
 overrun: value
 paperFromLabel: value
 paperLabel: value
@@ -149,6 +151,7 @@ renumbered: value
 rescaledNote: value
 resolvePlanLevel: value
 resolveStoreyOriginMeters: value
+roofIdsOf: value
 sameElevation: value
 scaleOn: value
 sectionPlaneThrough: value

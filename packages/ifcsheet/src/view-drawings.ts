@@ -30,6 +30,7 @@ import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
+import { drawingWithRoofOutline, overheadRoofsOf, roofTest } from './roof-overhead.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
 const ELEVATION_PLANES: Record<ElevationDirection, { axis: 'x' | 'z'; atMax: boolean; flipped: boolean }> = {
@@ -178,10 +179,13 @@ export async function generateViewDrawings(
         const viewTerrain = [...meshesOfView(terrain, view.graphics, containers)];
         const grounded = viewTerrain.length > 0 && (view.kind === 'section' || (view.kind === 'elevation' && !view.interior));
         const cutFrom = grounded ? [...viewMeshes, ...viewTerrain] : viewMeshes;
-        const raw = await generator.generate(cutFrom, config, {
+        const outlineProvider = cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined;
+        const cutDrawing = await generator.generate(cutFrom, config, {
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
-          outlineProvider: cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined,
+          outlineProvider,
         });
+        // A roof above the cut is drawn by its whole footprint, as the app draws it (`roof-overhead.ts`).
+        const raw = view.kind === 'plan' ? drawingWithRoofOutline(cutDrawing, overheadRoofsOf(viewMeshes, config.plane, roofTest(dataStore), outlineProvider)) : cutDrawing;
         const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section') : turnDrawing(raw, config.plane);
         // The hidden lines it found are drawn unless the view leaves them out (`viewShowsHidden`, as the app), and a
         // plan that leaves the floor below out drops its dashed lines (as the app).
