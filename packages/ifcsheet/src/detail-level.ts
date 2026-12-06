@@ -18,6 +18,7 @@
 
 import type { Drawing2D, DrawingLine, DrawingPolygon } from '@ifc-lite/drawing-2d';
 import { outlineOf } from './outline-union.js';
+import { withLegibleJoinery } from './dense-joinery.js';
 import type { ViewGraphics } from './view-graphics-types.js';
 
 export type DetailLevel = 'coarse' | 'medium' | 'fine';
@@ -69,13 +70,17 @@ const OUTLINED = /^IFC(WALL|WALLSTANDARDCASE|SLAB|ROOF)$/i;
 const layerOf = (p: DrawingPolygon) => `${p.materialId ?? ''}|${p.color?.join(',') ?? ''}`;
 
 /**
- * `drawing` at `level`. Only coarse changes it: each wall, slab and roof the generator cut in layers (several bands, which differ in
+ * `drawing` at `level`. Only coarse changes it: a window or door modelled in more detail than a sheet can print is drawn by its
+ * outline (`withLegibleJoinery`), and each wall, slab and roof the generator cut in layers (several bands, which differ in
  * material or colour) is drawn by the outline of its bands together, without the material and colour of a band, so no layer boundary
  * is left (neither a band's edge nor a cut line between two bands) and nothing downstream splits it again by material. An element whose
  * bands do not close into an outline keeps them. The same object comes back when nothing changes.
  */
 export function atDetailLevel<D extends Drawing2D>(drawing: D, level: DetailLevel): D {
-  if (level !== 'coarse') return drawing;
+  return level === 'coarse' ? withLegibleJoinery(withOutlinedLayers(drawing)) : drawing;
+}
+
+function withOutlinedLayers<D extends Drawing2D>(drawing: D): D {
   const bands = new Map<number, DrawingPolygon[]>();
   for (const p of drawing.cutPolygons) if (OUTLINED.test(p.ifcType)) bands.set(p.entityId, [...(bands.get(p.entityId) ?? []), p]);
   const outline = new Map<number, DrawingPolygon[]>();
