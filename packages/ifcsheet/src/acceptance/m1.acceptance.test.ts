@@ -74,9 +74,6 @@ const SHEETS_3 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-10
 const SHEETS_2 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
 /** A pair too wide for the set's paper goes one to a sheet (set-split.ts): the sets that came out so. */
 const SHEETS_DUPLEX = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'East Elevation'], ['A-203', 'West Elevation'], ['A-301', 'Sections']] as [string, string][];
-const PLANS_5 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-104', 'Floor plans 4'], ['A-105', 'Floor plans 5']] as [string, string][];
-const SHEETS_5_SPLIT = [...PLANS_5, ['A-201', 'South Elevation'], ['A-202', 'North Elevation'], ['A-203', 'Elevations, east and west'], ['A-301', 'Sections 1'], ['A-302', 'Sections 2']] as [string, string][];
-const SHEETS_RVT01 = [...PLANS_5, ['A-201', 'South Elevation'], ['A-202', 'North Elevation'], ['A-203', 'East Elevation'], ['A-204', 'West Elevation'], ['A-301', 'Sections 1'], ['A-302', 'Sections 2']] as [string, string][];
 const WIDENED: Record<string, Case> = {
   duplex: {
     name: 'duplex (Revit 2011, two-family house)', file: models('ara3d/duplex.ifc'),
@@ -85,18 +82,18 @@ const WIDENED: Record<string, Case> = {
   },
   'C20-Institute-Var-2': {
     name: 'C20-Institute-Var-2 (ArchiCAD 20, office with terrain site)', file: models('ara3d/C20-Institute-Var-2.ifc'),
-    storeys: ['Keller', 'Erdgeschoss', '1. Obergeschoss', '2. Obergeschoss', 'Dachgeschoss'], doors: 77, windows: 206, rooms: 82, sheets: SHEETS_5_SPLIT,
+    storeys: ['Keller', 'Erdgeschoss', '1. Obergeschoss', '2. Obergeschoss', 'Dachgeschoss'], doors: 77, windows: 206, rooms: 82, sheets: SHEETS_3,
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWallStandardCase'], notDrawn: [],
   },
   '01_BIMcollab_Example_ARC': {
     name: '01_BIMcollab_Example_ARC (Bonsai, five storeys, terrain site)', file: models('various/01_BIMcollab_Example_ARC.ifc'),
-    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_5_SPLIT,
+    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_3,
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], // 'Skylight' is a window with no representation that aggregates 45 window parts (a curtain wall panel set): the parts are drawn, it has no geometry of its own.
     notDrawn: ['112KHbjkLLJf$JsfJJCoBc'],
   },
   rvt01: {
     name: 'rvt01 (Revit 2024, six storeys)', file: models('various/rvt01.ifc'),
-    storeys: ['B1_UNDER GROUND TANK', 'RD_ROAD LEVEL', 'GA_GATE LEVEL', 'GR_GROUND FLOOR FFL', 'F1_FLOOR 1 FFL', 'RF_ROOF FFL'], doors: 37, windows: 12, rooms: 53, sheets: SHEETS_RVT01,
+    storeys: ['B1_UNDER GROUND TANK', 'RD_ROAD LEVEL', 'GA_GATE LEVEL', 'GR_GROUND FLOOR FFL', 'F1_FLOOR 1 FFL', 'RF_ROOF FFL'], doors: 37, windows: 12, rooms: 53, sheets: SHEETS_3,
     emptyPlans: ['B1_UNDER GROUND TANK'], mergedLevels: ['GA_GATE LEVEL'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcWall', 'IfcCovering'], notDrawn: [],
   },
   schependomlaan: {
@@ -126,7 +123,7 @@ const CASES: Case[] = [
   {
     name: 'bloc-p4 (residential block, five storeys)', file: here('../../../../apps/viewer/public/samples/bloc-p4.ifc'),
     storeys: ['Parter', 'Etaj 1', 'Etaj 2', 'Etaj 3', 'Etaj 4'], doors: 86, windows: 89, rooms: 90,
-    sheets: SHEETS_5_SPLIT,
+    sheets: SHEETS_3,
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], notDrawn: [],
   },
   {
