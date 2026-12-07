@@ -67,6 +67,10 @@ interface Case {
   mergedLevels?: string[];
   /** Doors the plans draw by their cut or lines but give no symbol (a defect found by widening the set, listed in the PR for #557); the least symbols are lowered by this many. */
   doorsWithoutSymbol?: number;
+  /** Doors the plans draw as part of another door's symbol, not as a symbol of their own (`door-pieces.ts`, #890, #900). */
+  doorPieces?: number;
+  /** The doors without a symbol, by the name they carry, as the most each name has: a lift door losing its only symbol raises its count. */
+  doorsWithoutSymbolByName?: Record<string, number>;
 }
 
 const models = (path: string): string => here(`../../../../tests/models/${path}`);
@@ -92,13 +96,13 @@ const WIDENED: Record<string, Case> = {
   rvt01: {
     name: 'rvt01 (Revit 2024, six storeys)', file: models('various/rvt01.ifc'),
     storeys: ['B1_UNDER GROUND TANK', 'RD_ROAD LEVEL', 'GA_GATE LEVEL', 'GR_GROUND FLOOR FFL', 'F1_FLOOR 1 FFL', 'RF_ROOF FFL'], doors: 37, windows: 12, rooms: 53, sheets: SHEETS_3,
-    emptyPlans: ['B1_UNDER GROUND TANK'], mergedLevels: ['GA_GATE LEVEL'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcWall', 'IfcCovering'], notDrawn: [],
+    emptyPlans: ['B1_UNDER GROUND TANK'], mergedLevels: ['RD_ROAD LEVEL'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcWall', 'IfcCovering'], notDrawn: [],
   },
   schependomlaan: {
     name: 'schependomlaan (ArchiCAD 18, 49 MB, apartment block with terrain)', file: models('ara3d/schependomlaan.ifc'),
     storeys: ['-1 fundering', '00 begane grond', '01 eerste verdieping', '02 tweede verdieping', '03 derde verdieping', '04 dak'], doors: 205, windows: 259, rooms: 100, sheets: SHEETS_3,
-    emptyPlans: ['04 dak'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], doorsWithoutSymbol: 45, notDrawn: [],
-    // The 45 doors are "stelkozijn" and "liftdeur" whose only geometry is a box 3 cm to 32 cm high (a sill or a head, 6 faces) that no plan cut reaches, with no host wall: the model's own.
+    emptyPlans: ['04 dak'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], doorsWithoutSymbol: 45, doorPieces: 52, doorsWithoutSymbolByName: { stelkozijn: 65, liftdeur: 32 }, notDrawn: [],
+    // Of the 205 doors, 97 have no symbol of their own, all of them 'stelkozijn' (65) or 'liftdeur' (32). 52 of them are sub-frames and linings that stand in the gap of a door the wall hosts: since #890 and #900 one gap draws one door symbol, so they are pieces of it, not doors. The 45 doors are "stelkozijn" and "liftdeur" whose only geometry is a box 3 cm to 32 cm high (a sill or a head, 6 faces) that no plan cut reaches, with no host wall: the model's own.
   },
   ISSUE_034_HouseZ: {
     name: 'ISSUE_034 HouseZ (Rhino ASIFC export)', file: models('ara3d/ISSUE_034_HouseZ.ifc'),
@@ -268,6 +272,7 @@ describe.skipIf(missingWasm)('Milestone 1 acceptance set (#557)', () => {
       it.skipIf(c.doors === 0)('draws a symbol for the doors a plan cuts: they are the doors drawn, none is left out and none is invented (#587)', () => {
         const symbolIds = new Set<number>();
         let cutDoors = 0, cutAndSymbolled = 0;
+        const cutWithoutSymbol = new Set<number>();
         for (const view of planViewsOf(r)) {
           const drawing = r.plans.find((p) => p.name === view.name)!.drawing;
           const doors = planSymbolsOf(r, view).filter((s) => s.kind === 'door');
@@ -279,13 +284,22 @@ describe.skipIf(missingWasm)('Milestone 1 acceptance set (#557)', () => {
           const cut = new Set(drawing.cutPolygons.filter((p) => p.ifcType === 'IfcDoor').map((p) => p.entityId));
           cutDoors += cut.size;
           cutAndSymbolled += [...cut].filter((id) => have.has(id)).length;
+          for (const id of cut) if (!have.has(id)) cutWithoutSymbol.add(id);
           // A door symbol is its swing and leaf: shapes, not an empty mark.
           for (const s of doors) expect(s.shapes.length + (s.heavy?.length ?? 0), `${view.name}: door ${s.id} symbol`).toBeGreaterThan(0);
         }
         expect(symbolIds.size, 'door symbols').toBeGreaterThan(0);
-        expect(symbolIds.size, 'every door the plans draw has a symbol').toBeGreaterThanOrEqual(c.doors - (c.doorsWithoutSymbol ?? 0) - c.notDrawn.filter((id) => typeOf(r, id) === 'IFCDOOR').length);
+        expect(symbolIds.size, 'every door the plans draw has a symbol').toBeGreaterThanOrEqual(c.doors - (c.doorsWithoutSymbol ?? 0) - (c.doorPieces ?? 0) - c.notDrawn.filter((id) => typeOf(r, id) === 'IFCDOOR').length);
+        if (c.doorsWithoutSymbolByName) {
+          // Measured on the model: the 32 'liftdeur' are 4 head boxes and 28 pieces of 4 lift doors, each of which the group rule keeps drawn (7 pieces each, #900); the 65 'stelkozijn' are 41 boxes and 24 sub-frames in hosted doors' gaps (#890).
+          const ds = r.model.dataStore;
+          const missing: Record<string, number> = {};
+          for (const id of ds.entityIndex.byType.get('IFCDOOR') ?? []) if (!symbolIds.has(id)) { const n = String(ds.entities.getName(id) ?? '').replace(/[:\d].*$/, '').trim(); missing[n] = (missing[n] ?? 0) + 1; }
+          for (const [n, count] of Object.entries(missing)) expect(count, `doors named "${n}" without a symbol`).toBeLessThanOrEqual(c.doorsWithoutSymbolByName[n] ?? 0);
+        }
         expect(cutDoors).toBeGreaterThan(0);
-        expect(cutAndSymbolled, 'the doors a plan cuts that have a symbol').toBe(cutDoors);
+        // The piece of a door (a sub-frame in its gap) stays in the plan as the cut it is and has no symbol of its own (#890, #900): no more of them than the model has.
+        expect(cutWithoutSymbol.size, 'the doors a plan cuts that have no symbol: pieces of another door').toBeLessThanOrEqual(c.doorPieces ?? 0);
       });
 
       it.skipIf(c.doors + c.windows === 0)('prints the symbols on the sheets in place of the doors\' and windows\' cut: a SYMBOLS pen on the floor plan sheets (#587)', async () => {

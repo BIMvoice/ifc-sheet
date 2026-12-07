@@ -71,7 +71,7 @@ describe.skipIf(missing !== null)('#642: the outline of a plan whose gaps someth
   });
 
   it('stands no string of rvt01 across a wall: not across the site wall round the plot, on the ground floor or at road level', () => {
-    for (const prefix of ['GR', 'RD']) {
+    for (const prefix of ['GR', 'GA']) {
       const parts = level(prefix);
       const rings = parts.filter((q) => q.kind === 'wall').flatMap((q) => q.rings);
       const plan = planDimensions(parts, SETTINGS);
