@@ -4,10 +4,11 @@
 
 /**
  * The paper of the starting set and the rows that go on it. A set is on one
- * paper, the smallest on which every row reaches 1:100. A row of two views
- * that does not reach 1:100 as a pair is split into one sheet per view when
- * each of them does, instead of raising the paper for the whole set. A row
- * that fits as a pair is never split. When even a single view is too large
+ * paper, the smallest on which every plan row reaches 1:100 as a pair and
+ * every single view of the other rows does. A row of two views other than
+ * plans that does not reach 1:100 as a pair is split into one sheet per view
+ * instead of raising the paper for the whole set. Plan rows and rows that
+ * fit as a pair are never split. When even a single view is too large
  * for the largest paper, the set is made on that paper unsplit.
  */
 
@@ -49,7 +50,7 @@ function renumbered(rows: SetRow[]): SetRow[] {
   });
 }
 
-/** The rows of the set on `paper`: a row of several views that does not reach 1:100 together, but does one by one, is split; null when a row cannot be made to reach it. */
+/** The rows of the set on `paper`: a row of several views other than plans that does not reach 1:100 together, but does one by one, is split; null when a row cannot be made to reach it. */
 function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize): SetRow[] | null {
   const area = drawingArea(paper);
   const out: SetRow[] = [];
@@ -57,7 +58,8 @@ function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize):
   for (const row of rows) {
     const sizes = row.members.map((v) => viewExtent(v, extent));
     if (reaches(sizes, area)) out.push(row);
-    else if (row.members.length > 1 && sizes.every((s) => reaches([s], area))) { out.push(...splitRow(row)); split = true; }
+    // Plans are printed as pairs: a plan row never splits, it raises the paper.
+    else if (row.group !== 'plans' && row.members.length > 1 && sizes.every((s) => reaches([s], area))) { out.push(...splitRow(row)); split = true; }
     else return null;
   }
   return split ? renumbered(out) : out;

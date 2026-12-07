@@ -59,6 +59,24 @@ describe('a pair too wide for the set paper is split', () => {
     expect(buildDrawingSet({ views, extent: narrow })).toHaveLength(3);
   });
 
+  it('a set whose plans need the larger paper keeps every pair on it, plans never split', () => {
+    const big: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 30, y: 6, z: 30 } };
+    const paperOf = (vs: ProjectView[]) => choosePaper([vs.map((v) => viewExtent(v, big))]).paper;
+    expect(paperOf(views.slice(0, 2))).toBe('A1'); // the plans as a pair decide
+    expect(paperOf([elevation('east'), elevation('west')])).toBe('A1'); // the pair fits there too
+    const built = buildDrawingSet({ views, extent: big });
+    expect(built.map((s) => s.paper)).toEqual(built.map(() => 'A1'));
+    expect(built.map((s) => (s.viewports ?? []).length)).toEqual([2, 2, 2]);
+  });
+
+  it('a plan pair that does not fit is not split: the paper grows instead (plans stay paired)', () => {
+    const wide: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 30, y: 6, z: 14 } };
+    const built = buildDrawingSet({ views, extent: wide });
+    const plans = built.filter((s) => s.series === 'plans');
+    expect(plans).toHaveLength(1);
+    expect(plans[0].viewports ?? []).toHaveLength(2);
+  });
+
   it('a single view larger than A0 keeps the largest paper and says it does not fit', () => {
     const huge: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 14, y: 6, z: 20000 } };
     const built = buildDrawingSet({ views, extent: huge });
