@@ -11,13 +11,10 @@
 import type { MeshData } from '@ifc-lite/geometry';
 import type {
   Vec3,
-  Point2D,
   SectionPlaneConfig,
   CutSegment,
   MeshCutResult,
   SectionCutResult,
-  DrawingPolygon,
-  EntityKey,
 } from './types.js';
 import { makeEntityKey } from './types.js';
 import {
@@ -78,23 +75,7 @@ export class SectionCutter {
    */
   cutMeshes(meshes: MeshData[], tick?: () => void): SectionCutResult {
     const startTime = performance.now();
-
-    const segmentArrays: CutSegment[][] = [];
-    let totalTriangles = 0;
-    let intersectedTriangles = 0;
-    const epsilons = entityPlaneEpsilons(meshes);
-
-    // Process each mesh - collect segment arrays for efficient flattening
-    for (const mesh of meshes) {
-      tick?.();
-      const result = this.cutSingleMesh(mesh, epsilons.get(makeEntityKey(mesh.modelIndex ?? 0, mesh.expressId)));
-      segmentArrays.push(result.segments);
-      totalTriangles += result.trianglesProcessed;
-      intersectedTriangles += result.trianglesIntersected;
-    }
-
-    // Flatten all segments at once (more efficient than repeated push(...spread))
-    const allSegments = segmentArrays.flat();
+    const { segments: allSegments, totalTriangles, intersectedTriangles } = this.cutSegments(meshes, tick);
 
     // Reconstruct closed polygons from segments
     const polygonBuilder = new PolygonBuilder();
@@ -113,6 +94,29 @@ export class SectionCutter {
         processingTimeMs,
       },
     };
+  }
+
+  /**
+   * The segments `cutMeshes` cuts, without its polygons: a caller that builds its own (the drawing generator) need not
+   * pay for them twice, which on one large element was half a minute and more (#863).
+   */
+  cutSegments(meshes: MeshData[], tick?: () => void): { segments: CutSegment[]; totalTriangles: number; intersectedTriangles: number } {
+    const segmentArrays: CutSegment[][] = [];
+    let totalTriangles = 0;
+    let intersectedTriangles = 0;
+    const epsilons = entityPlaneEpsilons(meshes);
+
+    // Process each mesh - collect segment arrays for efficient flattening
+    for (const mesh of meshes) {
+      tick?.();
+      const result = this.cutSingleMesh(mesh, epsilons.get(makeEntityKey(mesh.modelIndex ?? 0, mesh.expressId)));
+      segmentArrays.push(result.segments);
+      totalTriangles += result.trianglesProcessed;
+      intersectedTriangles += result.trianglesIntersected;
+    }
+
+    // Flatten all segments at once (more efficient than repeated push(...spread))
+    return { segments: segmentArrays.flat(), totalTriangles, intersectedTriangles };
   }
 
   /**

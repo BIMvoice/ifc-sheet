@@ -125,8 +125,7 @@ export class Drawing2DGenerator {
       // existence, as the previous code did, would silently apply the
       // first config used for the lifetime of the generator.
       this.cpuCutter = new SectionCutter(config.plane);
-      const cutResult = this.cpuCutter.cutMeshes(meshes, tick);
-      cutSegments = cutResult.segments;
+      cutSegments = this.cpuCutter.cutSegments(meshes, tick).segments; // its polygons are built below, once (#863)
     }
 
     report('cutting', 1);
