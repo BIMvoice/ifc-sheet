@@ -69,6 +69,8 @@ interface Case {
   doorsWithoutSymbol?: number;
   /** Doors the plans draw as part of another door's symbol, not as a symbol of their own (`door-pieces.ts`, #890, #900). */
   doorPieces?: number;
+  /** The doors without a symbol, by the name they carry, as the most each name has: a lift door losing its only symbol raises its count. */
+  doorsWithoutSymbolByName?: Record<string, number>;
 }
 
 const models = (path: string): string => here(`../../../../tests/models/${path}`);
@@ -99,7 +101,7 @@ const WIDENED: Record<string, Case> = {
   schependomlaan: {
     name: 'schependomlaan (ArchiCAD 18, 49 MB, apartment block with terrain)', file: models('ara3d/schependomlaan.ifc'),
     storeys: ['-1 fundering', '00 begane grond', '01 eerste verdieping', '02 tweede verdieping', '03 derde verdieping', '04 dak'], doors: 205, windows: 259, rooms: 100, sheets: SHEETS_3,
-    emptyPlans: ['04 dak'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], doorsWithoutSymbol: 45, doorPieces: 52, notDrawn: [],
+    emptyPlans: ['04 dak'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], doorsWithoutSymbol: 45, doorPieces: 52, doorsWithoutSymbolByName: { stelkozijn: 65, liftdeur: 32 }, notDrawn: [],
     // Of the 205 doors, 97 have no symbol of their own, all of them 'stelkozijn' (65) or 'liftdeur' (32). 52 of them are sub-frames and linings that stand in the gap of a door the wall hosts: since #890 and #900 one gap draws one door symbol, so they are pieces of it, not doors. The 45 doors are "stelkozijn" and "liftdeur" whose only geometry is a box 3 cm to 32 cm high (a sill or a head, 6 faces) that no plan cut reaches, with no host wall: the model's own.
   },
   ISSUE_034_HouseZ: {
@@ -288,6 +290,13 @@ describe.skipIf(missingWasm)('Milestone 1 acceptance set (#557)', () => {
         }
         expect(symbolIds.size, 'door symbols').toBeGreaterThan(0);
         expect(symbolIds.size, 'every door the plans draw has a symbol').toBeGreaterThanOrEqual(c.doors - (c.doorsWithoutSymbol ?? 0) - (c.doorPieces ?? 0) - c.notDrawn.filter((id) => typeOf(r, id) === 'IFCDOOR').length);
+        if (c.doorsWithoutSymbolByName) {
+          // Measured on the model: the 32 'liftdeur' are 4 head boxes and 28 pieces of 4 lift doors, each of which the group rule keeps drawn (7 pieces each, #900); the 65 'stelkozijn' are 41 boxes and 24 sub-frames in hosted doors' gaps (#890).
+          const ds = r.model.dataStore;
+          const missing: Record<string, number> = {};
+          for (const id of ds.entityIndex.byType.get('IFCDOOR') ?? []) if (!symbolIds.has(id)) { const n = String(ds.entities.getName(id) ?? '').replace(/[:\d].*$/, '').trim(); missing[n] = (missing[n] ?? 0) + 1; }
+          for (const [n, count] of Object.entries(missing)) expect(count, `doors named "${n}" without a symbol`).toBeLessThanOrEqual(c.doorsWithoutSymbolByName[n] ?? 0);
+        }
         expect(cutDoors).toBeGreaterThan(0);
         // The piece of a door (a sub-frame in its gap) stays in the plan as the cut it is and has no symbol of its own (#890, #900): no more of them than the model has.
         expect(cutWithoutSymbol.size, 'the doors a plan cuts that have no symbol: pieces of another door').toBeLessThanOrEqual(c.doorPieces ?? 0);
