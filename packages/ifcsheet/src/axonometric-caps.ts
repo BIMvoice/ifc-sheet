@@ -99,7 +99,7 @@ function ringArea(ring: readonly Point2D[]): number {
  */
 export function planeFaces(meshes: readonly MeshData[], plane: CardinalPlane, box: { min: Vec3; max: Vec3 } | null, tick?: () => void): { rings: Point2D[][]; source: DrawingPolygon }[] {
   const cutter = new SectionCutter({ axis: plane.axis, position: plane.position, flipped: false });
-  const { segments } = cutter.cutMeshes([...meshes], tick);
+  const { segments } = cutter.cutSegments([...meshes], tick); // the polygons are built once, here (#863)
   const polygons = new PolygonBuilder().buildPolygons(segments, tick);
   const rect = trimRect(plane, box);
   const out: { rings: Point2D[][]; source: DrawingPolygon }[] = [];

@@ -12,26 +12,20 @@
  * - Floating point tolerance for vertex matching
  */
 
-import type { Point2D, Polygon2D, CutSegment, DrawingPolygon, EntityKey } from './types.js';
+import type { Point2D, CutSegment, DrawingPolygon, EntityKey } from './types.js';
 import { makeEntityKey, colorKey } from './types.js';
 import {
   EPSILON,
   point2DDistance,
-  point2DEquals,
   polygonSignedArea,
   ensureCCW,
   ensureCW,
 } from './math.js';
+import { SegmentEnds, type ChainSegment as Segment2D } from './segment-ends.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
 // ═══════════════════════════════════════════════════════════════════════════
-
-interface Segment2D {
-  start: Point2D;
-  end: Point2D;
-  used: boolean;
-}
 
 interface Loop {
   points: Point2D[];
@@ -45,6 +39,8 @@ interface Loop {
 export class PolygonBuilder {
   /** Tolerance for vertex matching */
   private tolerance: number;
+  /** The drawing worker's heartbeat (#863), while `buildPolygons` or `buildBasePolygons` runs: called per chain step and loop. */
+  private tick?: () => void;
 
   constructor(tolerance: number = 0.0001) {
     this.tolerance = tolerance;
@@ -121,14 +117,17 @@ export class PolygonBuilder {
 
     // Build polygons for each entity - collect arrays for efficient flattening
     const polygonArrays: DrawingPolygon[][] = [];
-
-    for (const [key, entitySegments] of byEntity) {
-      tick?.(); // the drawing worker's heartbeat (#863)
-      const entityPolygons = this.withScaleAwareTolerance(entitySegments, () => this.buildEntityPolygons(entitySegments));
-      polygonArrays.push(entityPolygons);
-    }
-
+    this.ticking(tick, () => { for (const entitySegments of byEntity.values()) {
+      tick?.();
+      polygonArrays.push(this.withScaleAwareTolerance(entitySegments, () => this.buildEntityPolygons(entitySegments)));
+    } });
     return polygonArrays.flat();
+  }
+
+  /** Run `fn` with `tick` called inside the chaining too: one large element was minutes of it, unticked (#863). */
+  private ticking(tick: (() => void) | undefined, fn: () => void): void {
+    this.tick = tick;
+    try { fn(); } finally { this.tick = undefined; }
   }
 
   /**
@@ -154,7 +153,7 @@ export class PolygonBuilder {
     }
 
     const out: DrawingPolygon[][] = [];
-    for (const entitySegments of byEntity.values()) {
+    this.ticking(tick, () => { for (const entitySegments of byEntity.values()) {
       tick?.();
       // Only entities that cut into >1 material get per-layer fills (hence a base).
       const colors = new Set(entitySegments.map((s) => colorKey(s.color)));
@@ -164,7 +163,7 @@ export class PolygonBuilder {
         this.buildColorGroupPolygons(entitySegments, undefined),
       ).map((p) => ({ ...p, isLayerBase: true }));
       if (base.length > 0) out.push(base);
-    }
+    } });
     return out.flat();
   }
 
@@ -259,12 +258,13 @@ export class PolygonBuilder {
   private buildLoops(segments: Segment2D[], stitchOpen: boolean): Loop[] {
     const loops: Loop[] = [];
     const fragments: Point2D[][] = [];
+    const ends = new SegmentEnds(segments, this.tolerance); // the scan of every segment per step was quadratic (#863)
 
     while (true) {
-      const startIdx = segments.findIndex((s) => !s.used);
+      const startIdx = ends.firstUnused();
       if (startIdx === -1) break;
 
-      const chain = this.buildSingleLoop(segments, startIdx);
+      const chain = this.buildSingleLoop(segments, startIdx, ends);
       if (!chain) continue;
 
       const standalone =
@@ -509,6 +509,7 @@ export class PolygonBuilder {
   private buildSingleLoop(
     segments: Segment2D[],
     startIdx: number,
+    ends: SegmentEnds,
   ): { points: Point2D[]; closed: boolean } | null {
     const startSeg = segments[startIdx];
     startSeg.used = true;
@@ -520,6 +521,7 @@ export class PolygonBuilder {
 
     while (iterations < maxIterations) {
       iterations++;
+      this.tick?.();
 
       const head = points[0];
       const tail = points[points.length - 1];
@@ -532,7 +534,7 @@ export class PolygonBuilder {
       }
 
       // Prefer extending the tail forward.
-      const tailIdx = this.findConnectingSegment(segments, tail);
+      const tailIdx = ends.nearest(tail);
       if (tailIdx !== -1) {
         const seg = segments[tailIdx];
         seg.used = true;
@@ -543,7 +545,7 @@ export class PolygonBuilder {
       }
 
       // Otherwise extend the head backward.
-      const headIdx = this.findConnectingSegment(segments, head);
+      const headIdx = ends.nearest(head);
       if (headIdx !== -1) {
         const seg = segments[headIdx];
         seg.used = true;
@@ -559,36 +561,6 @@ export class PolygonBuilder {
     }
 
     return points.length >= 2 ? { points, closed: false } : null;
-  }
-
-  /**
-   * Find an unused segment that connects to the given point
-   */
-  private findConnectingSegment(segments: Segment2D[], point: Point2D): number {
-    let bestIdx = -1;
-    let bestDist = this.tolerance;
-
-    for (let i = 0; i < segments.length; i++) {
-      if (segments[i].used) continue;
-
-      const seg = segments[i];
-
-      // Check start point
-      const distStart = point2DDistance(seg.start, point);
-      if (distStart < bestDist) {
-        bestDist = distStart;
-        bestIdx = i;
-      }
-
-      // Check end point
-      const distEnd = point2DDistance(seg.end, point);
-      if (distEnd < bestDist) {
-        bestDist = distEnd;
-        bestIdx = i;
-      }
-    }
-
-    return bestIdx;
   }
 
   /**
@@ -619,8 +591,11 @@ export class PolygonBuilder {
     // Nearest containing ancestor: walking earlier loops from smallest area
     // upward, the first one that contains this loop. -1 = top-level.
     const parent: number[] = new Array(n).fill(-1);
+    const boxes = sorted.map((loop) => polygonBounds(loop.points));
     for (let i = 0; i < n; i++) {
+      this.tick?.();
       for (let j = i - 1; j >= 0; j--) {
+        if (outsideBox(sorted[i].points[0], boxes[j])) continue; // the test below is false there too (#863)
         if (this.isLoopContainedIn(sorted[i].points, sorted[j].points)) {
           parent[i] = j;
           break;
@@ -641,18 +616,20 @@ export class PolygonBuilder {
     }
 
     const result: Array<{ outer: Point2D[]; holes: Point2D[][] }> = [];
+    // Each loop's holes, in loop order: reading every loop for every outer was quadratic again (#863).
+    const holesOf = new Map<number, number[]>();
+    for (let j = 0; j < n; j++) {
+      if (parent[j] === -1 || depth[j] % 2 !== 1) continue;
+      const list = holesOf.get(parent[j]);
+      if (list) list.push(j);
+      else holesOf.set(parent[j], [j]);
+    }
 
     for (let i = 0; i < n; i++) {
       if (depth[i] % 2 !== 0) continue; // holes are emitted as part of their parent below
 
       const outerPoints = ensureCCW(sorted[i].points);
-      const holes: Point2D[][] = [];
-
-      for (let j = 0; j < n; j++) {
-        if (parent[j] === i && depth[j] % 2 === 1) {
-          holes.push(ensureCW(sorted[j].points));
-        }
-      }
+      const holes = (holesOf.get(i) ?? []).map((j) => ensureCW(sorted[j].points));
 
       result.push({ outer: outerPoints, holes });
     }
@@ -750,4 +727,16 @@ export function polygonBounds(
     min: { x: minX, y: minY },
     max: { x: maxX, y: maxY },
   };
+}
+
+/**
+ * Whether `point` lies where the ray cast of `pointInPolygon` cannot find it inside a ring of bounds `box`: at or above
+ * its top or below its bottom (no edge straddles the ray), or beyond its sides by more than any rounding of an edge's
+ * crossing. Skipping those rings leaves every answer as it was, and spares most of the work on an element of thousands
+ * of loops (#863).
+ */
+function outsideBox(point: Point2D, box: { min: Point2D; max: Point2D }): boolean {
+  if (point.y >= box.max.y || point.y < box.min.y) return true;
+  const margin = 1e-9 * (1 + Math.max(Math.abs(box.min.x), Math.abs(box.max.x)));
+  return point.x > box.max.x + margin || point.x < box.min.x - margin;
 }
