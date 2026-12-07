@@ -48,7 +48,7 @@ describe.skipIf(missing !== null)('the ridge of AC20-FZK-Haus above a plan cut (
     expect(slabs.size, 'the two roof slabs').toBe(2);
     const top = set.document.views.find((v) => v.kind === 'plan' && v.name === 'Dachgeschoss');
     if (!top || top.kind !== 'plan') throw new Error('no Dachgeschoss plan');
-    const level = set.levels.find((l) => l.id === top.level.id) ?? top.level;
+    const level = top.level;
     const view = { ...top, cutHeight: 0.1 };
     expect(levelFloorY(level) + view.cutHeight, 'the cut is under the eaves').toBeLessThan(EAVES);
     const drawings = await generateViewDrawings([view], model.buildingMeshes, set.levels, model.extent!, () => {}, () => {},
