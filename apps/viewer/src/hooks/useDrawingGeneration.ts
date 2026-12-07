@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { planProjectionBands, storeyFloorsOf, turnDrawing, turnedPlane, viewCutOptions } from '@bimvoice/ifcsheet';
+import { createMeshOutlineProvider, drawingWithRoofOutline, overheadRoofsOf, planProjectionBands, storeyFloorsOf, turnDrawing, turnedPlane, viewCutOptions } from '@bimvoice/ifcsheet';
 import { automaticViewDepth, SECTION_VIEW_DEPTH_FRACTION } from '@/lib/section/automatic-depth';
 
 /**
@@ -40,6 +40,7 @@ import { notifyDrawing2DSectionConfig, consumeRestoredSectionConfig } from './us
 import { buildModelViewIdFilter, selectModelMeshes } from '@/lib/type-view-visibility';
 import { isTypeVisible } from '@/store/typeVisibilityFilter';
 import { withoutTerrainMeshes } from '@/project/terrain-elements';
+import { roofTester } from '@/project/roof-elements';
 import { roomDrawingSymbolic } from '@/lib/collab/room-drawing-symbolic';
 import { ifcToViewerAxes } from '@/lib/geo/coordinate-frame';
 import { useDrawingRtcContext } from './useDrawingRtcContext.js';
@@ -515,7 +516,7 @@ export function useDrawingGeneration({
       // generator then falls back to the TS mesh silhouette.
       // The cut runs in the generation worker (#154): `generateDrawingOffThread` sends
       // the model's meshes there once and this view's mesh selection each time.
-      const result = await generateDrawingOffThread({
+      const generated = await generateDrawingOffThread({
         allMeshes: geometryResult.meshes,
         meshes: meshesToProcess,
         config,
@@ -527,6 +528,11 @@ export function useDrawingGeneration({
 
       if (!isCurrent()) return;
 
+      // A roof above a plan's cut is drawn by its whole footprint, as the engine draws it (`roof-overhead.ts` in `@bimvoice/ifcsheet`).
+      const result = projectionOn
+        ? drawingWithRoofOutline(generated, overheadRoofsOf(meshesToProcess, config.plane, roofTester(ifcDataStore),
+          typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined))
+        : generated;
       let completedDrawing = result;
       // If we have symbolic representations, create a hybrid drawing
       if (symbolicLines.length > 0 && entitiesWithSymbols.size > 0) {
