@@ -265,13 +265,9 @@ export function setRows(allViews: readonly ProjectView[]): SetRow[] {
 /** The paper of the set, one for every sheet (a set is printed and bound together), and per group whether its drawings fit it. */
 function papersOf(rows: readonly SetRow[], extent: ModelExtent): Map<SetGroup, { paper: PaperSize; fits: boolean }> {
   const sizesOf = (of: readonly SetRow[]) => of.map((r) => r.members.map((v) => viewExtent(v, extent)));
-  const { paper } = choosePaper(sizesOf(rows));
-  const area = drawingArea(paper);
-  const out = new Map<SetGroup, { paper: PaperSize; fits: boolean }>();
-  for (const group of new Set(rows.map((r) => r.group))) {
-    out.set(group, { paper, fits: sizesOf(rows.filter((r) => r.group === group)).every((sizes) => fitsScale(sizes, area, fittingScale(sizes, area))) });
-  }
-  return out;
+  const { paper } = choosePaper(sizesOf(rows)), area = drawingArea(paper);
+  const fits = (group: SetGroup) => sizesOf(rows.filter((r) => r.group === group)).every((sizes) => fitsScale(sizes, area, fittingScale(sizes, area)));
+  return new Map([...new Set(rows.map((r) => r.group))].map((group) => [group, { paper, fits: fits(group) }]));
 }
 
 /** The groups of the set whose drawings are still larger than their sheet at the coarsest offered scale on the largest paper. */
