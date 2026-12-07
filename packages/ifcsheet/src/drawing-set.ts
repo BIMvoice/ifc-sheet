@@ -262,11 +262,14 @@ export function setRows(allViews: readonly ProjectView[]): SetRow[] {
   return rows;
 }
 
-/** The paper each group of `rows` is made on, and whether its drawings fit it. */
+/** The paper of the set, one for every sheet (a set is printed and bound together), and per group whether its drawings fit it. */
 function papersOf(rows: readonly SetRow[], extent: ModelExtent): Map<SetGroup, { paper: PaperSize; fits: boolean }> {
+  const sizesOf = (of: readonly SetRow[]) => of.map((r) => r.members.map((v) => viewExtent(v, extent)));
+  const { paper } = choosePaper(sizesOf(rows));
+  const area = drawingArea(paper);
   const out = new Map<SetGroup, { paper: PaperSize; fits: boolean }>();
   for (const group of new Set(rows.map((r) => r.group))) {
-    out.set(group, choosePaper(rows.filter((r) => r.group === group).map((r) => r.members.map((v) => viewExtent(v, extent)))));
+    out.set(group, { paper, fits: sizesOf(rows.filter((r) => r.group === group)).every((sizes) => fitsScale(sizes, area, fittingScale(sizes, area))) });
   }
   return out;
 }
@@ -277,8 +280,8 @@ export function groupsThatDoNotFit(views: readonly ProjectView[], extent: ModelE
 }
 
 /**
- * The sheets of the starting set. Each group is made on the smallest paper
- * that gives its drawings 1:100 or better. All sheets of a group share one
+ * The sheets of the starting set. All are made on one paper, the smallest
+ * that gives every drawing of the set 1:100 or better. All sheets of a group share one
  * scale, the most detailed at which every one of its sheets fits, so the
  * worst case decides (a building's elevations print at one scale). A group
  * with nothing to show makes no sheet. Each sheet records the group it
