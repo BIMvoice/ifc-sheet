@@ -23,9 +23,9 @@ import { drawAxonometricView, isVectorAxonometric } from './axonometric.js';
 import * as IfcWasm from '@ifc-lite/wasm';
 import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-provider.js';
 import { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
-import { automaticDepthOfSpan, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
+import { automaticDepthOfSpan, planLevelFloors, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
 import { levelFloorY, resolvePlanLevel } from './view-defaults.js';
-import { drawingWithGround } from './ground.js';
+import { drawingWithGround, groundLevelY } from './ground.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
@@ -86,12 +86,12 @@ function storedPlane(view: ProjectView, plane: SectionProjectPlane, extent: Mode
  * storey the cut sits in when the model's spatial hierarchy gives two or more floors (`floors`, from
  * `storeyFloorsOf`), and over the whole extent otherwise (#615, #623). A reflected plan looks up from its cut.
  */
-function planConfig(view: PlanProjectView, cut: number, extent: ModelExtent, floors: readonly number[] | null): SectionConfig {
+function planConfig(view: PlanProjectView, cut: number, extent: ModelExtent, floors: readonly number[] | null, levels: readonly ProjectLevel[]): SectionConfig {
   const { showConstructionProjection, constructionProjectionDepth } = viewProjection(view);
   const bands = planProjectionBands({
     depth: constructionProjectionDepth, projectionOn: showConstructionProjection, floors, position: cut,
     axisMin: extent.min.y, axisMax: extent.max.y, down: true, custom: false, flipped: false, reflected: view.reflected === true,
-    overhead: viewOverheadHeight(view),
+    overhead: viewOverheadHeight(view), levelFloors: planLevelFloors(view, levels),
   });
   const config = createSectionConfig('y', cut, { ...bands, includeHiddenLines: false });
   if (view.reflected) config.plane.reflected = true;
@@ -109,7 +109,7 @@ export function sectionConfigFor(view: ProjectView, levels: readonly ProjectLeve
       if (!level) return null;
       // A cut above the model stays there and cuts nothing (#226).
       const cut = levelFloorY(level) + view.cutHeight;
-      return planConfig(view, cut, extent, floors);
+      return planConfig(view, cut, extent, floors, levels);
     }
     case 'elevation': {
       if (view.interior) return storedPlane(view, view.interior.plane, extent);
@@ -186,7 +186,10 @@ export async function generateViewDrawings(
         });
         // A roof above the cut is drawn by its whole footprint, as the app draws it (`roof-overhead.ts`).
         const raw = view.kind === 'plan' ? drawingWithRoofOutline(cutDrawing, overheadRoofsOf(viewMeshes, config.plane, roofTest(dataStore), outlineProvider)) : cutDrawing;
-        const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section') : turnDrawing(raw, config.plane);
+        // A facade elevation without terrain stands on a ground line at the ground storey (as the app: `drawingWithGround`).
+        const facade = view.kind === 'elevation' && !view.interior;
+        const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section')
+          : facade ? drawingWithGround(turnDrawing(raw, config.plane), 'elevation', { groundY: groundLevelY(levels) }) : turnDrawing(raw, config.plane);
         // The hidden lines it found are drawn unless the view leaves them out (`viewShowsHidden`, as the app), and a
         // plan that leaves the floor below out drops its dashed lines (as the app).
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => l.visibility !== 'hidden' && l.category !== 'hidden') };

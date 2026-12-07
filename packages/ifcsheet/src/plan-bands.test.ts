@@ -9,7 +9,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { planProjectionBands, storeyFloorsOf, type PlanBandsInput } from './plan-projection.js';
+import { nextStoreyFloor, planLevelFloors, planProjectionBands, storeyFloorsOf, type PlanBandsInput } from './plan-projection.js';
+import type { PlanProjectView, ProjectLevel } from './document.js';
+import { sectionConfigFor } from './view-drawings.js';
 
 /** Two storeys, floors at 0 and 3 m, the model from -1 to 6 m, a cut at 1.2 m. */
 const base: PlanBandsInput = {
@@ -64,5 +66,52 @@ describe('storeyFloorsOf', () => {
   it('is null for no hierarchy and for more than one building', () => {
     expect(storeyFloorsOf(meshes as never, null)).toBeNull();
     expect(storeyFloorsOf(meshes as never, hierarchy(2))).toBeNull();
+  });
+});
+
+/**
+ * A foundation plan draws nothing of the ground floor overhead. Schependomlaan's foundation storey is 1 m deep (levels at
+ * -1 and 0 m) and its plan cuts at -0.5 m; four ground-floor columns standing on the foundations reach -0.61 m, so the
+ * ground floor's storey floor (its lowest mesh) was under the cut and the plan, scoped by the cut alone, saw the whole
+ * ground floor up to the first floor (2.58 m) as overhead: 7,300 dashed lines of doors, walls and floor finishes.
+ */
+describe('a plan sees overhead only up to where the storey above begins', () => {
+  const level = (name: string, elevation: number): ProjectLevel => ({ name, elevation, storeyGlobalIds: [name], floorY: elevation });
+  const levels = [level('01', 3), level('00', 0), level('-1', -1)];
+  const plan = (name: string, cutHeight: number): PlanProjectView => ({ id: name, kind: 'plan', name, cutHeight, createdAt: 0, level: levels.find((l) => l.name === name)! });
+  const floors = [-1.7, -0.61, 2.58];
+  const foundation = { floors, position: -0.5, axisMin: -1.7, axisMax: 12, depth: 0.5, levelFloors: planLevelFloors(plan('-1', 0.5), levels) };
+
+  it('takes the plan\'s own level and the next one up, none on the top level', () => {
+    expect(planLevelFloors(plan('-1', 0.5), levels)).toEqual({ own: -1, next: 0 });
+    expect(planLevelFloors(plan('01', 1.2), levels)).toBeNull();
+  });
+
+  it('the storey above begins at its lowest mesh between the two levels, a column on the foundations included', () => {
+    expect(nextStoreyFloor(floors, { own: -1, next: 0 })).toBe(-0.61);
+    expect(nextStoreyFloor(floors, { own: 0, next: 3 })).toBe(2.58);
+    // no storey floor between the two levels: the level above's own floor
+    expect(nextStoreyFloor([-1.7, 3.3], { own: 0, next: 3 })).toBe(3);
+  });
+
+  it('a foundation plan cut under the ground floor\'s lowest mesh sees nothing of the ground floor overhead', () => {
+    expect(bands(foundation).above).toBe(1e-3);
+    expect(bands(foundation).below).toBe(0.5);
+  });
+
+  it('a plan whose cut is under the storey above keeps the overhead it had', () => {
+    const ground = { floors, position: 1.2, axisMin: -1.7, axisMax: 12, depth: 1.2 };
+    expect(bands({ ...ground, levelFloors: planLevelFloors(plan('00', 1.2), levels) }).above).toBeCloseTo(1.38, 9);
+    expect(bands({ ...ground, levelFloors: planLevelFloors(plan('00', 1.2), levels) })).toEqual(bands(ground));
+  });
+
+  it('the engine\'s sheets cut a foundation plan with it', () => {
+    const extent = { min: { x: 0, y: -1.7, z: 0 }, max: { x: 10, y: 12, z: 10 } };
+    expect(sectionConfigFor(plan('-1', 0.5), levels, extent, floors)!.projectionAboveDepth).toBe(1e-3);
+    expect(sectionConfigFor(plan('00', 1.2), levels, extent, floors)!.projectionAboveDepth).toBeCloseTo(1.38, 9);
+  });
+
+  it('an overhead height the view sets wins', () => {
+    expect(bands({ ...foundation, overhead: 2 }).above).toBe(2);
   });
 });

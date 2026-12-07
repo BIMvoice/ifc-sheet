@@ -7,6 +7,7 @@ import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
+import { ifcsheetTourInviteRo } from '../catalogues/ifcsheet-tour-invite.ro';
 import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
 import { afterReloadRo } from '../catalogues/after-reload.ro';
@@ -136,6 +137,7 @@ export const roAL = {
   ...hatchJoinedRo,
   ...hierarchyRo,
   ...idsPanelRo,
+  ...ifcsheetTourInviteRo,
   ...ionUploadRo,
   ...issueChangesRo,
   ...issueRo,

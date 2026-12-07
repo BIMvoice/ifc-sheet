@@ -212,20 +212,35 @@ function leafHolding(meshes: readonly MeshData[], rect: OpeningRect, plane: Sect
 }
 
 /**
- * The meshes of the wall each door stands in, for `openingSymbols`: `hostOf` names the wall (`openingHostsOf`) and `all` is every mesh
- * of the model, the walls among them (a plan's symbols are made from the doors' and windows' meshes alone, which hold no wall). For a
+ * The meshes of the wall each door stands in, for `openingSymbols`: `hostOf` names the wall or curtain wall (`openingHostsOf`), `partsOf`
+ * a curtain wall's parts (`curtainPartsOf`), and `all` is every mesh of the model, the walls among them (a plan's symbols are made from the doors' and windows' meshes alone, which hold no wall). For a
  * door the model hosts in no wall, `read` (its footprint on the plan cut at `plane`) finds the walls it stands in (`wallsAround`).
  */
-export function hostWallMeshes(all: readonly MeshData[], hostOf: (id: number) => number | undefined): (id: number, read?: OpeningRect, plane?: SectionPlaneConfig) => readonly MeshData[] {
+export function hostWallMeshes(
+  all: readonly MeshData[], hostOf: (id: number) => number | undefined, partsOf: (host: number) => readonly number[] = () => [],
+): (id: number, read?: OpeningRect, plane?: SectionPlaneConfig) => readonly MeshData[] {
   let byId: Map<number, MeshData[]> | undefined;
+  let anyById: Map<number, MeshData[]> | undefined;
   const bands = new Map<SectionPlaneConfig, WallBand[]>();
   return (id, read, plane) => {
-    if (!byId) {
+    if (!byId || !anyById) {
       byId = new Map();
-      for (const m of all) if (/^IFCWALL/i.test(m.ifcType ?? '') && (m.geometryClass ?? 0) !== 2) byId.set(m.expressId, [...(byId.get(m.expressId) ?? []), m]);
+      anyById = new Map();
+      for (const m of all) {
+        if ((m.geometryClass ?? 0) === 2) continue;
+        anyById.set(m.expressId, [...(anyById.get(m.expressId) ?? []), m]);
+        if (/^IFCWALL/i.test(m.ifcType ?? '')) byId.set(m.expressId, [...(byId.get(m.expressId) ?? []), m]);
+      }
     }
     const host = hostOf(id);
-    if (host !== undefined) return byId.get(host) ?? [];
+    // A door in a curtain wall (an aggregated part of it, `openingHostsOf`) is fitted to the curtain wall: its own meshes and its parts'
+    // (`curtainPartsOf`). Its own mesh may hold more than its frame: a double-acting door in the Hybrid BIM-office model carries its open
+    // leaves, 3.3 m across the glass wall, and drawn on that footprint its swing landed 2.5 m out of the building.
+    if (host !== undefined) {
+      const meshesOf = anyById;
+      const own = (meshesOf.get(host) ?? []).filter((m) => /^IFC(WALL|CURTAINWALL)/i.test(m.ifcType ?? ''));
+      return [...own, ...partsOf(host).flatMap((part) => meshesOf.get(part) ?? [])];
+    }
     if (!read || !plane) return [];
     let cut = bands.get(plane);
     if (!cut) bands.set(plane, (cut = wallBands(byId, plane)));

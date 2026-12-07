@@ -110,4 +110,55 @@ describe('device-loss recovery coordinator (#4885)', () => {
     }
     assert.strictEqual(failed, 1);
   });
+
+  it('waits for loading to settle after a scene-not-settled refusal, then recovers without the reload message', async () => {
+    let streaming = true, calls = 0, recovered = 0, failed = 0, release!: () => void;
+    const settled = () => new Promise<void>((resolve) => { release = () => { streaming = false; resolve(); }; });
+    const run = startDeviceLossRecovery(
+      {
+        recoverDevice: async () => {
+          calls++;
+          return streaming ? { ok: false, reason: 'scene-not-settled' } : { ok: true, omissions: [] };
+        },
+      },
+      { recovered: () => { recovered++; }, failed: () => { failed++; } },
+      async () => assert.fail('a settle wait is not a replacement-device delay'),
+      settled,
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(calls, 1);
+    assert.strictEqual(failed, 0, 'no reload message while loading continues');
+    release();
+    assert.deepStrictEqual(await run.promise, { ok: true, omissions: [] });
+    assert.strictEqual(calls, 2);
+    assert.strictEqual(recovered, 1);
+    assert.strictEqual(failed, 0);
+  });
+
+  it('still reports a permanent refusal as a failure without waiting', async () => {
+    let calls = 0, failed = 0;
+    const run = startDeviceLossRecovery(
+      { recoverDevice: async () => { calls++; return { ok: false, reason: 'cpu-geometry-released' }; } },
+      { recovered: () => assert.fail('must fail'), failed: () => { failed++; } },
+      async () => undefined,
+      async () => assert.fail('must not wait for a permanent reason'),
+    );
+    await run.promise;
+    assert.strictEqual(calls, 1);
+    assert.strictEqual(failed, 1);
+  });
+
+  it('gives up with the failure after the scene stays unsettled past the wait limit', async () => {
+    let calls = 0, failed = 0;
+    const run = startDeviceLossRecovery(
+      { recoverDevice: async () => { calls++; return { ok: false, reason: 'scene-not-settled' }; } },
+      { recovered: () => assert.fail('must fail'), failed: () => { failed++; } },
+      async () => undefined,
+      async () => undefined,
+    );
+    await run.promise;
+    assert.strictEqual(calls, 4);
+    assert.strictEqual(failed, 1);
+  });
 });

@@ -18,6 +18,8 @@
  * drawing is not changed.
  */
 
+import type { ProjectLevel } from './document.js';
+import { levelFloorY } from './view-defaults.js';
 import type { Bounds2D, Drawing2D, DrawingLine, DrawingPolygon, Point2D } from '@ifc-lite/drawing-2d';
 
 /** RGBA, 0..1: a pale earth tone for the cut ground. */
@@ -266,9 +268,46 @@ function earthBelowBuilding(drawing: Drawing2D, ground: Set<string>): Drawing2D 
   return { ...drawing, lines: all, cutPolygons, bounds: boundsOf(all, cutPolygons, drawing.bounds) };
 }
 
-/** `drawing` with its ground drawn as `kind` of view should; the same object when there is none. */
-export function drawingWithGround(drawing: Drawing2D, kind: 'elevation' | 'section'): Drawing2D {
+/** What a facade elevation without terrain is told: the height of the ground in the drawing frame (see `groundLevelY`); none, and the line goes at the building's lowest point. */
+export interface GroundLine { groundY?: number | null }
+
+/**
+ * The height of the ground in the drawing, from the project's levels: the storey a draughtsman calls ground, the one whose
+ * elevation is nearest 0 (the lowest of two as near), drawn at its floor (`levelFloorY`). A basement is deeper and stays below the
+ * line. Null when there are no levels.
+ */
+export function groundLevelY(levels: readonly Pick<ProjectLevel, 'elevation' | 'floorY'>[]): number | null {
+  let best: Pick<ProjectLevel, 'elevation' | 'floorY'> | null = null;
+  for (const l of levels) {
+    const d = Math.abs(l.elevation);
+    const b = best ? Math.abs(best.elevation) : Infinity;
+    if (d < b - 1e-9 || (Math.abs(d - b) <= 1e-9 && best && l.elevation < best.elevation)) best = l;
+  }
+  return best ? levelFloorY(best) : null;
+}
+
+/**
+ * A facade elevation of a model without terrain stands on a ground line (every drafter draws one; without it the building floats):
+ * one heavy line at `groundY`, or at the lowest visible point of the drawing when that is not known, running `GROUND_OVERHANG_M`
+ * past the building on each side, as the line of a terrain does.
+ */
+function withGroundLine(drawing: Drawing2D, groundY: number | null | undefined): Drawing2D {
+  const shown = drawing.lines.filter((l) => l.visibility !== 'hidden' && l.category !== 'hidden');
+  const polygons = [...drawing.cutPolygons, ...(drawing.projectionPolygons ?? [])];
+  if (shown.length === 0 && polygons.length === 0) return drawing;
+  const box = boundsOf(shown, polygons, drawing.bounds);
+  const y = groundY ?? box.min.y;
+  const line: DrawingLine = {
+    line: { start: { x: box.min.x - GROUND_OVERHANG_M, y }, end: { x: box.max.x + GROUND_OVERHANG_M, y } },
+    category: 'silhouette', visibility: 'visible', entityId: -1, ifcType: 'IfcSite', modelIndex: 0, depth: 0,
+  };
+  const lines = [...drawing.lines, line];
+  return { ...drawing, lines, bounds: boundsOf(lines, polygons, drawing.bounds) };
+}
+
+/** `drawing` with its ground drawn as `kind` of view should; without terrain a facade elevation gets the ground line (`withGroundLine`), a section none. */
+export function drawingWithGround(drawing: Drawing2D, kind: 'elevation' | 'section', line: GroundLine = {}): Drawing2D {
   const ground = groundEntities(drawing);
-  if (ground.size === 0) return drawing;
+  if (ground.size === 0) return kind === 'elevation' ? withGroundLine(drawing, line.groundY) : drawing;
   return kind === 'elevation' ? groundLineOnly(drawing, ground) : earthBelowBuilding(drawing, ground);
 }

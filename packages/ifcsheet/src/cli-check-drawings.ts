@@ -76,7 +76,7 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
     io.stderr(unknownStandardMessage(''));
     return EXIT.usage;
   }
-  const model = await openModel(bytes, { includeFarElements: args.includeFarElements });
+  const model = await openModel(bytes, { includeFarElements: args.includeFarElements, fileName: basename(args.model) });
   const own = project ? projectSetOf({ ...project }, model) : null;
   const generated = own ?? generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
   const set = generated && withTitleBlock(generated, standard);
