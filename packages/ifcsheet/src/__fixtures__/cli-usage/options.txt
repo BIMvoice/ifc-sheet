@@ -10,7 +10,8 @@ Options:
   --intervention <w> With --pac: the works, new (default), existing (an intervention on an existing building: Anexa 2 point 1.4.4 applies) or
                    interior (interior only: the items 1.4.4 lifts show "Nu este cazul").
   --pac-mode <m>   With --pac: the permit project, full (Anexa 2, default) or rural (Anexa 3, the simplified one for a rural house). Wins over the --project's.
-  --standard <id>  A drawing standard for build: its pens and title block (known: ro, the Romanian pack of the app's "Install standard").
+  --standard <id>  A drawing standard for build: its pens and title block (known: ro, the Romanian pack of the app's "Install standard"; iso7200 and iso7200-de, the ISO 7200 title block alone, in the
+                   --locale's words or in German).
                    Wins over the project's own graphic standard and title block layout; without it a --project's are used.
   --annotate[=<what>] For build (and check-drawings), annotate the views before writing: dimension strings and tags on the plans, level marks on the elevations and
                    sections, as "Annotate the set" does in the app. <what> is all (default), a list of dimension, tag and level

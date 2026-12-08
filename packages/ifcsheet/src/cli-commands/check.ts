@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { byggesaksbimReadiness, ModelRefusal, openModel, readProjectFile, readinessWithProject, type ProjectFacts } from '../headless.js';
-import { describeReadiness } from '../readiness.js';
+import { describeReadiness, WARNING_KINDS } from '../readiness.js';
 import { type CliIo } from '../cli-command.js';
 import { EXIT, type CliCommand } from '../cli-command.js';
 import { commandLanguage, localeProblem } from '../cli-language.js';
@@ -61,16 +61,18 @@ async function check(file: string, json: boolean, projectFile: string | undefine
       return EXIT.failed;
     }
   }
-  const findings = [...readinessWithProject(opened, project), ...norway].map((f) => ({ kind: f.kind, ...describeReadiness(f, language), params: f.params }));
+  // A warning (a title block value longer than ISO 7200 recommends) is listed and marked, and does not make the project not ready.
+  const findings = [...readinessWithProject(opened, project), ...norway].map((f) => ({ kind: f.kind, ...describeReadiness(f, language), params: f.params, ...(WARNING_KINDS.has(f.kind) ? { severity: 'warning' as const } : {}) }));
+  const blocking = findings.filter((f) => f.severity !== 'warning').length;
   if (json) {
-    io.stdout(`${JSON.stringify({ file, ...(projectFile !== undefined ? { project: projectFile } : {}), ready: findings.length === 0, findings }, null, 2)}\n`);
+    io.stdout(`${JSON.stringify({ file, ...(projectFile !== undefined ? { project: projectFile } : {}), ready: blocking === 0, findings }, null, 2)}\n`);
   } else if (findings.length === 0) {
     io.stdout(`${file}: ${say('check.ready')}\n`);
   } else {
-    io.stdout(`${file}: ${findings.length === 1 ? say('check.lacksOne') : say('check.lacksMany', { count: findings.length })}\n`);
+    io.stdout(`${file}: ${blocking === 0 ? say('check.ready') : blocking === 1 ? say('check.lacksOne') : say('check.lacksMany', { count: blocking })}\n`);
     for (const f of findings) io.stdout(`\n- ${f.missing}\n  ${f.effect}\n`);
   }
-  return findings.length === 0 ? EXIT.ok : EXIT.failed;
+  return blocking === 0 ? EXIT.ok : EXIT.failed;
 }
 
 export const checkCommand: CliCommand = {

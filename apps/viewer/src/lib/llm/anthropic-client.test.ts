@@ -248,7 +248,7 @@ test('a failure with no status keeps the SDK wording instead of "(undefined)"', 
   const { error } = await sendOnce('', () => { throw new TypeError('Failed to fetch'); });
   const message = anthropicErrorMessage(error, '');
   assert.doesNotMatch(message, /undefined/);
-  assert.match(message, /[Cc]onnection error/);
+  assert.match(message, /[Cc]onnection/); // the SDK words it "Connection error." or "Connection to <host> failed"
 });
 
 test('anthropicErrorMessage passes through non-API errors', () => {

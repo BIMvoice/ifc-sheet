@@ -15,7 +15,7 @@
 
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
-import { describeReadiness, paperLabel, paperOf } from '@bimvoice/ifcsheet';
+import { describeReadiness, paperLabel, paperOf, WARNING_KINDS } from '@bimvoice/ifcsheet';
 import type { ProjectFacts } from '@bimvoice/ifcsheet/project';
 import type { ToolContext } from '../context.js';
 import type { Tool } from './types.js';
@@ -272,7 +272,8 @@ export const ifcsheetCheckReadiness: Tool = {
       }
     }
     const findings = [...readinessWithProject(entry.model, read?.project, entry.id), ...norway].map((f) => ({ kind: f.kind, ...describeReadiness(f), params: f.params }));
-    const ready = findings.length === 0;
+    // A warning (a title block value longer than ISO 7200 recommends) is listed and does not make the model not ready.
+    const ready = findings.every((f) => WARNING_KINDS.has(f.kind));
     return okResult(
       ready
         ? `Model ${entry.id} has what the drawing set reads: storeys, rooms, materials, quantities.`

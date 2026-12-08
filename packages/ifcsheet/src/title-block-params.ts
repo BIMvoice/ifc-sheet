@@ -29,7 +29,7 @@ export const TOKEN = /\{([A-Za-z][A-Za-z0-9 _-]{0,39})\}/g;
 export const BUILTIN_PARAMS = ['SheetNumber', 'SheetName', 'Scale', 'Date', 'Page', 'Project', 'Address', 'Client', 'Organisation', 'DrawnBy', 'CheckedBy', 'Revision'] as const;
 
 /**
- * The Romanian title block's fields. A project saved before them may already
+ * The Romanian title block's fields, and the ISO 7200 layout's. A project saved before them may already
  * have a parameter of one of these names, so these yield to it: a user's
  * parameter of the name wins, and the name stays free to take. (`{Phase}`
  * itself is not one of them: it stays a user's name, as the parameter text
@@ -38,6 +38,9 @@ export const BUILTIN_PARAMS = ['SheetNumber', 'SheetName', 'Scale', 'Date', 'Pag
 export const SOFT_BUILTINS = [
   'ProjectPhase', 'ProjectNumber', 'ProjectManager', 'DesignedBy',
   'RegistrationNumber', 'ProjectManagerTitle', 'DesignedByTitle', 'DrawnByTitle', 'AuthorsCapacity', 'VerifierCapacity', 'VerifierRequirement', 'ReportNumber', 'ReportDate',
+  // The ISO 7200 layout's: its typed fields, then the three it computes (`title-block-iso7200-values.ts`).
+  'DocumentNumber', 'SupplementaryTitle', 'ApprovedBy', 'DocumentType', 'DocumentStatus', 'ResponsibleDepartment', 'TechnicalReference', 'Keywords',
+  'SheetCount', 'Language', 'PaperSize',
 ] as const;
 export type BuiltinParam = (typeof BUILTIN_PARAMS)[number] | (typeof SOFT_BUILTINS)[number];
 
@@ -52,6 +55,8 @@ export const FIELD_PARAMS = {
   phase: 'ProjectPhase', projectNumber: 'ProjectNumber', projectManager: 'ProjectManager', designer: 'DesignedBy',
   registrationNumber: 'RegistrationNumber', projectManagerTitle: 'ProjectManagerTitle', designerTitle: 'DesignedByTitle', drawnByTitle: 'DrawnByTitle',
   authorsCapacity: 'AuthorsCapacity', verifierCapacity: 'VerifierCapacity', verifierRequirement: 'VerifierRequirement', reportNumber: 'ReportNumber', reportDate: 'ReportDate',
+  documentNumber: 'DocumentNumber', supplementaryTitle: 'SupplementaryTitle', approvedBy: 'ApprovedBy', documentType: 'DocumentType', documentStatus: 'DocumentStatus',
+  responsibleDepartment: 'ResponsibleDepartment', technicalReference: 'TechnicalReference', keywords: 'Keywords',
 } as const satisfies Record<string, BuiltinParam>;
 
 /** The built-ins a set of title block fields gives (`''` for a field not set), the dates written in `language`. */
