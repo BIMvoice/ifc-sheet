@@ -61,6 +61,7 @@ import { tagCustomRo } from '../catalogues/tag-custom.ro';
 import { symbolToolFieldsRo } from '../catalogues/symbol-tool-fields.ro';
 import { titleBlockParamsRo } from '../catalogues/title-block-params.ro';
 import { titleBlockRoRo } from '../catalogues/title-block-ro.ro';
+import { titleBlockIso7200Ro } from '../catalogues/title-block-iso7200.ro';
 import { titleBlockSourcesRo } from '../catalogues/title-block-sources.ro';
 import { textAlignRo } from '../catalogues/text-align.ro';
 import { textLinesRo } from '../catalogues/text-lines.ro';
@@ -167,6 +168,7 @@ export const roMZ = {
   ...tagCustomRo,
   ...titleBlockParamsRo,
   ...titleBlockRoRo,
+  ...titleBlockIso7200Ro,
   ...titleBlockSourcesRo,
   ...textAlignRo,
   ...textLinesRo,

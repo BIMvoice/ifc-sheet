@@ -45,6 +45,19 @@ const LABELS: Record<TitleBlockField, TranslationKey> = {
   verifierRequirement: 'tbro.requirement',
   reportNumber: 'tbro.report',
   reportDate: 'tbro.reportDate',
+  documentNumber: 'tb7200.number',
+  supplementaryTitle: 'tb7200.supplementary',
+  approvedBy: 'tb7200.approved',
+  documentType: 'tb7200.type',
+  documentStatus: 'tb7200.status',
+  responsibleDepartment: 'tb7200.department',
+  technicalReference: 'tb7200.reference',
+  keywords: 'tb7200.keywords',
+};
+
+/** What an empty field says it will print (the ISO 7200 layout's defaults, `iso7200Values`). */
+const HINTS: Partial<Record<TitleBlockField, TranslationKey>> = {
+  phase: 'wall.tb.phaseHint', documentNumber: 'wall.tb.documentNumberHint', documentType: 'wall.tb.documentTypeHint', documentStatus: 'wall.tb.documentStatusHint',
 };
 
 const field = WALL_FIELD;
@@ -134,7 +147,7 @@ export function TitleBlockForm({ sheet }: { sheet?: ProjectSheet }) {
                 key={`${key}:${value}`}
                 className={field}
                 defaultValue={value}
-                placeholder={key === 'project' && !sheet ? projectName : key === 'phase' ? t('wall.tb.phaseHint') : undefined}
+                placeholder={key === 'project' && !sheet ? projectName : HINTS[key] ? t(HINTS[key]) : undefined}
                 onBlur={(e) => commit(key, e.target.value)}
                 data-owns-keys
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}

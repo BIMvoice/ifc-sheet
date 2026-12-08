@@ -16,7 +16,9 @@ import type { ProjectSheet } from './document.js';
  */
 export const TITLE_BLOCK_FIELDS = ['project', 'address', 'client', 'organisation', 'phase', 'projectNumber', 'projectManager', 'designer', 'drawnBy', 'checkedBy', 'date',
   // F_01 (Ordinul MDLPA 975/2026, Anexa 4): the data the cartuș adds to the original fields.
-  'registrationNumber', 'projectManagerTitle', 'designerTitle', 'drawnByTitle', 'authorsCapacity', 'verifierCapacity', 'verifierRequirement', 'reportNumber', 'reportDate'] as const;
+  'registrationNumber', 'projectManagerTitle', 'designerTitle', 'drawnByTitle', 'authorsCapacity', 'verifierCapacity', 'verifierRequirement', 'reportNumber', 'reportDate',
+  // ISO 7200:2004: the data its field tables add (`title-block-iso7200.ts`). The owner, title, date, number of sheets, creator, language and paper size are the fields above or computed.
+  'documentNumber', 'supplementaryTitle', 'approvedBy', 'documentType', 'documentStatus', 'responsibleDepartment', 'technicalReference', 'keywords'] as const;
 export type TitleBlockField = (typeof TITLE_BLOCK_FIELDS)[number];
 
 /** The logo: an image data URL, project-wide only. */

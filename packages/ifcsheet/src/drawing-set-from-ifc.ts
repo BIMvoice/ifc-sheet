@@ -19,7 +19,7 @@
 import { readAnnotateSpec } from './annotate/spec.js';
 import { annotateSetHeadless, annotationsOf } from './annotate/headless.js';
 import type { PaperStep, TightSheet } from './annotation-layout.js';
-import { buildStandard, withTitleBlock } from './cli-standard.js';
+import { buildStandard, TITLE_BLOCK_STANDARD_IDS, withTitleBlock } from './cli-standard.js';
 import { generateDefaultSet, type SetNote } from './default-set.js';
 import type { ProjectDocument, ProjectView } from './document.js';
 import { DEFAULT_DXF_EXPORT, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
@@ -111,8 +111,8 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
   const bytes = ifc instanceof Uint8Array ? ifc : new Uint8Array(ifc);
   const language = options.language === undefined ? 'en' : nameLanguageOf(options.language);
   if (!language) throw new DrawingSetRefusal(`The language "${options.language}" is not one of ${NAME_LANGUAGES.join(', ')}.`);
-  const standard = buildStandard(options.standard, undefined);
-  if (!standard) throw new DrawingSetRefusal(`The standard "${options.standard}" is not one of ${COMMAND_LINE_STANDARD_IDS.join(', ')}.`);
+  const standard = buildStandard(options.standard, undefined, language);
+  if (!standard) throw new DrawingSetRefusal(`The standard "${options.standard}" is not one of ${[...COMMAND_LINE_STANDARD_IDS, ...TITLE_BLOCK_STANDARD_IDS].join(', ')}.`);
   const spec = options.annotate === undefined || options.annotate === false ? null : readAnnotateSpec(options.annotate === true ? 'all' : options.annotate);
   if (spec && 'error' in spec) throw new DrawingSetRefusal(`annotate: ${spec.error}`);
 

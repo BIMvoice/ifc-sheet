@@ -15,6 +15,7 @@ import type { ProjectSheet, ProjectView } from './document.js';
 import { sheetScaleLine } from './sheet-scale.js';
 import { currentRevisionOf, type ProjectRevision, type RevisionDraft } from './revisions.js';
 import { readSheetParams, readTitleBlock } from './title-block-file-read.js';
+import { iso7200Values } from './title-block-iso7200-values.js';
 import { fieldBuiltins, paramLookup, type TitleBlockParam } from './title-block-params.js';
 import { titleBlockOf } from './title-block-fields.js';
 import { titleBlockMisfits, type TitleBlockMisfit } from './title-block-print.js';
@@ -79,7 +80,7 @@ export function projectTitleBlockMisfits(project: TitleBlockFitProject, dataStor
     return {
       sheet: `${sheet.number} ${sheet.name}`.trim(),
       lookup: paramLookup(sheet, project.titleBlockParams, {
-        ...fieldBuiltins(fields), SheetNumber: sheet.number, SheetName: sheet.name, Scale: sheetScaleLine(sheet, views, notDrawings, asIndicated), Page: `${page}/${sheets.length}`,
+        ...fieldBuiltins(fields), ...iso7200Values({ sheet, fields, sheetCount: sheets.length, views }), SheetNumber: sheet.number, SheetName: sheet.name, Scale: sheetScaleLine(sheet, views, notDrawings, asIndicated), Page: `${page}/${sheets.length}`,
         Revision: currentRevisionOf(sheet, { revisions, drafts })?.code ?? '',
       }),
     };

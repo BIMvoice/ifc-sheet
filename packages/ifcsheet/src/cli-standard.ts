@@ -14,6 +14,8 @@ import type { DefaultSet } from './default-set.js';
 import type { ProjectFacts } from './project-read.js';
 import type { ProjectMaterial } from './materials.js';
 import { COMMAND_LINE_STANDARD_IDS, packForCommandLine } from './standard-pack.js';
+import { DEFAULT_TITLE_BLOCK_METRICS } from './title-block-standard.js';
+import { iso7200CaptionsFor, iso7200TitleBlock } from './title-block-iso7200.js';
 import { withPackMaterials } from './standard-pack-materials.js';
 import type { PenTable } from './view-style.js';
 
@@ -37,8 +39,15 @@ export interface BuildStandard {
   notes: string[];
 }
 
+/**
+ * The ids of `--standard` that choose a title block layout alone, not a drawing standard: the ISO 7200 layout
+ * (`title-block-iso7200.ts`) with its captions in the build's language (`iso7200`: Romanian under `--locale ro`, else English)
+ * or in German (`iso7200-de`). The pens, units and numbering stay the project's.
+ */
+export const TITLE_BLOCK_STANDARD_IDS: readonly string[] = ['iso7200', 'iso7200-de'];
+
 /** The wording for an id `--standard` does not know. */
-export const unknownStandardMessage = (id: string): string => `ifcsheet: unknown standard "${id}". Known standards: ${COMMAND_LINE_STANDARD_IDS.join(', ')}\n`;
+export const unknownStandardMessage = (id: string): string => `ifcsheet: unknown standard "${id}". Known standards: ${[...COMMAND_LINE_STANDARD_IDS, ...TITLE_BLOCK_STANDARD_IDS].join(', ')}\n`;
 
 const pensOf = (g: GraphicStandard): PenTable => ({ pens: g.pens, weights: g.weights, materialHatch: g.materialHatch });
 
@@ -46,13 +55,15 @@ const pensOf = (g: GraphicStandard): PenTable => ({ pens: g.pens, weights: g.wei
  * The standard of a build: `--standard` when given (it wins over the project for the parts a pack sets: the pens and the
  * title block), else the project's. Null for an id that is not a known one.
  */
-export function buildStandard(standardId: string | undefined, project: ProjectFacts | undefined): BuildStandard | null {
+export function buildStandard(standardId: string | undefined, project: ProjectFacts | undefined, language?: string): BuildStandard | null {
   const notes: string[] = [];
   if (project?.unknownGraphicStandard !== undefined) notes.push(`ifcsheet: the project names the graphic standard "${project.unknownGraphicStandard}", which this version does not have; the default pens are used.`);
-  const pack = standardId !== undefined ? packForCommandLine(standardId) : undefined;
-  if (standardId !== undefined && !pack) return null;
+  const layoutOnly = standardId !== undefined && TITLE_BLOCK_STANDARD_IDS.includes(standardId);
+  const pack = standardId !== undefined && !layoutOnly ? packForCommandLine(standardId) : undefined;
+  if (standardId !== undefined && !pack && !layoutOnly) return null;
   const graphic = pack?.graphicStandard !== undefined ? graphicStandardOf(pack.graphicStandard) : project?.graphicStandard;
-  const titleBlockTemplate = pack?.titleBlockTemplate ?? project?.titleBlockTemplate;
+  const iso = layoutOnly ? iso7200TitleBlock(iso7200CaptionsFor(standardId === 'iso7200-de' ? 'de' : language), graphic ?? DEFAULT_TITLE_BLOCK_METRICS) : undefined;
+  const titleBlockTemplate = iso ?? pack?.titleBlockTemplate ?? project?.titleBlockTemplate;
   const units = pack?.unitsAndNumbers ? { ...project?.unitsAndNumbers, ...pack.unitsAndNumbers } : project?.unitsAndNumbers;
   const openingLines = pack?.graphicStandard !== undefined && graphic ? conventionOfDirection(graphic.openingLines) : project?.openingLines;
   return {

@@ -14,7 +14,8 @@ import { X } from 'lucide-react';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
-import { addTemplateItem, clearTemplateFit, customiseTitleBlock, removeTemplateItem, resetTitleBlockTemplate, setTemplateField, applyRomanianTitleBlock } from '@/project/title-block-template-actions';
+import { addTemplateItem, applyIso7200TitleBlock, clearTemplateFit, customiseTitleBlock, removeTemplateItem, resetTitleBlockTemplate, setTemplateField, applyRomanianTitleBlock } from '@/project/title-block-template-actions';
+import { iso7200CaptionsFor, iso7200TitleBlock } from '@bimvoice/ifcsheet';
 import { standardTitleBlock, type TemplateItem } from '@/project/title-block-template';
 import { romanianTitleBlock } from '@/project/title-block-ro';
 import { TitleBlockImport } from './TitleBlockImport';
@@ -110,6 +111,28 @@ function ItemRow({ item, label }: { item: TemplateItem; label: string }) {
   );
 }
 
+/** The languages the ISO 7200 layout's captions come in, each named in itself. */
+const CAPTION_LANGUAGES = [['en', 'English'], ['ro', 'Română'], ['de', 'Deutsch']] as const;
+
+/** Choosing the ISO 7200 layout (`iso7200TitleBlock`, the engine's), its captions in the interface language until another is picked. */
+function Iso7200Choice() {
+  const { t, locale } = useTranslation();
+  const standard = useGraphicStandard();
+  const [language, setLanguage] = useState<string>(locale);
+  return (
+    <div className="mt-2">
+      <button type="button" className={quiet} onClick={() => applyIso7200TitleBlock(iso7200TitleBlock(iso7200CaptionsFor(language), standard))}>{t('tblayout.useIso7200')}</button>
+      <label className="ml-2 inline-flex items-center gap-1 text-2xs text-sky-200">
+        {t('tblayout.iso7200Language')}
+        <select className={small} value={language} onChange={(e) => setLanguage(e.target.value)}>
+          {CAPTION_LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </label>
+      <p className="m-0 mt-1 text-xs leading-relaxed text-sky-200/80">{t('tblayout.iso7200Hint')}</p>
+    </div>
+  );
+}
+
 export function TitleBlockLayout() {
   const { t } = useTranslation();
   const standard = useGraphicStandard();
@@ -122,6 +145,7 @@ export function TitleBlockLayout() {
       <p className="m-0 mt-2 text-xs leading-relaxed text-sky-200">{t('tblayout.intro')}</p>
       <button type="button" className={`${quiet} mt-2`} onClick={() => applyRomanianTitleBlock(romanianTitleBlock(t, standard))}>{t('tblayout.useRo')}</button>
       <p className="m-0 mt-1 text-xs leading-relaxed text-sky-200/80">{t('tblayout.roHint')}</p>
+      <Iso7200Choice />
       <TitleBlockImport />
       {!template ? (
         <button type="button" className={`${quiet} mt-2`} onClick={() => customiseTitleBlock(standardTitleBlock(t, standard))}>{t('tblayout.edit')}</button>
