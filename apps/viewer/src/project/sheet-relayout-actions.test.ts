@@ -121,7 +121,7 @@ describe('a drawing that no longer fits at the new scale (#450)', () => {
     const after = sheetOne();
     assert.deepEqual(after.viewports!.map((v) => v.scale), [100, 100]);
     assert.deepEqual(problems(after, WIDE), []);
-    assert.deepEqual(after.notes, ['Scale 1:100: the drawing does not fit A2 at 1:50.']);
+    assert.deepEqual(after.notes, ['Scale 1:100: the drawing does not fit A3 at 1:50.']);
 
     changeViewportScale(after.id, first(after).id, first(after).viewId, 200, WIDE);
     const coarser = sheetOne();
