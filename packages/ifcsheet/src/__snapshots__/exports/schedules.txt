@@ -206,6 +206,7 @@ UrbanLabelFacts: type (type-only)
 UrbanLabels: type (type-only)
 UrbanSay: type (type-only)
 UrbanWordKey: type (type-only)
+WARNING_KINDS: value
 addTextRow: value
 applyContent: value
 boqLineText: value
