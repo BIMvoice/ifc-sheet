@@ -45,9 +45,13 @@ export function choicesOfTemplate(template: Pick<SetTemplate, 'annotations'>): A
 
 export const hasChoices = (choices: AnnotateChoices): boolean => choices.plan.length + choices.elevation.length + choices.section.length > 0;
 
-/** The commands that run on `view`, in order (none for a view of another kind). */
-export function commandsFor(view: { kind: string }, choices: AnnotateChoices): readonly AnnotateCommand[] {
+/**
+ * The commands that run on `view`, in order (none for a view of another kind). A detail of a section or an elevation is
+ * dimensioned too when the plans are: its sill and head heights and the layers of what it cuts (`dimall/detail.ts`).
+ */
+export function commandsFor(view: { kind: string; detail?: unknown }, choices: AnnotateChoices): readonly AnnotateCommand[] {
   const kind = view.kind;
   if (kind !== 'plan' && kind !== 'elevation' && kind !== 'section') return [];
-  return COMMAND_ORDER.filter((c) => choices[kind].includes(c));
+  const asked = view.detail && kind !== 'plan' && choices.plan.includes('dimall') ? [...choices[kind], 'dimall' as const] : choices[kind];
+  return COMMAND_ORDER.filter((c) => asked.includes(c));
 }

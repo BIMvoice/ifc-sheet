@@ -13,6 +13,8 @@ import type { DraftEntity, EntityShape, Pt } from '../draft-types.js';
 import type { Rect } from '../text-leader.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { dimensionDrafts, isDimAll } from './apply.js';
+import { planDetailDimAll } from './detail.js';
+import type { DetailInputs } from './detail-plan.js';
 import { isRoomDim, roomDrafts, roomStamp } from './apply-rooms.js';
 import { pieceRects, stringsThroughHeads, symbolPieces } from './avoid.js';
 import type { DraftReader, RectsOf } from './measure.js';
@@ -47,6 +49,8 @@ export interface DimAllInputs {
   guidOf?: (partId: number) => string | null;
   reader: DraftReader;
   rectsOf: RectsOf;
+  /** Set on a detail at a detail scale (1:50 and finer): what the cut is dimensioned through, not the facades of a building (`detail.ts`). */
+  detail?: DetailInputs;
 }
 
 /** The keys DIMALL says things with; the app's catalogue has them (`drafting.msg.dimAll*`). */
@@ -67,6 +71,7 @@ export interface DimAllResult {
 
 /** What a run of DIMALL on the plan adds, moves and says. A second run adds only what is missing. */
 export function planDimAll(inputs: DimAllInputs): DimAllResult {
+  if (inputs.detail) return planDetailDimAll(inputs);
   const { placed, settings, reader, rectsOf } = inputs;
   const none = new Map<string, EntityShape>();
   const link = (d: DraftEntity) => reader.sectionLink(d) === null;

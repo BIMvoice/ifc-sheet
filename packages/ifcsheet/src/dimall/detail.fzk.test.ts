@@ -1,0 +1,150 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * DIMALL on a detail at 1:20 of an exterior corner with a window, on AC20-FZK-Haus: one chain across the wall's thickness read
+ * against the IFC's own material layer set, the reveal of the window, every string inside the crop and clear of the others; and the
+ * 1:100 plans of the same model dimensioned exactly as before the detail rule existed.
+ */
+
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ALL_CHOICES } from '../annotate/choices.js';
+import { annotateSetHeadless, type HeadlessAnnotateResult } from '../annotate/headless.js';
+import { generateDefaultSet, type DefaultSet } from '../default-set.js';
+import type { PlanProjectView, ProjectView } from '../document.js';
+import type { DraftEntity } from '../draft-types.js';
+import { generateViewDrawings, openModel, type OpenedModel } from '../headless.js';
+import { planParts } from './parts.js';
+
+const FZK = fileURLToPath(new URL('../../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
+const WASM = fileURLToPath(new URL('../../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
+const missing = !existsSync(FZK) ? 'AC20-FZK-Haus.ifc not found: run `pnpm fixtures`' : !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
+if (missing) console.warn(`[ifcsheet] skipping the FZK-Haus detail dimensioning test: ${missing}`);
+
+/** The thicknesses of the material layers the IFC gives element `#id`, read from the file's text: its layer set usage, the set, the layers. */
+export function layerThicknesses(step: string, id: number): number[] {
+  const rel = step.split('\n').find((l) => l.includes('IFCRELASSOCIATESMATERIAL') && new RegExp(`[(,]#${id}[,)]`).test(l.slice(l.indexOf('(', l.indexOf('IFCRELASSOCIATESMATERIAL')))));
+  const usage = rel?.match(/,#(\d+)\);?\s*$/)?.[1];
+  const set = usage && step.match(new RegExp(`#${usage}\\s*=\\s*IFCMATERIALLAYERSETUSAGE\\(#(\\d+)`))?.[1];
+  const layers = set && step.match(new RegExp(`#${set}\\s*=\\s*IFCMATERIALLAYERSET\\(\\(([^)]*)\\)`))?.[1];
+  if (!layers) return [];
+  return layers.split(',').map((l) => Number(step.match(new RegExp(`${l.trim()}\\s*=\\s*IFCMATERIALLAYER\\(#\\d+,([0-9.]+)`))?.[1]));
+}
+
+type Dim = Extract<DraftEntity['shape'], { type: 'dimension' }>;
+const dimsOf = (r: HeadlessAnnotateResult, viewId: string) => r.all.filter((d): d is DraftEntity & { shape: Dim } => d.viewId === viewId && d.shape.type === 'dimension');
+const length = (d: Dim) => Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
+const stampKey = (d: DraftEntity) => String(d.params.dimAll).split('|')[0];
+
+describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', () => {
+  let model: OpenedModel;
+  let set: DefaultSet;
+  let plan: PlanProjectView;
+  let step: string;
+  let wallId: number;
+  const crop = { min: { x: -0.9, y: -1.2 }, max: { x: 2.6, y: 0.3 } };
+  const detailOf = (scale: number): PlanProjectView => ({ ...plan, id: `detail-${scale}`, name: 'Detail 1', scale, detail: { of: plan.id, ...crop, number: 1 } });
+  const run = (views: ProjectView[], id: string) => annotateSetHeadless({ model, set: { ...set, document: { ...set.document, views } }, choices: ALL_CHOICES, viewIds: new Set([id]), newId: (() => { let n = 0; return () => `d${++n}`; })() });
+
+  beforeAll(async () => {
+    step = readFileSync(FZK, 'latin1');
+    model = await openModel(new Uint8Array(readFileSync(FZK)));
+    const made = generateDefaultSet(model, { now: 0 });
+    if (!made) throw new Error('no set: the model has no extent');
+    set = made;
+    plan = set.document.views.find((v): v is PlanProjectView => v.kind === 'plan' && v.name.includes('Erd'))!;
+    const drawing = (await generateViewDrawings([plan], model.buildingMeshes, set.levels, model.extent!)).get(plan.id)!;
+    // The exterior wall that meets the south-west corner and runs along the window: the one a ring of which holds the point 0.9 m along it.
+    const wall = planParts(drawing, model.buildingMeshes).find((p) => p.kind === 'wall' && p.rings.some((r) => r.some((q) => Math.abs(q.x) < 1e-3) && r.some((q) => q.x > 1.5 && q.x < 2) && r.some((q) => q.y > -0.35 && q.y < -0.25)));
+    if (!wall) throw new Error('the plan has no exterior wall at its south-west corner');
+    wallId = wall.id;
+  }, 300_000);
+
+  it('chains the wall across its thickness with the IFC\'s own layer thicknesses, and every string stays in the crop', async () => {
+    const layers = layerThicknesses(step, wallId);
+    expect(layers.length, 'the wall has a material layer set in the file').toBeGreaterThan(0);
+    const detail = detailOf(20);
+    const result = await run([...set.document.views, detail], detail.id);
+    const dims = dimsOf(result, detail.id);
+    const ofWall = (kind: string) => dims.filter((d) => stampKey(d).startsWith(`${kind}:`) && stampKey(d).endsWith(`@${wallId}`));
+    // One layer is its own overall thickness: a chain of it would say it twice, so the overall string stands alone.
+    const chain = ofWall('layers').length > 0 ? ofWall('layers') : ofWall('thickness');
+    const overall = ofWall('thickness');
+    const values = chain.map((d) => length(d.shape)).sort();
+    console.log(`measure: wall #${wallId} layers ${JSON.stringify(layers)}, chain ${JSON.stringify(values.map((v) => +v.toFixed(3)))}, overall ${overall.map((d) => +length(d.shape).toFixed(3))}, ${dims.length} dimensions in the detail`);
+    expect(values.map((v) => +v.toFixed(3))).toEqual([...layers].sort().map((v) => +v.toFixed(3)));
+    expect(overall).toHaveLength(1);
+    expect(length(overall[0].shape)).toBeCloseTo(layers.reduce((a, b) => a + b, 0), 3);
+    // The window the detail cuts has its reveals: from each face of the wall to the frame, which the plan cuts at 0.12 and 0.195 m from the wall's outer face (0.3 m thick).
+    const reveals = dims.filter((d) => stampKey(d).startsWith('reveal:')).map((d) => +length(d.shape).toFixed(3)).sort();
+    expect(reveals).toEqual([0.105, 0.12]);
+    // Everything stands inside the crop, the figures included.
+    const inside = (p: { x: number; y: number }) => p.x >= crop.min.x && p.x <= crop.max.x && p.y >= crop.min.y && p.y <= crop.max.y;
+    for (const d of dims) {
+      expect([d.shape.a, d.shape.b, d.shape.at, ...(d.shape.textAt ? [d.shape.textAt] : [])].every(inside), `${d.params.dimAll} stands in the crop`).toBe(true);
+    }
+    // No string stands over another: the boxes of the strings (their points and their line) of different strings do not overlap.
+    const boxes = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+    for (const d of dims) {
+      const k = stampKey(d), s = d.shape;
+      const off = { x: s.at.x - (s.a.x + s.b.x) / 2, y: s.at.y - (s.a.y + s.b.y) / 2 };
+      const along = { x: s.b.x - s.a.x, y: s.b.y - s.a.y };
+      const l = Math.hypot(along.x, along.y);
+      const across = (off.x * -along.y + off.y * along.x) / l;
+      const line = [s.a, s.b].flatMap((p) => [p, { x: p.x - (along.y / l) * across, y: p.y + (along.x / l) * across }]);
+      const b = boxes.get(k) ?? { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      boxes.set(k, { x0: Math.min(b.x0, ...line.map((p) => p.x)), y0: Math.min(b.y0, ...line.map((p) => p.y)), x1: Math.max(b.x1, ...line.map((p) => p.x)), y1: Math.max(b.y1, ...line.map((p) => p.y)) });
+    }
+    const all = [...boxes.entries()];
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const [a, b] = [all[i][1], all[j][1]];
+        const over = a.x0 < b.x1 - 1e-6 && b.x0 < a.x1 - 1e-6 && a.y0 < b.y1 - 1e-6 && b.y0 < a.y1 - 1e-6;
+        // The overall string of a chain stands beside its layers on purpose: strings of one chain share a place and differ by their kind.
+        const sameChain = all[i][0].split(':')[1] === all[j][0].split(':')[1];
+        expect(over && !sameChain, `${all[i][0]} and ${all[j][0]} overlap`).toBe(false);
+      }
+    }
+  }, 300_000);
+
+  it('measures the sill and head of a window a 1:20 detail of a section cuts, from the finished floor of its level', async () => {
+    const sections = set.document.views.filter((v) => v.kind === 'section');
+    const drawings = await generateViewDrawings(sections, model.buildingMeshes, set.levels, model.extent!);
+    const parts = (v: ProjectView) => planParts(drawings.get(v.id), model.buildingMeshes, { detail: true });
+    const cut = sections.map((v) => ({ v, win: parts(v).find((p) => p.kind === 'window') })).find((c) => c.win);
+    expect(cut, 'a section of the house cuts a window').toBeDefined();
+    const ys = cut!.win!.rings.flat().map((p) => p.y), xs = cut!.win!.rings.flat().map((p) => p.x);
+    const [sill, head] = [Math.min(...ys), Math.max(...ys)];
+    // The ground floor stands where its walls start in the section (the drawing's y is not the height), and the level says it is at 0.
+    const floor = Math.min(...parts(cut!.v).filter((p) => p.kind === 'wall').flatMap((p) => p.rings.flat().map((q) => q.y)));
+    expect(set.levels.some((l) => l.elevation === 0)).toBe(true);
+    const view = { ...cut!.v, id: 'detail-section', name: 'Detail 2', scale: 20, detail: { of: cut!.v.id, min: { x: Math.min(...xs) - 1, y: Math.min(...ys) - 1 }, max: { x: Math.max(...xs) + 1, y: Math.max(...ys) + 1 }, number: 2 } } as ProjectView;
+    const dims = dimsOf(await run([...set.document.views, view], view.id), view.id);
+    const of = (kind: string) => dims.filter((d) => stampKey(d).startsWith(`${kind}:`)).map((d) => +length(d.shape).toFixed(3));
+    console.log(`measure: section window sill ${(sill - floor).toFixed(3)} head ${(head - floor).toFixed(3)} from floor ${floor}; dimensions ${JSON.stringify({ heights: of('heights'), head: of('head') })}`);
+    expect(of('heights').sort()).toEqual([+(sill - floor).toFixed(3), +(head - sill).toFixed(3)].sort());
+    expect(of('head')).toEqual([+(head - floor).toFixed(3)]);
+  }, 300_000);
+
+  it('adds no strings through the thickness to a detail at 1:100, which keeps its refusal', async () => {
+    const detail = detailOf(100);
+    const result = await run([...set.document.views, detail], detail.id);
+    expect(dimsOf(result, detail.id)).toEqual([]);
+  }, 300_000);
+
+  it('dimensions the 1:100 plans exactly as before the detail rule (byte for byte)', async () => {
+    // Hashes of every draft the whole set's annotation drafts on the plan, taken on main before the detail rule was written, with the view's own (random) id left out.
+    const before: Record<string, [number, string]> = { Dachgeschoss: [9, 'bffd1362e3717fa6'], Erdgeschoss: [66, '060df7e38c76b1ff'] };
+    for (const v of set.document.views.filter((x): x is PlanProjectView => x.kind === 'plan')) {
+      const result = await run(set.document.views, v.id);
+      const dims = dimsOf(result, v.id).length;
+      const hash = createHash('sha256').update(JSON.stringify(result.all).split(v.id).join('VIEW')).digest('hex').slice(0, 16);
+      console.log(`measure: ${v.name} ${dims} dimensions, ${hash}`);
+      expect([dims, hash]).toEqual(before[v.name]);
+    }
+  }, 300_000);
+});

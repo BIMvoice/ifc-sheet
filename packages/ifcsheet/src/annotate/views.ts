@@ -11,6 +11,7 @@
  */
 
 import type { DimAllInputs } from '../dimall/dimall.js';
+import { isDetailScale } from '../dimall/detail.js';
 import { planDimAll } from '../dimall/dimall.js';
 import type { DraftEntity, EntityShape } from '../draft-types.js';
 import { planLevelAll, type LevelAllInputs } from '../levelall/levelall.js';
@@ -27,8 +28,10 @@ export interface AnnotateView {
   id: string;
   name: string;
   kind: AnnotatedKind;
-  /** Set on a detail: DIMALL is for a whole plan, not for a crop of it. */
+  /** Set on a detail: DIMALL dimensions its cut through (1:50 and finer), and is not for a crop of a whole plan at a larger scale. */
   detail?: unknown;
+  /** The drawing scale denominator (100 = 1:100); absent: 1:100. */
+  scale?: number | undefined;
 }
 
 /**
@@ -134,9 +137,14 @@ interface Planned extends DraftChange {
 function planCommand<V extends AnnotateView, D>(command: AnnotateCommand, readers: AnnotateReaders<V, D>, call: ReadCall<V, D>, tagParts: TagParts | undefined): Planned {
   const say = (key: Said['key']): Planned => ({ add: [], update: new Map(), messages: [{ key }] });
   if (command === 'dimall') {
+    // A detail at a detail scale is dimensioned through what its cut passes through, whatever its source: a plan, a section or an elevation (`planDetailDimAll`).
+    if (call.view.detail) {
+      // At a larger scale its outline is the crop's edge, not a facade: the strings round a building are not drawn on it.
+      if (!isDetailScale(call.view.scale)) return say('drafting.msg.dimAllNotOnDetail');
+      const inputs = readers.dimall(call);
+      return inputs.detail ? planDimAll(inputs) : say('drafting.msg.dimAllNotOnDetail');
+    }
     if (call.view.kind !== 'plan') return say('drafting.msg.dimAllPlanOnly');
-    // The strings are drawn round the building's outline; a detail cuts the walls at its crop, so its outline is the crop's edge, not a facade.
-    if (call.view.detail) return say('drafting.msg.dimAllNotOnDetail');
     return planDimAll(readers.dimall(call));
   }
   if (command === 'tagall') {

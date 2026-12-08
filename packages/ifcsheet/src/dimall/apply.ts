@@ -76,7 +76,7 @@ function stringShapes(plan: DimensionPlan, height: number, avoid: readonly Symbo
     // Each string's own face in that frame: zero on a side with one facade.
     const faceOf = (s: PlannedString) => frameOf(s).face - frame.face;
     // A plan draws with screen = drawing axes; extension lines run 1.5 mm past the line, 0.6 of a 2.5 mm text.
-    const up = figureUp(group[0].along, -1, 1);
+    const up = figureUp(group[0].along, plan.frame?.up ?? -1, plan.frame?.right ?? 1);
     const spans = group.map((s) => s.points.slice(1).map((b, i): DimShape => {
       const a = s.points[i];
       const mid = { x: (a.x + b.x) / 2 + s.outward.x * s.offset, y: (a.y + b.y) / 2 + s.outward.y * s.offset };

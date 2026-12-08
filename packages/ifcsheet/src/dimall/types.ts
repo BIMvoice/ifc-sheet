@@ -12,7 +12,7 @@
 import type { Pt } from '../draft-types.js';
 
 /** A filler is what else a plan cuts that can stand in a wall's line (a column, cladding, a mullion or a pane): it closes a gap in the outline and is never measured. */
-export type PartKind = 'wall' | 'door' | 'window' | 'filler';
+export type PartKind = 'wall' | 'door' | 'window' | 'filler' | 'slab' | 'roof';
 
 /** A model element of a plan with the outlines it is cut in. */
 export interface PlanPart {
@@ -57,6 +57,8 @@ export interface PlannedString {
 export interface DimensionPlan {
   /** A string that would repeat one it stands beside, point for point, is not among them and not counted as left out. */
   strings: PlannedString[];
+  /** The screen's signs where a detail of a section or elevation is drawn (`figureUp`); absent: a plan's. */
+  frame?: { up: 1 | -1; right: 1 | -1 };
   /** Facades with nothing to dimension (no opening and no cross wall). */
   skippedFacades: number;
   /** Strings left out: their line would run through the building (a notch or a courtyard facade), a wall apart from it runs out across their line further than they may move to clear it (a site wall), or their facade is not on the walls' axes and its figures could not be trusted. */

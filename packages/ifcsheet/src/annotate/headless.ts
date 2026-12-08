@@ -24,6 +24,7 @@ import { DEFAULT_VIEW_SCALE } from '../viewport-annotation.js';
 import { planOpeningSymbols } from '../plan-openings.js';
 import { resolveViewGraphics } from '../view-templates.js';
 import { tableMeasure, type DimAllMeasure } from '../dimall/measure.js';
+import { detailInputsOf } from '../dimall/detail-inputs.js';
 import { planParts } from '../dimall/parts.js';
 import { DEFAULT_DIM_STYLE } from '../draft-styles.js';
 import { DEFAULT_TEXT_STYLE } from '../draft-look.js';
@@ -196,12 +197,15 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   // A section or an elevation tags the rooms its plane cuts, as the app's `viewInputs` reads them (#677).
   const tagRoomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => (c.view.kind === 'plan' ? roomsOf(c) : roomsOfCut(c.drawing.config.plane, c.drawing, [...meshesOfView(model.meshes, viewOf(c), containers)], guidOf));
   const detailOf = (c: ReadCall<HeadlessView, Drawing2D>) => plans.get(c.view.id)?.detail;
+  const detailViewOf = (c: ReadCall<HeadlessView, Drawing2D>) => set.document.views.find((v) => v.id === c.view.id)?.detail;
   return {
     draftsOf: (view) => existing.filter((d) => d.viewId === view.id),
     dimall: (c) => ({
-      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers)), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
+      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers), { detail: !!detailViewOf(c) }), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
+      // A detail is dimensioned through what its cut passes through (`planDetailDimAll`): the crop, and on a section or elevation the floors.
+      ...(detailViewOf(c) ? { detail: detailInputsOf(detailViewOf(c)!, c.view.kind, (p) => drawingToWorld(c.drawing.config.plane, p).y, set.levels.map((l) => l.elevation), measureOf(c.drawing).frame) } : {}),
     }),
     tagall: (c) => {
       const onPlan = c.view.kind === 'plan';
@@ -235,7 +239,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
 /** The plans, elevations and sections of `document` that `choices` give a command, as the commands see a view. */
 export function annotatableViews(document: ProjectDocument, only?: ReadonlySet<string>): { views: HeadlessView[]; all: AnnotatedView[] } {
   const all = document.views.filter((v): v is AnnotatedView => (v.kind === 'plan' || v.kind === 'elevation' || v.kind === 'section') && (!only || only.has(v.id)));
-  return { all, views: all.map((v) => ({ id: v.id, name: v.name, kind: v.kind, scale: v.scale, ...(v.kind === 'plan' && v.detail ? { detail: v.detail } : {}) })) };
+  return { all, views: all.map((v) => ({ id: v.id, name: v.name, kind: v.kind, scale: v.scale, ...(v.detail ? { detail: v.detail } : {}) })) };
 }
 
 /** Annotate `set` of `model`: TAGALL and DIMALL on the plans, LEVELALL on the elevations and sections, as `choices` say. */
