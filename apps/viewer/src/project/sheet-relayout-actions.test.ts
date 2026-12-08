@@ -21,7 +21,7 @@ import type { ProjectLevel, ProjectSheet, SheetViewport } from './types.js';
 
 /** A block of flats, five storeys: its plans share A-101 and A-102 two to a sheet. */
 const FLATS: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 8, y: 15, z: 6 } };
-/** Twice as wide: two plans fit side by side on the set's A2 at 1:100 but not at 1:50. */
+/** Twice as wide: two plans fit side by side on the set's A3 at 1:100 but not at 1:50. */
 const WIDE: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 16, y: 15, z: 6 } };
 const LEVELS: ProjectLevel[] = [0, 1, 2, 3, 4].map((i) => ({ name: `L${i}`, elevation: i * 3, storeyGlobalIds: [`L${i}`] }));
 
