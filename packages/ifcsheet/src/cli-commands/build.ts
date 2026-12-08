@@ -126,7 +126,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   // A permit project is a Romanian one: Ordinul 975/2026 asks for the cartuș F_01, so --pac draws the Romanian standard's
   // title block unless --standard names one (that wins) or the project has a title block of its own.
   const standardId = args.standard ?? (args.pac && language === 'ro' && !project?.titleBlockTemplate ? 'ro' : undefined);
-  const standard = buildStandard(standardId, project);
+  const standard = buildStandard(standardId, project, language);
   if (!standard) {
     io.stderr(unknownStandardMessage(standardId ?? ''));
     return EXIT.usage;

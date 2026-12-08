@@ -24,6 +24,8 @@ import type { Rect } from './sheet-frame.js';
 import { TITLE_BLOCK_MM } from './sheet-frame.js';
 import { titleBlockOf } from './title-block-fields.js';
 import { fieldBuiltins, paramLookup, resolveParamText } from './title-block-params.js';
+import { iso7200Misfits } from './title-block-iso7200-check.js';
+import { iso7200Values } from './title-block-iso7200-values.js';
 import { fitCell, type TitleBlockTemplate } from './title-block-template.js';
 
 /**
@@ -39,7 +41,7 @@ export function sheetLookup(sheet: ProjectSheet, doc: ProjectDocument, scale: st
   const fields = sheetFields(sheet, doc, projectFields);
   const page = doc.sheets.findIndex((s) => s.id === sheet.id) + 1;
   return paramLookup(sheet, doc.titleBlockParams, {
-    ...fieldBuiltins(fields, language), SheetNumber: sheet.number, SheetName: sheet.name, Scale: scale, Page: `${page}/${doc.sheets.length}`,
+    ...fieldBuiltins(fields, language), ...iso7200Values({ sheet, fields, sheetCount: doc.sheets.length, views: doc.views, language }), SheetNumber: sheet.number, SheetName: sheet.name, Scale: scale, Page: `${page}/${doc.sheets.length}`,
     // The revision is never typed: it is the latest the sheet has.
     Revision: currentRevisionOf(sheet, doc)?.code ?? '',
   });
@@ -66,13 +68,17 @@ export function printTitleBlock(template: TitleBlockTemplate, lookup: (name: str
   return { frame, texts, images };
 }
 
-/** A value the layout could not fit to its cell, even wrapped and at the smallest height: the cell's caption and the sheet. */
-export interface TitleBlockMisfit { sheet: string; field: string }
+/**
+ * A value the layout could not fit to its cell, even wrapped and at the smallest height: the cell's caption and the sheet.
+ * With `kind`, a finding of the ISO 7200 layout instead (`title-block-iso7200-check.ts`): `missing` is a mandatory field
+ * with nothing in it, `long` a value over the recommended length (`chars` of at most `max`), which is a warning.
+ */
+export interface TitleBlockMisfit { sheet: string; field: string; kind?: 'missing' | 'long'; chars?: number; max?: number }
 
 /**
  * The values of `sheets` that {@link fitCell} had to cut with an ellipsis, so the user is told rather than left with
  * words that are not there. `sheet` is the label the caller gives each sheet; `field` the cell's caption (its name
- * when the cell has none), a field once per sheet.
+ * when the cell has none), a field once per sheet. Under the ISO 7200 layout the standard's findings follow (`iso7200Misfits`).
  */
 export function titleBlockMisfits(template: TitleBlockTemplate, sheets: readonly { sheet: string; lookup: (name: string) => string | undefined }[]): TitleBlockMisfit[] {
   const out: TitleBlockMisfit[] = [];
@@ -87,5 +93,5 @@ export function titleBlockMisfits(template: TitleBlockTemplate, sheets: readonly
       if (!out.some((m) => m.sheet === sheet && m.field === field)) out.push({ sheet, field });
     }
   }
-  return out;
+  return [...out, ...iso7200Misfits(template, sheets)];
 }

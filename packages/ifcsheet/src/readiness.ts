@@ -48,7 +48,7 @@ export interface FarElementFact {
   distance: number;
 }
 
-export type ReadinessKind = 'noGeometry' | 'noStoreys' | 'noSpaces' | 'noMaterials' | 'noQuantities' | 'duplicateGlobalIds' | 'noStorey' | 'subReportDuplicates' | 'subReportGaps' | 'farElements' | 'estimatedAreas' | 'boqMissingQuantity' | 'ruralLevels' | 'ruralArea' | 'ruralAreaAtLeast' | 'titleBlockFit' | ByggesaksbimKind;
+export type ReadinessKind = 'noGeometry' | 'noStoreys' | 'noSpaces' | 'noMaterials' | 'noQuantities' | 'duplicateGlobalIds' | 'noStorey' | 'subReportDuplicates' | 'subReportGaps' | 'farElements' | 'estimatedAreas' | 'boqMissingQuantity' | 'ruralLevels' | 'ruralArea' | 'ruralAreaAtLeast' | 'titleBlockFit' | 'titleBlockMissing' | 'titleBlockLong' | ByggesaksbimKind;
 
 export interface ReadinessFinding {
   kind: ReadinessKind;
@@ -75,6 +75,16 @@ export const RURAL_MAX_LEVELS = 2;
 /** The most built gross area, m², Anexa 3 covers. */
 export const RURAL_MAX_SD = 150;
 
+/** The findings that are warnings: they say something is not as recommended, and do not make a project not ready. */
+export const WARNING_KINDS: ReadonlySet<ReadinessKind> = new Set<ReadinessKind>(['titleBlockLong']);
+
+/** A title block finding as a readiness finding: a value cut short, an ISO 7200 field left empty, or one longer than the standard recommends. */
+function titleBlockFinding(m: TitleBlockMisfit): ReadinessFinding {
+  if (m.kind === 'missing') return finding('titleBlockMissing', { field: m.field, sheet: m.sheet });
+  if (m.kind === 'long') return finding('titleBlockLong', { field: m.field, sheet: m.sheet, chars: m.chars ?? 0, max: m.max ?? 0 });
+  return finding('titleBlockFit', { field: m.field, sheet: m.sheet });
+}
+
 const finding = (kind: ReadinessKind, params: Record<string, number | string>): ReadinessFinding => ({ kind, key: `ready.${kind}`, effectKey: `ready.${kind}.effect`, params });
 
 /**
@@ -88,7 +98,7 @@ const finding = (kind: ReadinessKind, params: Record<string, number | string>): 
  */
 export function modelReadiness(f: ModelFacts, subReports: readonly SubReportCheck[] = [], boq?: BoqMissing, titleBlock: readonly TitleBlockMisfit[] = [], rural?: RuralScope): ReadinessFinding[] {
   // A value cut short on a sheet is the project's, not the model's: said even when the model is empty.
-  const cut = titleBlock.map((m) => finding('titleBlockFit', { field: m.field, sheet: m.sheet }));
+  const cut = titleBlock.map(titleBlockFinding);
   // A model with nothing to draw is not ready, whatever else it holds (#604): `build` refuses it by the same rule.
   const out: ReadinessFinding[] = f.drawable === false ? [finding('noGeometry', {})] : [];
   if (f.elements === 0 && f.spaces === 0 && f.storeys === 0) return [...out, ...cut];
@@ -184,6 +194,10 @@ export const READINESS_EN = {
   'ready.ruralAreaAtLeast.effect': 'The model is outside what the simplified PAC covers. The set is still made, on a larger paper where the drawing needs it.',
   'ready.titleBlockFit': 'Title block: {field} does not fit its cell on {sheet}; shorten it or use an abbreviation.',
   'ready.titleBlockFit.effect': 'The printed value is cut short with an ellipsis, so part of it is missing on the sheet.',
+  'ready.titleBlockMissing': 'Title block: {field} is empty on {sheet}; ISO 7200 makes it mandatory.',
+  'ready.titleBlockMissing.effect': 'The cell prints empty, so the title block lacks a field the standard requires. Fill it in the project\'s title block fields.',
+  'ready.titleBlockLong': 'Warning, title block: {field} on {sheet} has {chars} characters; ISO 7200 recommends at most {max}.',
+  'ready.titleBlockLong.effect': 'The standard only recommends the length. The value is printed as it is, shrunk or wrapped to its cell.',
   'ready.subReportGaps.effect': 'The parts do not add up to the schedule: those doors and windows are on no sheet.',
   // The ByggesaksBIM (Norway) check, which a project opts into (`byggesaksbim/`).
   ...BYGGESAKSBIM_EN,
@@ -222,6 +236,10 @@ export const READINESS_RO: Record<keyof typeof READINESS_EN, string> = {
   'ready.ruralAreaAtLeast.effect': 'Modelul depășește ce acoperă PAC simplificat. Setul se face oricum, pe o hârtie mai mare unde desenul o cere.',
   'ready.titleBlockFit': 'Cartuș: {field} nu încape în căsuța sa pe {sheet}; scurtați valoarea sau folosiți o abreviere.',
   'ready.titleBlockFit.effect': 'Valoarea tipărită este tăiată cu puncte de suspensie, deci o parte lipsește de pe planșă.',
+  'ready.titleBlockMissing': 'Cartuș: {field} este gol pe {sheet}; ISO 7200 îl cere obligatoriu.',
+  'ready.titleBlockMissing.effect': 'Căsuța se tipărește goală, deci cartușului îi lipsește un câmp pe care standardul îl cere. Completați-l în câmpurile cartușului proiectului.',
+  'ready.titleBlockLong': 'Avertisment, cartuș: {field} pe {sheet} are {chars} caractere; ISO 7200 recomandă cel mult {max}.',
+  'ready.titleBlockLong.effect': 'Standardul doar recomandă lungimea. Valoarea se tipărește ca atare, micșorată sau pe două rânduri în căsuța ei.',
   'ready.subReportGaps.effect': 'Părțile nu se adună la tabelul întreg: acele uși și ferestre nu sunt pe nicio planșă.',
   // The ByggesaksBIM (Norway) check, which a project opts into (`byggesaksbim/`).
   ...BYGGESAKSBIM_RO,

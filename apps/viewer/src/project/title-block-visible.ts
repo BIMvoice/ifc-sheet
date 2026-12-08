@@ -7,7 +7,8 @@
  * professional titles, capacity of the authors, the verifier's capacity, requirement and report) mean nothing to a
  * project drawn to another standard, so the panel leaves them out until something asks for them: the Romanian
  * standards pack is installed, the project's layout prints one, or the field already holds a value (a field with
- * data is never hidden).
+ * data is never hidden). The fields the ISO 7200 layout adds (identification number, approval, document type and status, department, technical
+ * reference, key words, supplementary title) wait for that layout in the same way.
  */
 
 import { FIELD_PARAMS, type TitleBlockField } from '@bimvoice/ifcsheet';
@@ -16,6 +17,11 @@ import type { TitleBlockTemplate } from './title-block-template';
 /** The title block fields that only the Romanian layout uses. */
 export const ROMANIAN_ONLY_FIELDS: readonly TitleBlockField[] = [
   'registrationNumber', 'projectManagerTitle', 'designerTitle', 'drawnByTitle', 'authorsCapacity', 'verifierCapacity', 'verifierRequirement', 'reportNumber', 'reportDate',
+];
+
+/** The title block fields that only the ISO 7200 layout uses (the other data fields of the standard are the original ones or computed). */
+export const ISO7200_ONLY_FIELDS: readonly TitleBlockField[] = [
+  'documentNumber', 'supplementaryTitle', 'approvedBy', 'documentType', 'documentStatus', 'responsibleDepartment', 'technicalReference', 'keywords',
 ];
 
 /** The id of the Romanian standards pack (`standards/standard-pack.ts`). */
@@ -29,8 +35,8 @@ export interface TitleBlockVisibility {
 }
 
 export function titleBlockFieldShown(key: TitleBlockField, on: TitleBlockVisibility): boolean {
-  if (!ROMANIAN_ONLY_FIELDS.includes(key)) return true;
-  if (on.value.trim() !== '' || on.installedStandardId === ROMANIAN_PACK_ID) return true;
+  if (!ROMANIAN_ONLY_FIELDS.includes(key) && !ISO7200_ONLY_FIELDS.includes(key)) return true;
+  if (on.value.trim() !== '' || (on.installedStandardId === ROMANIAN_PACK_ID && ROMANIAN_ONLY_FIELDS.includes(key))) return true;
   const param = `{${FIELD_PARAMS[key]}}`;
   return on.template?.items.some((item) => item.kind === 'text' && item.text.includes(param)) ?? false;
 }

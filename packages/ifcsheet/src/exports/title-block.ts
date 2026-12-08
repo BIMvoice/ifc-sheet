@@ -26,3 +26,6 @@ export { MAX_TEMPLATE_ITEMS, PLACEABLE_FIELDS, TitleBlockImportError, importTitl
 export { checkParamName, PARAM_NAME, readSheetParams, readTitleBlock, readTitleBlockParams, type ParamNameProblem } from '../title-block-file-read.js';
 export { RO_COLUMNS, RO_ONLY_CAPTIONS_EN, RO_ROWS, TITLE_BLOCK_CAPTIONS_RO, romanianTitleBlock, type RoCaption, type RoOnlyCaption } from '../title-block-ro.js';
 export { resolvedTextDraft, resolvedTextDrafts } from '../draft-text-params.js';
+export { ISO7200_CAPTIONS_DE, ISO7200_CAPTIONS_EN, ISO7200_CAPTIONS_RO, ISO7200_ID_PREFIX, iso7200CaptionsFor, iso7200TitleBlock, isIso7200, type Iso7200Caption } from '../title-block-iso7200.js';
+export { ISO7200_FIELDS, iso7200Misfits, type Iso7200Field, type Iso7200Misfit } from '../title-block-iso7200-check.js';
+export { documentTypeOf, iso7200Values, languageCodeOf, type Iso7200Input } from '../title-block-iso7200-values.js';

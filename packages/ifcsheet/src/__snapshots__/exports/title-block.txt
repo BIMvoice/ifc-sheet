@@ -9,8 +9,17 @@ DEFAULT_TITLE_BLOCK_METRICS: value
 FIELD_PARAMS: value
 FactOverrides: type (type-only)
 FittedCell: type (type-only)
+ISO7200_CAPTIONS_DE: value
+ISO7200_CAPTIONS_EN: value
+ISO7200_CAPTIONS_RO: value
+ISO7200_FIELDS: value
+ISO7200_ID_PREFIX: value
 ITEM_KINDS: value
 ImportedTitleBlock: type (type-only)
+Iso7200Caption: type (type-only)
+Iso7200Field: type (type-only)
+Iso7200Input: type (type-only)
+Iso7200Misfit: type (type-only)
 LOGO_FIELD: value
 LOGO_MAX_BYTES: value
 MAX_CELL_LINES: value
@@ -61,6 +70,7 @@ TitleSources: type (type-only)
 checkParamName: value
 cloudRevisionId: value
 currentRevisionOf: value
+documentTypeOf: value
 effectiveFields: value
 fieldBuiltins: value
 fieldsWithoutSource: value
@@ -69,7 +79,13 @@ fitText: value
 formatTitleBlockDate: value
 importTitleBlockDxf: value
 importTitleBlockSvg: value
+isIso7200: value
 isPlaceholder: value
+iso7200CaptionsFor: value
+iso7200Misfits: value
+iso7200TitleBlock: value
+iso7200Values: value
+languageCodeOf: value
 ownTitleBlockPack: value
 paramLookup: value
 placeField: value

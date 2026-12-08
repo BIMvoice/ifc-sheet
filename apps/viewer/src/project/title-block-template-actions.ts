@@ -50,6 +50,11 @@ export function applyRomanianTitleBlock(romanian: TitleBlockTemplate): void {
   write({ items: romanian.items.map((i) => ({ ...i })) });
 }
 
+/** The ISO 7200 layout (`iso7200TitleBlock`, the engine's) becomes the project's own, in place of whatever layout it printed: one undo step. */
+export function applyIso7200TitleBlock(iso7200: TitleBlockTemplate): void {
+  write({ items: iso7200.items.map((i) => ({ ...i })) });
+}
+
 /** An imported layout (#458: a DXF or an SVG, `importTitleBlockDxf`) becomes the project's own: one undo step, every sheet prints it. */
 export function applyImportedTitleBlock(template: TitleBlockTemplate): void {
   write({ items: template.items.map((i) => ({ ...i })) });
