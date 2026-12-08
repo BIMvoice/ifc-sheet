@@ -23,6 +23,7 @@ import { RelationshipType } from '@ifc-lite/data';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { unionFaces, type Face, type Pt2 } from './cut-join.js';
 import type { MeshOutlineProvider } from './mesh-outline-provider.js';
+import { foldsBetween, topEdgesOf, type TopEdge } from './roof-ridges.js';
 import { predefinedTypeReader } from './terrain.js';
 
 const ROOF = 'IFCROOF';
@@ -73,6 +74,8 @@ export interface OverheadRoof {
   ifcType: string;
   /** The footprint, outlines counter-clockwise and holes clockwise. */
   faces: Face[];
+  /** The boundary edges of its upper surface in world coordinates, where it may meet another piece (`roof-ridges.ts`). */
+  topEdges: TopEdge[];
 }
 
 const keyOf = (modelIndex: number, entityId: number): string => `${modelIndex}:${entityId}`;
@@ -175,7 +178,7 @@ export function overheadRoofsOf(
     const faces = all.length > 1 ? unionFaces(all) : all;
     if (!faces || faces.length === 0) continue;
     const first = parts[0];
-    roofs.push({ entityId: first.expressId, modelIndex: first.modelIndex ?? 0, ifcType: first.ifcType ?? 'IfcRoof', faces });
+    roofs.push({ entityId: first.expressId, modelIndex: first.modelIndex ?? 0, ifcType: first.ifcType ?? 'IfcRoof', faces, topEdges: topEdgesOf(parts) });
   }
   return roofs;
 }
@@ -198,7 +201,9 @@ const midpoint = (l: DrawingLine): Pt2 => ({ x: (l.line.start.x + l.line.end.x) 
 /**
  * `drawing` with the lines of the overhead roof elements `roofs` (`overheadRoofsOf`) replaced by the dashed outline of
  * their united footprint. An `IfcRoof` body keeps the lines well inside its own footprint: its ridges, hips and valleys.
- * Each outline segment belongs to the roof piece whose footprint edge it lies on. The drawing itself when there is no
+ * Each outline segment belongs to the roof piece whose footprint edge it lies on. Where two pieces' upper surfaces meet
+ * and fold (a ridge, a hip or a valley between the two slabs of a gable, `foldsBetween`), that line is drawn too, dashed
+ * like the outline. The drawing itself when there is no
  * overhead roof the drawing draws, or the footprints do not unite.
  */
 export function drawingWithRoofOutline(drawing: Drawing2D, overhead: readonly OverheadRoof[]): Drawing2D {
@@ -235,6 +240,16 @@ export function drawingWithRoofOutline(drawing: Drawing2D, overhead: readonly Ov
         entityId: owner.entityId, ifcType: owner.ifcType, modelIndex: owner.modelIndex, depth: depthOf.get(owner) ?? 0,
       });
     }
+  }
+  for (const { piece, segment } of foldsBetween(roofs.map((r) => r.topEdges))) {
+    const m = { x: (segment.start.x + segment.end.x) / 2, y: (segment.start.y + segment.end.y) / 2 };
+    if (!insideFaces(m, united) || toBoundary(m, united) <= INSIDE) continue; // on the outline already
+    const owner = roofs[piece];
+    outline.push({
+      line: { start: { ...segment.start }, end: { ...segment.end } },
+      category: 'projection', visibility: 'hidden',
+      entityId: owner.entityId, ifcType: owner.ifcType, modelIndex: owner.modelIndex, depth: depthOf.get(owner) ?? 0,
+    });
   }
   return { ...drawing, lines: [...kept, ...outline] };
 }
