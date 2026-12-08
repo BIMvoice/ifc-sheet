@@ -52,6 +52,8 @@ export interface PlannedString {
   offset: number;
   /** Per span: the part (door or window) whose width the span measures, else null. */
   measures: (number | null)[];
+  /** A figure that does not fit along its span is written unrotated beside the line, centred on its span (detail strings): on this side of the line first, +1 outward, -1 toward the face. */
+  upright?: 1 | -1;
 }
 
 export interface DimensionPlan {

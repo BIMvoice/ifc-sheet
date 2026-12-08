@@ -16,8 +16,13 @@ import { ALL_CHOICES } from '../annotate/choices.js';
 import { annotateSetHeadless, type HeadlessAnnotateResult } from '../annotate/headless.js';
 import { generateDefaultSet, type DefaultSet } from '../default-set.js';
 import type { PlanProjectView, ProjectView } from '../document.js';
-import type { DraftEntity } from '../draft-types.js';
+import type { DraftEntity, Pt } from '../draft-types.js';
+import { storeyFloorsOf } from '../plan-projection.js';
 import { generateViewDrawings, openModel, type OpenedModel } from '../headless.js';
+import { dimensionLayout } from '../dimension-figure.js';
+import { terrainMeshesOf } from '../view-drawings.js';
+import { textBoxOf } from '../text-leader.js';
+import { tableMeasure } from './measure.js';
 import { planParts } from './parts.js';
 
 const FZK = fileURLToPath(new URL('../../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -46,7 +51,7 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
   let plan: PlanProjectView;
   let step: string;
   let wallId: number;
-  const crop = { min: { x: -0.9, y: -1.2 }, max: { x: 2.6, y: 0.3 } };
+  const crop = { min: { x: -0.9, y: -1.2 }, max: { x: 2.6, y: 0.9 } };
   const detailOf = (scale: number): PlanProjectView => ({ ...plan, id: `detail-${scale}`, name: 'Detail 1', scale, detail: { of: plan.id, ...crop, number: 1 } });
   const run = (views: ProjectView[], id: string) => annotateSetHeadless({ model, set: { ...set, document: { ...set.document, views } }, choices: ALL_CHOICES, viewIds: new Set([id]), newId: (() => { let n = 0; return () => `d${++n}`; })() });
 
@@ -81,7 +86,7 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
     expect(length(overall[0].shape)).toBeCloseTo(layers.reduce((a, b) => a + b, 0), 3);
     // The window the detail cuts has its reveals: from each face of the wall to the frame, which the plan cuts at 0.12 and 0.195 m from the wall's outer face (0.3 m thick).
     const reveals = dims.filter((d) => stampKey(d).startsWith('reveal:')).map((d) => +length(d.shape).toFixed(3)).sort();
-    expect(reveals).toEqual([0.105, 0.12]);
+    expect(reveals).toEqual([0.075, 0.105, 0.12]);
     // Everything stands inside the crop, the figures included.
     const inside = (p: { x: number; y: number }) => p.x >= crop.min.x && p.x <= crop.max.x && p.y >= crop.min.y && p.y <= crop.max.y;
     for (const d of dims) {
@@ -128,6 +133,50 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
     console.log(`measure: section window sill ${(sill - floor).toFixed(3)} head ${(head - floor).toFixed(3)} from floor ${floor}; dimensions ${JSON.stringify({ heights: of('heights'), head: of('head') })}`);
     expect(of('heights').sort()).toEqual([+(sill - floor).toFixed(3), +(head - sill).toFixed(3)].sort());
     expect(of('head')).toEqual([+(head - floor).toFixed(3)]);
+  }, 300_000);
+
+  it('puts no figure of a reveal over a drawing line or a tag', async () => {
+    const detail = detailOf(20);
+    const result = await run([...set.document.views, detail], detail.id);
+    const mine = result.all.filter((d) => d.viewId === detail.id);
+    // The lines the detail itself draws (its own drawing, not the plan's at 1:100).
+    const drawn = (await generateViewDrawings([detail], model.buildingMeshes, set.levels, model.extent!, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)).get(detail.id)!;
+    const lines = drawn.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } }));
+    const box = (pts: { x: number; y: number }[]) => ({ x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
+    const tags = mine.flatMap((d) => (d.shape.type === 'text' ? [box(textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, tableMeasure.frame.up, tableMeasure.widthOf, d.shape.align))] : []));
+    const figures = dimsOf(result, detail.id).filter((d) => stampKey(d).startsWith('reveal:')).map((d) => {
+      const l = dimensionLayout(d.shape, {}, tableMeasure.frame, tableMeasure.widthOf);
+      return { label: l.label, leaders: l.lines.slice(3), a: d.shape.a, b: d.shape.b, angle: l.textAngle, box: box(textBoxOf(l.textAt, l.label, d.shape.height, l.textAngle, undefined, tableMeasure.frame.up, tableMeasure.widthOf, l.textAlign ?? 'center')) };
+    });
+    expect(figures.length, 'the window has reveal figures').toBeGreaterThan(0);
+    // A segment crosses the box (shrunk a hair, so touching is not crossing) by the slab method.
+    const crosses = (b: ReturnType<typeof box>, a: { x: number; y: number }, c: { x: number; y: number }) => {
+      let [t0, t1] = [0, 1];
+      for (const [p, q, lo, hi] of [[a.x, c.x, b.x0 + 1e-4, b.x1 - 1e-4], [a.y, c.y, b.y0 + 1e-4, b.y1 - 1e-4]] as const) {
+        const dp = q - p;
+        if (Math.abs(dp) < 1e-12) { if (p < lo || p > hi) return false; continue; }
+        const [u, v] = [(lo - p) / dp, (hi - p) / dp];
+        [t0, t1] = [Math.max(t0, Math.min(u, v)), Math.min(t1, Math.max(u, v))];
+      }
+      return t0 <= t1;
+    };
+    for (const f of figures) {
+      expect(lines.filter((l) => crosses(f.box, l.a, l.b)).length, `"${f.label}" stands over a drawing line`).toBe(0);
+      expect(tags.filter((t) => t.x0 < f.box.x1 && f.box.x0 < t.x1 && t.y0 < f.box.y1 && f.box.y0 < t.y1).length, `"${f.label}" stands over a tag`).toBe(0);
+    }
+    // The leaders cross no other leader, and a figure stands at the middle of its own span (beside the line, upright) or has its leader.
+    const meet = (p: { a: Pt; b: Pt }, q: { a: Pt; b: Pt }) => {
+      const side = (o: Pt, u: Pt, v: Pt) => (u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x);
+      return side(p.a, p.b, q.a) * side(p.a, p.b, q.b) < 0 && side(q.a, q.b, p.a) * side(q.a, q.b, p.b) < 0;
+    };
+    const leaders = figures.flatMap((f, i) => f.leaders.map((l) => ({ i, l })));
+    for (const x of leaders) for (const y of leaders) if (x.i < y.i) expect(meet(x.l, y.l), `the leaders of "${figures[x.i].label}" and "${figures[y.i].label}" cross`).toBe(false);
+    for (const f of figures) {
+      if (f.leaders.length > 0) continue;
+      const [lo, hi] = [Math.min(f.a.y, f.b.y), Math.max(f.a.y, f.b.y)], at = (f.box.y0 + f.box.y1) / 2;
+      expect(at >= lo && at <= hi, `"${f.label}" stands at ${at.toFixed(3)}, outside its span ${lo.toFixed(3)} to ${hi.toFixed(3)}`).toBe(true);
+      expect(f.angle, `"${f.label}" is written upright`).toBe(0);
+    }
   }, 300_000);
 
   it('adds no strings through the thickness to a detail at 1:100, which keeps its refusal', async () => {

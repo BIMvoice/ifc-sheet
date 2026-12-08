@@ -71,6 +71,24 @@ function alignedFigure(layout: DimensionLayout, o: LayoutOptions, frame: ScreenF
   return { ...layout, textAt, textAlign: align };
 }
 
+/**
+ * `layout` with its figure written upright, unrotated, centred on `textAt` (#1052). Beside its own span it needs no leader; past the end
+ * of the line, in clear paper, one straight leader runs from the middle of the line to the figure's near edge.
+ */
+function uprightFigure(layout: DimensionLayout, textAt: Pt, height: number, frame: ScreenFrame, widthOf: (line: string, face?: TextFace) => number): DimensionLayout {
+  const base = { ...layout, textAt, textAngle: 0 };
+  const line = layout.lines[2], up = figureUp({ x: 1, y: 0 }, frame.up, frame.right);
+  const block = textBlock(layout.label, height, undefined, undefined, widthOf).outer;
+  const c = { x: textAt.x + up.x * height / 2, y: textAt.y + up.y * height / 2 };
+  const run = { x: line.b.x - line.a.x, y: line.b.y - line.a.y }, len = Math.hypot(run.x, run.y) || 1;
+  const t = ((c.x - line.a.x) * run.x + (c.y - line.a.y) * run.y) / len;
+  if (t >= -1e-9 && t <= len + 1e-9) return base;
+  const m = half(line.a, line.b), dx = c.x - m.x, dy = c.y - m.y;
+  const k = Math.min((block.x1 - block.x0) / 2 / Math.max(Math.abs(dx), 1e-12), height / 2 / Math.max(Math.abs(dy), 1e-12));
+  if (k >= 1) return base;
+  return { ...base, lines: [...layout.lines, { a: m, b: { x: c.x - dx * k, y: c.y - dy * k } }] };
+}
+
 /** The layout of a linear, radial or angular dimension; a linear one's moved figure (`textAt`) is placed with its leader. `widthOf` measures the figure (default: the table). */
 export function dimensionLayout(
   shape: Extract<AnnotationShape, { type: 'dimension' | 'radial' | 'angular' }>, o: LayoutOptions, frame: ScreenFrame, widthOf: (line: string, face?: TextFace) => number = tableWidthEm,
@@ -78,6 +96,8 @@ export function dimensionLayout(
   if (shape.type === 'dimension') {
     const layout = linearLayout(shape.a, shape.b, shape.at, shape.variant, shape.text, o);
     if (!shape.textAt) return alignedFigure(layout, o, frame);
+    // An upright figure (a span too short for it along its line) is written unrotated beside the line, centred on `textAt`, with no leader.
+    if (shape.upright) return uprightFigure(layout, shape.textAt, shape.height, frame, widthOf);
     const leader = figureLeader(layout, shape.textAt, shape.height, frame, widthOf, o.leader);
     const from = layout.lines.length;
     return {

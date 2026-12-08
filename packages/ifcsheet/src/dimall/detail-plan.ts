@@ -11,7 +11,7 @@
  */
 
 import type { Pt } from '../draft-types.js';
-import { TOUCH, distinct, extentOf, fromFrame, intersects, stacksOf, type DetailKind, type Extent, type Frame, type Stack } from './detail-geom.js';
+import { distinct, extentOf, fromFrame, intersects, stacksOf, type DetailKind, type Extent, type Frame, type Stack } from './detail-geom.js';
 import { boxOf, type Box } from './outline.js';
 import { STEP_MM } from './plan.js';
 import type { DimensionPlan, PlannedString, PlanPart } from './types.js';
@@ -39,8 +39,6 @@ export interface DetailSettings {
   clear?: readonly Box[];
 }
 
-/** How far a jamb may reach into an opening for a reveal to be read at it (metres). */
-const JAMB_MAX = 0.3;
 /** A part's end lies against another's within this (metres). */
 const ADJOIN = 0.06;
 /** The floor a sill is measured from stands at or below it, give or take this (metres). */
@@ -87,7 +85,7 @@ export function planDetailDimensions(parts: readonly PlanPart[], detail: DetailI
       const region = regionOf(st.f, sEnd, dir, reach, st.t0, st.t1);
       if (!inCrop(boxOf([a, b])) || !free(region, new Set([st.part]))) continue;
       const at = (t: number) => fromFrame(st.f, sEnd, t);
-      const base = { along: fromFrame(st.f, 0, 1), outward: fromFrame(st.f, dir, 0), measures: [] as null[] };
+      const base = { along: fromFrame(st.f, 0, 1), outward: fromFrame(st.f, dir, 0), measures: [] as null[], upright: 1 as const };
       if (layered) out.strings.push({ ...base, key: key('layers', st.f, sEnd, dir, st.t0, st.part.id), kind: 'inner', points: st.edges.map(at), offset: first, measures: st.edges.slice(1).map(() => null) });
       out.strings.push({ ...base, key: key('thickness', st.f, sEnd, dir, st.t0, st.part.id), kind: 'overall', points: [at(st.t0), at(st.t1)], offset: layered ? first + step : first, measures: [null] });
       placed.push(region);
@@ -100,13 +98,13 @@ export function planDetailDimensions(parts: readonly PlanPart[], detail: DetailI
   // 2. The reveal of each door or window: from the face of the wall to the frame and on to the other face, at an end of the wall it stands in.
   for (const op of openings) {
     if (detail.kind === 'elevation') break;
-    const revealed = revealOf(op, stacks, h);
+    const revealed = revealOf(op, stacks);
     for (const r of revealed) {
-      const region = regionOf(r.stack.f, r.sEnd, r.dir, r.offset + 2.5 * h, r.stack.t0, r.stack.t1);
+      const region = regionOf(r.stack.f, r.sEnd, r.dir, first + 3 * h, r.stack.t0, r.stack.t1);
       if (!free(region, new Set([op, r.stack.part]))) continue;
       const at = (t: number) => fromFrame(r.stack.f, r.sEnd, t);
-      // Each side's depth, wall face to frame, is a string of its own: the frame's own depth between them is too small to read at a chain's side.
-      for (const span of r.spans) out.strings.push({ key: key('reveal', r.stack.f, r.sEnd, r.dir, r.stack.t0, op.id), kind: 'inner', along: fromFrame(r.stack.f, 0, 1), outward: fromFrame(r.stack.f, r.dir, 0), points: span.map(at), offset: r.offset, measures: [null] });
+      // One chain across the wall at the opening's edge: reveal, frame, reveal, adding up to the wall's thickness, the same distance from the wall's end as a layer chain.
+      out.strings.push({ key: key('reveal', r.stack.f, r.sEnd, r.dir, r.stack.t0, op.id), kind: 'inner', upright: -1, along: fromFrame(r.stack.f, 0, 1), outward: fromFrame(r.stack.f, r.dir, 0), points: r.edges.map(at), offset: first, measures: r.edges.slice(1).map(() => null) });
       placed.push(region);
       break;
     }
@@ -117,10 +115,10 @@ export function planDetailDimensions(parts: readonly PlanPart[], detail: DetailI
   return { strings: out.strings, ...(detail.frame ? { frame: detail.frame } : {}), skippedFacades: 0, droppedStrings: out.dropped, droppedOpenings: 0, angle: 0, outline: [] };
 }
 
-interface Reveal { stack: Stack; sEnd: number; dir: 1 | -1; offset: number; spans: [number, number][] }
+interface Reveal { stack: Stack; sEnd: number; dir: 1 | -1; edges: number[] }
 
-/** Where the opening `op` meets the end of a wall piece, with the faces its frame stands at across the wall and how far its jamb reaches. */
-function revealOf(op: PlanPart, stacks: readonly Stack[], h: number): Reveal[] {
+/** Where the opening `op` meets the end of a wall piece, with the faces its frame stands at across the wall. */
+function revealOf(op: PlanPart, stacks: readonly Stack[]): Reveal[] {
   const out: Reveal[] = [];
   for (const st of stacks) {
     if (st.part.kind !== 'wall') continue;
@@ -132,13 +130,10 @@ function revealOf(op: PlanPart, stacks: readonly Stack[], h: number): Reveal[] {
       const sEnd = dir === 1 ? st.s1 : st.s0;
       // The opening begins where the wall piece ends, and runs on past it.
       if (dir === 1 ? Math.abs(os0 - sEnd) > ADJOIN || os1 <= sEnd : Math.abs(os1 - sEnd) > ADJOIN || os0 >= sEnd) continue;
-      // From each face of the wall to the frame, where the frame stands back from it.
-      const spans: [number, number][] = [];
-      if (ot0 - st.t0 > TOUCH) spans.push([st.t0, ot0]);
-      if (st.t1 - ot1 > TOUCH) spans.push([ot1, st.t1]);
-      if (spans.length === 0) continue;
-      const jamb = Math.max(0, ...ex.filter((e) => (dir === 1 ? e.s0 <= sEnd + 0.03 : e.s1 >= sEnd - 0.03)).map((e) => (dir === 1 ? e.s1 - sEnd : sEnd - e.s0)));
-      out.push({ stack: st, sEnd, dir, offset: Math.max(Math.min(jamb, JAMB_MAX) + h, 2 * h), spans });
+      // The wall's faces and the frame's, ascending: a frame flush with a face leaves that reveal out.
+      const edges = distinct([st.t0, ot0, ot1, st.t1]);
+      if (edges.length < 3) continue;
+      out.push({ stack: st, sEnd, dir, edges });
     }
   }
   return out;
@@ -173,7 +168,7 @@ function heightsOf(
     const region = regionAt(x, dir, reach, ys[0], ys[ys.length - 1]);
     if (!free(region, new Set([op, ...hosts.map((w) => w.part)]))) continue;
     const [sx, sy] = [`${round3(dir)},${round3(x)}`, `${round3(ys[0])}`];
-    const string = (kind: 'inner' | 'overall', name: string, values: number[], offset: number): PlannedString => ({ key: `${name}:${sx},${sy}@${op.id}`, kind, along: { x: 0, y: 1 }, outward: { x: dir, y: 0 }, points: values.map((y): Pt => ({ x, y })), offset, measures: values.slice(1).map(() => null) });
+    const string = (kind: 'inner' | 'overall', name: string, values: number[], offset: number): PlannedString => ({ key: `${name}:${sx},${sy}@${op.id}`, kind, upright: 1, along: { x: 0, y: 1 }, outward: { x: dir, y: 0 }, points: values.map((y): Pt => ({ x, y })), offset, measures: values.slice(1).map(() => null) });
     add(string('inner', 'heights', ys, first), region);
     if (head.length) add(string('overall', 'head', head, first + step), region);
     return;

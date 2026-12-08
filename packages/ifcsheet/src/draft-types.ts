@@ -60,7 +60,7 @@ export type DraftShape =
 export type AnnotationShape =
   | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'>; align?: Exclude<TextAlign, 'left'>; width?: number }
   | { type: 'leader'; pts: Pt[]; text: string; height: number; leaderEnd?: Exclude<LeaderEnd, 'arrow'> }
-  | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt }
+  | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt; upright?: true }
   | { type: 'radial'; c: Pt; r: number; at: Pt; diameter: boolean; height: number }
   | { type: 'angular'; c: Pt; a: Pt; b: Pt; at: Pt; height: number }
   | LevelMarkShape
