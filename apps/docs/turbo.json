@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": [],
+      "outputs": [".vitepress/dist/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../viewer/src/whats-new/changes.json",
+        "../../docs/guide/ifcsheet-cli.md",
+        "../../docs/guide/ifcsheet-mcp.md"
+      ]
+    },
+    "test": {
+      "dependsOn": [],
+      "cache": false
+    }
+  }
+}

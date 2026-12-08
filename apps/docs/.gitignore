@@ -1,0 +1,6 @@
+# Written by scripts/prepare.mjs from other files
+whats-new/index.md
+reference/command-line/index.md
+reference/mcp/index.md
+.vitepress/dist
+.vitepress/cache

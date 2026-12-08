@@ -142,6 +142,8 @@ export function WallStart() {
             {t('wall.demo')}
           </button>
 
+          <p className="m-0 mt-4 text-sm"><a href="/docs/" target="_blank" rel="noopener noreferrer" aria-label={t('docs.aria')} className="text-sky-200/90 underline hover:text-white">{t('docs.start')}</a></p>
+
           <p className="m-0 mt-5 flex items-center gap-2 text-xs text-sky-200/70">
             <ShieldCheck className="size-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
             {t('keyboardShortcuts.privacy.banner')}

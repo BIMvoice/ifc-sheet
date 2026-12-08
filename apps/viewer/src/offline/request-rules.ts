@@ -36,8 +36,8 @@ export interface RuleContext {
   iconFontCss: OfflineManifest['iconFontCss'];
 }
 
-/** Paths that are never answered by the worker, whatever asks for them: API relays, the MCP endpoint and pages, sign-in, analytics. */
-const NEVER = ['/api', '/mcp', '/oauth', '/_vercel', '/.well-known', '/sw.js'];
+/** Paths that are never answered by the worker, whatever asks for them: API relays, the MCP endpoint and pages, sign-in, analytics, and the user guide at /docs/ (its own site, never the app's page). */
+const NEVER = ['/api', '/mcp', '/oauth', '/docs', '/_vercel', '/.well-known', '/sw.js'];
 const isNever = (path: string): boolean => NEVER.some((p) => path === p || path.startsWith(`${p}/`));
 
 export function offlineRule(request: RuleRequest, ctx: RuleContext): OfflineRule {

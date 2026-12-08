@@ -846,7 +846,9 @@ jobs:
           q --test scripts/lib/unused-locals-classify.test.mjs
           q --test scripts/lib/vitest-timeout-audit.test.mjs
           q --test scripts/lib/wasm-export-parity.test.mjs
+          q --test scripts/lib/whats-new.test.mjs
           q --test scripts/lib/workflow-triggers.test.mjs
+          q --test apps/docs/scripts/docs-build.test.mjs
           q --test scripts/pdf-fidelity-evidence.test.mjs
           q --test scripts/perf-ratchet/compare.test.mjs
           q --test scripts/perf-ratchet/lower.test.mjs

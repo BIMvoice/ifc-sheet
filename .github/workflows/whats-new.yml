@@ -1,0 +1,77 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Keeps the "What's new" log current. Once a week, and on demand, it runs
+# scripts/generate-whats-new.mjs (rules in scripts/lib/whats-new.mjs), which
+# reads the merged pull requests and rewrites apps/viewer/src/whats-new/changes.json.
+# If the file changed, the workflow opens a pull request with it. A person
+# reviews and merges that pull request; the workflow never merges.
+#
+# The in-app "What's New" tab and the /docs/whats-new/ page both read that file,
+# so merging it updates both.
+#
+# UNVERIFIED until its first live run (LESSONS.md: a workflow that writes to GitHub
+# with github.token is unproven until its log has been read). Run it once by hand:
+#   gh workflow run whats-new.yml
+# A pull request opened with the default github.token does not start the other
+# workflows (GitHub's rule against loops). If the repository has a secret
+# WHATS_NEW_TOKEN (a token with contents and pull-requests write), the workflow
+# uses it, and CI starts on the new pull request.
+name: What's new
+
+on:
+  schedule:
+    - cron: '30 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: whats-new
+  cancel-in-progress: false
+
+jobs:
+  regenerate:
+    name: Regenerate the What's new log
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.WHATS_NEW_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ secrets.WHATS_NEW_TOKEN || github.token }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Generate the log
+        run: node scripts/generate-whats-new.mjs
+
+      - name: Open a pull request if the log changed
+        run: |
+          if git diff --quiet -- apps/viewer/src/whats-new/changes.json; then
+            echo "The log is current. Nothing to do."
+            exit 0
+          fi
+          branch="whats-new/$(date -u +%G-W%V)"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "The branch $branch exists already, so this week's pull request was opened. Nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add apps/viewer/src/whats-new/changes.json
+          git commit -m "Update the What's new log"
+          git push origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "The What's new log lists this week's merged changes" \
+            --body "Written by the workflow What's new (scripts/generate-whats-new.mjs). It rereads the merged pull requests and rewrites apps/viewer/src/whats-new/changes.json. The in-app What's New tab and the page /docs/whats-new/ read this file. Review the new lines and merge."
