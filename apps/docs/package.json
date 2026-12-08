@@ -10,7 +10,7 @@
     "build": "node scripts/prepare.mjs && vitepress build",
     "preview": "vitepress preview",
     "screenshots": "node scripts/take-screenshots.mjs",
-    "test": "node --test scripts/docs-build.test.mjs"
+    "test": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "vitepress": "^1.6.4",

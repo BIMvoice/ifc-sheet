@@ -95,6 +95,11 @@ export function isoWeek(iso) {
   return { week: `${thursday.getUTCFullYear()}-W${String(week).padStart(2, '0')}`, monday: monday.toISOString().slice(0, 10) };
 }
 
+/** A title as a reader sees it: the internal "(Refs #863)" / "(Fixes #12)" / "(#12)" tail removed. */
+export function plainTitle(title) {
+  return title.replace(/\s*\((?:(?:Refs|Fixes|Closes)\s+#\d+[^)]*|#\d+(?:\s*,\s*#\d+)*)\)\s*$/i, '').trim();
+}
+
 /**
  * The committed rows: newest first, one per included pull request.
  * @returns {{ number: number, date: string, title: string, category: string }[]}
@@ -102,7 +107,7 @@ export function isoWeek(iso) {
 export function buildChanges(prs, since) {
   return prs
     .filter((pr) => pr.mergedAt && pr.mergedAt.slice(0, 10) >= since && shouldInclude(pr).include)
-    .map((pr) => ({ number: pr.number, date: pr.mergedAt.slice(0, 10), title: pr.title.trim(), category: categorise(pr) }))
+    .map((pr) => ({ number: pr.number, date: pr.mergedAt.slice(0, 10), title: plainTitle(pr.title), category: categorise(pr) }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 }
 

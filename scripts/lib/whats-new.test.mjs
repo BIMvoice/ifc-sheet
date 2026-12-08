@@ -4,7 +4,7 @@
 // The rules of the "What's new" log, on the shapes of real merged pull requests (numbers are this repository's).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildChanges, categorise, groupByWeek, isoWeek, shouldInclude } from './whats-new.mjs';
+import { buildChanges, categorise, groupByWeek, isoWeek, plainTitle, shouldInclude } from './whats-new.mjs';
 
 const pr = (over) => ({ number: 1, title: 'x', mergedAt: '2026-12-01T10:00:00Z', author: 'petruconduraru', labels: [], files: ['apps/viewer/src/a.ts'], ...over });
 
@@ -66,5 +66,15 @@ describe('weeks and rows', () => {
     ]);
     assert.deepEqual(weeks.map((w) => w.week), ['2026-W49', '2026-W48']);
     assert.deepEqual(weeks[0].items.map((i) => i.number), [4, 2, 3]);
+  });
+});
+
+describe('plainTitle', () => {
+  it('drops the internal issue tail a reader cannot use (#1051)', () => {
+    assert.equal(plainTitle('A section draws in seconds (Refs #863)'), 'A section draws in seconds');
+    assert.equal(plainTitle('Window pane is blank (Fixes #965)'), 'Window pane is blank');
+    assert.equal(plainTitle('makeDraft (Refs #707, step 1c)'), 'makeDraft');
+    assert.equal(plainTitle('Paint fills non-zero (#849)'), 'Paint fills non-zero');
+    assert.equal(plainTitle('Level 3 (#2) of the roof stays'), 'Level 3 (#2) of the roof stays');
   });
 });
