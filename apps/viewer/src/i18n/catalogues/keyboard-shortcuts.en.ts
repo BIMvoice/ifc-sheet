@@ -52,15 +52,6 @@ export const keyboardShortcutsEn = {
   'keyboardShortcuts.about.packagesCount': { one: '{count} package', other: '{count} packages' },
 
   // What's New tab
-  'keyboardShortcuts.whatsNew.empty': 'No release history available.',
-  'keyboardShortcuts.whatsNew.currentVersion': 'You’re on viewer v{version}',
-  'keyboardShortcuts.whatsNew.perPackageHint': 'rows below are per-package releases',
-  'keyboardShortcuts.whatsNew.releaseVersionLabel': 'v{version}',
-  'keyboardShortcuts.whatsNew.viewerBadge': 'viewer',
-  'keyboardShortcuts.whatsNew.changeCount': { one: '{count} change', other: '{count} changes' },
-  'keyboardShortcuts.whatsNew.legendFeature': 'Feature',
-  'keyboardShortcuts.whatsNew.legendFix': 'Fix',
-  'keyboardShortcuts.whatsNew.legendPerf': 'Perf',
 
   // Shortcuts tab
   'keyboardShortcuts.shortcuts.learnMore': 'Learn more:',

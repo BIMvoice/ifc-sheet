@@ -115,12 +115,9 @@ describe('KeyboardShortcutsDialog localization (#4918)', () => {
 
     render(<KeyboardShortcutsDialog open onClose={() => {}} initialTab="whatsnew" />);
     await flush();
-    assert.match(document.body.textContent ?? '', /You’re on viewer v0\.0\.0-test/);
-    assert.match(document.body.textContent ?? '', /rows below are per-package releases/);
-    assert.match(document.body.textContent ?? '', /1 change/);
-    assert.match(document.body.textContent ?? '', /Feature/);
-    assert.match(document.body.textContent ?? '', /Fix/);
-    assert.match(document.body.textContent ?? '', /Perf/);
+    assert.match(document.body.textContent ?? '', /What changed in IfcSheet, by week/);
+    assert.match(document.body.textContent ?? '', /Week of \d{4}-\d{2}-\d{2}/);
+    assert.match(document.body.textContent ?? '', /Open in the user guide/);
 
     render(<KeyboardShortcutsDialog open onClose={() => {}} initialTab="shortcuts" />);
     assert.match(document.body.textContent ?? '', /Learn more:/);

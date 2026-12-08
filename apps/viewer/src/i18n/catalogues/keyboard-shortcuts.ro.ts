@@ -43,16 +43,6 @@ export const keyboardShortcutsRo = {
   'keyboardShortcuts.about.license': 'MPL-2.0',
   'keyboardShortcuts.about.packagesCount': { one: '{count} pachet', few: '{count} pachete', other: '{count} de pachete' },
 
-  'keyboardShortcuts.whatsNew.empty': 'Nu există un istoric al versiunilor.',
-  'keyboardShortcuts.whatsNew.currentVersion': 'Folosiți versiunea v{version} a vizualizatorului',
-  'keyboardShortcuts.whatsNew.perPackageHint': 'rândurile de mai jos sunt versiunile pe pachete',
-  'keyboardShortcuts.whatsNew.releaseVersionLabel': 'v{version}',
-  'keyboardShortcuts.whatsNew.viewerBadge': 'vizualizator',
-  'keyboardShortcuts.whatsNew.changeCount': { one: '{count} modificare', few: '{count} modificări', other: '{count} de modificări' },
-  'keyboardShortcuts.whatsNew.legendFeature': 'Funcție nouă',
-  'keyboardShortcuts.whatsNew.legendFix': 'Remediere',
-  'keyboardShortcuts.whatsNew.legendPerf': 'Performanță',
-
   'keyboardShortcuts.shortcuts.learnMore': 'Aflați mai multe:',
   'keyboardShortcuts.shortcuts.homepageLink': 'ifclite.dev',
   'keyboardShortcuts.shortcuts.docsLink': 'documentație',
