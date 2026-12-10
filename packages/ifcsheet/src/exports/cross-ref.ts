@@ -18,3 +18,4 @@ export {
   markHeadReach, placementOf, sectionLink, sectionNormal, symbolParts, withoutSectionLink, type SymbolPlacement,
 } from '../cross-ref/section-geometry.js';
 export { viewTitleLayout, type TitleClear, type ViewTitleLayout } from '../view-title.js';
+export { drawnPaperBox } from '../view-drawn-box.js';

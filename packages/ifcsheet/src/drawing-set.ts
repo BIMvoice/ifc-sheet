@@ -198,7 +198,8 @@ export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | Projec
   const widths = sizes.map((s) => s.w * k);
   const total = widths.reduce((a, b) => a + b, 0) + GAP_MM * Math.max(0, views.length - 1);
   let x = area.x + (area.w - total) / 2;
-  const y = area.y + area.h / 2;
+  // The block is the drawings and their titles: centred as that, so the titles are as far from the title block as the drawings are from the top.
+  const y = area.y + (area.h - TITLE_ROOM_MM) / 2;
   return views.map((view, i) => {
     const vp = make(view, x + widths[i] / 2, y);
     x += widths[i] + GAP_MM;

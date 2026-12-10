@@ -10,7 +10,9 @@
  * only turns them into SVG. They go on the `SITE-SYMBOLS` layer of the DXF.
  */
 
-import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import type { Drawing2D, Point2D } from '@ifc-lite/drawing-2d';
+import { drawnPaperBox, flattenShape, symbolsClipped } from '@bimvoice/ifcsheet';
+import type { PlanOverlay } from '@/project/plan-overlays';
 import type { PlanDirection } from '@bimvoice/ifcsheet/true-north';
 import { siteMarks, siteObstacles, type Box, type SiteMarkSource } from '@bimvoice/ifcsheet/site-marks';
 import { markArea, markBox, northDegrees, viewportMarkFlags, viewportMarks, type ViewportMarkShapes } from '@bimvoice/ifcsheet/viewport-marks';
@@ -59,4 +61,20 @@ export function ViewportMarks({ shapes }: { shapes: ViewportMarkShapes }) {
       ))}
     </g>
   );
+}
+
+/**
+ * The box a viewport's title stands under: what its drawing prints, left with it, not the corner of the frame (`drawnPaperBox`, the engine's one
+ * measure, so the PDF places the title the same way). A plan's door and window symbols count as they print: whole, or cut at the frame.
+ */
+export function viewportTitleBox(input: { drawing: Pick<Drawing2D, 'cutPolygons' | 'lines'> | null; view: ProjectView | undefined; overlays: readonly PlanOverlay[]; frame: Rect; toPaper: (p: Point2D) => Point2D }): Rect {
+  const { drawing, frame } = input;
+  if (!drawing) return frame;
+  const cut = (p: Point2D): Point2D => ({ x: Math.min(Math.max(p.x, frame.x), frame.x + frame.w), y: Math.min(Math.max(p.y, frame.y), frame.y + frame.h) });
+  const clipped = symbolsClipped(input.view);
+  const symbols = input.overlays.filter((o) => o.layer === 'SYMBOLS').flatMap((o) => o.shapes.map((s) => {
+    const f = flattenShape(s);
+    return (f.closed ? [...f.pts, f.pts[0]] : f.pts).map((p) => { const q = input.toPaper(p); return clipped ? cut(q) : q; });
+  }));
+  return drawnPaperBox(drawing, input.toPaper, frame, symbols) ?? frame;
 }
