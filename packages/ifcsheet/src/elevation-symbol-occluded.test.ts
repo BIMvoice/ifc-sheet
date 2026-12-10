@@ -90,6 +90,12 @@ describe('a window symbol behind a free-standing column (BIMcollab A-201)', () =
     expect(windowOf([WINDOW, ...rebate])).toEqual(windowOf([WINDOW]));
   });
 
+  it('draws no symbol for a window wholly behind a member, rather than an empty one', () => {
+    const wide = box(3, 'IfcColumn', [-1, 1, 0, 3, 1, 1.3]);
+    const meshes = [WINDOW, ...WALL, wide];
+    expect(elevationOpeningSymbols(meshes, plane, new Set(meshes.map((m) => m.expressId)), new Set(), reads)).toEqual([]);
+  });
+
   it('leaves the symbol as it was when nothing stands in front of it', () => {
     expect(windowOf([WINDOW, ...WALL, box(3, 'IfcColumn', [-0.1, 0.1, 0, 3, -2, -1.7])])).toEqual(windowOf([WINDOW, ...WALL]));
   });

@@ -116,9 +116,11 @@ export function elevationOpeningSymbols(
     if (panes.length > 0) out[f.index] = { ...out[f.index], panes };
   }
   const farthest = farthestDepths(occ);
-  return out.map((s) => {
+  return out.flatMap((s) => {
     const limit = (depthOf.get(s.id) ?? Infinity) - IN_FRONT;
     const cut = (shapes: DraftShape[] | undefined) => shapes && visibleSymbolShapes(shapes, limit, s.id, occ, farthest);
-    return { ...s, shapes: cut(s.shapes)!, ...(s.heavy ? { heavy: cut(s.heavy) } : {}), ...(s.dashed ? { dashed: cut(s.dashed) } : {}) };
+    const kept: OpeningSymbol = { ...s, shapes: cut(s.shapes)!, ...(s.heavy ? { heavy: cut(s.heavy) } : {}), ...(s.dashed ? { dashed: cut(s.dashed) } : {}) };
+    // A symbol whose every line is behind something in front of it is not drawn (a window wholly behind a column).
+    return symbolShapes(s).length > 0 && symbolShapes(kept).length === 0 && !kept.panes?.length ? [] : [kept];
   });
 }
