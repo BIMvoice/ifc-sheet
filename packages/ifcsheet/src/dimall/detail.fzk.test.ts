@@ -40,6 +40,22 @@ export function layerThicknesses(step: string, id: number): number[] {
   return layers.split(',').map((l) => Number(step.match(new RegExp(`${l.trim()}\\s*=\\s*IFCMATERIALLAYER\\(#\\d+,([0-9.]+)`))?.[1]));
 }
 
+/** The height of element `#id` above the model's origin, read from the file's text: the z of its placement and of the placements it is relative to (rotations here turn about the vertical only, so heights just add). */
+export function placementZ(step: string, id: number): number {
+  const line = (n: string) => step.split('\n').find((l) => l.startsWith(`#${n}=`) || l.startsWith(`#${n} =`)) ?? '';
+  const element = line(String(id)).match(/IFC\w+\((?:'[^']*'|[^,]*),#\d+,(?:'[^']*'|\$),(?:'[^']*'|\$),(?:'[^']*'|\$),#(\d+)/);
+  let at = element?.[1], z = 0;
+  while (at) {
+    const placement = line(at).match(/IFCLOCALPLACEMENT\((#\d+|\$),#(\d+)\)/);
+    if (!placement) break;
+    const axes = line(placement[2]).match(/IFCAXIS2PLACEMENT3D\(#(\d+)/);
+    const point = axes && line(axes[1]).match(/IFCCARTESIANPOINT\(\(([^)]*)\)\)/);
+    z += Number(point?.[1].split(',')[2] ?? 0);
+    at = placement[1] === '$' ? undefined : placement[1].slice(1);
+  }
+  return z;
+}
+
 type Dim = Extract<DraftEntity['shape'], { type: 'dimension' }>;
 const dimsOf = (r: HeadlessAnnotateResult, viewId: string) => r.all.filter((d): d is DraftEntity & { shape: Dim } => d.viewId === viewId && d.shape.type === 'dimension');
 const length = (d: Dim) => Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
@@ -135,6 +151,28 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
     expect(of('head')).toEqual([+(head - floor).toFixed(3)]);
   }, 300_000);
 
+  it('measures the sill, opening and head of a window a 1:20 detail of an elevation shows, from the finished floor, as the IFC gives them', async () => {
+    const elevation = set.document.views.find((v) => v.kind === 'elevation' && v.name.startsWith('South'))!;
+    const drawings = await generateViewDrawings([elevation], model.buildingMeshes, set.levels, model.extent!);
+    // The ground floor window of the south front (EG-Fenster-4, #27833), where the elevation's own drawing (nothing cut) has no polygon of it.
+    const win = planParts(drawings.get(elevation.id), model.buildingMeshes, { detail: true }).find((p) => p.id === 27833);
+    expect(win, 'the elevation shows the window').toBeDefined();
+    const xs = win!.rings.flat().map((p) => p.x), ys = win!.rings.flat().map((p) => p.y);
+    const view = { ...elevation, id: 'detail-elevation', name: 'Detail 3', scale: 20, detail: { of: elevation.id, min: { x: Math.min(...xs) - 1, y: Math.min(...ys) - 1 }, max: { x: Math.max(...xs) + 1, y: Math.max(...ys) + 1 }, number: 3 } } as ProjectView;
+    const dims = dimsOf(await run([...set.document.views, view], view.id), view.id);
+    const of = (kind: string) => dims.filter((d) => stampKey(d).startsWith(`${kind}:`) && stampKey(d).endsWith('@27833')).map((d) => +length(d.shape).toFixed(3));
+    // What the IFC says: the window's height (OverallHeight, its ninth attribute) and where its placement stands above the ground floor's elevation.
+    const row = step.split('\n').find((l) => l.startsWith('#27833='))!;
+    const overall = Number(row.split(',')[8]);
+    const storey = Number(step.split('\n').find((l) => l.includes("'Erdgeschoss'") && l.includes('IFCBUILDINGSTOREY'))!.match(/,([0-9.]+)\);\s*$/)![1]);
+    const sill = +(placementZ(step, 27833) - storey).toFixed(3);
+    console.log(`measure: elevation window #27833 IFC sill ${sill} height ${overall}; dimensions ${JSON.stringify({ heights: of('heights'), head: of('head') })}`);
+    expect(overall).toBeCloseTo(1.2, 6);
+    expect(sill).toBeGreaterThan(0.5);
+    expect(of('heights').sort()).toEqual([sill, overall].sort());
+    expect(of('head')).toEqual([+(sill + overall).toFixed(3)]);
+  }, 300_000);
+
   it('puts no figure of a reveal over a drawing line or a tag', async () => {
     const detail = detailOf(20);
     const result = await run([...set.document.views, detail], detail.id);
@@ -195,5 +233,18 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
       console.log(`measure: ${v.name} ${dims} dimensions, ${hash}`);
       expect([dims, hash]).toEqual(before[v.name]);
     }
+  }, 300_000);
+
+  it('annotates the 1:100 elevations exactly as before elevation details were dimensioned (byte for byte)', async () => {
+    // Hashes of every draft the whole set's annotation drafts on each elevation, taken on main before this rule was written, with the view's own (random) id left out.
+    const before: Record<string, string> = { 'North Elevation': '9aada38eb712f6e9', 'East Elevation': '5bed3c2ae0e56fcc', 'South Elevation': '65ba53879a75c625', 'West Elevation': 'e2d55cfb707a080b' };
+    const now: Record<string, string> = {};
+    for (const v of set.document.views.filter((x) => x.kind === 'elevation')) {
+      const result = await run(set.document.views, v.id);
+      const hash = createHash('sha256').update(JSON.stringify(result.all).split(v.id).join('VIEW')).digest('hex').slice(0, 16);
+      console.log(`measure: ${v.name} ${hash}`);
+      now[v.name] = hash;
+    }
+    expect(now).toEqual(before);
   }, 300_000);
 });
