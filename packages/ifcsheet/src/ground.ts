@@ -301,8 +301,72 @@ function withGroundLine(drawing: Drawing2D, groundY: number | null | undefined):
     line: { start: { x: box.min.x - GROUND_OVERHANG_M, y }, end: { x: box.max.x + GROUND_OVERHANG_M, y } },
     category: 'silhouette', visibility: 'visible', entityId: -1, ifcType: 'IfcSite', modelIndex: 0, depth: 0,
   };
-  const lines = [...drawing.lines, line];
-  return { ...drawing, lines, bounds: boundsOf(lines, polygons, drawing.bounds) };
+  if (groundY === null || groundY === undefined) {
+    const lines = [...drawing.lines, line];
+    return { ...drawing, lines, bounds: boundsOf(lines, polygons, drawing.bounds) };
+  }
+  // What lies below the ground line is drawn hidden, dashed in the hidden pen, as a draughtsman draws a footing or a basement
+  // wall in an elevation; a line that crosses the ground line is split there. Its fills stop at the line.
+  const lines = [...drawing.lines.flatMap((l) => splitAtGround(l, y)), line];
+  const cutPolygons = clippedAboveGround(drawing.cutPolygons, y);
+  const projectionPolygons = drawing.projectionPolygons ? clippedAboveGround(drawing.projectionPolygons, y) : undefined;
+  return { ...drawing, lines, cutPolygons, ...(projectionPolygons ? { projectionPolygons } : {}), bounds: boundsOf(lines, polygons, drawing.bounds) };
+}
+
+/** A part of a facade elevation below its ground line (`withGroundLine`): hidden, and drawn even where the view leaves hidden lines out. */
+export type BelowGroundLine = DrawingLine & { belowGround: true };
+
+/** Whether `l` is the part of a facade below its ground line (`BelowGroundLine`). */
+export function isBelowGround(l: DrawingLine): l is BelowGroundLine {
+  return 'belowGround' in l && l.belowGround === true;
+}
+
+/** Whether a view that leaves hidden lines out leaves `l` out: a line found hidden, but not the part of a facade below its ground line, which a facade always draws hidden. */
+export function leftOutWithoutHidden(l: DrawingLine): boolean {
+  return (l.visibility === 'hidden' || l.category === 'hidden') && !isBelowGround(l);
+}
+
+/** How far below the ground line a point must lie to be below it, metres. */
+const GROUND_TOLERANCE = 1e-4;
+
+/** A seen line, split at the ground line `y`: what is above stays as it was, what is below becomes a `BelowGroundLine`. A hidden line stays as it is. */
+function splitAtGround(l: DrawingLine, y: number): DrawingLine[] {
+  if (l.visibility === 'hidden' || l.category === 'hidden') return [l];
+  const { start: a, end: b } = l.line;
+  const da = a.y - y; const db = b.y - y;
+  if (da >= -GROUND_TOLERANCE && db >= -GROUND_TOLERANCE) return [l];
+  const below = (part: DrawingLine): BelowGroundLine => ({ ...downward(part), category: 'hidden', visibility: 'hidden', belowGround: true });
+  if (da <= GROUND_TOLERANCE && db <= GROUND_TOLERANCE) return [below(l)];
+  const t = da / (da - db);
+  const p = { x: a.x + (b.x - a.x) * t, y };
+  const depthAt = l.depthEnd === undefined ? l.depth : l.depth + (l.depthEnd - l.depth) * t;
+  const first: DrawingLine = { ...l, line: { start: a, end: p }, ...(l.depthEnd === undefined ? {} : { depthEnd: depthAt }) };
+  const second: DrawingLine = { ...l, line: { start: p, end: b }, depth: depthAt };
+  return da > 0 ? [first, below(second)] : [below(first), second];
+}
+
+/**
+ * `l` running from its higher end down (from its left end when level). A dash starts where its line starts, so two walls that
+ * meet on one edge, drawn in opposite directions, put their dashes in each other's gaps and the edge prints solid (the duplex
+ * South elevation): turned one way, they dash in step.
+ */
+function downward(l: DrawingLine): DrawingLine {
+  const { start: a, end: b } = l.line;
+  const flip = Math.abs(a.y - b.y) > GROUND_TOLERANCE ? a.y < b.y : a.x > b.x;
+  if (!flip) return l;
+  const { depthEnd, ...rest } = l;
+  return { ...rest, line: { start: b, end: a }, depth: depthEnd ?? l.depth, ...(depthEnd === undefined ? {} : { depthEnd: l.depth }) };
+}
+
+/** The parts of `polygons` above the ground line `y`. */
+function clippedAboveGround(polygons: readonly DrawingPolygon[], y: number): DrawingPolygon[] {
+  return polygons.flatMap((p): DrawingPolygon[] => {
+    if (p.polygon.outer.every((q) => q.y >= y - GROUND_TOLERANCE) && p.polygon.holes.every((h) => h.every((q) => q.y >= y - GROUND_TOLERANCE))) return [p];
+    const outer = clipAbove(p.polygon.outer, y);
+    if (outer.length === 0) return [];
+    const holes = p.polygon.holes.map((h) => clipAbove(h, y)).filter((h) => h.length > 0);
+    return [{ ...p, polygon: { outer, holes } }];
+  });
 }
 
 /** `drawing` with its ground drawn as `kind` of view should; without terrain a facade elevation gets the ground line (`withGroundLine`), a section none. */

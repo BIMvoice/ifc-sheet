@@ -32,6 +32,16 @@ describe('what an elevation shows', () => {
     assert.equal(drawingAsViewShows(house(), { kind: 'elevation', showHidden: true }).lines.some((l) => l.visibility === 'hidden'), true);
   });
 
+  it('draws a facade\'s part below its ground line hidden even when it leaves hidden lines out', () => {
+    // No terrain: the ground line is at the ground storey (y = 0), and the box reaches 1 m below it.
+    const drawing = { lines: [line(0, -1, 4, -1), line(4, -1, 4, 3), line(4, 3, 0, 3), line(0, 3, 0, -1)], cutPolygons: [], projectionPolygons: [] } as unknown as Drawing2D;
+    const shown = drawingAsViewShows(drawing, { kind: 'elevation', groundY: 0 });
+    const hidden = shown.lines.filter((l) => l.visibility === 'hidden');
+    assert.equal(hidden.length, 3);
+    assert.ok(hidden.every((l) => Math.max(l.line.start.y, l.line.end.y) <= 1e-9));
+    assert.ok(shown.lines.filter((l) => l.visibility !== 'hidden').every((l) => Math.min(l.line.start.y, l.line.end.y) >= -1e-9));
+  });
+
   it('leaves a section as it was generated when it shows its hidden lines', () => {
     const drawing = house();
     drawing.lines = drawing.lines.filter((l) => l.ifcType !== 'IfcSite');
