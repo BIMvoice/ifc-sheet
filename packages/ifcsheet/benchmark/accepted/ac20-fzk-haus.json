@@ -43,9 +43,9 @@
     "hash": "7afebe630fbba71b"
    },
    "lines": {
-    "paths": 858,
-    "points": 1716,
-    "hash": "755c479f92689f3a"
+    "paths": 856,
+    "points": 1712,
+    "hash": "00786ef7e11e204e"
    },
    "marks": {
     "paths": 0,
@@ -88,10 +88,10 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 214,
+     "paths": 204,
      "regions": 0,
-     "points": 428,
-     "hash": "1487359cc279b3b6"
+     "points": 408,
+     "hash": "313d70e8d0571e47"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -104,10 +104,10 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 212,
+     "paths": 210,
      "regions": 0,
-     "points": 424,
-     "hash": "149b0bdf9df55451"
+     "points": 420,
+     "hash": "efcfbd21868739b0"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -307,9 +307,9 @@
     "hash": "e3b0c44298fc1c14"
    },
    "lines": {
-    "paths": 906,
-    "points": 1812,
-    "hash": "44c7ba5045d4c6f0"
+    "paths": 903,
+    "points": 1806,
+    "hash": "7c48850f94760181"
    },
    "marks": {
     "paths": 0,
@@ -320,18 +320,18 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 416,
+     "paths": 414,
      "regions": 0,
-     "points": 832,
-     "hash": "fad977e1eec06cfd"
+     "points": 828,
+     "hash": "811e36a9d6af934b"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 488,
+     "paths": 487,
      "regions": 0,
-     "points": 976,
-     "hash": "a4d4baebe791dc40"
+     "points": 974,
+     "hash": "614a1e0b134ec471"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
