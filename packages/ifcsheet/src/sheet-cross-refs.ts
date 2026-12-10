@@ -46,7 +46,7 @@ export function crossRefAnnotations(
   const marks = crossReferenceMarks({
     drafts: own, view, views: doc.views, sheets: doc.sheets, groundPlanId: elevationMarkPlan(doc.views)?.id, bounds,
     viewportScale: vp.scale, symbols: input.symbols ? openingObstacles(input.symbols) : [], measure: tableMeasure,
-    turn: drawing.config ? turnOf(drawing.config.plane) : 0,
+    turn: drawing.config ? turnOf(drawing.config.plane) : 0, plane: drawing.config?.plane,
   });
   if (marks.length === 0) return null;
   return annotations ? { ...annotations, drafts: marks } : { drafts: marks, layers: [DEFAULT_DRAFT_LAYER], groups: [], book: styleBookOf(undefined, undefined), locale: input.locale };

@@ -53,7 +53,8 @@ describe('elevations and sections of FZK, app against engine (#627)', () => {
     if (!l) { t.skip('wasm bundle not built: run `pnpm build:wasm:fetch` first'); return; }
     const view = make(boundsOf(l.geometry)!);
     const hierarchy = l.model.dataStore.spatialHierarchy;
-    const app = await viewDrawing(view, l.geometry, hierarchy, { ...TYPE_VISIBILITY_SEMANTIC_DEFAULTS, site: false });
+    // Both sides know the levels, so a facade's ground line stands at the ground storey on both and splits the same lines there.
+    const app = await viewDrawing(view, l.geometry, hierarchy, { ...TYPE_VISIBILITY_SEMANTIC_DEFAULTS, site: false }, {}, undefined, l.levels);
     assert.ok(app, 'the app drew nothing');
     // The engine gets the app's bounds here, not `model.extent` (the building's meshes only): the automatic depth is half the
     // extent along the cut, so a site wider than the building makes the two depths differ. That is a separate difference.
