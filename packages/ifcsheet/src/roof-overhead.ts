@@ -13,7 +13,7 @@
  * passes through keeps its cut and its lines. The overhead pieces' own lines give way to the outline of the union of
  * their footprints; an `IfcRoof` body keeps the lines inside its own footprint (its ridges, hips and valleys, #490).
  *
- * The app (`useDrawingGeneration`) and the engine (`view-drawings.ts`) both call `drawingWithRoofOutline` on the
+ * The app (`useDrawingGeneration`) and the engine (`view-drawings.ts`) both call `drawingWithRoofOutline` (through `drawingWithOverheadRoof`, `roof-framing.ts`) on the
  * drawing as the generator gives it (before `turnDrawing`), so they draw the same roof.
  */
 

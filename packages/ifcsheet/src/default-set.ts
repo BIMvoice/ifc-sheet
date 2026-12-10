@@ -28,7 +28,8 @@ import { assignDefaultTemplates, defaultViewTemplates } from './view-templates.j
 import type { SetTemplate } from './set-template.js';
 import { applySetTemplate } from './set-template-apply.js';
 import type { TemplateNote, TemplateNoteKey } from './set-template-notes.js';
-import { elevationDepth, elevationPlaneOffset, proposalDepth } from './set-defaults.js';
+import { elevationDepth, proposalDepth } from './set-defaults.js';
+import { elevationDefaults } from './square-elevation.js';
 import { ELEVATION_DIRECTIONS, defaultPlanCutHeight, defaultViews, elevationName, levelFloorY, levelsFromStoreys, resolvePlanLevel, sameElevation, uniqueViewName, type StoreyInput } from './view-defaults.js';
 
 /** How many proposed sections the starting set draws (`SET_SECTIONS` in the app). */
@@ -147,16 +148,19 @@ class Planner {
     }
   }
 
-  /** The four elevations, each plane outside its facade and each seeing through the building. */
+  /** The four elevations, each plane outside its facade and each seeing through the building; square to a building that is turned (`elevationDefaults`). */
   elevations(): void {
     for (const direction of ELEVATION_DIRECTIONS) {
       const found = this.views.find((v): v is ElevationProjectView => v.kind === 'elevation' && v.direction === direction && !v.interior);
       if (!found) {
-        this.add<ElevationProjectView>({ kind: 'elevation', name: elevationName(direction), direction, planeOffset: elevationPlaneOffset(direction, this.extent), viewDepth: elevationDepth(direction, this.extent) });
+        this.add<ElevationProjectView>({ kind: 'elevation', name: elevationName(direction), direction, ...elevationDefaults(direction, this.extent) });
         continue;
       }
-      if (found.viewDepth == null) this.patch(found.id, { viewDepth: elevationDepth(direction, this.extent) });
-      if (found.planeOffset === undefined) this.patch(found.id, { planeOffset: elevationPlaneOffset(direction, this.extent) });
+      // One with a plane of its own keeps it; one with none is placed as a new one is, square to a turned building.
+      if (found.plane) continue;
+      const placed = found.planeOffset === undefined ? elevationDefaults(direction, this.extent) : null;
+      if (found.viewDepth == null) this.patch(found.id, { viewDepth: placed?.viewDepth ?? elevationDepth(direction, this.extent) });
+      if (placed) this.patch(found.id, placed.plane ? { plane: placed.plane } : { planeOffset: placed.planeOffset });
     }
   }
 

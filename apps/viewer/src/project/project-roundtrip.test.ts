@@ -108,6 +108,7 @@ const VIEWS: { [K in ProjectViewKind]: Required<Extract<import('./types.js').Pro
   } satisfies Required<SectionProjectView>,
   elevation: {
     ...base, showHidden: true, id: 'v-el', name: 'East', kind: 'elevation', direction: 'east', planeOffset: 7.25,
+    plane: { axis: 'front', offset: 9.5, flipped: false, custom: { normal: [0.866, 0, 0.5], distance: 9.5, pickedAt: [8, 0, 3], tangent: [0.5, 0, -0.866], bitangent: [0, 1, 0] } },
     interior: {
       room: 'G-ROOM',
       plane: { axis: 'side', offset: 4.5, flipped: false, custom: { normal: [-1, 0, 0], distance: -4.5, pickedAt: [4.5, 0, -2], tangent: [0, 0, 1], bitangent: [0, 1, 0] } },

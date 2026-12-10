@@ -14,7 +14,8 @@
  * the drafts on it never move. A site plan stays on true north. A rotation within half a degree of a quarter turn is
  * taken as none, so a building already square to the world (FZK, bloc-p4) draws exactly as before.
  *
- * Elevations and sections are not turned yet: they still look from the world's north, south, east and west.
+ * The turn is the site's rotation, else the way the walls run (`building-axis.ts`). Elevations look square at the facades
+ * of a turned building (`square-elevation.ts`), and its proposed sections cut along its walls (`ProposalInput.turn`).
  */
 
 import type { Drawing2D, DrawingLine, DrawingPolygon, Polygon2D } from '@ifc-lite/drawing-2d';
@@ -88,6 +89,47 @@ export function squareFrameOf(meshes: readonly MeshData[], turn: number): Square
     }
   }
   return minX <= maxX ? { turn, min: { x: minX, y: minY }, max: { x: maxX, y: maxY } } : null;
+}
+
+/**
+ * The footprint of an entity's meshes in the plan frame turned by `turn` (`drawingProjector`; drawing y as z), by express
+ * id, or null when it has none: what a proposed section measures rooms, stairs and walls on in a turned building, where
+ * a world box of a wall running at 30 degrees is as wide as it is long.
+ */
+export function turnedFootprintLookup(meshes: readonly MeshData[] | null, turn: number): (id: number) => { min: { x: number; z: number }; max: { x: number; z: number } } | null {
+  const project = drawingProjector({ axis: 'y', position: 0, flipped: false, turn });
+  let index: Map<number, MeshData[]> | null = null;
+  return (id) => {
+    if (!meshes) return null;
+    if (!index) {
+      index = new Map();
+      for (const m of meshes) {
+        const list = index.get(m.expressId);
+        if (list) list.push(m);
+        else index.set(m.expressId, [m]);
+      }
+    }
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const mesh of index.get(id) ?? []) {
+      const [ox, oy, oz] = mesh.origin ?? [0, 0, 0];
+      const p = mesh.positions;
+      for (let i = 0; i + 2 < p.length; i += 3) {
+        const q = project(ox + p[i], oy + p[i + 1], oz + p[i + 2]);
+        if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) continue;
+        if (q.x < minX) minX = q.x;
+        if (q.x > maxX) maxX = q.x;
+        if (q.y < minZ) minZ = q.y;
+        if (q.y > maxZ) maxZ = q.y;
+      }
+    }
+    return minX <= maxX ? { min: { x: minX, z: minZ }, max: { x: maxX, z: maxZ } } : null;
+  };
+}
+
+/** How wide a vertical cut with world normal `n` draws a building squared by `square`: its footprint across the cut, in the turned frame. */
+export function squareAcross(n: readonly [number, number, number], square: SquareFrame): number {
+  const c = Math.cos(square.turn), s = Math.sin(square.turn);
+  return Math.abs(n[0] * c - n[2] * s) * (square.max.y - square.min.y) + Math.abs(n[0] * s + n[2] * c) * (square.max.x - square.min.x);
 }
 
 /** `extent` with the building's square frame (`ModelExtent.square`) when the site turns it (`squareTurn` of `rotation`): the footprint of `meshes` (the building's) in the turned plan frame. */

@@ -61,7 +61,7 @@ import type { CivilLayout } from '@/civil/civil-drawings';
 import { useLiveSymbolContext, useSiteFrame } from '@/siteplan/site-frame';
 import { coordinateLabels } from '@/siteplan/site-symbols';
 import { useSheetLocale } from '@/project/units-and-numbers';
-import { ViewportMarks, viewportMarkShapes } from './ViewportMarks';
+import { ViewportMarks, viewportMarkShapes, viewportTitleBox } from './ViewportMarks';
 import { keyPlanHighlight, viewportExtent, type Rect } from '@/siteplan/key-plan';
 import { KeyPlanHighlight, SiteOverlay } from '../siteplan/SiteGraphics';
 import { SiteBalance } from '../siteplan/SiteBalance';
@@ -208,7 +208,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const siteLabels = content.site ? coordinateLabels(drafts, factor, t, axis, live, layerColor) : undefined;
   const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : {}) });
   const titleText = keyPlan ? tr('site.keyPlan.label') : hasTrueScale(view) ? tr('sheets.viewportLabel', { name: view?.name ?? '?', scale: vp.scale }) : tr('sheets.viewportLabelNoScale', { name: view?.name ?? '?' });
-  // The title stands under the drawing and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`).
+  // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
   // that opens out of the building keeps its leaf and swing. The rest of the overlays stay clipped.
   const overlays = keyPlan ? [] : content.overlays ?? [];
@@ -230,7 +230,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
       ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} />
       : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
   };
-  const title = viewTitleLayout({ x: left, y: top, w: box.width, h: box.height }, standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h });
+  const title = viewTitleLayout(viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }), standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h });
   return (
     <g data-viewport-id={vp.id} data-dxf-frame={dxfFrame}>
       <clipPath id={clipId}><rect x={clip.x} y={clip.y} width={clip.width} height={clip.height} /></clipPath>

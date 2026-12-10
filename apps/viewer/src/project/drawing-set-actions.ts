@@ -11,7 +11,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { applySetTemplate, type SetTemplate } from '@bimvoice/ifcsheet';
+import { applySetTemplate, elevationDefaults, type SetTemplate } from '@bimvoice/ifcsheet';
 import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
@@ -26,7 +26,7 @@ import { proposalInputForLevel } from './model-rooms';
 import { nextNumber, numberSheets } from './numbering';
 import { addProjectView, EMPTY_PROJECT, numberingScheme, updateProjectView, useProjectStore, withDefaultTemplates } from './project-store';
 import { forgetStartingSet, hasNewModel, isUntouched, rememberStartingSet, startingSet } from './starting-set';
-import { elevationDepth, elevationPlaneOffset, proposalDepth } from './set-defaults';
+import { elevationDepth, proposalDepth } from './set-defaults';
 import { seedProjectTitleBlock } from './sheets';
 import { ensureViewTemplates } from './view-template-start';
 import { getLocale, resolve, resolveName } from '@/i18n/registry';
@@ -185,14 +185,16 @@ function ensureElevations(extent: AxisBounds, report: EnsureReport): void {
   for (const direction of ELEVATION_DIRECTIONS) {
     const found = state().views.find((v) => v.kind === 'elevation' && v.direction === direction && !v.interior);
     if (!found) {
-      addProjectView({ kind: 'elevation', name: elevationName(direction), direction, planeOffset: elevationPlaneOffset(direction, extent), viewDepth: elevationDepth(direction, extent) });
+      addProjectView({ kind: 'elevation', name: elevationName(direction), direction, ...elevationDefaults(direction, extent) });
       report.viewsAdded++;
       continue;
     }
     report.viewsExisting++;
-    if (found.kind !== 'elevation') continue;
-    if (found.viewDepth == null) updateProjectView(found.id, { viewDepth: elevationDepth(direction, extent) });
-    if (found.planeOffset === undefined) updateProjectView(found.id, { planeOffset: elevationPlaneOffset(direction, extent) });
+    // One with a plane of its own keeps it; one with none is placed as a new one is, square to a turned building (`elevationDefaults`).
+    if (found.kind !== 'elevation' || found.plane) continue;
+    const placed = found.planeOffset === undefined ? elevationDefaults(direction, extent) : null;
+    if (found.viewDepth == null) updateProjectView(found.id, { viewDepth: placed?.viewDepth ?? elevationDepth(direction, extent) });
+    if (placed) updateProjectView(found.id, placed.plane ? { plane: placed.plane } : { planeOffset: placed.planeOffset });
   }
 }
 

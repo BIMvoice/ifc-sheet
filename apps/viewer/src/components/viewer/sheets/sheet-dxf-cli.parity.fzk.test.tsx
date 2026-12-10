@@ -155,10 +155,9 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       assert.ok(at >= 0, `the CLI writes "${text}" and the app does not`);
       rest.splice(at, 1);
     }
-    // The app's default set also holds two sections the CLI's generated set does not (A, B and "n / A-301" on the sheet that prints them); the
-    // elevation marks ("n / A-201") are the engine's on both sides. Stored sections reach the CLI through `--project`, compared in the next test.
-    const sectionMark = (t: string): boolean => /^[A-Z]$/.test(t) || /^\d+ \/ A-301$/.test(t);
-    assert.ok(rest.length > 0 && rest.every((t) => /^\d+$/.test(t) || sectionMark(t)), `what only the app writes is the views' drawing numbers and the section marks (${rest.join(', ')})`);
+    // The section lines of the default set's sections (their letters and "n / A-301") are the engine's on both sides now, derived from the
+    // sections' planes (`cross-ref/section-lines.ts`), so what only the app writes is the views' drawing numbers.
+    assert.ok(rest.every((t) => /^\d+$/.test(t)), `what only the app writes is the views' drawing numbers (${rest.join(', ')})`);
   });
 
   it('write the section marks and a drafted line on the layers the app gives them, from a saved project (#619)', async () => {

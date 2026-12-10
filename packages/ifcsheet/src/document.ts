@@ -194,6 +194,12 @@ export interface ElevationProjectView extends ProjectViewBase {
    * model's box on that facade.
    */
   planeOffset?: number;
+  /**
+   * Set on a facade elevation of a building that stands off the world's axes (`square-elevation.ts`): its plane, a custom
+   * one like a section's, square to the facade that faces `direction` (the nearest compass point). It replaces
+   * `planeOffset`. Absent: the plane is on the world's axes, as on every elevation saved before it.
+   */
+  plane?: SectionProjectPlane;
   /** Set on an interior elevation: one wall of a room, seen from inside it. Its plane replaces `direction` / `planeOffset`. */
   interior?: InteriorElevation;
 }

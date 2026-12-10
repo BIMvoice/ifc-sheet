@@ -22,7 +22,8 @@ import { fitViewportBox, SHEET_SCALES } from './viewport-fit.js';
 import { freshProjectId } from './ids.js';
 import { setLayout } from './set-split.js';
 import { viewCentre } from './view-centre.js';
-import { viewTurn, type SquareFrame } from './plan-orientation.js';
+import { squareAcross, viewTurn, type SquareFrame } from './plan-orientation.js';
+import { facadeLength } from './square-elevation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
 import { DEFAULT_SCHEME, nextNumber, numberGroupOf, numberSheets } from './numbering.js';
@@ -91,12 +92,14 @@ export function viewExtent(view: ProjectView, extent: ModelExtent): { w: number;
       return square ? { w: square.max.x - square.min.x, h: square.max.y - square.min.y } : { w: dx, h: dz };
     }
     case 'elevation': { // a facade without terrain stands on a ground line that runs past the walls (`drawingWithGround`)
-      const w = (view.direction === 'north' || view.direction === 'south' ? dx : dz) + (view.interior ? 0 : 2 * GROUND_OVERHANG_M);
+      const w = facadeLength(view, extent) + (view.interior ? 0 : 2 * GROUND_OVERHANG_M);
       return { w, h: dy };
     }
     case 'section': {
       // A cut runs across the plan; its drawing is as wide as the plan is along the cut.
       const n = view.plane.custom?.normal;
+      // In a turned building, measured on its square footprint, which its world box overstates.
+      if (n && extent.square) return { w: squareAcross(n, extent.square), h: dy };
       const across = n ? Math.abs(n[0]) * dz + Math.abs(n[2]) * dx : Math.max(dx, dz);
       return { w: across, h: dy };
     }
@@ -198,7 +201,8 @@ export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | Projec
   const widths = sizes.map((s) => s.w * k);
   const total = widths.reduce((a, b) => a + b, 0) + GAP_MM * Math.max(0, views.length - 1);
   let x = area.x + (area.w - total) / 2;
-  const y = area.y + area.h / 2;
+  // The block is the drawings and their titles: centred as that, so the titles are as far from the title block as the drawings are from the top.
+  const y = area.y + (area.h - TITLE_ROOM_MM) / 2;
   return views.map((view, i) => {
     const vp = make(view, x + widths[i] / 2, y);
     x += widths[i] + GAP_MM;

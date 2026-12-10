@@ -76,8 +76,9 @@ describe.skipIf(missing !== null)('annotation larger than the paper on bloc-p4',
     // @source-text-assertion-ok the papers of the printed sheets, not source text
     expect(sheets.map((s) => [s.number, s.paper])).toEqual(plain.map((s) => [s.number, PLANS.includes(s.number) ? A1 : A2]));
     expect(done.tight).toEqual([]);
-    expect(done.papers).toEqual([{ sheets: PLANS, from: 'A2', to: 'A1', tight: expect.objectContaining({ sheet: 'A-101', direction: 'across' }) }]);
-    expect(said.join('')).toContain('A-101, A-102, A-103: on A1, not A2: the annotation of A-101 needs 613 mm across and the drawing area of A2 has 574 mm; the scale is kept.');
+    expect(done.papers).toEqual([{ sheets: PLANS, from: 'A2', to: 'A1', tight: expect.objectContaining({ sheet: 'A-102', direction: 'across' }) }]);
+    // The section marks on the plans (#1060) lift their heads past the dimension chains, so A-102 is now the widest annotated sheet.
+    expect(said.join('')).toContain('A-101, A-102, A-103: on A1, not A2: the annotation of A-102 needs 651 mm across and the drawing area of A2 has 574 mm; the scale is kept.');
     expect(done.sheets.flatMap((s) => s.viewports!.map((v) => v.scale))).toEqual(set.document.sheets.flatMap((s) => s.viewports!.map((v) => v.scale)));
   });
 
@@ -117,7 +118,8 @@ describe.skipIf(missing !== null)('annotation larger than the paper on bloc-p4',
     expect(register(sheets)).toEqual(register(plain));
     expect(sheets.map(marksOf)).toEqual(plain.map(marksOf));
     // Every mark names a drawing that is in the set, on the sheet it names.
-    expect(marksOf(sheet('A-101'))).toEqual(['1 / A-201', '1 / A-202', '2 / A-201', '2 / A-202']);
+    // The elevation marks, and each end of the two section lines on each of the sheet's two plans (#1060).
+    expect(marksOf(sheet('A-101'))).toEqual(['1 / A-201', '1 / A-202', ...Array(4).fill('1 / A-301'), '2 / A-201', '2 / A-202', ...Array(4).fill('2 / A-301')]);
     for (const text of sheets.flatMap(marksOf)) {
       const [, drawing, number] = MARK.exec(text)!;
       expect(sheet(number).viewports.length, text).toBeGreaterThanOrEqual(Number(drawing));

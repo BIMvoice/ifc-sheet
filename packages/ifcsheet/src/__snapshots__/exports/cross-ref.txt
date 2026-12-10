@@ -14,6 +14,7 @@ SectionReferenceOptions: type (type-only)
 SymbolPlacement: type (type-only)
 TRIANGLE_HALF_BASE: value
 TRIANGLE_LEN: value
+TextBoxOf: type (type-only)
 TitleClear: type (type-only)
 ViewReference: type (type-only)
 ViewTitleLayout: type (type-only)
@@ -21,6 +22,7 @@ boxOfPoints: value
 boxesOverlap: value
 crossReferenceMarks: value
 drawingNumbers: value
+drawnPaperBox: value
 elevationMarkDrafts: value
 elevationMarkPlan: value
 markHeadReach: value
@@ -31,6 +33,7 @@ referenceLabel: value
 sectionLink: value
 sectionNormal: value
 sectionReferenceDrafts: value
+sectionSymbolShapes: value
 sheetHolding: value
 symbolParts: value
 viewReference: value

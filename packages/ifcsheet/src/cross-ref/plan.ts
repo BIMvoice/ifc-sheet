@@ -16,6 +16,9 @@ import { annotationFactor, viewportPaperUnit } from '../viewport-annotation.js';
 import { dimensionObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
 import { elevationMarkDrafts, elevationMarkPlan, markedElevation, MARK_MARGIN_MM } from './elevation-marks.js';
 import { namedSections, sectionReferenceDrafts } from './section-marks.js';
+import { sectionLineMarks, sectionsWithLines } from './section-lines.js';
+import { withoutSectionLink } from './section-geometry.js';
+import type { DrawingPlane } from '../world-frame.js';
 
 export interface PlanCrossRefs {
   /** The plan's own drafts (level marks already settled). */
@@ -37,25 +40,38 @@ export interface PlanCrossRefs {
   markStyle?: MarkStyle | undefined;
   /** The turn the plan is drawn at (`DrawingPlane.turn`, `turnOf`): its elevation marks face their elevations through it. */
   turn?: number;
+  /** The plan's drawing plane, through which its section lines are drawn; absent: the plan seen from above, turned by `turn`. A site plan and a detail carry no section lines. */
+  plane?: DrawingPlane;
 }
 
 /** The marks alone: the section references and elevation marks of a plan, each with an id ending `~xref`. Any other view's: none. */
 export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
   const { drafts, view, views, sheets, groundPlanId, bounds, viewportScale, measure } = input;
   const symbols = input.symbols ?? [];
-  const sections = view?.kind === 'plan' ? sectionReferenceDrafts(drafts, views, sheets, { measure, obstacles: symbols, paperUnit: viewportPaperUnit(viewportScale), factor: annotationFactor(viewportScale, view.scale), markStyle: input.markStyle }) : [];
-  const withSections = sections.length ? [...drafts, ...sections] : [...drafts];
-  // An elevation mark stands outside the building's extent, so what lies wholly inside it, a margin in, cannot be in its way.
-  const reach = MARK_MARGIN_MM * viewportPaperUnit(viewportScale);
+  const paperUnit = viewportPaperUnit(viewportScale);
+  const factor = view ? annotationFactor(viewportScale, view.scale) : 1;
+  // An elevation mark or a section line stands outside the building's extent, so what lies wholly inside it, a margin in, cannot be in its way.
+  const reach = MARK_MARGIN_MM * paperUnit;
   const outside = (b: CrossRefBox): boolean => !bounds
     || b.x0 < bounds.min.x + reach || b.y0 < bounds.min.y + reach || b.x1 > bounds.max.x - reach || b.y1 > bounds.max.y - reach;
-  const factor = view ? annotationFactor(viewportScale, view.scale) : 1;
   // The plan's dimensions: a mark stands clear of their figures, lines and ticks, past the outermost chain when it must.
-  const dimensions = view && view.id === groundPlanId ? dimensionObstacleBoxes(withSections, measure, factor).filter(outside) : [];
+  const dimensionBoxes = view ? dimensionObstacleBoxes(drafts, measure, factor).filter(outside) : [];
+  // The stored symbols' references as they were placed; the derived section lines' (never stored) stand outside the building too.
+  const stored = view?.kind === 'plan' ? sectionReferenceDrafts(drafts, views, sheets, { measure, obstacles: symbols, paperUnit, factor, markStyle: input.markStyle }) : [];
+  const lines = view?.kind === 'plan' && !view.site && !view.detail && bounds
+    ? sectionLineMarks({ measure, planViewId: view.id, layerId: '0', views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, clearOf: [...dimensionBoxes, ...symbols.filter(outside)] })
+    : { parts: [], obstacles: [] };
+  const inner = bounds ? [{ x0: bounds.min.x, y0: bounds.min.y, x1: bounds.max.x, y1: bounds.max.y }] : [];
+  const lineRefs = lines.parts.length ? sectionReferenceDrafts(lines.parts, views, sheets, { measure, obstacles: [...symbols, ...inner, ...lines.obstacles, ...dimensionBoxes, ...obstacleBoxes(stored, measure)], paperUnit, factor, markStyle: input.markStyle }) : [];
+  const refs = [...stored, ...lineRefs];
+  // A derived part is shown without its claim to be a stored symbol's.
+  const sections = [...lines.parts.map((d) => ({ ...d, params: withoutSectionLink(d.params) })), ...refs];
+  const withSections = refs.length ? [...drafts, ...refs] : [...drafts];
+  const dimensions = view && view.id === groundPlanId ? dimensionBoxes : [];
   const elevations = view && view.id === groundPlanId && bounds
     ? elevationMarkDrafts({
-      measure, planViewId: view.id, layerId: '0', views, sheets, bounds, paperUnit: viewportPaperUnit(viewportScale),
-      factor, obstacles: [...obstacleBoxes(withSections, measure), ...dimensions, ...symbols.filter(outside)], clearOf: dimensions, markStyle: input.markStyle, turn: input.turn,
+      measure, planViewId: view.id, layerId: '0', views, sheets, bounds, paperUnit,
+      factor, obstacles: [...obstacleBoxes(withSections, measure), ...lines.obstacles, ...dimensions, ...symbols.filter(outside)], clearOf: dimensions, markStyle: input.markStyle, turn: input.turn,
     })
     : [];
   return [...sections, ...elevations];
@@ -66,7 +82,7 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
  * that carries them, every marked elevation. What a sheet holding the plan changes with when another sheet is renumbered.
  */
 export function viewsNamedOnPlan(planViewId: string, planDrafts: readonly DraftEntity[], views: readonly ProjectView[]): string[] {
-  const ids = new Set(namedSections(planDrafts, views));
+  const ids = new Set([...namedSections(planDrafts, views), ...sectionsWithLines(views)]);
   if (elevationMarkPlan(views)?.id === planViewId) for (const v of views) if (markedElevation(v)) ids.add(v.id);
   return [...ids].sort();
 }

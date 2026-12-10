@@ -25,12 +25,13 @@ import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-
 import { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
 import { automaticDepthOfSpan, planLevelFloors, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
 import { levelFloorY, resolvePlanLevel } from './view-defaults.js';
-import { drawingWithGround, groundLevelY } from './ground.js';
+import { drawingWithGround, groundLevelY, leftOutWithoutHidden } from './ground.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
-import { drawingWithRoofOutline, overheadRoofsOf, roofTest } from './roof-overhead.js';
+import { roofTest } from './roof-overhead.js';
+import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
 const ELEVATION_PLANES: Record<ElevationDirection, { axis: 'x' | 'z'; atMax: boolean; flipped: boolean }> = {
@@ -113,6 +114,8 @@ export function sectionConfigFor(view: ProjectView, levels: readonly ProjectLeve
     }
     case 'elevation': {
       if (view.interior) return storedPlane(view, view.interior.plane, extent);
+      // An elevation square to a turned building looks along its own plane (`square-elevation.ts`).
+      if (view.plane) return storedPlane(view, view.plane, extent);
       const { axis, atMax, flipped } = ELEVATION_PLANES[view.direction];
       const position = view.planeOffset ?? (atMax ? extent.max[axis] : extent.min[axis]);
       return verticalConfig(view, axis, position, flipped, undefined, extent);
@@ -184,15 +187,16 @@ export async function generateViewDrawings(
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
           outlineProvider,
         });
-        // A roof above the cut is drawn by its whole footprint, as the app draws it (`roof-overhead.ts`).
-        const raw = view.kind === 'plan' ? drawingWithRoofOutline(cutDrawing, overheadRoofsOf(viewMeshes, config.plane, roofTest(dataStore), outlineProvider)) : cutDrawing;
+        // A roof above the cut is drawn by its whole footprint and without its framing, as the app draws it (`roof-framing.ts`).
+        const raw = view.kind === 'plan' ? drawingWithOverheadRoof(cutDrawing, viewMeshes, config.plane, roofTest(dataStore), outlineProvider) : cutDrawing;
         // A facade elevation without terrain stands on a ground line at the ground storey (as the app: `drawingWithGround`).
         const facade = view.kind === 'elevation' && !view.interior;
         const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section')
           : facade ? drawingWithGround(turnDrawing(raw, config.plane), 'elevation', { groundY: groundLevelY(levels) }) : turnDrawing(raw, config.plane);
-        // The hidden lines it found are drawn unless the view leaves them out (`viewShowsHidden`, as the app), and a
+        // The hidden lines it found are drawn unless the view leaves them out (`viewShowsHidden`, as the app; a facade's part
+        // below its ground line is drawn hidden in every case, `leftOutWithoutHidden`), and a
         // plan that leaves the floor below out drops its dashed lines (as the app).
-        const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => l.visibility !== 'hidden' && l.category !== 'hidden') };
+        const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => !leftOutWithoutHidden(l)) };
         const drawing = view.kind === 'plan' ? drawingWithoutLowerFloor(kept, view) : kept;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);

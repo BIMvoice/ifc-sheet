@@ -11,6 +11,7 @@
 
 import { planTurn } from '@bimvoice/ifcsheet';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
+import { currentDrawingRotation } from './building-rotation';
 import { draftsOfView, runAsOneUndoStep } from '@/drafting/draft-store';
 import { rotateDrafts } from '@/drafting/commands/modify';
 import { updateProjectView, useProjectStore } from './project-store';
@@ -33,7 +34,7 @@ export function setPlanOrientation(viewId: string, orientation: PlanOrientation)
   const view = useProjectStore.getState().views.find((v): v is PlanProjectView => v.id === viewId && v.kind === 'plan');
   if (!view || !canSwitchPlanOrientation(view)) return false;
   if (orientationOf(view) === orientation) return true;
-  const rotation = currentDrawingRuntime().geometryResult?.coordinateInfo?.buildingRotation;
+  const rotation = currentDrawingRotation();
   const change = planTurn({ ...view, orientation }, rotation) - planTurn(view, rotation);
   runAsOneUndoStep(() => {
     updateProjectView(viewId, { orientation });

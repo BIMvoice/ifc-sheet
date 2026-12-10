@@ -19,7 +19,7 @@ function windowBox(): MeshData {
 const reads = { typedOf: () => null, operationOf: () => null, flipsOf: () => 0 };
 
 describe('a mesh-only window in an elevation and a section (#651)', () => {
-  for (const [name, plane] of [['elevation', { axis: 'front', position: 50, flipped: false }], ['section', { axis: 'front', position: 50, flipped: true }]] as const) {
+  for (const [name, plane] of [['elevation', { axis: 'z', position: 50, flipped: false }], ['section', { axis: 'z', position: 50, flipped: true }]] as const) {
     it(`gets its outline and the outline of its pane inside its own box in a ${name}`, () => {
       const out = elevationOpeningSymbols([windowBox()], plane as unknown as SectionPlaneConfig, new Set([7]), new Set(), reads);
       expect(out).toHaveLength(1);
@@ -35,7 +35,7 @@ describe('a mesh-only window in an elevation and a section (#651)', () => {
     });
   }
   it('draws nothing when the view hides windows', () => {
-    const plane = { axis: 'front', position: 50, flipped: false } as unknown as SectionPlaneConfig;
+    const plane = { axis: 'z', position: 50, flipped: false } as unknown as SectionPlaneConfig;
     expect(elevationOpeningSymbols([windowBox()], plane, new Set([7]), new Set(['IFCWINDOW']), reads)).toHaveLength(0);
   });
 });
