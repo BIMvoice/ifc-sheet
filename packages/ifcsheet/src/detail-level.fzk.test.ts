@@ -52,7 +52,21 @@ function sheetAt({ model, set, ground, drawing }: Loaded, scale: number, graphic
   const doc: ProjectDocument = { ...set.document, views, sheets: [sheet] };
   return sheetGraphic(sheet, doc, new Map([[ground.id, drawing]]), model.extent);
 }
-const dxfEntities = (sheet: SheetGraphic) => (dxfText(sheet).match(/\n(LWPOLYLINE|POLYLINE|LINE)\r?\n/g) ?? []).length;
+/**
+ * The drawing's line entities in the sheet's DXF. The section marks (#1060) are left out: they are paper-sized symbols on layer "0" whose
+ * line runs round the plan, so how much of them the viewport shows depends on the scale, not on the detail level this file is about.
+ */
+const dxfEntities = (sheet: SheetGraphic) => {
+  const lines = dxfText(sheet).split(/\r?\n/).map((l) => l.trim());
+  let n = 0;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i - 1] !== '0' || !['LINE', 'LWPOLYLINE', 'POLYLINE'].includes(lines[i])) continue;
+    let j = i + 1;
+    while (j < lines.length && lines[j] !== '8') j += 2;
+    if (lines[j + 1] !== '0') n += 1;
+  }
+  return n;
+};
 
 describe.skipIf(missing !== null)('detail level of a 1:100 plan of AC20-FZK-Haus (#444)', () => {
   let one: Loaded;
