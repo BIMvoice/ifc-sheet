@@ -17,11 +17,13 @@ import type { AnnotationShape, DraftEntity, Pt } from '../draft-types.js';
 import { figureUp, layoutFacade } from '../figure-layout.js';
 import { makeDraft } from '../make-draft.js';
 import { styledParamsIn } from '../style-fit.js';
-import { avoidBoxes, frameOf, symbolPieces, type SymbolPiece } from './avoid.js';
+import { avoidBoxes, frameOf, pieceRects, symbolPieces, type SymbolPiece } from './avoid.js';
+import { uprightPlaces } from './upright.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { printedFigureWidth, type DraftReader } from './measure.js';
 import { stringsLeft } from './done.js';
 import { STEP_MM } from './plan.js';
+import type { Rect } from '../text-leader.js';
 import type { DimensionPlan, PlannedString } from './types.js';
 
 export interface DimensionTarget {
@@ -76,18 +78,23 @@ function stringShapes(plan: DimensionPlan, height: number, avoid: readonly Symbo
     // Each string's own face in that frame: zero on a side with one facade.
     const faceOf = (s: PlannedString) => frameOf(s).face - frame.face;
     // A plan draws with screen = drawing axes; extension lines run 1.5 mm past the line, 0.6 of a 2.5 mm text.
-    const up = figureUp(group[0].along, -1, 1);
+    const up = figureUp(group[0].along, plan.frame?.up ?? -1, plan.frame?.right ?? 1);
     const spans = group.map((s) => s.points.slice(1).map((b, i): DimShape => {
       const a = s.points[i];
       const mid = { x: (a.x + b.x) / 2 + s.outward.x * s.offset, y: (a.y + b.y) / 2 + s.outward.y * s.offset };
       return { type: 'dimension', variant: 'aligned', a, b, at: mid, height };
     }));
     const u = (p: Pt) => p.x * frame.along.x + p.y * frame.along.y;
+    // The figures a short span cannot carry along its line are written upright beside it, and take no room on the line.
+    const taken: Rect[] = [], blocks = group.some((s) => s.upright) ? pieceRects(avoid, height * 0.25) : [];
+    const upright = group.map((s, i) => uprightPlaces(s, spans[i], height, figureUp({ x: 1, y: 0 }, plan.frame?.up ?? -1, plan.frame?.right ?? 1), widthOf, blocks, taken));
     const places = layoutFacade(
-      group.map((s, i) => ({ points: s.points.map(u), face: faceOf(s), offset: faceOf(s) + s.offset, widths: spans[i].map((d) => widthOf(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y), height)) })),
+      group.map((s, i) => ({ points: s.points.map(u), face: faceOf(s), offset: faceOf(s) + s.offset, widths: spans[i].map((d, k) => (upright[i][k] ? 0 : widthOf(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y), height))) })),
       { height, sigma: up.x * frame.outward.x + up.y * frame.outward.y > 0 ? 1 : -1, over: height * 0.6, obstacles: avoidBoxes(avoid, frame, height), ...style },
     );
     group.forEach((s, i) => out.set(s, spans[i].map((d, k): DimShape => {
+      const at = upright[i][k];
+      if (at) return { ...d, textAt: at, upright: true };
       const p: Fig = places[i][k];
       if (p.lift === 0 && p.du === 0) return d;
       return { ...d, textAt: { x: d.at.x + frame.along.x * p.du + up.x * p.lift * height, y: d.at.y + frame.along.y * p.du + up.y * p.lift * height } };

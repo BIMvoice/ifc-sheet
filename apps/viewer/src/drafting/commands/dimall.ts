@@ -8,7 +8,7 @@
  * dimensions, one undo step, and a second run adds only what is missing.
  */
 
-import { dimStyleOf, planDimAll, type DimAllInputs } from '@bimvoice/ifcsheet';
+import { detailInputsOf, dimStyleOf, isDetailScale, planDimAll, type DimAllInputs } from '@bimvoice/ifcsheet';
 import { draftReader } from '@/dimall/reader';
 import { getLocale } from '@/i18n';
 import { rectsOf } from '@/labels/label-annotations';
@@ -24,6 +24,9 @@ import type { DraftCommandDef, DraftContext } from './types';
 /** DIMALL's complete inputs on the plan `ctx` is on; `placed` is the view's drafts when the caller keeps them (default: the store's). */
 export function dimAllInputs(ctx: DraftContext, newId: () => string, placed?: readonly DraftEntity[]): DimAllInputs {
   const book = styleBook();
+  const view = ctx.view();
+  const kind = ctx.viewKind();
+  const reader = draftReader();
   return {
     viewId: ctx.viewId,
     layerId: ctx.layerId,
@@ -39,8 +42,10 @@ export function dimAllInputs(ctx: DraftContext, newId: () => string, placed?: re
     firstMm: dimStyleOf(book, ctx.settings.currentDimStyle).allOffset,
     settings: { textHeight: ctx.settings.textHeight, textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle },
     guidOf: renderIdGlobalId,
-    reader: draftReader(),
+    reader,
     rectsOf,
+    // A detail at a detail scale is dimensioned through what its cut passes through: the crop, and on a section or elevation the floors (`planDetailDimAll`).
+    ...(view?.detail && kind ? { detail: detailInputsOf(view.detail, kind, kind === 'plan' ? undefined : (p) => ctx.levelAt(p), useProjectStore.getState().levels.map((l) => l.elevation), reader.measure.frame) } : {}),
   };
 }
 
@@ -50,12 +55,20 @@ export const dimAllCommand: DraftCommandDef = {
   labelKey: 'drafting.cmd.dimAll',
   create: () => ({ prompt: () => ({ key: 'drafting.cmd.dimAll' }), input: () => 'point', basePoint: () => null, onEnter: () => 'done' }),
   run(ctx) {
+    const detail = ctx.view()?.detail;
+    // A detail at a detail scale (1:50 and finer) is dimensioned through what its cut passes through, a plan, a section or an elevation alike.
+    if (detail && ctx.viewKind() !== null && isDetailScale(ctx.view()?.scale)) {
+      const result = planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
+      if (result.add.length > 0) editDrafts({ add: result.add, update: result.update });
+      for (const m of result.messages) ctx.say(m.key, m.params);
+      return;
+    }
     if (ctx.viewKind() !== 'plan') {
       ctx.say('drafting.msg.dimAllPlanOnly');
       return;
     }
-    // The strings are drawn round the building's outline from the walls the plan cuts; a detail cuts those walls at its crop, so its outline is the crop's edge, not a facade.
-    if (ctx.view()?.detail) {
+    // At a larger scale a detail's outline is the crop's edge, not a facade: the strings round a building are not drawn on it.
+    if (detail) {
       ctx.say('drafting.msg.dimAllNotOnDetail');
       return;
     }

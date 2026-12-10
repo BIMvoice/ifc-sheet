@@ -1,5 +1,8 @@
 AXIS_STUB_MM: value
 BUBBLE_RADIUS_MM: value
+DETAIL_FIRST_MM: value
+DETAIL_SCALE_MAX: value
+DetailInputs: type (type-only)
 DimAllInputs: type (type-only)
 DimAllKey: type (type-only)
 DimAllMeasure: type (type-only)
@@ -19,10 +22,12 @@ RoomPlan: type (type-only)
 SectionLinkOf: type (type-only)
 SymbolPiece: type (type-only)
 ViewGridAxis: type (type-only)
+detailInputsOf: value
 dimensionDrafts: value
 gridAxesOfModel: value
 gridObstacles: value
 gridShapesOf: value
+isDetailScale: value
 isDimAll: value
 kindOfClass: value
 openingObstacles: value

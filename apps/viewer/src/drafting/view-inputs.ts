@@ -54,7 +54,8 @@ export function viewInputs({ view, drawing, entities, plane, levels }: ViewInput
   const resolve = levelResolverFor(view, levels, plane);
   return {
     viewElements: () => (drawing ? viewElements(drawing) : []),
-    planParts: () => planParts(drawing, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? []),
+    // A detail also reads the slabs and roofs its cut passes through (`planParts`, `detail`).
+    planParts: () => planParts(drawing, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], { detail: view.detail !== undefined }),
     // The door leaves, swings and window frames this plan draws, which a tag keeps clear of (the same symbols the marks keep clear of).
     planObstacles: () => planSymbolObstacles(view, levels, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], useProjectStore.getState().symbolFlips),
     // The rooms of this plan, each space cut at the plan's height (read as the check reads them).

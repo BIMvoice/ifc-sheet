@@ -24,6 +24,9 @@ export function kindOfClass(ifcType: string): PartKind | null {
   return KIND.find(([re]) => re.test(ifcType))?.[1] ?? null;
 }
 
+/** The elements a detail dimensions through their thickness (`detail.ts`): slabs and roofs, besides the walls. */
+const BUILDUP: [RegExp, PartKind][] = [[/^IFCSLAB(?!TYPE)/i, 'slab'], [/^IFCROOF(?!TYPE)/i, 'roof']];
+
 /** What the drawing's plane sees of a mesh: every vertex, projected as the cut outlines are. */
 function bodyOf(mesh: MeshData, plane: DrawingPlane): Pt[] {
   const project = drawingProjector(plane);
@@ -35,10 +38,12 @@ function bodyOf(mesh: MeshData, plane: DrawingPlane): Pt[] {
 }
 
 /** The walls, doors and windows the plan cuts, ordered by element id so the same drawing gives the same parts; a door or window carries its whole body when `meshes` are given. */
-export function planParts(drawing: Pick<Drawing2D, 'cutPolygons' | 'config'> | null | undefined, meshes: readonly MeshData[] = []): PlanPart[] {
+export function planParts(drawing: Pick<Drawing2D, 'cutPolygons' | 'config'> & Partial<Pick<Drawing2D, 'projectionPolygons'>> | null | undefined, meshes: readonly MeshData[] = [], options: { detail?: boolean } = {}): PlanPart[] {
   const byId = new Map<number, PlanPart>();
-  for (const p of drawing?.cutPolygons ?? []) {
-    const kind = kindOfClass(p.ifcType);
+  // A detail also reads the slabs and roofs the cut passes through, and the doors and windows an elevation shows (it cuts nothing).
+  const polygons = options.detail ? [...drawing?.cutPolygons ?? [], ...(drawing?.cutPolygons?.some((p) => kindOfClass(p.ifcType) === 'window' || kindOfClass(p.ifcType) === 'door') ? [] : (drawing?.projectionPolygons ?? []).filter((p) => /^IFC(DOOR|WINDOW)(?!TYPE|STYLE)/i.test(p.ifcType)))] : drawing?.cutPolygons ?? [];
+  for (const p of polygons) {
+    const kind = kindOfClass(p.ifcType) ?? (options.detail ? BUILDUP.find(([re]) => re.test(p.ifcType))?.[1] ?? null : null);
     if (!kind || p.polygon.outer.length < 3) continue;
     const part = byId.get(p.entityId) ?? { id: p.entityId, kind, rings: [] };
     part.rings.push(p.polygon.outer.map((q) => ({ x: q.x, y: q.y })));

@@ -39,7 +39,7 @@ export function applySafeFixes(drafts: readonly DraftEntity[], faults: readonly 
     if (!draft) continue;
     const base = { sheet: f.sheet, kind: f.kind, entity: fix.entity, do: fix.do };
     if (fix.do === 'default-figure-place' && draft.shape.type === 'dimension' && draft.shape.textAt) {
-      const { textAt: _moved, ...shape } = draft.shape;
+      const { textAt: _moved, upright: _upright, ...shape } = draft.shape;
       next.set(draft.id, { ...draft, shape });
       changes.push({ ...base, patch: { textAt: null } });
     } else if (fix.do === 'move-text' && draft.shape.type === 'text' && !draft.shape.leader) {
