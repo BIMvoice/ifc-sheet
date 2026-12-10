@@ -16,11 +16,13 @@ import type { DoorOperation } from './door-operation.js';
 import type { DrawnJoinery } from './joinery-schedule.js';
 import { statedDoorElevationSymbol, typedElevationSymbol } from './joinery-elevation-placement.js';
 import type { OpeningConvention } from './joinery-symbols.js';
-import type { OpeningSymbol } from './opening-symbols.js';
+import { symbolShapes, type OpeningSymbol } from './opening-symbols.js';
 import { measuredWindowSpec } from './elevation-measured-window.js';
 import type { DraftShape } from './draft-types.js';
 import type { ElevationSymbolOptions } from './pane-paint.js';
-import { boxOfShapes, glassPanes, isGlassMesh, occluders, visiblePanes } from './pane-regions.js';
+import { boxOfShapes, glassPanes, IN_FRONT, isGlassMesh, occluders, visiblePanes } from './pane-regions.js';
+import { farthestDepths, visibleSymbolShapes } from './symbol-occlusion.js';
+import { flattenShape } from './symbols.js';
 import { signedDepth } from '@ifc-lite/drawing-2d';
 import { doorsShown } from './elevation-door-visible.js';
 
@@ -98,14 +100,27 @@ export function elevationOpeningSymbols(
     const own = stated && entry.l2w ? statedDoorElevationSymbol(stated, entry.world, entry.l2w, plane, reads.flipsOf(id), placement) : null;
     if (own) out.push({ id, kind: 'door', shapes: own.thin, dashed: own.dashed });
   }
-  if (found.length > 0) {
-    // What lies in front of a pane hides it (a balcony, a canopy): the pane keeps only the part nothing covers.
-    const boxes = found.flatMap((f) => { const b = boxOfShapes(f.panes); return b ? [b] : []; });
-    const occ = occluders(meshes, plane, boxes, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()));
-    for (const f of found) {
-      const panes = visiblePanes(f.panes, f.depth, f.id, occ);
-      if (panes.length > 0) out[f.index] = { ...out[f.index], panes };
-    }
+  // What lies in front of a symbol hides it (a column, a frame, a balcony, a canopy): its lines and panes keep only the part nothing covers.
+  const depthOf = new Map<number, number>();
+  for (const [id, entry] of byId) {
+    let depth = Infinity;
+    for (let i = 0; i + 2 < entry.world.length; i += 3) depth = Math.min(depth, -signedDepth({ x: entry.world[i], y: entry.world[i + 1], z: entry.world[i + 2] }, plane));
+    depthOf.set(id, depth);
   }
-  return out;
+  const boxes = [...out.flatMap((s) => { const b = boxOfShapes(symbolShapes(s).map((x) => ({ type: 'polyline' as const, pts: flattenShape(x).pts, closed: false }))); return b ? [b] : []; }),
+    ...found.flatMap((f) => { const b = boxOfShapes(f.panes); return b ? [b] : []; })];
+  if (boxes.length === 0) return out;
+  const occ = occluders(meshes, plane, boxes, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()));
+  for (const f of found) {
+    const panes = visiblePanes(f.panes, f.depth, f.id, occ);
+    if (panes.length > 0) out[f.index] = { ...out[f.index], panes };
+  }
+  const farthest = farthestDepths(occ);
+  return out.flatMap((s) => {
+    const limit = (depthOf.get(s.id) ?? Infinity) - IN_FRONT;
+    const cut = (shapes: DraftShape[] | undefined) => shapes && visibleSymbolShapes(shapes, limit, s.id, occ, farthest);
+    const kept: OpeningSymbol = { ...s, shapes: cut(s.shapes)!, ...(s.heavy ? { heavy: cut(s.heavy) } : {}), ...(s.dashed ? { dashed: cut(s.dashed) } : {}) };
+    // A symbol whose every line is behind something in front of it is not drawn (a window wholly behind a column).
+    return symbolShapes(s).length > 0 && symbolShapes(kept).length === 0 && !kept.panes?.length ? [] : [kept];
+  });
 }

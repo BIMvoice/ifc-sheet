@@ -30,7 +30,7 @@ type V3 = { x: number; y: number; z: number };
 /** Panes smaller than this (square metres of drawing) are slivers: a glass seen edge-on, or a speck. */
 const MIN_PANE_AREA = 1e-3;
 /** The depth (metres) a thing must lie in front of a pane to hide it: closer is the pane's own wall, reveal or frame. */
-const IN_FRONT = 0.02;
+export const IN_FRONT = 0.02;
 /** Sample spacing on a pane (metres), and the most samples one pane is given. */
 const STEP = 0.04;
 const MAX_SAMPLES = 2500;
@@ -113,8 +113,8 @@ export interface Occluders {
   plane: SectionPlaneConfig;
 }
 
-const STRIDE = 13;
-type Box = { x0: number; y0: number; x1: number; y1: number };
+export const STRIDE = 13;
+export type Box = { x0: number; y0: number; x1: number; y1: number };
 export const boxOfShapes = (shapes: readonly DraftShape[]): Box | null => {
   let b: Box | null = null;
   for (const s of shapes) {
@@ -173,6 +173,35 @@ function inside(ring: readonly Pt[], x: number, y: number): boolean {
   return on;
 }
 
+/** The offsets in `occ.tri` of the triangles not of `self` whose box meets `box` and that come nearer than `limit` somewhere. */
+export function nearTriangles(occ: Occluders, box: Box, self: number, limit: number): number[] {
+  const near: number[] = [];
+  for (let t = 0; t < occ.count; t++) {
+    const o = t * STRIDE;
+    if (occ.owner[t] === self || occ.tri[o + 9] > box.x1 || occ.tri[o + 11] < box.x0 || occ.tri[o + 10] > box.y1 || occ.tri[o + 12] < box.y0) continue;
+    if (Math.min(occ.tri[o + 6], occ.tri[o + 7], occ.tri[o + 8]) < limit) near.push(o);
+  }
+  return near;
+}
+
+/** Whether one of the `near` triangles (`nearTriangles`) covers (x, y) at a view depth in front of the view plane and nearer than `limit`. */
+export function coveredAt(occ: Occluders, near: readonly number[], x: number, y: number, limit: number): boolean {
+  const T = occ.tri;
+  for (const o of near) {
+    if (x < T[o + 9] || x > T[o + 11] || y < T[o + 10] || y > T[o + 12]) continue;
+    const ax = T[o], ay = T[o + 1], bx = T[o + 2], by = T[o + 3], cx = T[o + 4], cy = T[o + 5];
+    const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(det) < 1e-12) continue;
+    const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+    const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+    const w = 1 - u - v;
+    if (u < 0 || v < 0 || w < 0) continue;
+    const d = u * T[o + 6] + v * T[o + 7] + w * T[o + 8];
+    if (d >= 0 && d < limit) return true;
+  }
+  return false;
+}
+
 /**
  * `panes` (closed shapes of one window, drawing frame) cut to what nothing hides. `depth` is the window's own nearest view depth and `self`
  * its expressId. A pane nothing covers is returned as it is; a covered one keeps the rectangles of its sampled cells that are free, each cut
@@ -186,29 +215,9 @@ export function visiblePanes(panes: readonly DraftShape[], depth: number, self: 
     const ring = shape.pts;
     const box = boxOfShapes([shape]);
     if (!box) continue;
-    // The triangles that could cover this pane, nearer than it.
-    const near: number[] = [];
-    for (let t = 0; t < occ.count; t++) {
-      const o = t * STRIDE;
-      if (occ.owner[t] === self || occ.tri[o + 9] > box.x1 || occ.tri[o + 11] < box.x0 || occ.tri[o + 10] > box.y1 || occ.tri[o + 12] < box.y0) continue;
-      if (Math.min(occ.tri[o + 6], occ.tri[o + 7], occ.tri[o + 8]) < limit) near.push(o);
-    }
+    const near = nearTriangles(occ, box, self, limit);
     if (near.length === 0) { out.push(shape); continue; }
-    const covered = (x: number, y: number): boolean => {
-      for (const o of near) {
-        const T = occ.tri;
-        const ax = T[o], ay = T[o + 1], bx = T[o + 2], by = T[o + 3], cx = T[o + 4], cy = T[o + 5];
-        const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-        if (Math.abs(det) < 1e-12) continue;
-        const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
-        const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
-        const w = 1 - u - v;
-        if (u < 0 || v < 0 || w < 0) continue;
-        const d = u * T[o + 6] + v * T[o + 7] + w * T[o + 8];
-        if (d >= 0 && d < limit) return true;
-      }
-      return false;
-    };
+    const covered = (x: number, y: number): boolean => coveredAt(occ, near, x, y, limit);
     const w = box.x1 - box.x0, h = box.y1 - box.y0;
     const step = Math.max(STEP, Math.sqrt((w * h) / MAX_SAMPLES));
     const nx = Math.max(1, Math.ceil(w / step)), ny = Math.max(1, Math.ceil(h / step));
