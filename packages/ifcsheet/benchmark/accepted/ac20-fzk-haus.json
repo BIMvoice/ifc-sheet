@@ -197,9 +197,9 @@
     "hash": "e3b0c44298fc1c14"
    },
    "lines": {
-    "paths": 388,
-    "points": 776,
-    "hash": "62764238cc620a32"
+    "paths": 382,
+    "points": 764,
+    "hash": "d3a503465c942861"
    },
    "marks": {
     "paths": 0,
@@ -207,21 +207,37 @@
     "hash": "e3b0c44298fc1c14"
    },
    "pens": {
+    "HIDDEN stroke=#000000 fill=- #1": {
+     "width": 0.18,
+     "dash": "1.5,1",
+     "paths": 3,
+     "regions": 0,
+     "points": 6,
+     "hash": "76a96e51f31d969c"
+    },
+    "HIDDEN stroke=#000000 fill=- #2": {
+     "width": 0.18,
+     "dash": "1.5,1",
+     "paths": 3,
+     "regions": 0,
+     "points": 6,
+     "hash": "80e278d993678e7f"
+    },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 223,
+     "paths": 220,
      "regions": 0,
-     "points": 446,
-     "hash": "146f8c33580fa9b7"
+     "points": 440,
+     "hash": "ea7026ac6342942a"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 163,
+     "paths": 160,
      "regions": 0,
-     "points": 326,
-     "hash": "6cc528320aa3f9f2"
+     "points": 320,
+     "hash": "0697f958b6ef80b5"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -307,9 +323,9 @@
     "hash": "e3b0c44298fc1c14"
    },
    "lines": {
-    "paths": 903,
-    "points": 1806,
-    "hash": "7c48850f94760181"
+    "paths": 897,
+    "points": 1794,
+    "hash": "a6e50f208373632f"
    },
    "marks": {
     "paths": 0,
@@ -317,21 +333,37 @@
     "hash": "e3b0c44298fc1c14"
    },
    "pens": {
+    "HIDDEN stroke=#000000 fill=- #1": {
+     "width": 0.18,
+     "dash": "1.5,1",
+     "paths": 3,
+     "regions": 0,
+     "points": 6,
+     "hash": "50a0a77d9518c97a"
+    },
+    "HIDDEN stroke=#000000 fill=- #2": {
+     "width": 0.18,
+     "dash": "1.5,1",
+     "paths": 3,
+     "regions": 0,
+     "points": 6,
+     "hash": "bc72502ea7394643"
+    },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 414,
+     "paths": 411,
      "regions": 0,
-     "points": 828,
-     "hash": "811e36a9d6af934b"
+     "points": 822,
+     "hash": "83e7725ee255556b"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 487,
+     "paths": 484,
      "regions": 0,
-     "points": 974,
-     "hash": "614a1e0b134ec471"
+     "points": 968,
+     "hash": "a8a90b5a5809fe7e"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
