@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { generateDefaultSet, type DefaultSet } from './index.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
-import { GROUND_OVERHANG_M, groundLevelY } from './ground.js';
+import { GROUND_OVERHANG_M, groundLevelY, isBelowGround } from './ground.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
@@ -41,6 +41,18 @@ describe.skipIf(missing !== null)('the ground line of the FZK-Haus elevations', 
     const [a, b] = [ground[0].line.start.x, ground[0].line.end.x].sort((p, q) => p - q);
     expect(a).toBeCloseTo(Math.min(...xs) - GROUND_OVERHANG_M, 6);
     expect(b).toBeCloseTo(Math.max(...xs) + GROUND_OVERHANG_M, 6);
+  });
+
+  it.each(['south', 'north', 'east', 'west'] as const)('%s elevation: nothing seen below the ground line, what is below drawn hidden', (direction) => {
+    const view = set.document.views.find((v) => v.kind === 'elevation' && v.direction === direction)!;
+    const drawing = drawings.get(view.id)!;
+    const groundY = groundLevelY(set.levels)!;
+    const seen = drawing.lines.filter((l) => l.visibility !== 'hidden' && l.category !== 'hidden');
+    expect(seen.filter((l) => Math.min(l.line.start.y, l.line.end.y) < groundY - 1e-6)).toEqual([]);
+    // The view leaves hidden lines out, but not the part below the ground line (the slab and footings under the ground floor).
+    const below = drawing.lines.filter(isBelowGround);
+    expect(below.length).toBeGreaterThan(0);
+    for (const l of below) expect(Math.max(l.line.start.y, l.line.end.y)).toBeLessThanOrEqual(groundY + 1e-6);
   });
 
   it('sections get no ground line without terrain', () => {

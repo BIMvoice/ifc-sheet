@@ -15,6 +15,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { Pt } from '../draft-types.js';
 import { drawingProjector, type DrawingPlane } from '../drawing-frame.js';
+import { elevationOpenings } from './elevation-openings.js';
 import type { PartKind, PlanPart } from './types.js';
 
 // A type (IfcWallType, IfcDoorStyle) is a template at the model's origin, not an element of the building.
@@ -50,6 +51,10 @@ export function planParts(drawing: Pick<Drawing2D, 'cutPolygons' | 'config'> & P
     byId.set(p.entityId, part);
   }
   const plane = drawing?.config?.plane;
+  // An elevation cuts nothing and draws its windows as symbols: a detail of one reads its doors and windows from the model's meshes.
+  if (options.detail && plane && plane.axis !== 'y' && (drawing?.cutPolygons?.length ?? 0) === 0) {
+    for (const part of elevationOpenings(meshes, plane, new Set(byId.keys()))) byId.set(part.id, part);
+  }
   if (plane) {
     for (const mesh of meshes) {
       const part = byId.get(mesh.expressId);

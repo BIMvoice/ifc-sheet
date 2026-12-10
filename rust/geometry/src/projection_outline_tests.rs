@@ -221,3 +221,57 @@ fn over_budget_is_reported_as_over_budget_not_as_empty() {
     let out = mesh_outline_2d(&pos, at_cap, ProjectionAxis::Y, false).expect("at cap");
     assert_eq!(bbox_2d(&out.contours), (0.0, 0.0, 1.0, 1.0));
 }
+
+/// A planar face seen edge-on (it contains the Z view axis), fan-triangulated
+/// from one corner, with its vertices off the face's line by 1.5 to 4.5 µm
+/// either side, as f32 noise leaves them: `n` sliver triangles along one line
+/// at about 48°, crossing each other at shallow angles. Vertices are appended
+/// to `positions`, triangles to `indices`.
+fn edge_on_fan(n: usize, positions: &mut Vec<f32>, indices: &mut Vec<u32>) {
+    let (c, s) = (0.83f64.cos(), 0.83f64.sin());
+    let apex = (positions.len() / 3) as u32;
+    positions.extend_from_slice(&[0.2, 0.2, 0.0]);
+    let mut seed = 12_345u64;
+    for i in 0..n {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        let along = 0.01 + 1.3 * i as f64 / n as f64;
+        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let off = 3.0e-6 * (0.5 + (seed >> 40) as f64 / (1u64 << 24) as f64) * side;
+        let (x, y) = (0.2 + along * c - off * s, 0.2 + along * s + off * c);
+        positions.extend_from_slice(&[x as f32, y as f32, (i as f64 * 1.0e-3) as f32]);
+    }
+    for i in 0..n as u32 - 1 {
+        indices.extend_from_slice(&[apex, apex + 1 + i, apex + 2 + i]);
+    }
+}
+
+/// #863: a face seen edge-on has no footprint, though f32 noise leaves its fan
+/// triangles a few micrometres thick. Kept, they were the outline of nothing:
+/// a hair along the face. Mutation: set `EDGE_ON_HEIGHT` back to 1e-6 and the
+/// fan comes back as an outline.
+#[test]
+fn a_face_seen_edge_on_has_no_outline_863() {
+    let (mut pos, mut idx) = (Vec::new(), Vec::new());
+    edge_on_fan(60, &mut pos, &mut idx);
+    assert_eq!(
+        mesh_outline_2d(&pos, &idx, ProjectionAxis::Z, false).err(),
+        Some(NoOutline::Empty)
+    );
+}
+
+/// #863: a window seen from the side, with hundreds of those slivers, took
+/// i_overlay minutes in the drawing worker, and the worker was taken for dead.
+/// The slivers are left out before the union, so the outline is the solid's
+/// alone and comes back at once (milliseconds; with the slivers kept, 300 of
+/// them took 2.7 s in a release build, and longer in a debug one).
+#[test]
+fn hundreds_of_edge_on_slivers_do_not_stall_the_outline_863() {
+    let (mut pos, mut idx) = box_mesh(0.0, 1.5, 0.0, 1.5, 0.0, 0.5, false);
+    edge_on_fan(300, &mut pos, &mut idx);
+    let started = std::time::Instant::now();
+    let out = mesh_outline_2d(&pos, &idx, ProjectionAxis::Z, false).expect("outline");
+    let took = started.elapsed();
+    assert_eq!(out.contours.len(), 1, "the box's own footprint, one ring");
+    assert_eq!(bbox_2d(&out.contours), (0.0, 0.0, 1.5, 1.5));
+    assert!(took.as_secs_f64() < 5.0, "the outline took {took:?}");
+}

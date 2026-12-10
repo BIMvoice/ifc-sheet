@@ -12,7 +12,7 @@
  */
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { drawingWithGround, drawingWithoutLowerFloor, viewShowsHidden } from '@bimvoice/ifcsheet';
+import { drawingWithGround, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
 import { cropDrawing } from './drawing-crop';
 import { interiorCropRect } from './interior-crop';
 import { outlineLines } from './elevation-outline';
@@ -21,7 +21,8 @@ import type { InteriorElevation, ProjectView } from './types';
 // One rule for the app and the engine's sheets (#627).
 export { viewShowsHidden };
 
-const occluded = (l: Drawing2D['lines'][number]) => l.visibility === 'hidden' || l.category === 'hidden';
+// A facade's part below its ground line is drawn hidden even when the view leaves hidden lines out (one rule, `packages/ifcsheet`).
+const occluded = leftOutWithoutHidden;
 
 type Shown = Pick<ProjectView, 'kind' | 'showHidden' | 'detail'> & {
   /** A plan's cut above its level's floor, metres: the floor below (and its dashed lines) sits that deep. */

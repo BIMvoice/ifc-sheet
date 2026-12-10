@@ -85,6 +85,22 @@ fn axis_coord(p: [f64; 3], axis: ProjectionAxis) -> f64 {
 /// slivers, small enough to keep real footprints.
 const DEGENERATE_AREA: f64 = 1.0e-8;
 
+/// Projected height (metres: twice the triangle's area over its longest edge)
+/// below which a triangle is taken as edge-on to the view and skipped:
+/// 0.01 mm, far below any line a drawing prints, so leaving it out moves the
+/// outline by at most that much.
+///
+/// A planar face seen edge-on is often fan-triangulated from one corner, and
+/// the noise of its f32 vertices leaves every fan triangle a sliver a few
+/// micrometres thick, all along the same line and crossing each other at
+/// shallow angles. i_overlay's crossing search all but stops on hundreds of
+/// those: one window seen from the side (10k triangles, 354 slivers of 1 to
+/// 10 µm) took 126 s in the wasm build, and the drawing worker was taken for
+/// dead (#863). At 1e-6 they were kept; at 1e-5 the same window takes 0.1 s
+/// natively, and on that model's 219 large outlines no ring and no area
+/// changed.
+const EDGE_ON_HEIGHT: f64 = 1.0e-5;
+
 /// Maximum number of triangles to feed into the i_overlay union. A mesh with
 /// more valid projected triangles is refused with [`NoOutline::OverBudget`]
 /// as soon as the projection loop crosses the cap, before the union runs, to
@@ -162,11 +178,11 @@ pub fn mesh_outline_2d(
         if area.abs() < DEGENERATE_AREA {
             continue;
         }
-        // Skip near-collinear triangles (high aspect ratio) that stress i_overlay.
+        // Skip slivers: a triangle edge-on to the view (`EDGE_ON_HEIGHT`, #863).
         let max_edge_sq = ((a1[0]-a0[0]).powi(2) + (a1[1]-a0[1]).powi(2))
             .max((a2[0]-a1[0]).powi(2) + (a2[1]-a1[1]).powi(2))
             .max((a0[0]-a2[0]).powi(2) + (a0[1]-a2[1]).powi(2));
-        if max_edge_sq > 0.0 && area.abs() / max_edge_sq.sqrt() < 1.0e-6 {
+        if max_edge_sq > 0.0 && area.abs() / max_edge_sq.sqrt() < EDGE_ON_HEIGHT {
             continue;
         }
         let path: Vec<[f64; 2]> = if area >= 0.0 {

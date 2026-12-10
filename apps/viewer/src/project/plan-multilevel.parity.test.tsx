@@ -101,9 +101,14 @@ describe('plans of a model with two or more storeys, and reflected plans, app ag
   // 554 since an edge's hidden end is bisected rather than halfway between two samples (#812): three seen projection pieces fewer, the edge
   // ends having moved. 557 since a line behind the plane is left out where it lies inside a cut face or on the seam between two (#749): a line that
   // crosses a cut wall below the cut is split at the wall, and its piece under the wall is gone.
-  it('FZK Erdgeschoss, the default 1.2 m cut: 554 projection lines on both sides (#628, #768, #557, #749, #812)', async (t) => {
-    await row(t, () => [fzk, ground()], 554);
-    if (fzk) assert.equal((await both(fzk, ground()!)).app.seenProjection, 554);
+  // 552 since a triangle thinner than 0.01 mm in the view is left out of an element's outline as edge-on (#863): the door jambs of
+  // wall 18698 at x 2.4925 and 6.1025 had a vertex 10 µm off their face (2.49249), and each jamb's seen line from -5.85 to -5.99
+  // drew as two pieces (0.02 m and 0.12 m) with that jog between them; it is one 0.14 m line now, as at the clean jamb x 5.2175.
+  // The same edge-on jamb faces gave the dashed lines across the wall at x 1.6075, 2.4925, 6.1025 (wall 18698) and y -5.4425,
+  // -4.5575 (wall 17040), which the clean jamb never had; they are gone on both sides too. Both sides still draw the same lines.
+  it('FZK Erdgeschoss, the default 1.2 m cut: 552 projection lines on both sides (#628, #768, #557, #749, #812, #863)', async (t) => {
+    await row(t, () => [fzk, ground()], 552);
+    if (fzk) assert.equal((await both(fzk, ground()!)).app.seenProjection, 552);
   });
   it('FZK Dachgeschoss', (t) => row(t, () => [fzk, named(fzk, /Dachgeschoss/)], 100));
   it('FZK Dachgeschoss, depth 4: the stair of the floor below, through the opening (#979)', async (t) => {
