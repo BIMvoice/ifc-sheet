@@ -108,6 +108,7 @@ asLineAlign: value
 asTextAlign: value
 asTextFrame: value
 axisLayout: value
+buildingRotationOf: value
 builtInPatterns: value
 clampToRect: value
 cutToBook: value
@@ -118,6 +119,7 @@ dimStyleOf: value
 dimensionLayout: value
 drawingPointToLocal: value
 drawingToWorld: value
+elevationDefaults: value
 entityPen: value
 fail: value
 figureUp: value
@@ -223,6 +225,7 @@ textWidth: value
 trueNorthOf: value
 turnDrawing: value
 turnOf: value
+turnedFootprintLookup: value
 turnedPlane: value
 turnedPoint: value
 unitFactor: value

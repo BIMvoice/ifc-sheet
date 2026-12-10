@@ -22,11 +22,11 @@ import { levelFloorY, resolvePlanLevel } from './view-defaults';
 import { sectionPlaneForView } from './view-plane';
 import type { ProjectLevel, ProjectView, SectionProjectPlane } from './types';
 import { planTurn, turnedPlane } from '@bimvoice/ifcsheet';
-import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
+import { currentDrawingRotation } from './building-rotation';
 
 /** The turn `view` is drawn at (`planTurn`) on the geometry the drawings are cut from: a plan square to the building turns by its site's rotation. */
 export function currentPlanTurn(view: ProjectView): number {
-  return planTurn(view, currentDrawingRuntime().geometryResult?.coordinateInfo?.buildingRotation);
+  return planTurn(view, currentDrawingRotation());
 }
 
 const AXIS = { down: 'y', front: 'z', side: 'x' } as const;
@@ -53,6 +53,8 @@ export function viewPlaneConfig(view: ProjectView, levels: readonly ProjectLevel
       return storedPlaneConfig(view.plane);
     case 'elevation': {
       if (view.interior) return storedPlaneConfig(view.interior.plane);
+      // An elevation square to a turned building looks along its own plane (`square-elevation.ts` in the engine).
+      if (view.plane) return storedPlaneConfig(view.plane);
       const plane = sectionPlaneForView(view, bounds, levels);
       const range = plane ? sectionAxisRange(bounds, plane.axis) : null;
       if (!plane || !range) return null;

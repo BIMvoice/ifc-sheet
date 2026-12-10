@@ -114,6 +114,8 @@ export function sectionConfigFor(view: ProjectView, levels: readonly ProjectLeve
     }
     case 'elevation': {
       if (view.interior) return storedPlane(view, view.interior.plane, extent);
+      // An elevation square to a turned building looks along its own plane (`square-elevation.ts`).
+      if (view.plane) return storedPlane(view, view.plane, extent);
       const { axis, atMax, flipped } = ELEVATION_PLANES[view.direction];
       const position = view.planeOffset ?? (atMax ? extent.max[axis] : extent.min[axis]);
       return verticalConfig(view, axis, position, flipped, undefined, extent);

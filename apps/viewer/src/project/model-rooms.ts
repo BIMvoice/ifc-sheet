@@ -16,7 +16,8 @@ import { iterateEffectiveEntityIds } from '@ifc-lite/mutations';
 import { useViewerStore } from '@/store';
 import { storeyOfElement } from '@/project/effective-storey';
 import { createEntityBoundsLookup, type BoundingBox3D } from '@/utils/viewportUtils';
-import { buildingElementIds, farElementLabel, frameEntities, withSquareFrame, type ModelExtent } from '@bimvoice/ifcsheet';
+import { buildingElementIds, farElementLabel, frameEntities, turnedFootprintLookup, withSquareFrame, type ModelExtent } from '@bimvoice/ifcsheet';
+import { drawingRotationOf } from './building-rotation';
 import type { FarElementFact } from '@bimvoice/ifcsheet/readiness';
 import type { AxisBounds } from '@/lib/section/section-distance';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals';
@@ -44,10 +45,18 @@ function findStoreys(node: SpatialNode, wanted: (id: number) => boolean, out: Sp
  * (the federated geometry: ids are express ids plus each model's offset).
  * `null` when there is nothing to span: no bounds yet.
  */
-export function proposalInputForLevel(level: ProjectLevel, meshes: MeshData[] | null, bounds: AxisBounds | null): ProposalInput | null {
+export function proposalInputForLevel(level: ProjectLevel, meshes: MeshData[] | null, bounds: (AxisBounds & Pick<ModelExtent, 'square'>) | null): ProposalInput | null {
   if (!bounds) return null;
   const s = useViewerStore.getState();
-  const boundsOf = createEntityBoundsLookup(meshes);
+  // A turned building is measured in its square frame, so the cuts run along its walls (`ProposalInput.turn`), as the engine's.
+  const turn = bounds.square?.turn ?? 0;
+  const boxOf = createEntityBoundsLookup(meshes);
+  const turned = turn ? turnedFootprintLookup(meshes, turn) : null;
+  const boundsOf = (id: number): Footprint | null => {
+    if (turned) return turned(id);
+    const b = boxOf(id);
+    return b ? footprint(b) : null;
+  };
   const wanted = new Set(level.storeyGlobalIds);
   const rooms: RoomFootprint[] = [];
   const stairs: Footprint[] = [];
@@ -62,7 +71,7 @@ export function proposalInputForLevel(level: ProjectLevel, meshes: MeshData[] | 
     for (const storey of storeys) {
       for (const space of spacesUnder(storey)) {
         const b = boundsOf(space.expressId + offset);
-        if (b) rooms.push({ id: store.entities.getGlobalId(space.expressId) || `${modelId}#${space.expressId}`, storey: storey.longName || storey.name || undefined, name: space.longName || space.name || `Room ${space.expressId}`, ...footprint(b) });
+        if (b) rooms.push({ id: store.entities.getGlobalId(space.expressId) || `${modelId}#${space.expressId}`, storey: storey.longName || storey.name || undefined, name: space.longName || space.name || `Room ${space.expressId}`, ...b });
       }
     }
     const mv = s.mutationViews.get(modelId) ?? null;
@@ -70,16 +79,18 @@ export function proposalInputForLevel(level: ProjectLevel, meshes: MeshData[] | 
       const storey = storeyOfElement(modelId, expressId);
       if (storey === null || !storeyIds.has(storey)) continue;
       const b = boundsOf(expressId + offset);
-      if (b) stairs.push(footprint(b));
+      if (b) stairs.push(b);
     }
     for (const { expressId } of iterateEffectiveEntityIds(store, mv, PROPOSAL_WALL_TYPES)) {
       const storey = storeyOfElement(modelId, expressId);
       if (storey === null || !storeyIds.has(storey)) continue;
       const b = boundsOf(expressId + offset);
-      if (b) walls.push(footprint(b));
+      if (b) walls.push(b);
     }
   }
-  return { building: { min: { x: bounds.min.x, z: bounds.min.z }, max: { x: bounds.max.x, z: bounds.max.z } }, rooms, stairs, walls };
+  const sq = turn ? bounds.square : undefined;
+  const building: Footprint = sq ? { min: { x: sq.min.x, z: sq.min.y }, max: { x: sq.max.x, z: sq.max.y } } : { min: { x: bounds.min.x, z: bounds.min.z }, max: { x: bounds.max.x, z: bounds.max.z } };
+  return { building, rooms, stairs, walls, ...(turn ? { turn } : {}) };
 }
 
 /** The building's frame and the small elements it leaves out for lying far from it, named for a message. */
@@ -128,7 +139,7 @@ export function buildingFraming(levels: readonly ProjectLevel[], meshes: MeshDat
   const left = new Set(framing.farElements.map((f) => f.key));
   const inBuilding = new Set(ids);
   const framed = (meshes ?? []).filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
-  const extent = framing.extent ? withSquareFrame(framing.extent, framed, s.geometryResult?.coordinateInfo?.buildingRotation) : null;
+  const extent = framing.extent ? withSquareFrame(framing.extent, framed, drawingRotationOf(s.geometryResult)) : null;
   return { extent, far };
 }
 

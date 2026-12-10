@@ -14,6 +14,7 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectView } from './document.js';
 import { DEPTH_SHARE, GROUND_OVERHANG_M } from './ground.js';
+import { facadeLength } from './square-elevation.js';
 
 /** What the ground reaches, viewer frame, metres: the terrain's footprint and the lowest and highest its top surface gets. */
 export interface GroundReach {
@@ -54,7 +55,7 @@ export function groundedViewExtent(view: ProjectView, extent: ModelExtent): { w:
   const dz = extent.max.z - extent.min.z;
   const dy = extent.max.y - extent.min.y;
   if (view.kind === 'elevation' && !view.interior) {
-    const across = view.direction === 'north' || view.direction === 'south' ? dx : dz;
+    const across = facadeLength(view, extent);
     const low = Math.min(extent.min.y, g.topMin);
     return { w: across + 2 * GROUND_OVERHANG_M, h: Math.max(extent.max.y, g.topMax) - low };
   }

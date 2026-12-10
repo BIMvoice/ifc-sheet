@@ -135,6 +135,7 @@ describe.skipIf(missing !== null)('a plan square to a building its site turns 48
     expect(saved.config.plane).toEqual(trueNorth.config.plane);
   });
 
+  // Since the elevations look square at the facades (`square-elevation.ts`), each mark stands on the side its plane faces, along the turned drawing's axes.
   it('its elevation marks stand on the sides the elevations look from, through the turned frame', () => {
     const d = drawings.get(plan.id)!;
     const marks = crossReferenceMarks({
@@ -150,7 +151,8 @@ describe.skipIf(missing !== null)('a plan square to a building its site turns 48
       const tip = marks.find((m) => m.id.startsWith(`${plan.id}:elevation:${e.id}`) && m.shape.type === 'line');
       if (!tip || tip.shape.type !== 'line') throw new Error(`no mark for the ${e.direction} elevation`);
       // The tip, seen from the plan's middle, lies the way the world direction runs on this drawing.
-      const want = worldToDrawing(d.config.plane, looks[e.direction]);
+      const n = e.plane?.custom?.normal;
+      const want = worldToDrawing(d.config.plane, n ? { x: n[0], y: 0, z: n[2] } : looks[e.direction]);
       const got = { x: tip.shape.a.x - mid.x, y: tip.shape.a.y - mid.y };
       const len = Math.hypot(got.x, got.y);
       expect(got.x / len, e.direction).toBeCloseTo(want.x, 6);
