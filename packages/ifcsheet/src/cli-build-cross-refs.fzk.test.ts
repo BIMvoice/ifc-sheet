@@ -35,7 +35,7 @@ describe.skipIf(missing !== null)('the cross-reference marks of ifcsheet build (
     expect(code).toBe(EXIT.ok);
     const ground = printed.sheets.find((s) => s.number === 'A-101');
     expect(ground, 'the ground plan sheet A-101').toBeDefined();
-    const marks = ground!.texts.map((t) => t.text).filter((t) => /^\d+ \/ A-\d+$/.test(t)).sort();
+    const marks = ground!.texts.map((t) => t.text).filter((t) => /^\d+ \/ A-2\d\d$/.test(t)).sort();
     expect(marks).toEqual(['1 / A-201', '1 / A-202', '2 / A-201', '2 / A-202']);
     // Each is on the sheet that holds its elevation: the numbers the marks name are the sheets of the set.
     const numbers = new Set(printed.sheets.map((s) => s.number));

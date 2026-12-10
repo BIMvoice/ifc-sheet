@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The roof elements of the loaded models, for a plan's overhead roof outline (`drawingWithRoofOutline` in
+ * The roof elements of the loaded models, for a plan's overhead roof outline (`drawingWithOverheadRoof` in
  * `@bimvoice/ifcsheet`): the engine's one rule (`roofIdsOf`: an IfcRoof, what is aggregated into it, an IfcSlab ROOF),
  * read from the store of the model that owns each mesh.
  */

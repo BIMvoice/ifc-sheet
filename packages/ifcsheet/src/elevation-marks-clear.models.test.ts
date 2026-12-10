@@ -78,7 +78,7 @@ describe.skipIf(missing !== null)('the elevation marks stand clear of the dimens
           dimensionPrints.texts.push(...dims.texts);
         }
         // The three lines of each mark's triangle; the ring of a drawing's number under its title is no mark.
-        marks = { strokes: (printed.strokes ?? []).filter((s) => !draftedStrokes.has(JSON.stringify(s.runs)) && s.runs.every((r) => r.length === 2)), texts: printed.texts.filter((t) => /^\d+ \/ A-\d+$/.test(t.text)) };
+        marks = { strokes: (printed.strokes ?? []).filter((s) => !draftedStrokes.has(JSON.stringify(s.runs)) && !s.dxf?.['data-dxf-own-lw'] && !s.dxf?.['data-dxf-own-ltype'] && s.runs.every((r) => r.length === 2)), texts: printed.texts.filter((t) => /^\d+ \/ A-2\d\d$/.test(t.text)) };
         dimensions = dimensionPrints;
       }, 600_000);
 

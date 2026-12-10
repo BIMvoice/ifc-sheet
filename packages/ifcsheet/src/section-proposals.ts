@@ -34,6 +34,11 @@ export interface ProposalInput {
   stairs: readonly Footprint[];
   /** The walls of the level, as footprints. A cut is kept off the thickness of a wall: a line that runs along a wall draws almost nothing (#665). Without them a cut stays where the room or stair is centred. */
   walls?: readonly Footprint[];
+  /**
+   * The footprints are in the frame of a plan turned square to the building by this many radians (`turnedFootprintLookup`,
+   * drawing y as z), so the cuts run along its walls; the proposals come back in the world's frame. Absent or 0: the world's.
+   */
+  turn?: number;
 }
 
 export interface SectionProposal {
@@ -123,6 +128,16 @@ function enclosing(footprints: readonly Footprint[]): Footprint | null {
  * rest follow, short-side cuts first.
  */
 export function proposeSections(input: ProposalInput): SectionProposal[] {
+  const turn = input.turn ?? 0;
+  const found = proposeInFrame(input);
+  if (!turn) return found;
+  // Back from the building's square frame to the world: the inverse of the plan's turn (`world-frame.ts`).
+  const c = Math.cos(turn), s = Math.sin(turn);
+  const world = (p: { x: number; z: number }) => ({ x: p.x * c + p.z * s, z: -p.x * s + p.z * c });
+  return found.map((p) => ({ ...p, a: world(p.a), b: world(p.b), side: world(p.side) }));
+}
+
+function proposeInFrame(input: ProposalInput): SectionProposal[] {
   const { building } = input;
   const width = building.max.x - building.min.x;
   const depth = building.max.z - building.min.z;

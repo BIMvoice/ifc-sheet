@@ -63,13 +63,15 @@ export function sectionPlaneForView(
   view: ProjectView,
   bounds: AxisBounds | null,
   levels: readonly ProjectLevel[],
-  /** The site's rotation (`coordinateInfo.buildingRotation`): a plan drawn square to the building turns by it (`planTurn`). */
+  /** The rotation the building is drawn square to (`drawingRotationOf`: the site's, else the walls'): a plan drawn square to it turns by it (`planTurn`). */
   buildingRotation?: number,
 ): ViewSectionPlane | null {
   switch (view.kind) {
     case 'elevation':
       // An interior elevation is cut like a section, on its own plane.
-      return view.interior ? storedPlane(view.interior.plane, bounds) : elevationPlane(view.direction, bounds, view.planeOffset);
+      if (view.interior) return storedPlane(view.interior.plane, bounds);
+      // An elevation square to a turned building is cut on its own plane, as a section is.
+      return view.plane ? storedPlane(view.plane, bounds) : elevationPlane(view.direction, bounds, view.planeOffset);
     case 'plan': {
       const range = sectionAxisRange(bounds, 'down');
       const level = resolvePlanLevel(view, levels) ?? (levels.length === 0 ? view.level : undefined);

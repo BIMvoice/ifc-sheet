@@ -26,8 +26,9 @@ describe('the ground line of an elevation without terrain', () => {
     expect(ground).toHaveLength(1);
     expect(ground[0].line.start).toEqual({ x: -GROUND_OVERHANG_M, y: 0 });
     expect(ground[0].line.end).toEqual({ x: 4 + GROUND_OVERHANG_M, y: 0 });
-    // The basement below it is drawn: nothing of the building is cut away.
-    expect(out.lines).toHaveLength(5);
+    // The basement below it is drawn, hidden (ground-below.test.ts): nothing of the building is cut away.
+    expect(out.lines.filter((l) => l.visibility === 'hidden')).toHaveLength(3);
+    expect(out.lines).toHaveLength(7);
     expect(out.bounds.min.x).toBeCloseTo(-GROUND_OVERHANG_M);
   });
 

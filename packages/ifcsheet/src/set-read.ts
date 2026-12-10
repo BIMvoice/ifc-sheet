@@ -98,6 +98,7 @@ export function readView(v: unknown, path: string): ProjectView {
       if (v.planeOffset !== undefined && !isNumber(v.planeOffset)) fail(`${path}.planeOffset`, 'must be a number');
       return {
         ...base, kind: 'elevation', direction: v.direction as ElevationDirection, ...(v.planeOffset !== undefined ? { planeOffset: v.planeOffset } : {}),
+        ...(v.plane !== undefined ? { plane: readPlane(v.plane, `${path}.plane`) } : {}),
         ...(v.interior !== undefined ? { interior: readInterior(v.interior, `${path}.interior`) } : {}),
       };
     case 'drafting':

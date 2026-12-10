@@ -17,7 +17,7 @@ import { groundPlan } from '../ground-plan.js';
 import { anchorFor, boxesOverlap, boxOfPoints, halfAlong, type CrossRefBox } from './boxes.js';
 import { referenceLabel, viewReference } from './reference.js';
 import { XREF } from './section-marks.js';
-import { turnedPoint } from '../drawing-frame.js';
+import { turnedPoint, worldToDrawing, type DrawingPlane } from '../drawing-frame.js';
 
 /** Paper millimetres: the elevation mark's text height, its arrow, and the gap to the building. */
 export const ELEVATION_TEXT_MM = 2.5;
@@ -43,6 +43,18 @@ const SIDES: Record<ElevationDirection, { out: Pt }> = {
   east: { out: { x: 1, y: 0 } },
   west: { out: { x: -1, y: 0 } },
 };
+
+/**
+ * The way an elevation's arrow points out from the building on `plan`'s drawing: the outward normal of its own plane when it
+ * is square to the building (`ElevationProjectView.plane`), else its compass side, turned with the plan.
+ */
+function markDirection(view: Extract<ProjectView, { kind: 'elevation' }>, plan: DrawingPlane): Pt {
+  const n = view.plane?.custom?.normal;
+  if (!n) return turnedPoint(plan, SIDES[view.direction].out);
+  const d = worldToDrawing({ ...plan, position: 0 }, { x: n[0], y: 0, z: n[2] });
+  const len = Math.hypot(d.x, d.y) || 1;
+  return { x: d.x / len, y: d.y / len };
+}
 
 /** Clear space kept round an elevation mark, paper millimetres. */
 export const MARK_MARGIN_MM = 3;
@@ -90,7 +102,8 @@ export interface ElevationMarkInput {
  * before it, slides along the side to the nearest place that is clear.
  */
 export function elevationMarkDrafts(input: ElevationMarkInput): DraftEntity[] {
-  if (input.turn) return turnedMarkDrafts(input, input.turn);
+  // A turned plan, or an elevation square to a turned building (its own plane), points its arrows along the drawing's frame.
+  if (input.turn || input.views.some((v) => markedElevation(v) && v.plane?.custom)) return turnedMarkDrafts(input, input.turn ?? 0);
   const { planViewId, layerId, views, sheets, bounds, paperUnit, factor, measure } = input;
   const viewIds = new Set(views.map((v) => v.id));
   const mid = { x: (bounds.min.x + bounds.max.x) / 2, y: (bounds.min.y + bounds.max.y) / 2 };
@@ -203,7 +216,7 @@ function turnedMarkDrafts(input: ElevationMarkInput, turn: number): DraftEntity[
     if (!markedElevation(view)) continue;
     const ref = viewReference(view.id, viewIds, sheets);
     if (!ref) continue;
-    const d = turnedPoint(plan, SIDES[view.direction].out);
+    const d = markDirection(view, plan);
     const across = { x: -d.y, y: d.x };
     const at = (along: number, side: number): Pt => ({ x: mid.x + d.x * along + across.x * side, y: mid.y + d.y * along + across.y * side });
     // Where the line from the building's middle along `d` leaves its box: the arrow stands just outside, on that side.
