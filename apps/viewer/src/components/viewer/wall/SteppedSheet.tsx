@@ -25,7 +25,7 @@ import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { joineryDraftViewId } from '@/joinery/view-draft-id';
 import { JoineryDraftHost, type JoineryDraft } from '../joinery/JoineryDraftHost';
 import { DraftingView } from '../drafting/DraftingView';
-import { exportSheetDxf } from '../sheets/sheet-dxf';
+import { DxfCard } from './DxfCard';
 import { printSheet } from '../sheets/sheet-export';
 import { useSheetContent } from '../sheets/useSheetContent';
 import { AddDrawing } from './AddDrawing';
@@ -92,6 +92,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
   const [titling, setTitling] = useState(false);
   const [revising, setRevising] = useState(false);
   const [papering, setPapering] = useState(false);
+  const [dxfing, setDxfing] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   // The view being dragged from the card onto the paper (#168), while the drag lasts.
   const [dragViewId, setDragViewId] = useState<string | null>(null);
@@ -148,8 +149,8 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
   // The drafting keys cancel a running tool on the same keydown, so this listener must see the state as the key found it:
   // it registers once, in a layout effect (which runs before any child's passive effect, so before the drafting keys'
   // own listeners), and reads the rest from a ref.
-  const live = useRef({ focusId, chosen, adding, titling, revising, papering, previewing });
-  live.current = { focusId, chosen, adding, titling, revising, papering, previewing };
+  const live = useRef({ focusId, chosen, adding, titling, revising, papering, dxfing, previewing });
+  live.current = { focusId, chosen, adding, titling, revising, papering, dxfing, previewing };
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       escaped.current = e.key === 'Escape';
@@ -170,6 +171,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
       else if (now.titling) setTitling(false);
       else if (now.revising) setRevising(false);
       else if (now.papering) setPapering(false);
+      else if (now.dxfing) setDxfing(false);
       else if (!now.focusId && now.chosen) setChosen(null);
     };
     window.addEventListener('keydown', onKey, true);
@@ -290,11 +292,11 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
   const neighbour = (to: number): (() => void) | null => (canStep && sheets[to] ? () => onStep(sheets[to].id) : null);
   // One function per sheet button, which its key (when the person gave it one, #166) runs too.
   const toggleComment = () => setPlacing(!useReviewUi.getState().placing);
-  const togglePaper = () => { setPapering((x) => !x); setTitling(false); setRevising(false); };
-  const toggleTitle = () => { setTitling((x) => !x); setPapering(false); setRevising(false); };
-  const toggleRevisions = () => { setRevising((x) => !x); setTitling(false); setPapering(false); };
+  const togglePaper = () => { setPapering((x) => !x); setTitling(false); setRevising(false); setDxfing(false); };
+  const toggleTitle = () => { setTitling((x) => !x); setPapering(false); setRevising(false); setDxfing(false); };
+  const toggleRevisions = () => { setRevising((x) => !x); setTitling(false); setPapering(false); setDxfing(false); };
   const preview = () => setPreviewing(true);
-  const exportDxf = () => { if (paperRef.current) exportSheetDxf(paperRef.current, sheet); };
+  const exportDxf = () => { setDxfing((x) => !x); setPapering(false); setTitling(false); setRevising(false); };
   const onSheet = <T,>(f: T): T | null => (focusView ? null : f);
   useWallKeys(steppedHandlers({
     startTool,
@@ -334,7 +336,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
             <button type="button" className={issue} {...keyProps(t, t('wall.fit'), 'wall.fit')} onClick={fit}>{t('wall.fit')}</button>
             <button type="button" className={issue} {...keyProps(t, t('printPreview.open'), 'wall.printPreview')} onClick={preview}>{t('printPreview.open')}</button>
             <button type="button" className={issue} aria-label={t('wall.export.pdf')} {...keyProps(t, t('wall.export.pdf'), 'wall.print')} onClick={print}>{t('wall.export.pdfShort')}</button>
-            <button type="button" className={issue} {...keyProps(t, t('wall.export.dxf'), 'wall.exportDxf')} onClick={exportDxf}>{t('wall.export.dxf')}</button>
+            <button type="button" className={issue} aria-pressed={dxfing} {...keyProps(t, t('wall.export.dxf'), 'wall.exportDxf')} onClick={exportDxf}>{t('wall.export.dxf')}</button>
           </>
         ) : null}
       </div>
@@ -352,8 +354,9 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
           )}
           <div ref={cardHost} data-wall-card-host className={WALL_CARD_HOST}>
             {tool ? <InfoCard tool={tool} drawingOn={focusView?.name ?? null} onDone={stopTool} />
-              : hatches.length > 0 && !papering && !titling && !revising ? <SelectedHatchCard hatches={hatches} drawingOn={focusView?.name ?? null} />
+              : hatches.length > 0 && !papering && !titling && !revising && !dxfing ? <SelectedHatchCard hatches={hatches} drawingOn={focusView?.name ?? null} />
               : focusView ? null
+                : dxfing ? <DxfCard sheet={sheet} paper={paperRef.current} onClose={() => setDxfing(false)} />
                 : papering ? <PaperCard sheet={sheet} extent={extent} boxOf={sheetContent.boxOf} onClose={() => setPapering(false)} />
                 : titling ? <TitleBlockCard sheet={sheet} onClose={() => setTitling(false)} />
                   : revising ? <RevisionsCard sheet={sheet} onClose={() => setRevising(false)} />

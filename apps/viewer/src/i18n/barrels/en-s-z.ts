@@ -96,6 +96,7 @@ import { wallRenameEn } from '../catalogues/wall-rename.en';
 import { wallEn } from '../catalogues/wall.en';
 import { viewContainersEn } from '../catalogues/view-containers.en';
 import { webgpuTroubleshootingEn } from '../catalogues/webgpu-troubleshooting.en';
+import { wallDxfCardEn } from '../catalogues/wall-dxf-card.en';
 import { whatChangedEn } from '../catalogues/whatchanged.en';
 import { zonesPanelEn } from '../catalogues/zones-panel.en';
 import { selectMatchEn } from '../catalogues/select-match.en';
@@ -201,4 +202,5 @@ export const enSZ = {
   ...zonesPanelEn,
   ...whatsNewEn,
   ...selectMatchEn,
+  ...wallDxfCardEn,
 } as const;

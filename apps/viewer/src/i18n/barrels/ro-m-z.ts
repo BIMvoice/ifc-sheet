@@ -105,6 +105,7 @@ import { wallStartRo } from '../catalogues/wall-start.ro';
 import { wallRenameRo } from '../catalogues/wall-rename.ro';
 import { wallRo } from '../catalogues/wall.ro';
 import { plainHintsRo } from '../catalogues/plain-hints.ro';
+import { wallDxfCardRo } from '../catalogues/wall-dxf-card.ro';
 import { whatChangedRo } from '../catalogues/whatchanged.ro';
 import { selectMatchRo } from '../catalogues/select-match.ro';
 import { whatsNewRo } from '../catalogues/whats-new.ro';
@@ -217,4 +218,5 @@ export const roMZ = {
   ...polylineCardRo,
   ...penRo,
   ...selectMatchRo,
+  ...wallDxfCardRo,
 } as const;
