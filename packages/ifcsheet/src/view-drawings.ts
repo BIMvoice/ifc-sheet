@@ -30,7 +30,8 @@ import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
-import { drawingWithRoofOutline, overheadRoofsOf, roofTest } from './roof-overhead.js';
+import { roofTest } from './roof-overhead.js';
+import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
 const ELEVATION_PLANES: Record<ElevationDirection, { axis: 'x' | 'z'; atMax: boolean; flipped: boolean }> = {
@@ -184,8 +185,8 @@ export async function generateViewDrawings(
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
           outlineProvider,
         });
-        // A roof above the cut is drawn by its whole footprint, as the app draws it (`roof-overhead.ts`).
-        const raw = view.kind === 'plan' ? drawingWithRoofOutline(cutDrawing, overheadRoofsOf(viewMeshes, config.plane, roofTest(dataStore), outlineProvider)) : cutDrawing;
+        // A roof above the cut is drawn by its whole footprint and without its framing, as the app draws it (`roof-framing.ts`).
+        const raw = view.kind === 'plan' ? drawingWithOverheadRoof(cutDrawing, viewMeshes, config.plane, roofTest(dataStore), outlineProvider) : cutDrawing;
         // A facade elevation without terrain stands on a ground line at the ground storey (as the app: `drawingWithGround`).
         const facade = view.kind === 'elevation' && !view.interior;
         const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section')
