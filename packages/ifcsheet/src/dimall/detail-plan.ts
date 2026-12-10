@@ -7,12 +7,12 @@
  * through gets one chain across its thickness (a figure per layer, the whole thickness on a second line); each door or window gets
  * the depth of its reveal; and on a section or elevation the sill and head heights from the finished floor. The strings are
  * DIMALL's own (`PlannedString`), drawn and kept clear of tags and of one another by the same code (`apply.ts`); every string,
- * its extension lines and its figure stand inside the detail's crop. At 1:20 and finer a chain also locates the structural layer from
- * the nearer face, moves out a line or two to clear another, and is laid across an element none of whose ends stands free in the crop.
+ * its extension lines and its figure stand inside the detail's crop; at 1:20 and finer a layer chain with no room inside it stands
+ * beyond the edge the crop cuts its element at.
  */
 
 import type { Pt } from '../draft-types.js';
-import { distinct, extentOf, fromFrame, intersects, stacksOf, TOUCH, type DetailKind, type Extent, type Frame, type Stack } from './detail-geom.js';
+import { distinct, extentOf, fromFrame, intersects, stacksOf, type DetailKind, type Extent, type Frame, type Stack } from './detail-geom.js';
 import { boxOf, type Box } from './outline.js';
 import { STEP_MM } from './plan.js';
 import type { DimensionPlan, PlannedString, PlanPart } from './types.js';
@@ -47,29 +47,19 @@ const FLOOR_TOL = 0.02;
 
 const round3 = (n: number) => +n.toFixed(3) + 0;
 
-/** The scale a detail also locates its structure and lays a chain across what it cannot reach the end of: 1:20 and finer. */
+/** The scale a detail's crop stops its drawing but not its chains: 1:20 and finer. */
 const FINE_DETAIL_SCALE = 20;
 
 /** Whether a detail drawn at `paperUnit` drawing units per paper millimetre is at 1:20 or finer. */
 const isFineDetail = (paperUnit: number): boolean => paperUnit <= FINE_DETAIL_SCALE / 1000 + 1e-9;
 
-/**
- * Where the structural layer stands across an element of these layer `edges`: from the nearer face to the layer's near and far faces.
- * The structural layer is the thickest; none when two are equally thick, when the element has fewer than three layers, or when it stands
- * at a face (the layer chain locates it already).
- */
-export function structureOf(edges: readonly number[]): number[] | null {
-  if (edges.length < 4) return null;
-  const widths = edges.slice(1).map((e, i) => e - edges[i]);
-  const most = Math.max(...widths);
-  const at = widths.findIndex((w) => w === most);
-  if (widths.some((w, i) => i !== at && Math.abs(w - most) <= TOUCH / 5)) return null;
-  if (at === 0 || at === widths.length - 1) return null;
-  const [t0, t1] = [edges[0], edges[edges.length - 1]];
-  return edges[at] - t0 <= t1 - edges[at + 1] ? [t0, edges[at], edges[at + 1]] : [edges[at], edges[at + 1], t1];
-}
-
 const cropRing = (c: Box): Pt[] => [{ x: c.x0, y: c.y0 }, { x: c.x1, y: c.y0 }, { x: c.x1, y: c.y1 }, { x: c.x0, y: c.y1 }];
+
+/** The crop opened out without end on the side `outward` points to: a chain beyond the edge the crop cuts an element at stands in it. */
+const openToward = (c: Box, outward: Pt): Box => ({
+  x0: outward.x < -1e-9 ? -Infinity : c.x0, x1: outward.x > 1e-9 ? Infinity : c.x1,
+  y0: outward.y < -1e-9 ? -Infinity : c.y0, y1: outward.y > 1e-9 ? Infinity : c.y1,
+});
 
 interface Run {
   strings: PlannedString[];
@@ -89,7 +79,7 @@ export function planDetailDimensions(parts: readonly PlanPart[], detail: DetailI
   // What a chain may not stand over: the outlines of the cut, in drawing space, and the boxes the view carries; then the chains already placed.
   const solids = parts.flatMap((p) => p.rings.map((r) => ({ part: p, box: boxOf(r) })));
   const placed: Box[] = [];
-  const free = (region: Box, own: ReadonlySet<PlanPart>) => inCrop(region) && !solids.some((o) => !own.has(o.part) && intersects(region, o.box, 1e-4)) && !(s.clear ?? []).some((c) => intersects(region, c)) && !placed.some((q) => intersects(region, q, pad));
+  const free = (region: Box, own: ReadonlySet<PlanPart>, room: (b: Box) => boolean = inCrop) => room(region) && !solids.some((o) => !own.has(o.part) && intersects(region, o.box, 1e-4)) && !(s.clear ?? []).some((c) => intersects(region, c)) && !placed.some((q) => intersects(region, q, pad));
   const regionOf = (f: Frame, sEnd: number, dir: 1 | -1, reach: number, t0: number, t1: number): Box => boxOf([fromFrame(f, sEnd, t0 - pad), fromFrame(f, sEnd + dir * reach, t0 - pad), fromFrame(f, sEnd + dir * reach, t1 + pad), fromFrame(f, sEnd, t1 + pad)]);
   const regionAt = (x: number, dir: 1 | -1, reach: number, y0: number, y1: number): Box => ({ x0: Math.min(x, x + dir * reach), x1: Math.max(x, x + dir * reach), y0: y0 - pad, y1: y1 + pad });
   const key = (kind: string, f: Frame, sEnd: number, dir: number, t0: number, id: number) => {
@@ -98,58 +88,38 @@ export function planDetailDimensions(parts: readonly PlanPart[], detail: DetailI
   };
 
   // 1. The layers of each wall, slab or roof: at an end of one of its pieces that stands free in the crop. One chain per element.
-  // At 1:20 and finer a chain also locates the structural layer from a face, moves out a line or two to clear another, and where no
-  // end of the element stands free (a wall of a section runs out of the crop above and stops at a window below) it is laid across it.
+  // At 1:20 and finer a chain moves out a line or two to clear another; and where no end stands free inside the crop (a wall of a
+  // section runs out of it, or stops at a window), it stands beyond the crop's edge, past the element's end or where the crop cuts it,
+  // its extension lines running out from each layer's edge: the crop stops the drawing, not its dimensions.
   const fine = isFineDetail(s.paperUnit);
   const done = new Set<PlanPart>();
-  const chains = (st: Stack, sEnd: number, dir: 1 | -1, offset: number, withStructure: boolean): PlannedString[] => {
-    const layered = st.edges.length > 2;
-    const at = (t: number) => fromFrame(st.f, sEnd, t);
-    const base = { along: fromFrame(st.f, 0, 1), outward: fromFrame(st.f, dir, 0), upright: 1 as const };
-    const out: PlannedString[] = [];
-    if (layered) out.push({ ...base, key: key('layers', st.f, sEnd, dir, st.t0, st.part.id), kind: 'inner', points: st.edges.map(at), offset, measures: st.edges.slice(1).map(() => null) });
-    out.push({ ...base, key: key('thickness', st.f, sEnd, dir, st.t0, st.part.id), kind: 'overall', points: [at(st.t0), at(st.t1)], offset: layered ? offset + step : offset, measures: [null] });
-    const located = withStructure ? structureOf(st.edges) : null;
-    if (located) out.push({ ...base, key: key('structure', st.f, sEnd, dir, st.t0, st.part.id), kind: 'middle', points: located.map(at), offset: offset + 2 * step, measures: located.slice(1).map(() => null) });
-    return out;
-  };
-  const reachOf = (strings: readonly PlannedString[], offset: number) => offset + (strings.length - 1) * step + 3 * h;
+  const within = (box: Box) => (b: Box) => b.x0 >= box.x0 - 1e-6 && b.y0 >= box.y0 - 1e-6 && b.x1 <= box.x1 + 1e-6 && b.y1 <= box.y1 + 1e-6;
   const tries = fine ? [0, step, 2 * step] : [0];
   for (const st of stacks) {
     if (done.has(st.part)) continue;
+    const layered = st.edges.length > 2;
+    const c = extentOf(cropRing(crop), st.f);
     const ends: (1 | -1)[] = [-1, 1];
-    search: for (const extra of tries) {
-      for (const withStructure of fine ? [true, false] : [false]) {
+    search: for (const past of fine ? [false, true] : [false]) {
+      for (const extra of tries) {
         for (const dir of ends) {
-          const sEnd = dir === 1 ? st.s1 : st.s0;
+          const own = dir === 1 ? st.s1 : st.s0;
+          // Beyond the crop, the chain measures the element where the crop cuts it.
+          const sEnd = past ? (dir === 1 ? Math.min(own, c.s1) : Math.max(own, c.s0)) : own;
+          const offset = first + extra;
+          const reach = (layered ? offset + step : offset) + 3 * h;
           const [a, b] = [fromFrame(st.f, sEnd, st.t0), fromFrame(st.f, sEnd, st.t1)];
-          const strings = chains(st, sEnd, dir, first + extra, withStructure);
-          const region = regionOf(st.f, sEnd, dir, reachOf(strings, first + extra), st.t0, st.t1);
-          if (!inCrop(boxOf([a, b])) || !free(region, new Set([st.part]))) continue;
-          out.strings.push(...strings);
+          const region = regionOf(st.f, sEnd, dir, reach, st.t0, st.t1);
+          const room = past ? within(openToward(crop, fromFrame(st.f, dir, 0))) : inCrop;
+          if (!inCrop(boxOf([a, b])) || !free(region, new Set([st.part]), room)) continue;
+          const at = (t: number) => fromFrame(st.f, sEnd, t);
+          const base = { along: fromFrame(st.f, 0, 1), outward: fromFrame(st.f, dir, 0), measures: [] as null[], upright: 1 as const };
+          if (layered) out.strings.push({ ...base, key: key('layers', st.f, sEnd, dir, st.t0, st.part.id), kind: 'inner', points: st.edges.map(at), offset, measures: st.edges.slice(1).map(() => null) });
+          out.strings.push({ ...base, key: key('thickness', st.f, sEnd, dir, st.t0, st.part.id), kind: 'overall', points: [at(st.t0), at(st.t1)], offset: layered ? offset + step : offset, measures: [null] });
           placed.push(region);
           done.add(st.part);
           break search;
         }
-      }
-    }
-  }
-  if (fine) {
-    for (const st of stacks) {
-      if (done.has(st.part)) continue;
-      // Across the piece where it stands in the crop: the chain's line on the layers' edges, the overall and the structure beyond it, inside the piece.
-      const c = extentOf(cropRing(crop), st.f);
-      const [lo, hi] = [Math.max(st.s0, c.s0), Math.min(st.s1, c.s1)];
-      for (const withStructure of [true, false]) {
-        const strings = chains(st, 0, 1, 0, withStructure);
-        const reach = (strings.length - 1) * step + 2 * h;
-        const sLine = (lo + hi) / 2 - reach / 2;
-        const region = boxOf([fromFrame(st.f, sLine - h, st.t0), fromFrame(st.f, sLine + reach, st.t1)]);
-        if (sLine - h < lo || sLine + reach > hi || !free(region, new Set([st.part]))) continue;
-        out.strings.push(...chains(st, sLine, 1, 0, withStructure).map((x) => ({ ...x, key: x.key.replace(':', ':across,') })));
-        placed.push(region);
-        done.add(st.part);
-        break;
       }
     }
   }

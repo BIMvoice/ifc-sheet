@@ -89,6 +89,8 @@ export function viewportAnnotations(
   const hidden = viewportHiddenLayers(view, vp);
   const layerOf = new Map(a.layers.map((l) => [l.id, l]));
   const clip = (pts: Point2D[]) => (box ? clipPolyline(pts, box) : [pts]);
+  // A detail's crop stops its drawing, not its dimensions: a chain through the layers of what the crop cuts stands beyond the edge (`dimall/detail-plan.ts`).
+  const detailed = view?.detail !== undefined;
   // Annotation prints at the paper size it was drawn for, whatever scale the viewport shows the view at.
   const paperUnit = viewportPaperUnit(vp.scale);
   const factor = annotationFactor(vp.scale, view?.scale);
@@ -136,16 +138,17 @@ export function viewportAnnotations(
       drawSymbol(sized, mark, { own, live, axis });
     } else {
       const dim = look.dim;
+      const dimClip = detailed ? (pts: Point2D[]) => [pts] : clip, dimBox = detailed ? null : box;
       // A figure moved off its line carries its leader, among the layout's lines (`dimension-figure.ts`).
       const layout = dimensionLayout(sized, dimLayoutOptions(dim, paperUnit, a.locale), { up: upOf(frame), right: frame.kx });
       const ink = dim.color ?? colour;
       // The sheet's widths for a dimension on paper (`strokeScale` 0.25): lines 0.75 of it, ticks 1.5.
       const { straight, arc } = layoutRuns(layout);
-      out.strokes.push({ colour: ink, width: 0.1875, runs: straight.flatMap((l) => clip([at(l.a), at(l.b)])), ref: ref('line') });
+      out.strokes.push({ colour: ink, width: 0.1875, runs: straight.flatMap((l) => dimClip([at(l.a), at(l.b)])), ref: ref('line') });
       // An arc leader is one run, an arc to the DXF while nothing crops it.
       if (arc) {
         const run = arc.map(at);
-        const pieces = clip(run);
+        const pieces = dimClip(run);
         out.strokes.push({ colour: ink, width: 0.1875, runs: pieces, ref: ref('line'), ...(pieces.length === 1 && pieces[0].length === run.length ? { arc: true } : {}) });
       }
       const tips = layout.ticks.map((tick) => {
@@ -153,7 +156,7 @@ export function viewportAnnotations(
         const q = at({ x: tick.at.x + tick.dir.x, y: tick.at.y + tick.dir.y });
         return { p, dir: { x: q.x - p.x, y: q.y - p.y } };
       });
-      out.strokes.push(...tickStrokes(dim.arrow, tips.filter((t) => !box || pointInBox(t.p, box)), Math.max(dim.arrowSize, 0.75), ink, 0.375).map((s) => ({ ...s, ref: ref('tick') })));
+      out.strokes.push(...tickStrokes(dim.arrow, tips.filter((t) => !dimBox || pointInBox(t.p, dimBox)), Math.max(dim.arrowSize, 0.75), ink, 0.375).map((s) => ({ ...s, ref: ref('tick') })));
       const px = sized.height * mmPerMetre;
       // Above the line in the text's own frame (screen-up for a level line, screen-left for an upright one); centred breaks the line under it.
       const shift = dim.placement === 'centered' ? px * 0.35 : dim.placement === 'below' ? dim.textGap + px * 0.8 : -dim.textGap;
@@ -161,7 +164,7 @@ export function viewportAnnotations(
       const leader = sized.type === 'dimension' ? layout.lines.slice(3).reduce((sum, l) => sum + Math.hypot(at(l.b).x - at(l.a).x, at(l.b).y - at(l.a).y), 0) : 0;
       out.texts.push({ ...label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, layout.textAlign ?? 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)), ref: ref('figure', leader) });
     }
-    if (box && out.texts.length > t0) {
+    if (box && out.texts.length > t0 && !(detailed && sized.type === 'dimension')) {
       const shown = out.texts.splice(t0).filter((t) => pointInBox(t.at, box));
       out.texts.push(...shown);
       // A grid line crosses a crop without its bubble, and a symbol is a drawing; any other mark goes with its figure.

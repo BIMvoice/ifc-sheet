@@ -36,13 +36,14 @@ beforeEach(() => {
 });
 
 describe('DIMALL on a 1:20 detail', () => {
-  it('chains a layered wall across its thickness, layer by layer, and every string stays in the crop', () => {
+  it('chains a layered wall across its thickness, layer by layer, and measures only inside the crop', () => {
     attach(detail(20));
     submitCommandLine('DIMALL', null);
     const lengths = dims().map(({ shape }) => +Math.hypot(shape.b.x - shape.a.x, shape.b.y - shape.a.y).toFixed(3));
     for (const layer of [0.14, 0.12, 0.04, 0.3]) assert.ok(lengths.includes(layer), `a dimension reads ${layer}`);
+    // At 1:20 a chain with no room inside the crop stands past its edge (the crop stops the drawing, not its dimensions); what it measures is inside.
     for (const { shape } of dims()) {
-      for (const p of [shape.a, shape.b, shape.at]) assert.ok(p.x >= crop.min.x && p.x <= crop.max.x && p.y >= crop.min.y && p.y <= crop.max.y, 'inside the crop');
+      for (const p of [shape.a, shape.b]) assert.ok(p.x >= crop.min.x && p.x <= crop.max.x && p.y >= crop.min.y && p.y <= crop.max.y, 'measures inside the crop');
     }
   });
 

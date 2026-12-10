@@ -6,9 +6,10 @@
  * DIMALL on a 1:20 detail of a section through a layered exterior wall with a window (`__fixtures__/layered-wall-window.ifc`, wall #48,
  * its layers put in the order plaster 0.04, brick 0.14, insulation 0.12 so the structure stands inside the wall). The crop shows the wall
  * from below the floor to under its top, so neither end of the wall's lower piece stands free (the floor's end runs out of the crop, the
- * other stops at the window): before 1:20 details were dimensioned across the wall, its layers were left out. Now the chain across the
- * wall equals the IFC's layer set, its overall the sum, the brick is located from the plaster face, everything stands in the crop and no
- * two figures overlap. FZK-Haus has no wall of more than one layer, hence this fixture.
+ * other stops at the window): before, its layers were left out. Now the chain stands under the wall's foot, past the crop's bottom
+ * edge, its extension lines running out from each layer's edge: it equals the IFC's layer set (which locates the brick from the plaster
+ * face), the overall on the line beyond is the sum, it measures inside the crop, and on the printed sheet no figure stands on a cut face
+ * or on another. FZK-Haus has no wall of more than one layer, hence this fixture.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -19,12 +20,8 @@ import { annotateSetHeadless, type HeadlessAnnotateResult } from '../annotate/he
 import { generateDefaultSet, type DefaultSet } from '../default-set.js';
 import type { ProjectView, SectionProjectView } from '../document.js';
 import type { DraftEntity } from '../draft-types.js';
-import { dimensionLayout } from '../dimension-figure.js';
-import { openModel, type OpenedModel } from '../headless.js';
+import { annotationsOf, openModel, sheetGraphics, type OpenedModel } from '../headless.js';
 import { sectionPlaneThrough } from '../section-plane.js';
-import { textBoxOf } from '../text-leader.js';
-import { structureOf } from './detail-plan.js';
-import { tableMeasure } from './measure.js';
 
 const FIXTURE = fileURLToPath(new URL('../__fixtures__/layered-wall-window.ifc', import.meta.url));
 const WASM = fileURLToPath(new URL('../../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
@@ -47,16 +44,6 @@ const stampKey = (d: DraftEntity) => String(d.params.dimAll).split('|')[0];
 /** Spans of a string in order across the wall (drawing x). */
 const spans = (ds: readonly (DraftEntity & { shape: Dim })[]) => [...ds].sort((p, q) => Math.min(p.shape.a.x, p.shape.b.x) - Math.min(q.shape.a.x, q.shape.b.x)).map((d) => length(d.shape));
 
-describe('where a detail locates the structural layer', () => {
-  it('from the nearer face to the thickest layer, only where it stands inside the element and is the only one that thick', () => {
-    expect(structureOf([0, 0.04, 0.18, 0.3])).toEqual([0, 0.04, 0.18]);
-    expect(structureOf([0, 0.12, 0.26, 0.3])).toEqual([0.12, 0.26, 0.3]);
-    expect(structureOf([0, 0.14, 0.26, 0.3])).toBeNull();
-    expect(structureOf([0, 0.1, 0.2, 0.3])).toBeNull();
-    expect(structureOf([0, 0.1, 0.3])).toBeNull();
-  });
-});
-
 describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of a section through a layered wall', () => {
   let model: OpenedModel;
   let set: DefaultSet;
@@ -75,40 +62,45 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of a section through 
     section = { id: 'section', name: 'S', kind: 'section', createdAt: 0, scale: 50, plane: { axis: 'front', offset: custom.distance, flipped: false, custom } };
   }, 120_000);
 
-  it('chains the wall across its layers as the IFC gives them, with the overall and the structure located from a face, inside the crop and no figure on another', async () => {
+  it('chains the wall through its layers as the IFC gives them beyond the crop edge, with the overall, no figure on a cut face or on another on the printed sheet', async () => {
     const layers = layerThicknesses(STEP);
     expect(layers).toEqual([0.04, 0.14, 0.12]);
     const view = detailOf(20);
-    const dims = dimsOf(await run(view), view.id);
+    const { all } = await run(view);
+    const dims = all.filter((d): d is DraftEntity & { shape: Dim } => d.viewId === view.id && d.shape.type === 'dimension');
     const of = (kind: string) => dims.filter((d) => stampKey(d).startsWith(`${kind}:`) && stampKey(d).endsWith(`@${WALL}`));
-    const chain = spans(of('layers')), overall = spans(of('thickness')), structure = spans(of('structure'));
-    console.log(`measure: wall #${WALL} layers ${JSON.stringify(layers)}, chain ${JSON.stringify(chain.map((v) => +v.toFixed(4)))}, overall ${JSON.stringify(overall.map((v) => +v.toFixed(4)))}, structure ${JSON.stringify(structure.map((v) => +v.toFixed(4)))}`);
+    const chain = spans(of('layers')), overall = spans(of('thickness'));
+    console.log(`measure: wall #${WALL} layers ${JSON.stringify(layers)}, chain ${JSON.stringify(chain.map((v) => +v.toFixed(4)))}, overall ${JSON.stringify(overall.map((v) => +v.toFixed(4)))}`);
     expect(chain).toHaveLength(layers.length);
     chain.forEach((v, i) => expect(Math.abs(v - layers[i]), `layer ${i}`).toBeLessThanOrEqual(0.0005));
     expect(overall).toHaveLength(1);
     expect(Math.abs(overall[0] - chain.reduce((a, b) => a + b, 0))).toBeLessThanOrEqual(0.0005);
     expect(Math.abs(overall[0] - 0.3)).toBeLessThanOrEqual(0.0005);
-    // The brick (the thickest layer) stands 0.04 from the plaster face and is 0.14 thick.
-    expect(structure.map((v) => +v.toFixed(3))).toEqual([0.04, 0.14]);
+    // The layer chain locates the brick from the plaster face; no second string says it again.
+    expect(dims.filter((d) => stampKey(d).startsWith('structure:'))).toEqual([]);
 
+    // What it measures is inside the crop; the chain stands under the wall's foot (y 0), outside the drawing, the overall on the line beyond, past the crop's bottom edge.
     const inside = (p: { x: number; y: number }) => p.x >= crop.min.x - 1e-6 && p.x <= crop.max.x + 1e-6 && p.y >= crop.min.y - 1e-6 && p.y <= crop.max.y + 1e-6;
-    const figures = dims.map((d) => {
-      const l = dimensionLayout(d.shape, {}, tableMeasure.frame, tableMeasure.widthOf);
-      const pts = [d.shape.a, d.shape.b, d.shape.at, l.textAt, ...l.lines.flatMap((x) => [x.a, x.b])];
-      expect(pts.every(inside), `${d.params.dimAll} stands in the crop`).toBe(true);
-      const box = textBoxOf(l.textAt, l.label, d.shape.height, l.textAngle, undefined, tableMeasure.frame.up, tableMeasure.widthOf, l.textAlign ?? 'center');
-      const xs = box.map((p) => p.x), ys = box.map((p) => p.y);
-      const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-      expect(inside({ x: b.x0, y: b.y0 }) && inside({ x: b.x1, y: b.y1 }), `the figure of ${d.params.dimAll} stands in the crop`).toBe(true);
-      return { key: String(d.params.dimAll), b };
+    for (const d of dims) expect([d.shape.a, d.shape.b].every(inside), `${d.params.dimAll} measures inside the crop`).toBe(true);
+    expect(Math.max(...of('layers').map((d) => d.shape.at.y)), 'the layer chain stands under the wall').toBeLessThan(0);
+    expect(of('thickness')[0].shape.at.y, 'the overall stands beyond the crop').toBeLessThan(crop.min.y);
+
+    // On the printed sheet (the CLI's own path): every figure of the detail, off every cut face and off every other figure.
+    const sheet = { id: 'sd', number: 'D-001', name: 'Wall detail', createdAt: 0, paper: 'A3' as const, orientation: 'portrait' as const, viewports: [{ id: 'vpd', viewId: view.id, x: 148, y: 190, scale: 20, width: 0, height: 0, center: null }] };
+    const printed = (await sheetGraphics({ ...set, document: { ...set.document, views: [...set.document.views, section, view], sheets: [sheet] } }, model, { annotations: annotationsOf(all, 'en') }))[0];
+    const faces = printed.cut.map((ring) => ({ x0: Math.min(...ring.map((p) => p.x)), y0: Math.min(...ring.map((p) => p.y)), x1: Math.max(...ring.map((p) => p.x)), y1: Math.max(...ring.map((p) => p.y)) }));
+    expect(faces.length, 'the sheet prints the cut faces of the wall').toBeGreaterThan(0);
+    const figures = printed.texts.filter((t) => t.ref?.kind === 'dimension').map((t) => {
+      // The text's box on the paper (mm, y down): a figure is about 0.6 of its height wide per character, standing on its baseline.
+      const w = 0.6 * t.size * t.text.length, x0 = t.align === 'left' ? 0 : t.align === 'right' ? -w : -w / 2;
+      const rad = ((t.angle ?? 0) * Math.PI) / 180, [c, sn] = [Math.cos(rad), Math.sin(rad)];
+      const corners = [[x0, 0], [x0 + w, 0], [x0 + w, -t.size], [x0, -t.size]].map(([u, v]) => ({ x: t.at.x + u * c + v * sn, y: t.at.y - u * sn + v * c }));
+      return { text: t.text, x0: Math.min(...corners.map((q) => q.x)), y0: Math.min(...corners.map((q) => q.y)), x1: Math.max(...corners.map((q) => q.x)), y1: Math.max(...corners.map((q) => q.y)) };
     });
-    for (let i = 0; i < figures.length; i++) {
-      for (let j = i + 1; j < figures.length; j++) {
-        const [a, b] = [figures[i].b, figures[j].b];
-        const over = a.x0 < b.x1 - 1e-6 && b.x0 < a.x1 - 1e-6 && a.y0 < b.y1 - 1e-6 && b.y0 < a.y1 - 1e-6;
-        expect(over, `${figures[i].key} and ${figures[j].key} overlap`).toBe(false);
-      }
-    }
+    expect(figures.map((f) => f.text)).toEqual(expect.arrayContaining(['0.04', '0.14', '0.12', '0.30']));
+    const meet = (a: { x0: number; y0: number; x1: number; y1: number }, b: typeof a) => a.x0 < b.x1 - 0.05 && b.x0 < a.x1 - 0.05 && a.y0 < b.y1 - 0.05 && b.y0 < a.y1 - 0.05;
+    for (const f of figures) for (const face of faces) expect(meet(f, face), `the figure "${f.text}" stands on a cut face`).toBe(false);
+    for (let i = 0; i < figures.length; i++) for (let j = i + 1; j < figures.length; j++) expect(meet(figures[i], figures[j]), `"${figures[i].text}" and "${figures[j].text}" overlap`).toBe(false);
     // No string's line runs over another's: two strings across the wall stand at least a text height apart where they overlap along it.
     const lines = dims.map((d) => {
       const s = d.shape, l = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), sign = s.b.x - s.a.x < -1e-9 || (Math.abs(s.b.x - s.a.x) <= 1e-9 && s.b.y < s.a.y) ? -1 : 1;
@@ -126,9 +118,9 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of a section through 
     }
   }, 120_000);
 
-  it('at 1:50 locates no structure and lays no chain across the wall, as before', async () => {
+  it('at 1:50 leaves the chain out, as before, where no end of the wall stands free inside the crop', async () => {
     const view = detailOf(50);
     const keys = dimsOf(await run(view), view.id).map(stampKey);
-    expect(keys.filter((k) => k.startsWith('structure:') || k.includes(':across,'))).toEqual([]);
+    expect(keys.filter((k) => k.startsWith('layers:') || k.startsWith('thickness:'))).toEqual([]);
   }, 120_000);
 });

@@ -36,14 +36,26 @@ describe('a layered wall in a detail of a plan', () => {
     expect(overall[0].offset).toBeGreaterThan(layers[0].offset);
   });
 
-  it('stands every string and its figures inside the crop, and none over a wall', () => {
-    const plan = planDetailDimensions(layeredHouse(), detail, settings);
+  it('stands every string and its figures inside a crop with room for them, and none over a wall', () => {
+    const roomy = { ...detail, crop: { min: { x: -1, y: -1 }, max: { x: 2.4, y: 1.8 } } };
+    const plan = planDetailDimensions(layeredHouse(), roomy, settings);
     expect(plan.strings.length).toBeGreaterThan(1);
     for (const s of plan.strings) {
       for (const p of s.points) {
         const [x, y] = [p.x + s.outward.x * (s.offset + 3 * settings.textHeight), p.y + s.outward.y * (s.offset + 3 * settings.textHeight)];
-        expect(x >= detail.crop.min.x && x <= detail.crop.max.x && y >= detail.crop.min.y && y <= detail.crop.max.y, s.key).toBe(true);
+        expect(x >= roomy.crop.min.x && x <= roomy.crop.max.x && y >= roomy.crop.min.y && y <= roomy.crop.max.y, s.key).toBe(true);
       }
+    }
+  });
+
+  it('at 1:20 measures inside the crop, and a string runs past it only outward, beyond the edge it stands at', () => {
+    const plan = planDetailDimensions(layeredHouse(), detail, settings);
+    const inside = (p: { x: number; y: number }) => p.x >= detail.crop.min.x && p.x <= detail.crop.max.x && p.y >= detail.crop.min.y && p.y <= detail.crop.max.y;
+    for (const s of plan.strings) {
+      expect(s.points.every(inside), s.key).toBe(true);
+      // Across the string (along its line) it keeps within the crop.
+      const across = (p: { x: number; y: number }) => (Math.abs(s.along.x) > 0.5 ? p.x >= detail.crop.min.x && p.x <= detail.crop.max.x : p.y >= detail.crop.min.y && p.y <= detail.crop.max.y);
+      for (const p of s.points) expect(across({ x: p.x + s.outward.x * s.offset, y: p.y + s.outward.y * s.offset }), s.key).toBe(true);
     }
   });
 
@@ -54,11 +66,17 @@ describe('a layered wall in a detail of a plan', () => {
     expect(plan.droppedStrings).toBeGreaterThan(0);
   });
 
-  it('is laid across the wall at 1:20 where no end of it stands free in the crop', () => {
+  it('stands beyond the crop at 1:20 where no end of it stands free inside the crop, its points on the wall inside', () => {
     const tight = { ...detail, crop: { min: { x: -0.1, y: -0.1 }, max: { x: 0.5, y: 0.5 } } };
     const plan = planDetailDimensions(layeredHouse(), tight, settings);
-    const across = plan.strings.filter((s) => s.key.startsWith('layers:across,'));
-    expect(across.map(spans)).toEqual([[0.14, 0.12, 0.04]]);
+    const layers = named(plan.strings, 'layers');
+    expect(layers.map(spans)).toContainEqual([0.14, 0.12, 0.04]);
+    const inside = (p: { x: number; y: number }) => p.x >= -0.1 && p.x <= 0.5 && p.y >= -0.1 && p.y <= 0.5;
+    for (const s of layers) {
+      expect(s.points.every(inside), s.key).toBe(true);
+      // Its line stands past the crop's edge.
+      expect(s.points.some((p) => !inside({ x: p.x + s.outward.x * s.offset, y: p.y + s.outward.y * s.offset })), s.key).toBe(true);
+    }
   });
 });
 
