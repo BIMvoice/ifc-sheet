@@ -24,7 +24,8 @@ import { predefinedTypeReader } from './terrain.js';
 import { storeyFloorY } from './storey-origin.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
 import type { StoreyInput } from './view-defaults.js';
-import { withSquareFrame } from './plan-orientation.js';
+import { turnedFootprintLookup, withSquareFrame } from './plan-orientation.js';
+import { buildingRotationOf } from './building-axis.js';
 import { isPlaceholder, projectNameFromFile } from './title-block-sources.js';
 
 export interface OpenModelOptions {
@@ -139,32 +140,42 @@ function buildingIds(ds: IfcDataStore, storeys: readonly StoreyInput[], meshes: 
 function proposalInputOf(ds: IfcDataStore, meshes: MeshData[], extent: ModelExtent | null, level: ProjectLevel): ProposalInput | null {
   const hierarchy = ds.spatialHierarchy;
   if (!extent || !hierarchy) return null;
+  // A turned building is measured in its square frame, so the cuts run along its walls (`ProposalInput.turn`).
+  const turn = extent.square?.turn ?? 0;
   const boundsOf = createEntityBoundsLookup(meshes);
+  const turned = turn ? turnedFootprintLookup(meshes, turn) : null;
+  const footprintOf = (id: number): Footprint | null => {
+    if (turned) return turned(id);
+    const b = boundsOf(id);
+    return b ? footprint(b) : null;
+  };
   const wanted = new Set(level.storeyGlobalIds);
   const storeys = findStoreys(hierarchy.project, (id) => wanted.has(ds.entities.getGlobalId(id) ?? ''));
   const storeyIds = new Set(storeys.map((n) => n.expressId));
   const rooms: RoomFootprint[] = [];
   for (const storey of storeys) {
     for (const space of spacesUnder(storey)) {
-      const b = boundsOf(space.expressId);
-      if (b) rooms.push({ id: ds.entities.getGlobalId(space.expressId) || `#${space.expressId}`, storey: storey.longName || storey.name || undefined, name: space.longName || space.name || `Room ${space.expressId}`, ...footprint(b) });
+      const b = footprintOf(space.expressId);
+      if (b) rooms.push({ id: ds.entities.getGlobalId(space.expressId) || `#${space.expressId}`, storey: storey.longName || storey.name || undefined, name: space.longName || space.name || `Room ${space.expressId}`, ...b });
     }
   }
   const stairs: Footprint[] = [];
   for (const { expressId } of iterateEffectiveEntities(ds, null, ['IFCSTAIR', 'IFCSTAIRFLIGHT'])) {
     const storey = hierarchy.elementToStorey.get(expressId) ?? null;
     if (storey === null || !storeyIds.has(storey)) continue;
-    const b = boundsOf(expressId);
-    if (b) stairs.push(footprint(b));
+    const b = footprintOf(expressId);
+    if (b) stairs.push(b);
   }
   const walls: Footprint[] = [];
   for (const { expressId } of iterateEffectiveEntities(ds, null, PROPOSAL_WALL_TYPES)) {
     const storey = hierarchy.elementToStorey.get(expressId) ?? null;
     if (storey === null || !storeyIds.has(storey)) continue;
-    const b = boundsOf(expressId);
-    if (b) walls.push(footprint(b));
+    const b = footprintOf(expressId);
+    if (b) walls.push(b);
   }
-  return { building: { min: { x: extent.min.x, z: extent.min.z }, max: { x: extent.max.x, z: extent.max.z } }, rooms, stairs, walls };
+  const sq = turn ? extent.square : undefined;
+  const building: Footprint = sq ? { min: { x: sq.min.x, z: sq.min.y }, max: { x: sq.max.x, z: sq.max.y } } : { min: { x: extent.min.x, z: extent.min.z }, max: { x: extent.max.x, z: extent.max.z } };
+  return { building, rooms, stairs, walls, ...(turn ? { turn } : {}) };
 }
 
 /** A file the engine will not read, with the one sentence that says why. The commands print `message` as it is. */
@@ -250,7 +261,8 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
   const inBuilding = new Set(ids);
   // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
   const left = new Set(farElements.map((f) => f.expressId));
-  const squared = framed ? withSquareFrame(framed, meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId)), frame?.buildingRotation) : null;
+  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: HouseZ turns its walls, not its site).
+  const squared = framed ? withSquareFrame(framed, meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId)), buildingRotationOf(frame?.buildingRotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;
   const project = ds.spatialHierarchy?.project;
   return {
