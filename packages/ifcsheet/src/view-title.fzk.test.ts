@@ -84,12 +84,11 @@ describe.skipIf(missing !== null)('the drawing numbers in the FZK-Haus set (#619
       expect(ringed, sheet.number).toHaveLength(drawn.length);
       for (const vp of drawn) {
         const box = sheet.viewports.find((v) => v.viewId === vp.viewId)!.box;
-        const expected = viewTitleLayout(box, 3.5, numbers.get(vp.id));
-        const ring = ringed.map((s) => bounds(s.runs[0])).find((b) => Math.abs(b.x0 - box.x) < 1e-9);
+        // The title stands under what is drawn, left with it (`drawnPaperBox`): inside the viewport's room, its ring at the start.
+        const ring = ringed.map((s) => bounds(s.runs[0])).find((b) => b.x0 >= box.x - 1e-9 && b.x1 <= box.x + box.w);
         expect(ring, `${sheet.number} ${vp.id}`).toBeDefined();
-        expect(ring!.x1 - ring!.x0).toBeCloseTo(expected.number!.ring.w, 9);
-        expect(ring!.y0).toBeCloseTo(expected.number!.ring.y, 9);
-        const number = sheet.texts.find((t) => t.layer === 'VIEWPORT-LABELS' && t.bold && Math.abs(t.at.x - expected.number!.at.x) < 1e-9 && Math.abs(t.at.y - expected.number!.at.y) < 1e-9);
+        expect(ring!.x1 - ring!.x0).toBeCloseTo(numberWidth(numbers.get(vp.id)!, 3.5), 9);
+        const number = sheet.texts.find((t) => t.layer === 'VIEWPORT-LABELS' && t.bold && Math.abs(t.at.x - (ring!.x0 + (ring!.x1 - ring!.x0) / 2)) < 1e-9);
         expect(number?.text).toBe(numbers.get(vp.id));
         rings++;
       }

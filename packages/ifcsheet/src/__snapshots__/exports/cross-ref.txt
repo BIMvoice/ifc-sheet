@@ -22,6 +22,7 @@ boxOfPoints: value
 boxesOverlap: value
 crossReferenceMarks: value
 drawingNumbers: value
+drawnPaperBox: value
 elevationMarkDrafts: value
 elevationMarkPlan: value
 markHeadReach: value

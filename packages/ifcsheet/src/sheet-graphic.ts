@@ -63,6 +63,7 @@ import { printedUnderlays, underlayMatrix, type UnderlayMatrix } from './underla
 import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { paperSigns, placer, viewportRoom } from './viewport-room.js';
 import { stripHeight, viewTitleSheet } from './view-title.js';
+import { drawnPaperBox } from './view-drawn-box.js';
 import { drawingNumbers } from './cross-ref/reference.js';
 import { dxfSheetStrokes, dxfSheetTexts } from './dxf-underlay-sheet.js';
 
@@ -245,7 +246,7 @@ export function sheetGraphic(
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
     // The detail level (#444): the viewport's scale decides it unless the view's graphics (or its template's) name one; the app's sheets call the same function.
     const detail = resolveDetailLevel(graphics, vp.scale);
-    const symbols = openings.get(vp.viewId), overhangs: PaperBox[] = [];
+    const symbols = openings.get(vp.viewId), overhangs: PaperBox[] = [], symbolRuns: Polyline[] = [];
     const detailed = made && atDetailLevel(made, detail);
     // A plan draws its doors and windows from their symbols, not their cut (a roof plan keeps them: its skylights have no symbol).
     const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutOpeningBodies(detailed) : detailed;
@@ -301,7 +302,7 @@ export function sheetGraphic(
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0]) });
       }
       out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
-      for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
+      for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (dxf.modelFrames) for (const p of out.pens.slice(firstPen)) p.frame = { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale };
       for (const label of contoured?.texts ?? []) {
         const p = at(label.at);
@@ -346,7 +347,9 @@ export function sheetGraphic(
     if (view) {
       const text = `${view.name}  1:${vp.scale}`;
       // The title under the drawing's box (and under the marks that stand there) with the drawing's number in a ring at its start, as the app's sheet places it (`viewTitleLayout`).
-      const title = box ? viewTitleSheet(box, DEFAULT_SHEET_TYPE.viewTitle, text, numbers.get(vp.id), markBoxes, drawingArea.y + drawingArea.h) : null;
+      // It stands under what is drawn, left with it, not at the corner of the room the layout made for the drawing (`drawnPaperBox`).
+      const drawn = drawing && at && box ? drawnPaperBox(drawing, at, box, symbolRuns) : null;
+      const title = box ? viewTitleSheet(drawn ?? box, DEFAULT_SHEET_TYPE.viewTitle, text, numbers.get(vp.id), markBoxes, drawingArea.y + drawingArea.h) : null;
       if (title && box) { strokes.push(...title.strokes); out.texts.push(...title.texts); titleBottoms.set(out.viewports.length - 1, title.bottom); } else out.texts.push({ at: { x: vp.x, y: vp.y + 8 }, text, size: 3.5, align: 'center', layer: 'VIEWPORT-LABELS' });
     }
   }
