@@ -29,6 +29,7 @@ const SKOLE = here('../../../tests/models/ara3d/ISSUE_068_ARK_NUS_skolebygg.ifc'
 const WASM = here('../../wasm/pkg/ifc-lite_bg.wasm');
 const missing = ![FZK, BLOC].every(existsSync) ? 'a model is not found' : !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
 if (missing) console.warn(`[ifcsheet] skipping the view title and layout test: ${missing}`);
+if (!existsSync(SKOLE)) console.warn('[ifcsheet] skipping the skolebygg case of the view title test: tests/models fixtures missing, run `pnpm fixtures`');
 
 const TITLE_SIZE = 3.5; // the view title's text height (`DEFAULT_SHEET_TYPE.viewTitle`), mm
 
