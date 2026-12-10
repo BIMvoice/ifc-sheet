@@ -47,11 +47,18 @@ describe('a layered wall in a detail of a plan', () => {
     }
   });
 
-  it('is left out, and counted, where no end of it stands free in the crop', () => {
+  it('is left out at 1:50, and counted, where no end of it stands free in the crop', () => {
     const tight = { ...detail, crop: { min: { x: -0.1, y: -0.1 }, max: { x: 0.5, y: 0.5 } } };
-    const plan = planDetailDimensions(layeredHouse(), tight, settings);
+    const plan = planDetailDimensions(layeredHouse(), tight, { ...settings, paperUnit: 0.05, textHeight: 0.125 });
     expect(named(plan.strings, 'layers')).toEqual([]);
     expect(plan.droppedStrings).toBeGreaterThan(0);
+  });
+
+  it('is laid across the wall at 1:20 where no end of it stands free in the crop', () => {
+    const tight = { ...detail, crop: { min: { x: -0.1, y: -0.1 }, max: { x: 0.5, y: 0.5 } } };
+    const plan = planDetailDimensions(layeredHouse(), tight, settings);
+    const across = plan.strings.filter((s) => s.key.startsWith('layers:across,'));
+    expect(across.map(spans)).toEqual([[0.14, 0.12, 0.04]]);
   });
 });
 
