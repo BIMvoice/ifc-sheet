@@ -4,7 +4,7 @@
 
 /**
  * The drawing set a model starts with: its views put on sheets, grouped by
- * kind, each group at the one scale all its sheets fit at. Plans two to a
+ * kind, each group at the one scale all its sheets fit at (a pair too wide for the set's paper goes one to a sheet, `set-split.ts`). Plans two to a
  * sheet (A-101…), elevations south and north then east and west (A-201,
  * A-202), sections two to a sheet (A-301…). The person starts by taking away
  * what they do not need, not by building it.
@@ -20,6 +20,7 @@ import { drawingAreaIn, frameOf, type Rect } from './sheet-frame.js';
 import { templateFields } from './sheet-templates.js';
 import { fitViewportBox, SHEET_SCALES } from './viewport-fit.js';
 import { freshProjectId } from './ids.js';
+import { setLayout } from './set-split.js';
 import { viewCentre } from './view-centre.js';
 import { viewTurn, type SquareFrame } from './plan-orientation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
@@ -262,17 +263,9 @@ export function setRows(allViews: readonly ProjectView[]): SetRow[] {
   return rows;
 }
 
-/** The paper of the set, one for every sheet (a set is printed and bound together), and per group whether its drawings fit it. */
-function papersOf(rows: readonly SetRow[], extent: ModelExtent): Map<SetGroup, { paper: PaperSize; fits: boolean }> {
-  const sizesOf = (of: readonly SetRow[]) => of.map((r) => r.members.map((v) => viewExtent(v, extent)));
-  const { paper } = choosePaper(sizesOf(rows)), area = drawingArea(paper);
-  const fits = (group: SetGroup) => sizesOf(rows.filter((r) => r.group === group)).every((sizes) => fitsScale(sizes, area, fittingScale(sizes, area)));
-  return new Map([...new Set(rows.map((r) => r.group))].map((group) => [group, { paper, fits: fits(group) }]));
-}
-
 /** The groups of the set whose drawings are still larger than their sheet at the coarsest offered scale on the largest paper. */
 export function groupsThatDoNotFit(views: readonly ProjectView[], extent: ModelExtent): SetGroup[] {
-  return [...papersOf(setRows(views), extent)].filter(([, p]) => !p.fits).map(([group]) => group);
+  return [...setLayout(setRows(views), extent).papers].filter(([, p]) => !p.fits).map(([group]) => group);
 }
 
 /**
@@ -284,8 +277,7 @@ export function groupsThatDoNotFit(views: readonly ProjectView[], extent: ModelE
  * belongs to (`series`) and is numbered by the project's scheme.
  */
 export function buildDrawingSet({ views, extent, now = Date.now(), templates = {}, scheme = DEFAULT_SCHEME }: SetInput): ProjectSheet[] {
-  const rows = setRows(views);
-  const papers = papersOf(rows, extent);
+  const { rows, papers } = setLayout(setRows(views), extent);
   const laid = rows.map((row) => {
     const start = startOf(templates[row.group], papers.get(row.group)?.paper ?? SET_PAPER);
     const sizes = row.members.map((v) => viewExtent(v, extent));

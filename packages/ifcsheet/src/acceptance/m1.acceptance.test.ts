@@ -76,10 +76,12 @@ interface Case {
 const models = (path: string): string => here(`../../../../tests/models/${path}`);
 const SHEETS_3 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
 const SHEETS_2 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
+/** A pair too wide for the set's paper goes one to a sheet (set-split.ts): the sets that came out so. */
+const SHEETS_DUPLEX = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'East Elevation'], ['A-203', 'West Elevation'], ['A-301', 'Sections']] as [string, string][];
 const WIDENED: Record<string, Case> = {
   duplex: {
     name: 'duplex (Revit 2011, two-family house)', file: models('ara3d/duplex.ifc'),
-    storeys: ['Level 1', 'Level 2', 'T/FDN', 'Roof'], doors: 14, windows: 24, rooms: 21, sheets: SHEETS_2,
+    storeys: ['Level 1', 'Level 2', 'T/FDN', 'Roof'], doors: 14, windows: 24, rooms: 21, sheets: SHEETS_DUPLEX,
     emptyPlans: ['Roof'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWallStandardCase'], notDrawn: [],
   },
   'C20-Institute-Var-2': {
@@ -125,7 +127,7 @@ const CASES: Case[] = [
   {
     name: 'bloc-p4 (residential block, five storeys)', file: here('../../../../apps/viewer/public/samples/bloc-p4.ifc'),
     storeys: ['Parter', 'Etaj 1', 'Etaj 2', 'Etaj 3', 'Etaj 4'], doors: 86, windows: 89, rooms: 90,
-    sheets: [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']],
+    sheets: SHEETS_3,
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], notDrawn: [],
   },
   {
