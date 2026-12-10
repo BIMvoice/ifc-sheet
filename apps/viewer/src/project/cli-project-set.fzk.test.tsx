@@ -29,6 +29,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup } from '@/test/render.js';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { storeyFloorsOf, terrainMeshesOf } from '@bimvoice/ifcsheet';
+import { generateViewDrawings, openModel, type OpenedModel } from '@bimvoice/ifcsheet/headless';
 import { setExtent } from '@/draft-set/body';
 import { clearDraftHistory, commitDrafts, newDraft } from '@/drafting/draft-store';
 import type { EntityShape } from '@/drafting/types';
@@ -41,6 +43,7 @@ import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { useViewerStore } from '@/store';
 import { addRegisterToSet, addScheduleToSet, startDrawingSet } from './drawing-set-actions';
 import { modelLevels } from './model-levels';
+import { isSectionLetter, isSectionSheetRef, isStraightStroke } from './fixtures/sheet-svg-reading';
 import { projectDocument, resetProject, syncProjectWithModels, useProjectStore } from './project-store';
 import { serializeProject } from './project-file';
 import { updateViewport } from './sheets';
@@ -249,8 +252,10 @@ process.on('exit', () => { for (const dir of dirs) rmSync(dir, { recursive: true
 
 describe('ifcsheet build --project prints the sheets the app saved, as the app draws them, on AC20-FZK-Haus (#479)', { skip: planModelMissing(FZK_HAUS) }, () => {
   let model: LoadedPlanModel;
+  let engine: OpenedModel;
   before(async () => {
     model = await loadPlanModel(FZK_HAUS);
+    engine = await openModel(new Uint8Array(readFileSync(FZK_HAUS)));
     const geometryResult = [...useViewerStore.getState().models.values()][0].geometryResult;
     publishDrawingRuntime({ geometryResult, sourceCoordinateInfo: undefined, generateDrawing: async () => {}, isRegenerating: false });
   });
@@ -265,9 +270,16 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
     const { models, geometryResult } = useViewerStore.getState();
     const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
     assert.ok(startDrawingSet(meshes, extent), 'the Wall lays out a set');
-    for (const view of useProjectStore.getState().views) {
+    // The plans cut as `ifcsheet build` cuts them (`generateViewDrawings`, with the projection bands the app's drawing hook shares, #623):
+    // a section line is drawn round a plan's bounds, so the app's sheet is given the same plan the PDF is made from. This fixture's own
+    // cut sees the whole model overhead and the terrain, and reaches metres past the building the engine's plan stops at.
+    const { views: setViews, levels: setLevels } = useProjectStore.getState();
+    assert.ok(engine.extent, 'the engine measures the model');
+    const floors = storeyFloorsOf(engine.buildingMeshes, engine.dataStore?.spatialHierarchy);
+    const cuts = await generateViewDrawings(setViews.filter((v) => v.kind === 'plan'), engine.buildingMeshes, setLevels, engine.extent, (_v, e) => { throw e; }, () => {}, floors, terrainMeshesOf(engine.meshes, engine.dataStore), engine.dataStore);
+    for (const view of setViews) {
       if (view.kind === '3d') continue;
-      const drawing = await model.planOf(view);
+      const drawing = await model.planOf(view, view.kind === 'plan' ? { cut: cuts.get(view.id) } : undefined);
       useViewDrawings.setState((s) => ({ byView: { ...s.byView, [view.id]: { ...EMPTY_VIEW_DRAWING, drawing, status: 'ready' } } }));
     }
 
@@ -329,7 +341,8 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
     at(drafted, planPage, 'the plan\'s drafts');
 
     // The other kinds: each one's texts, and every corner of what the sheet strokes or fills for it, are in the PDF. The sheet draws the
-    // drafts in order, each in a group of its own (a line or arc as a bare path), after the drawing: they are its last children.
+    // drafts in order, each in a group of its own (a line or arc as a bare path), after the drawing and the cross-reference marks (so a
+    // person's drafts are on top): they are its last children.
     const room = svgOf(planSheet.id).querySelector(`[data-viewport-id="${vp.id}"] > g`)!;
     const kinds = [...KINDS(c), ...ALIGNED(c).map((a) => a.shape), ...WRAPPED(c).map((a) => a.shape)];
     /**
@@ -385,6 +398,22 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
         assert.ok(!hit || hit.off >= TOLERANCE, `the ${kind.type}: "${t.text}" is outside the viewport's room (${t.x.toFixed(2)}, ${t.y.toFixed(2)}) but the PDF prints it`);
       }
     });
+    // The section lines the plan derives from the set's sections (`cross-ref/section-lines.ts`): drawn under the drafts, each as straight
+    // strokes (the cut line, its poles, arrowheads and thick ends) and its letters, with the "n / A-301" of the sheet that prints the section.
+    // The PDF draws every one of them where the app does: the line runs round the plan's bounds, so a plan the two cut differently fails here.
+    const underDrafts = [...room.children].slice(0, -(kinds.length + 2));
+    const sectionTexts = (g: Element) => placedTexts(g).filter((t) => isSectionLetter(t.text) || isSectionSheetRef(t.text, 'A-301'));
+    const strokes = underDrafts.filter((e) => e.tagName === 'path' && isStraightStroke(e.getAttribute('d') ?? ''));
+    const lettered = underDrafts.filter((e) => e.tagName === 'g' && sectionTexts(e).length > 0);
+    const cutLines = strokes.map(svgCorners).filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 100);
+    assert.equal(cutLines.length, 2, 'the plan draws a line across the building for each of the set\'s two sections');
+    assert.deepEqual([...new Set(lettered.flatMap((g) => sectionTexts(g).map((t) => t.text)))].sort(), ['1 / A-301', '2 / A-301', 'A', 'B'], 'the sections\' letters and references');
+    for (const corner of strokes.flatMap(svgCorners)) {
+      const off = Math.min(...paths.map((p) => Math.max(Math.abs(p.x - corner.x), Math.abs(p.y - corner.y))));
+      assert.ok(off < TOLERANCE, `a section line: the app draws a corner at (${corner.x.toFixed(2)}, ${corner.y.toFixed(2)}), ${off.toFixed(2)} mm from the nearest path point of the PDF`);
+    }
+    for (const g of lettered) at(sectionTexts(g), planPage, 'a section line');
+
     // The viewport fits its content, so its room grows evenly about the plan's centre to hold every draft (the 100 mm scale bar too): neither cuts one.
     assert.equal(clippedAway, 0, 'a viewport that fits its content clips no draft\'s text');
     const anchors = new Map(ours.slice(2).flatMap((g) => placedTexts(g)).map((t) => [t.text, t.anchor]));

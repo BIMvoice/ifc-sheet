@@ -50,7 +50,7 @@ export interface PlanCrossRefInput {
  */
 const placed = new WeakMap<PlanCrossRefInput, DraftEntity[]>();
 
-/** `drafts` with the section references and elevation marks of a plan added; any other view's drafts unchanged. */
+/** `drafts` with the section references and elevation marks of a plan put under them; any other view's drafts unchanged. */
 export function withCrossReferences(input: PlanCrossRefInput): DraftEntity[] {
   let out = placed.get(input);
   if (!out) placed.set(input, out = withAnnotationScreenUp(input.screenUp, () => placeCrossReferences(input)));
@@ -59,7 +59,8 @@ export function withCrossReferences(input: PlanCrossRefInput): DraftEntity[] {
 
 function placeCrossReferences(input: PlanCrossRefInput): DraftEntity[] {
   const marks = crossReferenceMarks({ ...input, symbols: overlayObstacleBoxes(input.overlays ?? []), measure: { widthOf: textWidthEm, frame: { up: input.screenUp, right: 1 } } });
-  return marks.length ? [...input.drafts, ...marks] : [...input.drafts];
+  // The marks first: the person's drafts are drawn over them, as the engine's sheet prints them (`sheetGraphic`).
+  return marks.length ? [...marks, ...input.drafts] : [...input.drafts];
 }
 
 /**

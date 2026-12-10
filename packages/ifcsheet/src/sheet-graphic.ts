@@ -315,7 +315,8 @@ export function sheetGraphic(
     if (drawing && at) {
       const { plane } = drawing.config;
       const referred = crossRefs ? viewportAnnotations({ view, vp, at, frame: paperSigns(plane.axis), box: drawingArea, plane }, crossRefs) : null;
-      for (const printed of [drafted, referred]) {
+      // The marks first, the person's drafts over them, as the app's sheet draws them (`withCrossReferences`).
+      for (const printed of [referred, drafted]) {
         if (!printed) continue;
         strokes.push(...printed.strokes);
         out.texts.push(...printed.texts);

@@ -46,7 +46,8 @@ export interface LoadedPlanModel {
    * tools snap to and find elements in (the drafting view hands them the generated drawing, not the styled one, whose like cut
    * faces are joined, #349).
    */
-  planOf: (view: ProjectView, options?: { omits?: 'view' | 'main' | 'none'; references?: boolean; containers?: 'before' | 'ignore' }) => Promise<Drawing2D>;
+  /** `cut`: a drawing already cut (the engine's `generateViewDrawings`, as `ifcsheet build` cuts it), shown and styled here in place of one cut by this fixture. */
+  planOf: (view: ProjectView, options?: { omits?: 'view' | 'main' | 'none'; references?: boolean; containers?: 'before' | 'ignore'; cut?: Drawing2D }) => Promise<Drawing2D>;
   /** Names of the model elements that have a cut face or a line in `drawing`. */
   drawnNames: (drawing: Drawing2D) => Set<string>;
   /** Classes of the model elements that have a cut face or a line in `drawing`. */
@@ -107,6 +108,14 @@ export async function loadPlanModel(path: string, options: { geometryHashes?: bo
 
   const AXIS = { down: 'y', front: 'z', side: 'x' } as const;
   const planOf: LoadedPlanModel['planOf'] = async (view, options) => {
+    const raw = options?.cut ?? await cutOf(view, options);
+    const omits = options?.omits ?? 'view';
+    const omit = omits === 'none' ? undefined : omits === 'main' ? (view.kind === 'plan' ? drawnBySymbol : undefined) : viewOmits(view);
+    // What a drawing tab and a sheet do: the elements and lines the view hides are left out first (#33), the rest styled by GlobalId (#32).
+    const shown = withoutHiddenElements(raw, view.graphics, renderIdGlobalId);
+    return options?.references ? shown : styledDrawing(shown, view.graphics, partHostType, omit, null, null, null, renderIdGlobalId);
+  };
+  const cutOf = async (view: ProjectView, options?: { containers?: 'before' | 'ignore' }): Promise<Drawing2D> => {
     const resolved = sectionPlaneForView(view, bounds, levels);
     if (!resolved) throw new Error('the view does not resolve');
     const axis = AXIS[resolved.axis];
@@ -124,12 +133,7 @@ export async function loadPlanModel(path: string, options: { geometryHashes?: bo
     config.plane.flipped = resolved.flipped;
     const hiddenByContainer = options?.containers === 'ignore' ? null : containerHiddenIds(geometry.meshes, view.graphics);
     const meshes = hiddenByContainer ? geometry.meshes.filter((mesh) => !hiddenByContainer.has(mesh.expressId)) : geometry.meshes;
-    const raw = await generator.generate(meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true });
-    const omits = options?.omits ?? 'view';
-    const omit = omits === 'none' ? undefined : omits === 'main' ? (view.kind === 'plan' ? drawnBySymbol : undefined) : viewOmits(view);
-    // What a drawing tab and a sheet do: the elements and lines the view hides are left out first (#33), the rest styled by GlobalId (#32).
-    const shown = withoutHiddenElements(raw, view.graphics, renderIdGlobalId);
-    return options?.references ? shown : styledDrawing(shown, view.graphics, partHostType, omit, null, null, null, renderIdGlobalId);
+    return generator.generate(meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true });
   };
   const drawnIds = (drawing: Drawing2D) => new Set<number>([...drawing.cutPolygons.map((p) => p.entityId), ...drawing.lines.map((l) => l.entityId)]);
   const drawnNames = (drawing: Drawing2D) => new Set([...drawnIds(drawing)].map(nameOf).filter(Boolean));

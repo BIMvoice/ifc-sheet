@@ -10,6 +10,7 @@
 
 import type { MarkStyle } from '../graphic-standard.js';
 import type { DraftEntity, DraftParamValue, Pt } from '../draft-types.js';
+import { ENGINE_NAMES_EN, ENGINE_NAMES_RO } from '../names.js';
 
 /** The parameter that ties a drafted shape to the section view whose symbol it belongs to. */
 export const SECTION_LINK = 'sectionOf';
@@ -65,6 +66,14 @@ export function withoutSectionLink(params: Readonly<Record<string, DraftParamVal
   delete rest[DETAIL_LINK];
   delete rest[DETAIL_PART];
   return rest;
+}
+
+/** The mark a section's name shows on its symbol: `Section A-A` (or `Secțiunea A-A`) → `A`; any other name is shown whole. */
+export function sectionMarkOfName(name: string): string {
+  const prefixes = [ENGINE_NAMES_EN, ENGINE_NAMES_RO].map((names) => names['names.view.section'].split('{mark}')[0]!.trim()).filter((p) => p.length > 0);
+  const escaped = [...new Set(prefixes)].map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const m = new RegExp(`^(?:(?:${escaped})\\s+)?(.+?)\\s*-\\s*\\1$`).exec(name.trim());
+  return m ? m[1]! : name;
 }
 
 /** Where a symbol sits on its plan: the cut line from `a` to `b`, looking toward `side`. */
