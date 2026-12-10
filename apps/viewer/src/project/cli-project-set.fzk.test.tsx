@@ -43,6 +43,7 @@ import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { useViewerStore } from '@/store';
 import { addRegisterToSet, addScheduleToSet, startDrawingSet } from './drawing-set-actions';
 import { modelLevels } from './model-levels';
+import { isSectionLetter, isSectionSheetRef, isStraightStroke } from './fixtures/sheet-svg-reading';
 import { projectDocument, resetProject, syncProjectWithModels, useProjectStore } from './project-store';
 import { serializeProject } from './project-file';
 import { updateViewport } from './sheets';
@@ -401,8 +402,8 @@ describe('ifcsheet build --project prints the sheets the app saved, as the app d
     // strokes (the cut line, its poles, arrowheads and thick ends) and its letters, with the "n / A-301" of the sheet that prints the section.
     // The PDF draws every one of them where the app does: the line runs round the plan's bounds, so a plan the two cut differently fails here.
     const underDrafts = [...room.children].slice(0, -(kinds.length + 2));
-    const sectionTexts = (g: Element) => placedTexts(g).filter((t) => /^[A-Z]$/.test(t.text) || /^\d+ \/ A-301$/.test(t.text));
-    const strokes = underDrafts.filter((e) => e.tagName === 'path' && /^M\s*[-\d.]+[ ,][-\d.]+\s*L\s*[-\d.]+[ ,][-\d.]+$/.test((e.getAttribute('d') ?? '').trim()));
+    const sectionTexts = (g: Element) => placedTexts(g).filter((t) => isSectionLetter(t.text) || isSectionSheetRef(t.text, 'A-301'));
+    const strokes = underDrafts.filter((e) => e.tagName === 'path' && isStraightStroke(e.getAttribute('d') ?? ''));
     const lettered = underDrafts.filter((e) => e.tagName === 'g' && sectionTexts(e).length > 0);
     const cutLines = strokes.map(svgCorners).filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 100);
     assert.equal(cutLines.length, 2, 'the plan draws a line across the building for each of the set\'s two sections');
