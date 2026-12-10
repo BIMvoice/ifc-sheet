@@ -18,6 +18,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { useTranslation } from '@/i18n';
 import { drawingToScreen, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
 import { isGeometry, type DraftEntity, type DraftLayer } from '@/drafting/types';
+import { printsPastCrop } from './detail-dimensions';
 import type { HatchPattern } from '@/drafting/hatch/pattern';
 import { drawingAreaIn, frameOf, frameRect, titleBlockRect, type Rect as PaperRect } from '@/project/sheet-frame';
 import { mmPerMetre, paperOf, viewportBox } from '@/project/sheets';
@@ -223,6 +224,12 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const whole = symbolsClipped(view) ? [] : overlays.filter((o) => o.layer === 'SYMBOLS');
   const overhangs = whole.flatMap((o) => symbolOverhangs(o.shapes.map((s) => { const f = flattenShape(s); return (f.closed ? [...f.pts, f.pts[0]] : f.pts).map((p) => drawingToScreen(p, t, axis)); }), { x: left, y: top, w: box.width, h: box.height }));
   const markBoxes = [...(content.markBoxes ?? []).map((b) => paperBox(drawingToScreen(b.min, t, axis), drawingToScreen(b.max, t, axis))), ...overhangs];
+  const draftNode = (e: DraftEntity) => {
+    const color = layerColor.get(e.layerId);
+    return color === null ? null : isGeometry(e.shape)
+      ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} />
+      : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
+  };
   const title = viewTitleLayout(viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }), standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h });
   return (
     <g data-viewport-id={vp.id} data-dxf-frame={dxfFrame}>
@@ -234,15 +241,8 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
         {[...pens.filter(isFill).map(penPath), panes.length > 0 ? <OverlayPaths key="panes" overlays={panes} transform={t} axis={axis} /> : null, ...pens.filter((p) => !isFill(p)).map(penPath)]}
         {overlays.length > whole.length + panes.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o) && o.fill === undefined)} transform={t} axis={axis} /> : null}
         {content.site ? <SiteOverlay site={content.site} transform={t} axis={axis} scale={vp.scale} /> : null}<ChangeHighlightOf drawing={vp.keyPlanOf === undefined ? drawing : null} transform={t} axis={axis} />
-        {highlight ? <KeyPlanHighlight rect={highlight} /> : null}
-        {(keyPlan ? [] : drafts).map((e) => {
-          const color = layerColor.get(e.layerId);
-          if (color === null) return null;
-          return isGeometry(e.shape)
-            ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} />
-            : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
-        })}
-      </g>
+        {highlight ? <KeyPlanHighlight rect={highlight} /> : null}{(keyPlan ? [] : drafts.filter((e) => !printsPastCrop(view, e))).map(draftNode)}
+      </g>{keyPlan ? null : drafts.filter((e) => printsPastCrop(view, e)).map(draftNode) /* a detail's dimensions print past its crop */}
       {whole.length ? <OverlayPaths overlays={whole} transform={t} axis={axis} /> : null}
       {marks ? <ViewportMarks shapes={marks} /> : null}
       {selected ? (

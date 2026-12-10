@@ -30,6 +30,7 @@ import { isRasterView } from '@/project/axonometric';
 import { isAutosaveRasterRef } from '@/project/autosave-rasters';
 import { viewScreenUp } from '@/project/view-screen-up';
 import { crossReferenceBoxes } from '@/drafting/cross-ref-title-boxes';
+import { pastCropBoxes } from './detail-dimensions';
 import { fitWithCrossReferences, withCrossReferences, type PlanCrossRefInput } from '@/drafting/cross-ref-plan';
 import type { ProjectSheet, ProjectView, SheetViewport, ViewRaster } from '@/project/types';
 import { hiddenClasses, styledDrawing } from '@/project/view-graphics';
@@ -228,7 +229,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     drawing: siteDrawing(vp),
     drafts: draftsFor(vp),
     drawingNumber: numbers.get(vp.id),
-    markBoxes: crossReferenceBoxes(crossRefInput(vp)),
+    markBoxes: [...crossReferenceBoxes(crossRefInput(vp)), ...pastCropBoxes(views.find((v) => v.id === vp.viewId), draftsFor(vp))],
     overlays: styled.get(vp.viewId)?.overlays,
     site: vp.keyPlanOf ? undefined : sites.get(vp.viewId),
     styleOf,

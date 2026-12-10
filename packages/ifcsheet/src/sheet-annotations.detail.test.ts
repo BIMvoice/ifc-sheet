@@ -1,0 +1,46 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * A detail's crop stops its drawing, not its dimensions: DIMALL at 1:20 and finer puts a wall's layer chain beyond the edge the crop
+ * cuts it at (`dimall/detail-plan.ts`), and the sheet prints that dimension whole, figure, ticks and lines, past the box. A drafted
+ * line or a text of the same detail is still cut by the box, and a view that is not a detail cuts its dimensions as before.
+ */
+
+import { describe, expect, it } from 'vitest';
+import type { Point2D } from '@ifc-lite/drawing-2d';
+import type { ProjectView, SheetViewport } from './document.js';
+import { DEFAULT_DIM_STYLE } from './draft-styles.js';
+import type { DraftEntity, Pt } from './draft-types.js';
+import { viewportAnnotations, type SheetAnnotations } from './sheet-annotations.js';
+
+// A detail at 1:20 (a drawing metre is 50 paper mm), the drawing's origin at paper (100, 100), y up the paper; its box shows drawing 0..1 by 0..1.
+const vp = { id: 'vp', viewId: 'v', x: 100, y: 100, scale: 20 } as unknown as SheetViewport;
+const at = (p: Pt): Point2D => ({ x: 100 + p.x * 50, y: 100 - p.y * 50 });
+const box = { x: 100, y: 50, w: 50, h: 50 };
+const plan = { id: 'v', kind: 'plan', name: 'Plan', createdAt: 0 } as unknown as ProjectView;
+const detail = { ...plan, detail: { of: 'p', min: { x: 0, y: 0 }, max: { x: 1, y: 1 }, number: 1 } } as unknown as ProjectView;
+// The chain under the wall's foot at y 0, its line 0.4 m below: past the box's bottom edge.
+const drafts = [
+  { id: 'dim', viewId: 'v', layerId: 'L', shape: { type: 'dimension', variant: 'aligned', a: { x: 0.3, y: 0 }, b: { x: 0.6, y: 0 }, at: { x: 0.45, y: -0.4 }, height: 0.05 }, params: {} },
+  { id: 'note', viewId: 'v', layerId: 'L', shape: { type: 'text', p: { x: 0.45, y: -0.6 }, text: 'Note', height: 0.05, rotation: 0 }, params: {} },
+] as DraftEntity[];
+const print = (view: ProjectView) => viewportAnnotations(
+  { view, vp, at, frame: { kx: 1, ky: -1 }, box },
+  { drafts, layers: [], groups: [], book: { textStyles: [], dimStyles: [DEFAULT_DIM_STYLE] }, locale: 'en' } satisfies SheetAnnotations,
+);
+
+describe('a detail\'s dimensions on the engine\'s sheet', () => {
+  it('print whole past the box, while a text past it is left off', () => {
+    const texts = print(detail).texts.map((t) => t.text);
+    expect(texts).toContain('0.30');
+    expect(texts).not.toContain('Note');
+    // The dimension line, at drawing y -0.4, is paper y 120: below the box (50..100).
+    expect(print(detail).strokes.some((s) => s.runs.some((r) => r.some((p) => p.y > 110)))).toBe(true);
+  });
+
+  it('are cut by the box on a view that is not a detail, as before', () => {
+    expect(print(plan).texts.map((t) => t.text)).not.toContain('0.30');
+  });
+});
