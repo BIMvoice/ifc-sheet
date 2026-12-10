@@ -155,12 +155,20 @@ describe('facade elevations and sections are unchanged', () => {
     // '172/0/0/-1749426442', south '215/0/0/-666273152', north-deep '159/0/0/467752256', south-deep '219/0/0/786163866',
     // east-deep '387/0/0/1745650701', west-deep '523/0/0/-1025810035', s1 '480/65/0/173761075', s2 '1033/32/0/29524349',
     // s3 '663/39/0/-1471255360'.
-    north: '175/0/0/-2023011026', south: '215/0/0/1427430510', east: '377/0/0/-1749710729', west: '513/0/0/1135987581',
+    // east, west, the two deep views of them, s1 and s2 re-recorded for #863 (`meshOutline2d` leaves out triangles thinner than
+    // 0.01 mm in the view, as edge-on). Every line removed, checked against main by its end points and element: the roof's verge
+    // faces seen edge-on (4 slivers 4.9 to 5.8 µm thick) split the gable line of 67828 (east, east-deep, s2) and 60012 (west,
+    // west-deep) into 5 pieces, now 3 or 4 along the same 30° line; on west a 4.6 cm piece behind the end of beam 37582 is now
+    // hidden, as the mirrored piece behind beam 40416 already was; the door jambs of wall 18698 (s1) had a vertex 10 µm off
+    // their face (x 2.49249 for 2.4925) and drew as two pieces each, now one; s2's 16 window lines of 49831 move 10 µm. Before:
+    // east '377/0/0/-1749710729', west '513/0/0/1135987581', east-deep '387/0/0/-418904377', west-deep '523/0/0/-924649453',
+    // s1 '485/65/0/-1766524038', s2 '1040/32/0/-1068402662'.
+    north: '175/0/0/-2023011026', south: '215/0/0/1427430510', east: '375/0/0/995772469', west: '512/0/0/1581911469',
     // The four deep views and s1 to s3 re-recorded for #749: a line behind the plane is left out where it lies inside a cut face, so
     // the pieces behind the walls and slabs a section or a deep view cuts are gone. The cut faces are the same. Before: north-deep
     // '161/0/0/-588991310', south-deep '221/0/0/2015243806', east-deep '389/0/0/2056835847', west-deep '525/0/0/779790265',
     // s1 '621/65/0/929328739', s2 '2062/32/0/1176559827', s3 '2071/39/0/707328083'.
-    'north-deep': '162/0/0/-1562013134', 'south-deep': '222/0/0/285256314', 'east-deep': '387/0/0/-418904377', 'west-deep': '523/0/0/-924649453',
+    'north-deep': '162/0/0/-1562013134', 'south-deep': '222/0/0/285256314', 'east-deep': '385/0/0/-1279825275', 'west-deep': '522/0/0/-1041441961',
     // s1 and s3 re-recorded for #749: s1 stands on the roof's ridge and on the middle of two windows, s3 runs through the corner
     // the walls meet at. A vertex on the plane now counts on the side the section does not look at, so a part touching the
     // plane from behind is not cut and a face on the plane is cut once (s1 was '712/84/0/1814603118', s3 '1901/43/0/-787997569').
@@ -179,7 +187,7 @@ describe('facade elevations and sections are unchanged', () => {
     // s1 to s3 re-recorded for #557: a section draws no hidden line unless it says showHidden (lines 649, 1898, 1997 before; the cut faces, 65/32/39, are the same).
     // north, south, north-deep, south-deep, s1 and s2 re-recorded for #557 (outline depth, slivers): a line just across a face-grid cell edge
     // from a thin face took the wrong depth, so rafter tails now end where the roof slab hides them (s2 gains 1 line; cut faces unchanged).
-    s1: '485/65/0/-1766524038', s2: '1040/32/0/-1068402662', s3: '698/39/0/887074448',
+    s1: '483/65/0/1669820890', s2: '1038/32/0/-1181551718', s3: '698/39/0/887074448',
   };
   const s = Math.SQRT1_2;
   const OFFSETS: Record<ElevationDirection, number> = { north: -12, south: 1, west: -2, east: 14 };
