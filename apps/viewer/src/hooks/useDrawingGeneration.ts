@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { createMeshOutlineProvider, drawingWithRoofOutline, overheadRoofsOf, planProjectionBands, storeyFloorsOf, turnDrawing, turnedPlane, viewCutOptions } from '@bimvoice/ifcsheet';
+import { createMeshOutlineProvider, drawingWithOverheadRoof, planProjectionBands, storeyFloorsOf, turnDrawing, turnedPlane, viewCutOptions } from '@bimvoice/ifcsheet';
 import { automaticViewDepth, SECTION_VIEW_DEPTH_FRACTION } from '@/lib/section/automatic-depth';
 
 /**
@@ -528,10 +528,10 @@ export function useDrawingGeneration({
 
       if (!isCurrent()) return;
 
-      // A roof above a plan's cut is drawn by its whole footprint, as the engine draws it (`roof-overhead.ts` in `@bimvoice/ifcsheet`).
+      // A roof above a plan's cut is drawn by its whole footprint and without its framing, as the engine draws it (`roof-framing.ts` in `@bimvoice/ifcsheet`).
       const result = projectionOn
-        ? drawingWithRoofOutline(generated, overheadRoofsOf(meshesToProcess, config.plane, roofTester(ifcDataStore),
-          typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined))
+        ? drawingWithOverheadRoof(generated, meshesToProcess, config.plane, roofTester(ifcDataStore),
+          typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined)
         : generated;
       let completedDrawing = result;
       // If we have symbolic representations, create a hybrid drawing
