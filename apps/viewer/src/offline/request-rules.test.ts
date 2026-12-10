@@ -29,8 +29,8 @@ describe('offlineRule', () => {
     assert.equal(ask('/assets/main-old.js'), 'other-build-file');
   });
 
-  it('never touches API, MCP, sign-in and analytics requests, as a fetch or as a page', () => {
-    for (const path of ['/api/chat', '/api/bsdd/x', '/api/dalux', '/mcp', '/mcp/playground', '/oauth/dropbox/callback', '/oauth/msgraph/callback.html', '/_vercel/insights/script.js', '/.well-known/x', '/sw.js']) {
+  it('never touches API, MCP, sign-in, analytics and user guide (/docs/) requests, as a fetch or as a page', () => {
+    for (const path of ['/api/chat', '/api/bsdd/x', '/api/dalux', '/mcp', '/mcp/playground', '/oauth/dropbox/callback', '/oauth/msgraph/callback.html', '/_vercel/insights/script.js', '/.well-known/x', '/sw.js', '/docs/', '/docs/guide/annotate-the-set', '/docs/whats-new/']) {
       assert.equal(ask(path), 'bypass', path);
       assert.equal(go(path), 'bypass', `${path} opened`);
     }

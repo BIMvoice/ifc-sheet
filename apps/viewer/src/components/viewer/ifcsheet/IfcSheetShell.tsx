@@ -112,6 +112,15 @@ export function IfcSheetShell() {
           The links sit at the top of a taller strip: a screen-sharing bar laid over the window's bottom edge covered them. */}
       <footer data-ifcsheet-credit className="flex h-12 shrink-0 items-start justify-end gap-4 border-t border-sky-300/10 px-4 pt-1.5">
         <a
+          href="/docs/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t('docs.aria')}
+          className="text-xs text-sky-200/80 hover:text-sky-100 focus-visible:text-sky-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-300"
+        >
+          {t('docs.footer')}
+        </a>
+        <a
           href={STAR_URL}
           target="_blank"
           rel="noopener noreferrer"

@@ -108,6 +108,7 @@
     "lint": "node scripts/check-changesets.mjs && node scripts/check-test-glob-coverage.mjs && node scripts/check-unused-locals.mjs && node scripts/check-i18n-literals.mjs && node scripts/check-ro-coverage.mjs && node scripts/check-jsx-a11y.mjs && node scripts/check-house-rules.mjs && node scripts/check-type-scale.mjs && node scripts/check-lint-ran.mjs",
     "lint:baseline": "node scripts/check-unused-locals.mjs --update",
     "knip": "knip",
+    "whats-new:generate": "node scripts/generate-whats-new.mjs",
     "docs:serve": "python3 -m mkdocs serve",
     "docs:build": "python3 -m mkdocs build",
     "docs:check-samples": "node scripts/docs/check-doc-samples.mjs",

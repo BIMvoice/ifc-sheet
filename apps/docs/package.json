@@ -1,0 +1,19 @@
+{
+  "name": "@ifcsheet/docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The IfcSheet user guide, built with VitePress and served at /docs/ of the app",
+  "type": "module",
+  "scripts": {
+    "prepare:pages": "node scripts/prepare.mjs",
+    "dev": "node scripts/prepare.mjs && vitepress dev",
+    "build": "node scripts/prepare.mjs && vitepress build",
+    "preview": "vitepress preview",
+    "screenshots": "node scripts/take-screenshots.mjs",
+    "test": "node --test scripts/*.test.mjs"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4",
+    "minisearch": "^7.2.0"
+  }
+}

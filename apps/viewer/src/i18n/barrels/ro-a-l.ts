@@ -6,6 +6,7 @@ import { dimensionLeadersRo } from '../catalogues/dimension-leaders.ro';
 import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
+import { docsLinksRo } from '../catalogues/docs-links.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
 import { ifcsheetTourInviteRo } from '../catalogues/ifcsheet-tour-invite.ro';
 import { contoursRo } from '../catalogues/contours.ro';
@@ -157,6 +158,7 @@ export const roAL = {
   ...levelNamesRo,
   ...dimensionChainCardRo,
   ...dimensionRunRo,
+  ...docsLinksRo,
   ...dimensionLeadersRo,
   ...afterReloadRo,
 } as const;

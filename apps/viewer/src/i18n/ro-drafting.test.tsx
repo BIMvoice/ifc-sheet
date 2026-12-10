@@ -124,9 +124,9 @@ describe('Romanian plurals take the form of their noun (#314)', () => {
     assert.match(resolve('drafting.msg.dimAllDropped', { count: 20 }), /^20 de șiruri de cote au fost lăsate deoparte/);
   });
 
-  it('the Info dialog counts: pachet, modificare', () => {
+  it('the Info dialog counts: pachet, schimbare', () => {
     assert.deepEqual(forms('keyboardShortcuts.about.packagesCount', (count) => ({ count })), ['1 pachet', '2 pachete', '20 de pachete']);
-    assert.deepEqual(forms('keyboardShortcuts.whatsNew.changeCount', (count) => ({ count })), ['1 modificare', '2 modificări', '20 de modificări']);
+    assert.deepEqual(forms('whatsNew.count', (count) => ({ count })), ['1 schimbare', '2 schimbări', '20 de schimbări']);
   });
 });
 

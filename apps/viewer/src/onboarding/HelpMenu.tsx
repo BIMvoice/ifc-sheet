@@ -22,6 +22,9 @@ import { OfflineDialog } from './OfflineDialog';
 const ITEM = 'cursor-pointer focus:bg-sky-400/20 focus:text-white';
 
 /** IfcSheet's repository: the one the report-or-suggest form files issues in. */
+/** The user guide, built by `apps/docs` into this site's `docs/` folder. */
+export const DOCS_URL = '/docs/';
+
 export const REPO_URL = `https://github.com/${FEEDBACK_REPO}`;
 
 export function HelpMenu({ className, onTour }: { className: string; onTour: () => void }) {
@@ -43,6 +46,9 @@ export function HelpMenu({ className, onTour }: { className: string; onTour: () 
             <DropdownMenuItem key={id} className={ITEM} onSelect={() => setHowTo({ open: true, page: id })}>{t(howToTitleKey(id))}</DropdownMenuItem>
           ))}
           <DropdownMenuSeparator className="bg-sky-300/20" />
+          <DropdownMenuItem className={ITEM} asChild>
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" aria-label={t('docs.aria')}>{t('docs.menu')}</a>
+          </DropdownMenuItem>
           <DropdownMenuItem className={ITEM} onSelect={() => setOffline(true)}>{t('offline.menu')}</DropdownMenuItem>
           <DropdownMenuItem className={ITEM} onSelect={() => setFeedback(true)}>{t('onboarding.menu.report')}</DropdownMenuItem>
           <DropdownMenuItem className={ITEM} asChild>

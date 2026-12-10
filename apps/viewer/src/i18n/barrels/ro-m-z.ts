@@ -107,6 +107,7 @@ import { wallRo } from '../catalogues/wall.ro';
 import { plainHintsRo } from '../catalogues/plain-hints.ro';
 import { whatChangedRo } from '../catalogues/whatchanged.ro';
 import { selectMatchRo } from '../catalogues/select-match.ro';
+import { whatsNewRo } from '../catalogues/whats-new.ro';
 
 /** The catalogues whose file starts with `m` to `z` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const roMZ = {
@@ -212,6 +213,7 @@ export const roMZ = {
   ...wallRo,
   ...viewContainersRo,
   ...whatChangedRo,
+  ...whatsNewRo,
   ...polylineCardRo,
   ...penRo,
   ...selectMatchRo,

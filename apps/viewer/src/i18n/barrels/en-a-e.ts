@@ -6,6 +6,7 @@ import { dimensionLeadersEn } from '../catalogues/dimension-leaders.en';
 import { drawingMenuEn } from '../catalogues/drawing-menu.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
+import { docsLinksEn } from '../catalogues/docs-links.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
 import { afterReloadEn } from '../catalogues/after-reload.en';
 import { aiReportsEn } from '../catalogues/ai-reports.en';
@@ -191,6 +192,7 @@ export const enAE = {
   ...extrusionInspectionEn,
   ...dimensionChainCardEn,
   ...dimensionRunEn,
+  ...docsLinksEn,
   ...dimensionLeadersEn,
   ...afterReloadEn,
 } as const;

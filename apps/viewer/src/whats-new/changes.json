@@ -1,0 +1,1577 @@
+{
+  "since": "2026-11-01",
+  "weeks": [
+    {
+      "week": "2026-W50",
+      "monday": "2026-12-07",
+      "items": [
+        {
+          "number": 1044,
+          "date": "2026-12-07",
+          "title": "A section through one very large element draws in seconds instead of stalling the drawing worker",
+          "category": "Fixed"
+        },
+        {
+          "number": 1045,
+          "date": "2026-12-07",
+          "title": "A gable roof of separate slabs above a plan's cut is drawn with its ridge, not as a flat box",
+          "category": "Drawings"
+        },
+        {
+          "number": 1043,
+          "date": "2026-12-07",
+          "title": "A drawing set is made on one paper size for all its sheets",
+          "category": "Drawings"
+        },
+        {
+          "number": 1041,
+          "date": "2026-12-07",
+          "title": "A roof above a plan's cut is drawn as one dashed outline, not every roof slab's edges",
+          "category": "Drawings"
+        }
+      ]
+    },
+    {
+      "week": "2026-W49",
+      "monday": "2026-11-30",
+      "items": [
+        {
+          "number": 1029,
+          "date": "2026-12-04",
+          "title": "Drafting standards and Layers open from the top menu on every tab",
+          "category": "New"
+        },
+        {
+          "number": 1021,
+          "date": "2026-12-03",
+          "title": "Text in a width: wrap, align left, centre, right or justified, resize by its edge",
+          "category": "New"
+        },
+        {
+          "number": 1020,
+          "date": "2026-12-03",
+          "title": "Dimension styles: arc or no leader for a moved figure, extension lines of a set length",
+          "category": "New"
+        },
+        {
+          "number": 1019,
+          "date": "2026-12-03",
+          "title": "After a reload: tag the new rooms, doors and windows in one click; flag typed values the model now contradicts",
+          "category": "New"
+        },
+        {
+          "number": 1017,
+          "date": "2026-12-02",
+          "title": "Hatch all joined walls in one click, change joined hatches together, hatches follow the model",
+          "category": "New"
+        },
+        {
+          "number": 1016,
+          "date": "2026-12-02",
+          "title": "Right click on a drawing: Repeat last tool, finish a running tool",
+          "category": "New"
+        },
+        {
+          "number": 1015,
+          "date": "2026-12-02",
+          "title": "Revision clouds: one round changes that lie together, edge grips, highlight on screen only",
+          "category": "New"
+        },
+        {
+          "number": 1012,
+          "date": "2026-12-03",
+          "title": "Align text left, centre or right: texts, tags, room tags, leaders and dimension figures",
+          "category": "New"
+        },
+        {
+          "number": 1011,
+          "date": "2026-12-02",
+          "title": "Glass panes in elevations take a colour or hatch; opening lines can be switched off",
+          "category": "New"
+        },
+        {
+          "number": 1008,
+          "date": "2026-12-01",
+          "title": "My template: one office template for styles, layers, hatch defaults and sheet rules",
+          "category": "New"
+        },
+        {
+          "number": 1007,
+          "date": "2026-12-02",
+          "title": "Install IfcSheet and use it offline",
+          "category": "New"
+        },
+        {
+          "number": 1006,
+          "date": "2026-12-01",
+          "title": "Reload the IFC model reads the same file again with one click, also in a new session",
+          "category": "New"
+        },
+        {
+          "number": 1005,
+          "date": "2026-12-01",
+          "title": "Annotate runs on this drawing, this sheet, chosen drawings or the whole set",
+          "category": "New"
+        },
+        {
+          "number": 1004,
+          "date": "2026-12-01",
+          "title": "Select similar and Match properties",
+          "category": "New"
+        },
+        {
+          "number": 1003,
+          "date": "2026-12-02",
+          "title": "Level marks print the storey name beside the figure",
+          "category": "New"
+        },
+        {
+          "number": 1001,
+          "date": "2026-12-01",
+          "title": "One control for revision clouds: hide, show and delete",
+          "category": "New"
+        },
+        {
+          "number": 998,
+          "date": "2026-12-01",
+          "title": "A continuous run of aligned dimensions keeps the direction of its first",
+          "category": "New"
+        },
+        {
+          "number": 995,
+          "date": "2026-12-01",
+          "title": "Notifications under the face can be closed, and the reload one leaves by itself",
+          "category": "New"
+        },
+        {
+          "number": 961,
+          "date": "2026-12-01",
+          "title": "Coverings are a category of their own in What shows",
+          "category": "New"
+        },
+        {
+          "number": 949,
+          "date": "2026-11-30",
+          "title": "Project drawer: rename by pencil or F2, and the list stays reachable on a short window",
+          "category": "New"
+        },
+        {
+          "number": 943,
+          "date": "2026-11-30",
+          "title": "A book shows its page number (Page 2/5) beside the sheet number",
+          "category": "New"
+        },
+        {
+          "number": 1040,
+          "date": "2026-12-06",
+          "title": "A foundation plan no longer draws the whole ground floor dashed",
+          "category": "Fixed"
+        },
+        {
+          "number": 1039,
+          "date": "2026-12-06",
+          "title": "A door in a curtain wall is drawn in the curtain wall on a plan, not metres outside the building",
+          "category": "Fixed"
+        },
+        {
+          "number": 1037,
+          "date": "2026-12-06",
+          "title": "A louvred or shuttered window on an elevation prints as an outline instead of a solid black rectangle at 1:100",
+          "category": "Fixed"
+        },
+        {
+          "number": 1035,
+          "date": "2026-12-06",
+          "title": "The tour no longer opens by itself: the Wall offers it in one line, and never on a phone",
+          "category": "Fixed"
+        },
+        {
+          "number": 1034,
+          "date": "2026-12-06",
+          "title": "A graphics crash while a model loads no longer ends in 'reload the page': the 3D view recovers once loading finishes",
+          "category": "Fixed"
+        },
+        {
+          "number": 1033,
+          "date": "2026-12-05",
+          "title": "Add a drawing on a new sheet no longer does nothing when the plan is on another sheet: it says where, and places the original here",
+          "category": "Fixed"
+        },
+        {
+          "number": 1032,
+          "date": "2026-12-05",
+          "title": "Drawing check: apply the safe fixes in one step",
+          "category": "Fixed"
+        },
+        {
+          "number": 1022,
+          "date": "2026-12-02",
+          "title": "DIMALL: strings of a courtyard facade no longer stand far out on the sheet",
+          "category": "Fixed"
+        },
+        {
+          "number": 996,
+          "date": "2026-12-01",
+          "title": "A fixed window pane is blank in elevations and sections",
+          "category": "Fixed"
+        },
+        {
+          "number": 944,
+          "date": "2026-11-30",
+          "title": "A long sheet name no longer runs out of its title block cell",
+          "category": "Fixed"
+        },
+        {
+          "number": 1038,
+          "date": "2026-12-06",
+          "title": "A model whose IFC project has no name gets its file name in the title block, not 'Untitled project'",
+          "category": "Drawings"
+        },
+        {
+          "number": 1036,
+          "date": "2026-12-06",
+          "title": "Elevations of a model without terrain stand on a ground line at the ground floor",
+          "category": "Drawings"
+        },
+        {
+          "number": 1030,
+          "date": "2026-12-04",
+          "title": "A door or window tag on an elevation or section can lose its leader when moved: the tag type now chooses never, when displaced, or always",
+          "category": "Drawings"
+        },
+        {
+          "number": 1025,
+          "date": "2026-12-04",
+          "title": "New projects' dimensions start extension lines 2 mm off the object",
+          "category": "Drawings"
+        },
+        {
+          "number": 1024,
+          "date": "2026-12-03",
+          "title": "Room tags on a section keep off the cut",
+          "category": "Drawings"
+        },
+        {
+          "number": 1023,
+          "date": "2026-12-03",
+          "title": "Elevations draw door opening lines only for doors on the facade",
+          "category": "Drawings"
+        },
+        {
+          "number": 1014,
+          "date": "2026-12-02",
+          "title": "Annotate the set does not dimension a span already measured by hand",
+          "category": "Drawings"
+        },
+        {
+          "number": 1009,
+          "date": "2026-12-02",
+          "title": "A check of drawing quality: drafting faults on the printed sheets",
+          "category": "Drawings"
+        },
+        {
+          "number": 1002,
+          "date": "2026-12-01",
+          "title": "Hatch library: paired brick cut, concrete that does not repeat, own default scale and angle per pattern",
+          "category": "Drawings"
+        },
+        {
+          "number": 999,
+          "date": "2026-12-01",
+          "title": "Dimension figures that fit stay on their line",
+          "category": "Drawings"
+        },
+        {
+          "number": 959,
+          "date": "2026-12-01",
+          "title": "The dimension strings of a recess and its front stand on lines of their own",
+          "category": "Drawings"
+        },
+        {
+          "number": 958,
+          "date": "2026-12-01",
+          "title": "The elevation marks on an annotated ground plan stand clear of its dimensions",
+          "category": "Drawings"
+        },
+        {
+          "number": 957,
+          "date": "2026-12-01",
+          "title": "The title block ignores the defaults Revit writes into an untouched project",
+          "category": "Drawings"
+        },
+        {
+          "number": 956,
+          "date": "2026-12-01",
+          "title": "Plans whose annotation is larger than the paper go to the next paper up",
+          "category": "Drawings"
+        },
+        {
+          "number": 955,
+          "date": "2026-12-01",
+          "title": "A turned text is centred on its anchor in the PDF",
+          "category": "Drawings"
+        },
+        {
+          "number": 954,
+          "date": "2026-12-01",
+          "title": "Annotation beside the building prints whole, and the drawings of a sheet make room for it",
+          "category": "Drawings"
+        },
+        {
+          "number": 950,
+          "date": "2026-11-30",
+          "title": "Enter ends a rename in the Project drawer without opening the item",
+          "category": "Drawings"
+        },
+        {
+          "number": 948,
+          "date": "2026-11-30",
+          "title": "A room tag keeps off the fixtures of its room where there is a clear place for it",
+          "category": "Drawings"
+        },
+        {
+          "number": 946,
+          "date": "2026-11-30",
+          "title": "Every titled section of the Project drawer opens and closes with the same triangle",
+          "category": "Drawings"
+        },
+        {
+          "number": 942,
+          "date": "2026-11-30",
+          "title": "On a dense plan door and window marks keep off room names and each other",
+          "category": "Drawings"
+        },
+        {
+          "number": 940,
+          "date": "2026-11-30",
+          "title": "The Issue panel scrolls, so its books can be reached on a laptop screen",
+          "category": "Drawings"
+        },
+        {
+          "number": 951,
+          "date": "2026-11-30",
+          "title": "ifcsheet_export_dxf and ifcsheet_issue_set take a book",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 947,
+          "date": "2026-11-30",
+          "title": "MCP prints a book: ifcsheet_export_pdf takes book",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 941,
+          "date": "2026-11-30",
+          "title": "ifcsheet build and MCP draw a drawing limited to spatial containers limited, with symbols and room tags following",
+          "category": "Engine/CLI"
+        }
+      ]
+    },
+    {
+      "week": "2026-W48",
+      "monday": "2026-11-23",
+      "items": [
+        {
+          "number": 937,
+          "date": "2026-11-29",
+          "title": "Print a book of chosen sheets as one PDF for one recipient",
+          "category": "New"
+        },
+        {
+          "number": 934,
+          "date": "2026-11-29",
+          "title": "Limit a drawing to a spatial container, tick containers, new drawing from a container",
+          "category": "New"
+        },
+        {
+          "number": 932,
+          "date": "2026-11-28",
+          "title": "A fresh tab offers to continue the project of an earlier version of the model",
+          "category": "New"
+        },
+        {
+          "number": 930,
+          "date": "2026-11-28",
+          "title": "Reload the IFC model keeps the open project, and reports annotations whose element is gone",
+          "category": "New"
+        },
+        {
+          "number": 929,
+          "date": "2026-11-28",
+          "title": "A door's mark in a circle and a window's in a hexagon: a label type frames doors and windows on their own",
+          "category": "New"
+        },
+        {
+          "number": 927,
+          "date": "2026-11-28",
+          "title": "A model too large for A0 at 1:200 is drawn whole at a coarser scale, and the sheet says why",
+          "category": "New"
+        },
+        {
+          "number": 914,
+          "date": "2026-11-26",
+          "title": "Two models in one projected CRS align by their map conversions, without a vertical datum; a CRS with no definition falls back to them with a notice",
+          "category": "New"
+        },
+        {
+          "number": 909,
+          "date": "2026-11-26",
+          "title": "Files opened together are one batch: the set is laid out once, after the last",
+          "category": "New"
+        },
+        {
+          "number": 894,
+          "date": "2026-11-25",
+          "title": "A sheet of sections stays visible however many sections the model suggests: past ten, the tray is one button opening a list with its own scroll, closed by Esc or a press outside",
+          "category": "New"
+        },
+        {
+          "number": 892,
+          "date": "2026-11-25",
+          "title": "A stopped Annotate the set run counts its added views against the whole set",
+          "category": "New"
+        },
+        {
+          "number": 891,
+          "date": "2026-11-25",
+          "title": "The packed engine leaves out codegen's schema sources (115 to 114 MB), and the README shows how to install without jspdf's HTML extras (89 MB)",
+          "category": "New"
+        },
+        {
+          "number": 889,
+          "date": "2026-11-25",
+          "title": "When the drawing worker cannot be used, the log says why, views are drawn one at a time and a notice says drawings are slow",
+          "category": "New"
+        },
+        {
+          "number": 888,
+          "date": "2026-11-25",
+          "title": "Stop ends Annotate the set at once, also while a view's drawing is awaited; a drawing that does not come in 2 minutes is skipped and named",
+          "category": "New"
+        },
+        {
+          "number": 885,
+          "date": "2026-11-25",
+          "title": "The start page says one or more IFC files can be dropped or chosen",
+          "category": "New"
+        },
+        {
+          "number": 884,
+          "date": "2026-11-25",
+          "title": "The packed engine installs without apache-arrow and parquet-wasm: 143 MB down to 115 MB",
+          "category": "New"
+        },
+        {
+          "number": 882,
+          "date": "2026-11-25",
+          "title": "The opening-lines choice in the project drawer fits its width",
+          "category": "New"
+        },
+        {
+          "number": 880,
+          "date": "2026-11-25",
+          "title": "A layered wall cut in one piece takes the hatch of its thickest layer's material",
+          "category": "New"
+        },
+        {
+          "number": 878,
+          "date": "2026-11-24",
+          "title": "A label type keeps the gap it is given round its labels",
+          "category": "New"
+        },
+        {
+          "number": 877,
+          "date": "2026-11-24",
+          "title": "Annotate the set says why it did nothing or what stopped it",
+          "category": "New"
+        },
+        {
+          "number": 875,
+          "date": "2026-11-24",
+          "title": "A label's leader can end in a dot, and a leader's head now comes through the sheet's DXF",
+          "category": "New"
+        },
+        {
+          "number": 873,
+          "date": "2026-11-24",
+          "title": "The overview of an architectural and a structural model draws every sheet and keeps answering: a plan finds road corridors in one pass over the property relations, not one per element assembly",
+          "category": "New"
+        },
+        {
+          "number": 871,
+          "date": "2026-11-24",
+          "title": "A label type labels every element of a class on a drawing of a sheet in one click: Label all next to Draw with it",
+          "category": "New"
+        },
+        {
+          "number": 867,
+          "date": "2026-11-24",
+          "title": "The Star on GitHub and Built on IFClite links sit higher in the bottom right corner, clear of a screen-sharing bar",
+          "category": "New"
+        },
+        {
+          "number": 865,
+          "date": "2026-11-24",
+          "title": "The intro shows the set it says is drawn: the first six sheets as papers, and what the model lacks behind one line",
+          "category": "New"
+        },
+        {
+          "number": 860,
+          "date": "2026-11-24",
+          "title": "The intro annotates the set and issues it as PDF in one click each",
+          "category": "New"
+        },
+        {
+          "number": 854,
+          "date": "2026-11-23",
+          "title": "The tag, note, level and section tools are drawn as the marks they place",
+          "category": "New"
+        },
+        {
+          "number": 853,
+          "date": "2026-11-23",
+          "title": "The start page puts opening your own IFC first and shows a sheet the app drew",
+          "category": "New"
+        },
+        {
+          "number": 938,
+          "date": "2026-11-29",
+          "title": "A room tag no longer lies across a door leaf or swing",
+          "category": "Fixed"
+        },
+        {
+          "number": 936,
+          "date": "2026-11-29",
+          "title": "A door with a fixed panel draws its elevation opening lines on the swinging leaf only",
+          "category": "Fixed"
+        },
+        {
+          "number": 920,
+          "date": "2026-11-28",
+          "title": "A whole-model elevation draws in about a quarter of the time, and one mesh can no longer keep the drawing worker silent",
+          "category": "Fixed"
+        },
+        {
+          "number": 910,
+          "date": "2026-11-26",
+          "title": "Door plan symbols follow IFC4.3: REVOLVING_VERTICAL is one pivoting leaf, SWING_FIXED_* a leaf beside a fixed panel, OPPOSITE_* as the enum's figures",
+          "category": "Fixed"
+        },
+        {
+          "number": 907,
+          "date": "2026-11-26",
+          "title": "A 3D view says it is at work while drawn, and two hidden-line steps of a large elevation no longer cost the square of what they meet",
+          "category": "Fixed"
+        },
+        {
+          "number": 887,
+          "date": "2026-11-25",
+          "title": "Annotate the set with no model loaded says to open it first, instead of waiting five minutes a view for drawings that cannot come",
+          "category": "Fixed"
+        },
+        {
+          "number": 868,
+          "date": "2026-11-24",
+          "title": "A clean clone's pnpm build:wasm:fetch now stops with the missing engine exports and the Rust fix, instead of failing in the build",
+          "category": "Fixed"
+        },
+        {
+          "number": 862,
+          "date": "2026-11-24",
+          "title": "The interface says Open the drawing set and All sheets instead of hanging sheets on a Wall",
+          "category": "Fixed"
+        },
+        {
+          "number": 849,
+          "date": "2026-11-24",
+          "title": "Paint overlapping fills of a sheet non-zero",
+          "category": "Fixed"
+        },
+        {
+          "number": 935,
+          "date": "2026-11-29",
+          "title": "A model of repeated parts draws a plan and an elevation in half to a third of the time",
+          "category": "Drawings"
+        },
+        {
+          "number": 931,
+          "date": "2026-11-28",
+          "title": "Schedules and the title block open from the top bar",
+          "category": "Drawings"
+        },
+        {
+          "number": 928,
+          "date": "2026-11-28",
+          "title": "A dragged grip snaps to the model's end points, as placing a dimension does",
+          "category": "Drawings"
+        },
+        {
+          "number": 926,
+          "date": "2026-11-27",
+          "title": "A door hosted in no wall is hinged on the face of the leaf of a cavity wall it stands in",
+          "category": "Drawings"
+        },
+        {
+          "number": 921,
+          "date": "2026-11-27",
+          "title": "A heavy sheet pans and zooms without redrawing its drawings",
+          "category": "Drawings"
+        },
+        {
+          "number": 919,
+          "date": "2026-11-27",
+          "title": "An elevation of an oblique wall draws the window reveal and hides the frame behind it",
+          "category": "Drawings"
+        },
+        {
+          "number": 918,
+          "date": "2026-11-27",
+          "title": "A flipped door keeps its leaf and swing on a plan; a plan's window symbols go on A-GLAZ-SYMB in a DXF by element",
+          "category": "Drawings"
+        },
+        {
+          "number": 917,
+          "date": "2026-11-26",
+          "title": "A plan draws the wall over an opening dashed, not as solid lines across the room",
+          "category": "Drawings"
+        },
+        {
+          "number": 916,
+          "date": "2026-11-26",
+          "title": "Use plan symbols from the model is in a plan's Graphics section on its sheet card",
+          "category": "Drawings"
+        },
+        {
+          "number": 915,
+          "date": "2026-11-26",
+          "title": "A model added to a project being worked on keeps that project; the models' earlier project is offered back",
+          "category": "Drawings"
+        },
+        {
+          "number": 912,
+          "date": "2026-11-26",
+          "title": "Room tags keep off each other, the marks and the cut; a leader is at most 12 mm and crosses no wall but its own (follows #904)",
+          "category": "Drawings"
+        },
+        {
+          "number": 911,
+          "date": "2026-11-26",
+          "title": "A door's leaf-and-swing composite curve takes its pens per segment: the leaf's line heavy, the swing thin",
+          "category": "Drawings"
+        },
+        {
+          "number": 905,
+          "date": "2026-11-25",
+          "title": "A door drawn from its own plan representation takes the generated symbol's pens: leaf and frame heavy, swing thin",
+          "category": "Drawings"
+        },
+        {
+          "number": 904,
+          "date": "2026-11-25",
+          "title": "A room too small for its tag gets a compact tag inside, else its tag beside the room with a leader, else the tag where it was",
+          "category": "Drawings"
+        },
+        {
+          "number": 903,
+          "date": "2026-11-25",
+          "title": "A door or window with its own plan representation is drawn from it on a plan",
+          "category": "Drawings"
+        },
+        {
+          "number": 901,
+          "date": "2026-11-25",
+          "title": "A door or window that fills a wall but no storey contains is drawn as its symbol on the plan",
+          "category": "Drawings"
+        },
+        {
+          "number": 900,
+          "date": "2026-11-25",
+          "title": "A door modelled as several IfcDoors that no wall hosts draws one symbol on a plan, not one per piece",
+          "category": "Drawings"
+        },
+        {
+          "number": 899,
+          "date": "2026-11-25",
+          "title": "A sheet's DXF in model units is not mirrored: a plan is at the IFC's own x and y, every view reads as on the paper",
+          "category": "Drawings"
+        },
+        {
+          "number": 898,
+          "date": "2026-11-25",
+          "title": "The drawing set of two models opened together is laid out for the whole building, whichever model arrives first",
+          "category": "Drawings"
+        },
+        {
+          "number": 897,
+          "date": "2026-11-25",
+          "title": "A door or window label placed by Label all, TAGALL or --annotate keeps off every piece of wall the plan cuts, so at a 6 mm gap no label lands on a wall",
+          "category": "Drawings"
+        },
+        {
+          "number": 896,
+          "date": "2026-11-25",
+          "title": "A door hosted in no wall whose jamb is a thin wall piece is drawn as wide as the gap, not 25 mm wider",
+          "category": "Drawings"
+        },
+        {
+          "number": 895,
+          "date": "2026-11-25",
+          "title": "A plan sits in its frame: framed on the building as the engine frames it, and widened about its centre so an off-centre storey is not cut off",
+          "category": "Drawings"
+        },
+        {
+          "number": 893,
+          "date": "2026-11-25",
+          "title": "The drawing worker is taken for dead only when the job it is on goes silent, a large view is never cut on the page, and cut faces are indexed",
+          "category": "Drawings"
+        },
+        {
+          "number": 890,
+          "date": "2026-11-25",
+          "title": "One wall gap draws one door symbol: a door's pieces exported as IfcDoors of their own draw none",
+          "category": "Drawings"
+        },
+        {
+          "number": 886,
+          "date": "2026-11-25",
+          "title": "A door the model hosts in no wall is drawn in the gap of the walls it stands in",
+          "category": "Drawings"
+        },
+        {
+          "number": 883,
+          "date": "2026-11-25",
+          "title": "The start page opens two IFC files given together as one set again: its picker takes several files and its drop passes every IFC on",
+          "category": "Drawings"
+        },
+        {
+          "number": 879,
+          "date": "2026-11-24",
+          "title": "A door whose frame stands proud of its wall is drawn in its opening on a plan",
+          "category": "Drawings"
+        },
+        {
+          "number": 876,
+          "date": "2026-11-24",
+          "title": "The project drawer sets whether the opening lines of doors and windows point to the handle or the hinges",
+          "category": "Drawings"
+        },
+        {
+          "number": 872,
+          "date": "2026-11-24",
+          "title": "The demo project opens with its cut walls and slabs hatched by material",
+          "category": "Drawings"
+        },
+        {
+          "number": 864,
+          "date": "2026-11-24",
+          "title": "One call from an IFC file to its drawing set: drawingSetFromIfc, with pdf(), dxf() and svg() writers",
+          "category": "Drawings"
+        },
+        {
+          "number": 857,
+          "date": "2026-11-23",
+          "title": "A room whose LongName repeats its Name is tagged with its name once",
+          "category": "Drawings"
+        },
+        {
+          "number": 855,
+          "date": "2026-11-23",
+          "title": "Every tool name on the sheet's rail reads in full, and the first-use hint covers nothing",
+          "category": "Drawings"
+        },
+        {
+          "number": 848,
+          "date": "2026-11-24",
+          "title": "Draw the viewport frame only while it is picked",
+          "category": "Drawings"
+        },
+        {
+          "number": 902,
+          "date": "2026-11-25",
+          "title": "A room tag placed by TAGALL or ifcsheet build --annotate keeps its text off every piece the plan cuts; with no clear place in its room it keeps its place",
+          "category": "Engine/CLI"
+        }
+      ]
+    },
+    {
+      "week": "2026-W47",
+      "monday": "2026-11-16",
+      "items": [
+        {
+          "number": 847,
+          "date": "2026-11-22",
+          "title": "The Wall's plan card sets what is overhead, how deep it looks, and whether the floor below is drawn",
+          "category": "New"
+        },
+        {
+          "number": 841,
+          "date": "2026-11-20",
+          "title": "A door draws one symbol when several models are loaded: an architectural model's doors win, and a door two models hold draws once",
+          "category": "Fixed"
+        },
+        {
+          "number": 839,
+          "date": "2026-11-19",
+          "title": "Every note on a sheet or a view fills in {project values}, names with spaces included, in the app, the PDF and DXF and ifcsheet build, so changing a value updates every legend",
+          "category": "Fixed"
+        },
+        {
+          "number": 838,
+          "date": "2026-11-19",
+          "title": "Label presets: named groups of label type and filters that LABELALL applies, leaving unmatched elements drawn but unlabelled, saved in the project and the library",
+          "category": "Fixed"
+        },
+        {
+          "number": 837,
+          "date": "2026-11-19",
+          "title": "Freehand pen markup: a Pen tool on the Draw rail draws a simplified stroke on a view or a sheet that stays with it",
+          "category": "Fixed"
+        },
+        {
+          "number": 834,
+          "date": "2026-11-19",
+          "title": "DIMALL on a plan of two models finishes in well under a second instead of freezing the app: room dimensions and gap filling only test the lines, symbols and columns near each place",
+          "category": "Fixed"
+        },
+        {
+          "number": 840,
+          "date": "2026-11-20",
+          "title": "A sheet's DXF can put geometry on element layers (A-WALL-EXTR, A-DOOR, A-GLAZ...) and in real metres at 1:1, in the app, ifcsheet build and MCP; the default export is unchanged",
+          "category": "Engine/CLI"
+        }
+      ]
+    },
+    {
+      "week": "2026-W46",
+      "monday": "2026-11-09",
+      "items": [
+        {
+          "number": 824,
+          "date": "2026-11-10",
+          "title": "A plan view sets how far above the cut it draws overhead lines, or turns them off, in the app and the engine",
+          "category": "New"
+        },
+        {
+          "number": 823,
+          "date": "2026-11-10",
+          "title": "Plans are drawn square to the building, with the north arrow on real north, in the app and the engine; a view can switch to true north and its drafts turn with it",
+          "category": "New"
+        },
+        {
+          "number": 818,
+          "date": "2026-11-10",
+          "title": "Choose several drawings on a sheet with Shift+click and line them up or space them evenly, one undo step each",
+          "category": "New"
+        },
+        {
+          "number": 798,
+          "date": "2026-11-09",
+          "title": "The Tag tool can show a custom text: any element, an IfcSign included, is tagged with its Description or a property you name under Tag fields, and editing those updates tags already placed",
+          "category": "New"
+        },
+        {
+          "number": 789,
+          "date": "2026-11-09",
+          "title": "Every control in IfcSheet's header stays inside the window from 1280 px up, so Feedback, Tour and the help menu can be clicked again; the model's name and the sheet count show from 1536 px",
+          "category": "New"
+        },
+        {
+          "number": 821,
+          "date": "2026-11-10",
+          "title": "Sections no longer draw hidden lines unless the view asks for them, in the app and the engine, so a big model's section reads as cut and seen lines instead of a mass of dashes",
+          "category": "Fixed"
+        },
+        {
+          "number": 815,
+          "date": "2026-11-10",
+          "title": "A headless sheet joins walls a colour scheme paints one colour, as the app's sheet does, instead of drawing their mitre and T joints",
+          "category": "Fixed"
+        },
+        {
+          "number": 813,
+          "date": "2026-11-10",
+          "title": "Walls, slabs, roofs and columns of one material that touch are cut as one region: corners lose the mitre diagonal and T-junctions the line across, in the app and the engine's sheets",
+          "category": "Fixed"
+        },
+        {
+          "number": 812,
+          "date": "2026-11-10",
+          "title": "An elevation or section finds where an edge stops being hidden to within a pixel: wall corners and door frames no longer show down over the slab in front",
+          "category": "Fixed"
+        },
+        {
+          "number": 810,
+          "date": "2026-11-10",
+          "title": "Hide line is a button on the drafting rail's Edit section, and a line a view draws in its own pen shows in that pen in the app",
+          "category": "Fixed"
+        },
+        {
+          "number": 801,
+          "date": "2026-11-09",
+          "title": "A sheet fits its paper into the area its card leaves free, so the card no longer covers the right plan or the title block",
+          "category": "Fixed"
+        },
+        {
+          "number": 800,
+          "date": "2026-11-09",
+          "title": "A drawing that takes long on a large model is left to finish: the worker says it is alive while it works, instead of being taken for dead and redrawn on the page, which froze it",
+          "category": "Fixed"
+        },
+        {
+          "number": 796,
+          "date": "2026-11-09",
+          "title": "A room tag that does not fit its room keeps off the notes and tags already on the view, half a text height clear, instead of landing on them at the room's deepest point",
+          "category": "Fixed"
+        },
+        {
+          "number": 793,
+          "date": "2026-11-09",
+          "title": "A terrain a model holds in a storey is no longer part of the building: the engine leaves it out of every drawing's extent and cut, the app's plans leave it out, and a tree or any other geographic element stays drawn",
+          "category": "Fixed"
+        },
+        {
+          "number": 790,
+          "date": "2026-11-09",
+          "title": "The first-run privacy toast no longer covers the running tool's prompt line at the bottom of an open sheet: under IfcSheet's face it sits below the header, and it still stays until dismissed",
+          "category": "Fixed"
+        },
+        {
+          "number": 751,
+          "date": "2026-11-09",
+          "title": "A line behind a section or plan cut is left out where it lies inside a cut face, in every view, instead of being dashed over the cut fill: bloc-p4's Section A-A no longer prints stray marks on its walls and slabs",
+          "category": "Fixed"
+        },
+        {
+          "number": 825,
+          "date": "2026-11-10",
+          "title": "Walls, slabs and stairs a model files under its site but that stand inside the building are drawn in its plans, so HouseZ's ground plan shows its walls and its windows sit in them",
+          "category": "Drawings"
+        },
+        {
+          "number": 822,
+          "date": "2026-11-10",
+          "title": "Windows a model files under a room are drawn on their storey's plan, and the acceptance set grows to ten models from Revit, ArchiCAD, Bonsai and Rhino",
+          "category": "Drawings"
+        },
+        {
+          "number": 811,
+          "date": "2026-11-10",
+          "title": "A roof plan draws the roof down to its eaves, with ridges, hips and valleys, not only the 1.2 m below the model top",
+          "category": "Drawings"
+        },
+        {
+          "number": 807,
+          "date": "2026-11-10",
+          "title": "A mesh outline line takes the depth of a face only where it comes within one pixel of it, wherever the grid cell edges fall: FZK's rafter tails end where the roof slab hides them",
+          "category": "Drawings"
+        },
+        {
+          "number": 804,
+          "date": "2026-11-09",
+          "title": "Mesh outline lines take the depth of their own surface two to three times faster with the same drawing: big models draw their views in half the time again since #779",
+          "category": "Drawings"
+        },
+        {
+          "number": 803,
+          "date": "2026-11-09",
+          "title": "The Note tool's box opens beside the end of the leader, on the side the words print, keeps keys typed before it has the focus, and an empty box makes no note",
+          "category": "Drawings"
+        },
+        {
+          "number": 797,
+          "date": "2026-11-09",
+          "title": "A section drawn through a spiral stair shows its column, curved stringer, whole treads and round handrails: smooth outlines are drawn where a curved surface turns away, and hidden only by what lies in front",
+          "category": "Drawings"
+        },
+        {
+          "number": 794,
+          "date": "2026-11-09",
+          "title": "The green crosses that mark points the Dimension tool has picked up go away when the dimension is placed or the tool is cancelled, and the next tool starts without them",
+          "category": "Drawings"
+        },
+        {
+          "number": 820,
+          "date": "2026-11-10",
+          "title": "An elevation or section frame from ifcsheet build holds the ground it draws, so Lloyd's Section B-B shows its roof and earth whole",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 806,
+          "date": "2026-11-10",
+          "title": "ifcsheet build and the MCP annotate tool tag a detail plan inside its crop only, and give a section or an elevation a room tag for each room its plane cuts, as the app does",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 802,
+          "date": "2026-11-09",
+          "title": "The sections and elevations that ifcsheet build, the MCP tools and the headless API make draw the ground as the app does: the earth cut in a section and one ground line in an elevation, from one shared module",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 795,
+          "date": "2026-11-09",
+          "title": "A view's title keeps clear of the elevation and section marks under its drawing, stays on the drawing area, and the legends under it keep off it, on the app's sheet and in the engine's PDF, DXF and ifcsheet build",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 791,
+          "date": "2026-11-09",
+          "title": "A multi-line tag from the command line's annotate step sits on its point and is measured where it is drawn, in plans, elevations and sections alike: the frame comes from the drawing's cut axis, one function for the app and the engine",
+          "category": "Engine/CLI"
+        }
+      ]
+    },
+    {
+      "week": "2026-W45",
+      "monday": "2026-11-02",
+      "items": [
+        {
+          "number": 786,
+          "date": "2026-11-08",
+          "title": "An IFCX file's material colour survives load, export and load again",
+          "category": "New"
+        },
+        {
+          "number": 783,
+          "date": "2026-11-08",
+          "title": "An IFCX file's materials and window type survive load, export and load again",
+          "category": "New"
+        },
+        {
+          "number": 778,
+          "date": "2026-11-08",
+          "title": "The Dimension tool's Chain dimensions is a switch on its card, so nobody needs to type SINGLE or CONTINUOUS",
+          "category": "New"
+        },
+        {
+          "number": 776,
+          "date": "2026-11-08",
+          "title": "The Polyline tool's Close and Undo last point are buttons on its card, so nobody needs to type C or U",
+          "category": "New"
+        },
+        {
+          "number": 770,
+          "date": "2026-11-07",
+          "title": "Outside AutoCAD mode the tool texts name the Done button, the Hide a line toggle and the tag card's field choice, not Enter, Esc or a typed word",
+          "category": "New"
+        },
+        {
+          "number": 769,
+          "date": "2026-11-07",
+          "title": "CI runs the reference-walk, CSV escaper, doc sample, bim-globals and template gates that no workflow ran before",
+          "category": "New"
+        },
+        {
+          "number": 765,
+          "date": "2026-11-07",
+          "title": "Turn a selection in a drawing by its handle, and flip it with two buttons",
+          "category": "New"
+        },
+        {
+          "number": 764,
+          "date": "2026-11-07",
+          "title": "Text and Note are typed on the drawing where they print, and a straight leader needs no Enter",
+          "category": "New"
+        },
+        {
+          "number": 763,
+          "date": "2026-11-07",
+          "title": "The Symbol tool takes its size and rotation from fields on the tool card",
+          "category": "New"
+        },
+        {
+          "number": 761,
+          "date": "2026-11-07",
+          "title": "Offset, Fillet and Chamfer show their distance or radius in a field on the tool card",
+          "category": "New"
+        },
+        {
+          "number": 760,
+          "date": "2026-11-07",
+          "title": "A custom drawing scale has Apply and Cancel buttons and applies when you leave the field",
+          "category": "New"
+        },
+        {
+          "number": 750,
+          "date": "2026-11-07",
+          "title": "Drag a view from the sheet's list onto the paper: its outline shows at true size, snaps like a move, and lands where you let go",
+          "category": "New"
+        },
+        {
+          "number": 745,
+          "date": "2026-11-07",
+          "title": "Flip a door's swing or hinge from buttons on its plan symbol",
+          "category": "New"
+        },
+        {
+          "number": 741,
+          "date": "2026-11-06",
+          "title": "LINESTYLE: a model line in another pen for one view",
+          "category": "New"
+        },
+        {
+          "number": 730,
+          "date": "2026-11-05",
+          "title": "CHAMFER on model lines, a FILLET/CHAMFER preview, and an Edit section on the rail",
+          "category": "New"
+        },
+        {
+          "number": 728,
+          "date": "2026-11-04",
+          "title": "A DXF under the site plan, placed by the model's georeference",
+          "category": "New"
+        },
+        {
+          "number": 726,
+          "date": "2026-11-04",
+          "title": "FILLET and OFFSET on the model's own lines, and Trim, Extend, Fillet, Offset on the rail",
+          "category": "New"
+        },
+        {
+          "number": 722,
+          "date": "2026-11-04",
+          "title": "A LandXML file in feet reads in feet: dimension text in the file's unit",
+          "category": "New"
+        },
+        {
+          "number": 721,
+          "date": "2026-11-05",
+          "title": "LandXML terrain drawn as contour lines on the site plan",
+          "category": "New"
+        },
+        {
+          "number": 718,
+          "date": "2026-11-04",
+          "title": "A DXF goes into a view: aligned by two points, layers on and off, snapped and printed",
+          "category": "New"
+        },
+        {
+          "number": 708,
+          "date": "2026-11-04",
+          "title": "A star on GitHub link, and one reminder after the first issued set",
+          "category": "New"
+        },
+        {
+          "number": 706,
+          "date": "2026-11-04",
+          "title": "Phases on the plan's card in IfcSheet, next to colour by property",
+          "category": "New"
+        },
+        {
+          "number": 705,
+          "date": "2026-11-04",
+          "title": "First-time text points at what IfcSheet has: section message, DWG, project name, Romanian fields",
+          "category": "New"
+        },
+        {
+          "number": 700,
+          "date": "2026-11-04",
+          "title": "Window, crossing and lasso selection in a drawing",
+          "category": "New"
+        },
+        {
+          "number": 699,
+          "date": "2026-11-04",
+          "title": "Rectangle is on the tool rail with its own key and help line",
+          "category": "New"
+        },
+        {
+          "number": 697,
+          "date": "2026-11-04",
+          "title": "Duplicate a layer in the layers editor",
+          "category": "New"
+        },
+        {
+          "number": 696,
+          "date": "2026-11-04",
+          "title": "FILL makes a closed shape opaque so it masks what is behind it",
+          "category": "New"
+        },
+        {
+          "number": 695,
+          "date": "2026-11-04",
+          "title": "JOIN turns lines that touch end to end into one polyline",
+          "category": "New"
+        },
+        {
+          "number": 694,
+          "date": "2026-11-03",
+          "title": "Tag everything tags the rooms a section cuts, clear of the drawing, with a leader when a room is too small",
+          "category": "New"
+        },
+        {
+          "number": 693,
+          "date": "2026-11-03",
+          "title": "A drafted text takes a second line: Shift+Enter, Enter finishes",
+          "category": "New"
+        },
+        {
+          "number": 692,
+          "date": "2026-11-03",
+          "title": "Draw order: bring to front, send to back and an order per layer, the same on screen, sheet, PDF and DXF",
+          "category": "New"
+        },
+        {
+          "number": 691,
+          "date": "2026-11-03",
+          "title": "Tracking lines: line a new point up with an existing corner without typing a distance",
+          "category": "New"
+        },
+        {
+          "number": 689,
+          "date": "2026-11-03",
+          "title": "A tag can show the element's type name, and the Tag card says what the tag shows",
+          "category": "New"
+        },
+        {
+          "number": 687,
+          "date": "2026-11-03",
+          "title": "Cut brick, earth and concrete hatches follow convention, and a .pat can be added next to the hatch choice",
+          "category": "New"
+        },
+        {
+          "number": 784,
+          "date": "2026-11-08",
+          "title": "Twelve viewer tests that read the FZK-Haus from tests/models now read the committed copy, so CI runs them instead of skipping",
+          "category": "Fixed"
+        },
+        {
+          "number": 781,
+          "date": "2026-11-08",
+          "title": "The Tag tool's strip and card say what a tag shows in a plain sentence (\"the element's mark\") instead of the typed word MARK, and the strip follows the card's choice while the tool runs",
+          "category": "Fixed"
+        },
+        {
+          "number": 779,
+          "date": "2026-11-08",
+          "title": "A roof, a rafter or any element drawn from its mesh outline is hidden behind what lies in front of it along its whole length: FZK's rafters no longer show through the roof slab",
+          "category": "Fixed"
+        },
+        {
+          "number": 772,
+          "date": "2026-11-08",
+          "title": "Enter and Space no longer start the last tool again unless AutoCAD mode is on; Repeat last tool is a command to bind, and the rail marks the last tool",
+          "category": "Fixed"
+        },
+        {
+          "number": 768,
+          "date": "2026-11-08",
+          "title": "An edge lying on the outline of a surface in front of it is drawn whole: the Bonsai house's gable no longer prints as dashes across the roof",
+          "category": "Fixed"
+        },
+        {
+          "number": 736,
+          "date": "2026-11-06",
+          "title": "An edit on a model line that a model update removed is listed under what is missing",
+          "category": "Fixed"
+        },
+        {
+          "number": 785,
+          "date": "2026-11-08",
+          "title": "A line lying on the edge of a viewport is drawn whole, so the roof ridge of the Bonsai North Elevation and the FZK roof top line have no gap",
+          "category": "Drawings"
+        },
+        {
+          "number": 780,
+          "date": "2026-11-08",
+          "title": "A plan cut a hair below the sill of an opening draws the cut wall whole, with no hole where the opening's bottom face was cut along its diagonals",
+          "category": "Drawings"
+        },
+        {
+          "number": 773,
+          "date": "2026-11-08",
+          "title": "Each registry that two merged PRs can append to has a test that its ids are unique, naming the repeats",
+          "category": "Drawings"
+        },
+        {
+          "number": 767,
+          "date": "2026-11-07",
+          "title": "A proposed section is cut through the building, never outside its walls: bloc-p4's Section B-B shows the whole block",
+          "category": "Drawings"
+        },
+        {
+          "number": 759,
+          "date": "2026-11-07",
+          "title": "A section on the jamb of an opening cuts every material layer of the wall alike",
+          "category": "Drawings"
+        },
+        {
+          "number": 755,
+          "date": "2026-11-07",
+          "title": "Drag a selection in a drawing to move it, Alt-drag to drop a copy, Esc to put it back",
+          "category": "Drawings"
+        },
+        {
+          "number": 754,
+          "date": "2026-11-07",
+          "title": "DIMALL moves a dimension string out beyond a site wall it would stand across, and leaves it out when no move within 30 mm clears it",
+          "category": "Drawings"
+        },
+        {
+          "number": 746,
+          "date": "2026-11-06",
+          "title": "Headless annotate keeps labels off grid lines and bubbles",
+          "category": "Drawings"
+        },
+        {
+          "number": 743,
+          "date": "2026-11-06",
+          "title": "Headless annotate keeps labels off door swings and window frames",
+          "category": "Drawings"
+        },
+        {
+          "number": 742,
+          "date": "2026-11-06",
+          "title": "The annotated IFC export writes the drawings' and sheet's SVGs beside the IFC",
+          "category": "Drawings"
+        },
+        {
+          "number": 740,
+          "date": "2026-11-06",
+          "title": "Major contours carry a height label",
+          "category": "Drawings"
+        },
+        {
+          "number": 739,
+          "date": "2026-11-06",
+          "title": "A DXF underlay keeps a consultant's text, block symbols, arcs and hatch outlines",
+          "category": "Drawings"
+        },
+        {
+          "number": 738,
+          "date": "2026-11-06",
+          "title": "Headless annotate the set avoids placed text and tags openings with the schedule's marks",
+          "category": "Drawings"
+        },
+        {
+          "number": 737,
+          "date": "2026-11-06",
+          "title": "Bonsai drawings come with their SVG: exportSvg and the files an annotated IFC names",
+          "category": "Drawings"
+        },
+        {
+          "number": 734,
+          "date": "2026-11-05",
+          "title": "Coloured sections paint the nearer face where faces cross",
+          "category": "Drawings"
+        },
+        {
+          "number": 733,
+          "date": "2026-11-06",
+          "title": "DIMALL closes outline gaps at column casings and glazed corners",
+          "category": "Drawings"
+        },
+        {
+          "number": 732,
+          "date": "2026-11-05",
+          "title": "Engine: annotateViews, the annotate-the-set loop in packages/ifcsheet",
+          "category": "Drawings"
+        },
+        {
+          "number": 731,
+          "date": "2026-11-05",
+          "title": "Bonsai drawings name Bonsai's default stylesheet and resource paths",
+          "category": "Drawings"
+        },
+        {
+          "number": 729,
+          "date": "2026-11-04",
+          "title": "A window with no type is drawn as a window in elevations and sections",
+          "category": "Drawings"
+        },
+        {
+          "number": 727,
+          "date": "2026-11-04",
+          "title": "Elevations and sections as Bonsai drawings, cameras from the view's crop",
+          "category": "Drawings"
+        },
+        {
+          "number": 725,
+          "date": "2026-11-04",
+          "title": "Engine: the annotate-the-set choices and presets in packages/ifcsheet",
+          "category": "Drawings"
+        },
+        {
+          "number": 724,
+          "date": "2026-11-04",
+          "title": "Coloured elevations paint the nearer face last: no wall wedges over the roof",
+          "category": "Drawings"
+        },
+        {
+          "number": 723,
+          "date": "2026-11-04",
+          "title": "DIMALL dimensions a recessed balcony wall behind its finish coat",
+          "category": "Drawings"
+        },
+        {
+          "number": 720,
+          "date": "2026-11-04",
+          "title": "Views and sheets are written into the IFC as Bonsai drawings",
+          "category": "Drawings"
+        },
+        {
+          "number": 719,
+          "date": "2026-11-04",
+          "title": "Engine: LEVELALL's planner as a pure function in packages/ifcsheet",
+          "category": "Drawings"
+        },
+        {
+          "number": 717,
+          "date": "2026-11-04",
+          "title": "TRIM and EXTEND work on the model's own lines",
+          "category": "Drawings"
+        },
+        {
+          "number": 716,
+          "date": "2026-11-04",
+          "title": "The title block takes the project name from a LandXML file",
+          "category": "Drawings"
+        },
+        {
+          "number": 715,
+          "date": "2026-11-04",
+          "title": "DIMALL closes small gaps in the building outline, so strings stand outside",
+          "category": "Drawings"
+        },
+        {
+          "number": 714,
+          "date": "2026-11-04",
+          "title": "Engine: TAGALL's planner as a pure function in packages/ifcsheet",
+          "category": "Drawings"
+        },
+        {
+          "number": 713,
+          "date": "2026-11-04",
+          "title": "Engine: DIMALL's planner as a pure function in packages/ifcsheet",
+          "category": "Drawings"
+        },
+        {
+          "number": 712,
+          "date": "2026-11-04",
+          "title": "Engine: makeDraft, the pure part of creating a draft",
+          "category": "Drawings"
+        },
+        {
+          "number": 711,
+          "date": "2026-11-04",
+          "title": "Engine elevations and sections cut as the app does, with hidden lines",
+          "category": "Drawings"
+        },
+        {
+          "number": 710,
+          "date": "2026-11-04",
+          "title": "Engine: drafting standards and room GlobalIds without the app's stores",
+          "category": "Drawings"
+        },
+        {
+          "number": 709,
+          "date": "2026-11-04",
+          "title": "Engine: the shared label modules move into packages/ifcsheet",
+          "category": "Drawings"
+        },
+        {
+          "number": 704,
+          "date": "2026-11-06",
+          "title": "A mesh-only window draws inside its wall on the plan",
+          "category": "Drawings"
+        },
+        {
+          "number": 703,
+          "date": "2026-11-04",
+          "title": "Ortho keeps a section mark straight when its end handle is dragged",
+          "category": "Drawings"
+        },
+        {
+          "number": 702,
+          "date": "2026-11-04",
+          "title": "Furniture and sanitaryware from Bonsai are drawn with their 2D plan symbol",
+          "category": "Drawings"
+        },
+        {
+          "number": 701,
+          "date": "2026-11-04",
+          "title": "Drawing text turns m2 and m3 after a number into m² and m³",
+          "category": "Drawings"
+        },
+        {
+          "number": 690,
+          "date": "2026-11-03",
+          "title": "Level marks land at their level's height on sections and elevations",
+          "category": "Drawings"
+        },
+        {
+          "number": 688,
+          "date": "2026-11-07",
+          "title": "A door that states no operation swings as Bonsai builds it",
+          "category": "Drawings"
+        },
+        {
+          "number": 686,
+          "date": "2026-11-03",
+          "title": "A starter set's two sections look in different directions and none runs along a wall",
+          "category": "Drawings"
+        },
+        {
+          "number": 685,
+          "date": "2026-11-03",
+          "title": "A line over a hatch is picked before the hatch",
+          "category": "Drawings"
+        },
+        {
+          "number": 684,
+          "date": "2026-11-03",
+          "title": "A door on a plan sits in its opening, fitted to its wall",
+          "category": "Drawings"
+        },
+        {
+          "number": 774,
+          "date": "2026-11-08",
+          "title": "A view's title carries its drawing number in a ring in the PDF, the DXF and ifcsheet build, as the app's sheet does",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 762,
+          "date": "2026-11-07",
+          "title": "A drawing shows its command line only in AutoCAD mode; otherwise the running tool says its next step with a Done button",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 756,
+          "date": "2026-11-07",
+          "title": "Section references and elevation marks are drawn by the engine, so ifcsheet build, the PDF and the DXF carry them as the app does",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 752,
+          "date": "2026-11-07",
+          "title": "The CLI's DXF puts drafted lines, dimensions and texts on the app's layers",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 747,
+          "date": "2026-11-07",
+          "title": "ifcsheet build --dxf writes the same layers and DXF version as the app",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 744,
+          "date": "2026-11-06",
+          "title": "The MCP annotated IFC carries the set's Bonsai drawings and writes their SVGs",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 735,
+          "date": "2026-11-05",
+          "title": "MCP tool ifcsheet_annotate and ifcsheet build --annotate: an agent annotates a whole set",
+          "category": "Engine/CLI"
+        },
+        {
+          "number": 662,
+          "date": "2026-11-03",
+          "title": "ifcsheet build fills and hatches each cut band by its material, through the function the app uses",
+          "category": "Engine/CLI"
+        }
+      ]
+    }
+  ]
+}
