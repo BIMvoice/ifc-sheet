@@ -6,10 +6,94 @@
       "monday": "2026-12-07",
       "items": [
         {
+          "number": 1056,
+          "date": "2026-12-10",
+          "title": "The DXF button of a sheet opens the export options, so a DXF can be written in model units with layers by element",
+          "category": "New"
+        },
+        {
+          "number": 1052,
+          "date": "2026-12-10",
+          "title": "A detail at 1:50 or finer is dimensioned through the layers, reveals and sill and head heights of what it cuts",
+          "category": "New"
+        },
+        {
+          "number": 1051,
+          "date": "2026-12-10",
+          "title": "IfcSheet has a user guide at /docs/ and a What's new log that stays current",
+          "category": "New"
+        },
+        {
+          "number": 1050,
+          "date": "2026-12-08",
+          "title": "A title block to ISO 7200:2004 can be chosen as a layout, with its data fields and captions in English, Romanian and German",
+          "category": "New"
+        },
+        {
+          "number": 1057,
+          "date": "2026-12-10",
+          "title": "An elevation that sees windows from the side finishes drawing instead of stalling the drawing worker",
+          "category": "Fixed"
+        },
+        {
+          "number": 1047,
+          "date": "2026-12-10",
+          "title": "A pair of views too wide for the set's paper goes one to a sheet instead of raising the paper of every sheet",
+          "category": "Fixed"
+        },
+        {
           "number": 1044,
           "date": "2026-12-07",
           "title": "A section through one very large element draws in seconds instead of stalling the drawing worker",
           "category": "Fixed"
+        },
+        {
+          "number": 1065,
+          "date": "2026-12-10",
+          "title": "A detail at 1:20 or finer dimensions the layers of what it cuts, past the crop when the crop leaves no room",
+          "category": "Drawings"
+        },
+        {
+          "number": 1064,
+          "date": "2026-12-10",
+          "title": "A view's title sits under its drawing, not at the corner of its frame",
+          "category": "Drawings"
+        },
+        {
+          "number": 1063,
+          "date": "2026-12-10",
+          "title": "On an elevation a window behind a column or frame is not drawn through it",
+          "category": "Drawings"
+        },
+        {
+          "number": 1062,
+          "date": "2026-12-10",
+          "title": "A building at an angle to the model's axes gets plans square to the paper and elevations straight at its facades",
+          "category": "Drawings"
+        },
+        {
+          "number": 1061,
+          "date": "2026-12-10",
+          "title": "A plan under a roof draws the roof's outline, not every rafter and purlin above the cut",
+          "category": "Drawings"
+        },
+        {
+          "number": 1060,
+          "date": "2026-12-10",
+          "title": "Plans show where the sections cut: a section line with arrows and its sheet reference",
+          "category": "Drawings"
+        },
+        {
+          "number": 1059,
+          "date": "2026-12-10",
+          "title": "Below the ground line a facade elevation draws foundations and basements as hidden dashed lines",
+          "category": "Drawings"
+        },
+        {
+          "number": 1058,
+          "date": "2026-12-10",
+          "title": "A detail of an elevation at 1:50 or finer is dimensioned with the sill, opening and head heights of its doors and windows",
+          "category": "Drawings"
         },
         {
           "number": 1045,
