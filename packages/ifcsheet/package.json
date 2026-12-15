@@ -244,11 +244,11 @@
     "@ifc-lite/parser": "workspace:^",
     "@ifc-lite/rules": "workspace:^",
     "@ifc-lite/wasm": "workspace:^",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "jspdf": "^4.2.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "dxf-parser": "1.1.2",
     "pdfjs-dist": "6.4.299",
     "typescript": "^6.0.3",

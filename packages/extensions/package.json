@@ -37,12 +37,12 @@
   },
   "dependencies": {
     "@ifc-lite/regex-guard": "workspace:^",
-    "acorn": "^8.19.0",
+    "acorn": "^8.19.2",
     "acorn-walk": "^8.3.0",
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
