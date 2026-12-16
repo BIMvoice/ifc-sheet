@@ -31,7 +31,7 @@ export const DXF_UNITS: readonly DxfUnits[] = ['paper', 'model'];
 
 /**
  * IFC class (without the type-predefined suffix) to its AIA-style layer (US National CAD Standard names); walls are split by `IsExternal`
- * first. A class that names its discipline goes on that discipline's layer (a footing on S-FNDN, a lift on A-FLOR-EVTR); one that does not
+ * first. A class that names its discipline goes on that discipline's layer (a footing on S-FNDN, a lift on A-FLOR-EVTR, the site's terrain on C-TOPO); one that does not
  * (a proxy, a part, an assembly, a generic flow terminal or segment, a civil element) goes on the generic GENERIC_LAYER, not on a guessed
  * one. An IfcPlate is a curtain wall's panel by its IFC definition, and every plate of the milestone models is one ("System Panel").
  */

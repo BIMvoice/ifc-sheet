@@ -22,6 +22,10 @@ describe('the element layer standard has a layer for every class of the mileston
     ['IfcCivilElement', GENERIC_LAYER], // rvt01 7
     ['IfcFlowTerminal', GENERIC_LAYER], // skole 188, bimcollab 16
     ['IfcFlowSegment', GENERIC_LAYER], // schependomlaan 60, skole 3
+    ['IfcFlowController', GENERIC_LAYER], // skole 88 (11 749 lines over the set)
+    ['IfcEnergyConversionDevice', GENERIC_LAYER], // bimcollab 8 (3 253 lines)
+    ['IfcDistributionElement', GENERIC_LAYER], // schependomlaan 13
+    ['IfcSite', 'C-TOPO'], // every model's terrain: 4 lines each
     ['IfcPlate', 'A-GLAZ-CURT'], // skole 230, rvt01 17: all curtain wall "System Panel"s
     ['IfcFooting', 'S-FNDN'], // bimcollab 75, duplex 7
     ['IfcTransportElement', 'A-FLOR-EVTR'], // rvt01 1
