@@ -19,6 +19,7 @@ import { useTranslation } from '@/i18n';
 import { DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, elevationName, planViewFor, resolvePlanLevel } from '@/project/view-defaults';
 import { defaultDisciplineLevel, disciplineViewFor, DISCIPLINE_IDS, type DisciplineId } from '@/project/discipline-views';
 import { addProjectView, useProjectStore } from '@/project/project-store';
+import { bodyElevationDefaults } from '@/draft-set/body';
 import { runAsOneUndoStep as inOneStep } from '@/drafting/draft-store';
 import { draftingViewOf } from '@/drafting/drafting-view';
 import { placeLibraryDetail } from '@/catalogue/detail-actions';
@@ -98,7 +99,7 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
   };
   const sideOf = (direction: ElevationDirection): void => {
     const existing = useProjectStore.getState().views.find((v) => v.kind === 'elevation' && v.direction === direction && !v.interior);
-    inOneStep(() => onView(existing?.id ?? addProjectView({ kind: 'elevation', name: elevationName(direction), direction })));
+    inOneStep(() => onView(existing?.id ?? addProjectView({ kind: 'elevation', name: elevationName(direction), direction, ...bodyElevationDefaults(direction) })));
   };
 
   const draftingBlank = (): void => inOneStep(() => onView(addProjectView(draftingViewOf(t('wall.add.draftingName')))));

@@ -12,11 +12,11 @@ import type { MeshData } from '@ifc-lite/geometry';
 import { federationFrameInfo, totalYupOffset } from '@ifc-lite/geometry/world-frame';
 import { useViewerStore } from '@/store';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
-import type { ElevationDirection } from '@/project/types';
+import type { ElevationDirection, ElevationProjectView } from '@/project/types';
 import type { AxisBounds } from '@/lib/section/section-distance';
 import { buildingExtent } from '@/project/model-rooms';
 import { useProjectStore } from '@/project/project-store';
-import { elevationPlaneOffset } from '@/project/set-defaults';
+import { elevationDefaults } from '@bimvoice/ifcsheet';
 import type { ProjectLevel } from '@/project/types';
 import { mainBodyBounds, type Box3 } from './extents';
 
@@ -81,9 +81,13 @@ export function setExtent(levels: readonly ProjectLevel[], meshes: MeshData[] | 
   return { extent: body.bounds, leftOut: body.leftOut };
 }
 
-/** Where a new elevation's plane stands: just inside the facade of the building, not of the model box. */
-export function bodyElevationOffset(direction: ElevationDirection): number | undefined {
+/**
+ * Where a new elevation's plane stands and how far it sees: just inside the facade of the building, not of the model
+ * box, and square to the building when it is turned (`elevationDefaults`, as the starting set places its four). An
+ * elevation added by hand faces the building as the set's do, not the world's axes.
+ */
+export function bodyElevationDefaults(direction: ElevationDirection): Pick<ElevationProjectView, 'planeOffset' | 'plane' | 'viewDepth'> {
   const viewer = useViewerStore.getState();
   const { extent } = setExtent(useProjectStore.getState().levels, modelMeshes(), mergedSectionBounds(viewer.models, viewer.geometryResult));
-  return extent ? elevationPlaneOffset(direction, extent) : undefined;
+  return extent ? elevationDefaults(direction, extent) : {};
 }
