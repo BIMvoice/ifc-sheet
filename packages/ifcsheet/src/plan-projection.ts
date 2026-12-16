@@ -76,9 +76,6 @@ export function planLevelFloors(view: ProjectView, levels: readonly ProjectLevel
  * floor when no storey floor lies there. A storey floor is its lowest mesh, so it sits under its level by the floor's
  * build-up, and a column standing on the foundations takes it lower still.
  */
-/** How far under the floor of the storey above a plan's overhead band stops, metres: that storey's own underside stays off the plan. */
-export const STOREY_ABOVE_CLEAR_M = 0.01;
-
 export function nextStoreyFloor(floors: readonly number[], levels: PlanLevelFloors): number {
   let best: number | null = null;
   for (const f of floors) if (f > levels.own + LEVEL_MATCH_TOLERANCE_M && f <= levels.next + LEVEL_MATCH_TOLERANCE_M && (best === null || f > best)) best = f;
@@ -168,10 +165,6 @@ export function planProjectionBands(i: PlanBandsInput): PlanBandOptions {
     const up = i.flipped || i.reflected;
     below = up ? bands.above : bands.below;
     above = up ? bands.below : bands.above;
-    // Short of the floor of a storey above (`STOREY_ABOVE_CLEAR_M`): that floor is the lowest point of the storey, so the element
-    // that sets it lies on the band's edge and was drawn dashed: rvt01's outside road, 70 m off on the underground tank's plan.
-    // The top storey's band runs to the model's top, which stays whole (a ridge is the highest point of the model).
-    if (!up && i.floors.some((f) => f > i.position)) above = Math.max(above - STOREY_ABOVE_CLEAR_M, 1e-3);
   }
   if (i.projectionOn && (i.custom || !i.down)) {
     below = i.automaticDepth ?? 1e-3;
@@ -185,8 +178,7 @@ export function planProjectionBands(i: PlanBandsInput): PlanBandOptions {
   if (typeof own === 'number' && Number.isFinite(own) && own >= 0 && plain) above = own;
   // The storey the cut sits in is the plan's own: a cut the storey above reaches under (its floor's build-up, a column on the
   // foundations) sees nothing of that storey overhead. Taken by the cut alone, a foundation plan drew the ground floor dashed.
-  // Short of that floor, as above (`STOREY_ABOVE_CLEAR_M`).
-  else if (plain && i.levelFloors && i.floors && i.floors.length >= 2) above = Math.min(above, Math.max(nextStoreyFloor(i.floors, i.levelFloors) - i.position - STOREY_ABOVE_CLEAR_M, 1e-3));
+  else if (plain && i.levelFloors && i.floors && i.floors.length >= 2) above = Math.min(above, Math.max(nextStoreyFloor(i.floors, i.levelFloors) - i.position, 1e-3));
   if (i.reflected) above = 1e-3; // a reflected ceiling plan sees only above its cut
   return { projectionDepth: bounded ? below : (i.axisMax - i.axisMin) * 0.5, clipProjectionBands: bounded, projectionBelowDepth: below, projectionAboveDepth: above };
 }
