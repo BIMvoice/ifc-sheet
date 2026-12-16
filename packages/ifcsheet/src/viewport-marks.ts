@@ -24,7 +24,6 @@ import type { Polyline, SheetText } from './sheet-graphic.js';
 import type { Rect } from './sheet-frame.js';
 import { sheetNumber } from './sheet-number.js';
 import { textWidthEm } from './text-width.js';
-import { tableWidthEm } from './text-advance.js';
 import { TITLE_DESCENT_MM, type ViewTitleLayout } from './view-title.js';
 import { TITLE_MARK_GAP_MM, titleDrop, type PaperBox } from './title-clear.js';
 import type { SheetLocale } from './units-and-numbers.js';
@@ -310,7 +309,8 @@ export function barTitleRoom(titleSize: number): number {
 export function titleScaleBar(input: { box: Rect; title: ViewTitleLayout; text: string; size: number; scale: number; locale: SheetLocale; marks?: readonly PaperBox[] }): { shapes: ViewportMarkShapes; bottom: number } | null {
   const { box, title, scale, locale } = input;
   const longest = Math.min(BAR_TARGET_MM, Math.max(box.w * 0.5, BAR_MIN_MM));
-  const start = title.textX + tableWidthEm(input.text) * input.size + TITLE_BAR_GAP_MM;
+  // The app sets the title in the reader's own sans face (`ui-sans-serif`), so its end is measured in the widest usual one.
+  const start = title.textX + textWidthEm(input.text) * input.size + TITLE_BAR_GAP_MM;
   const room = box.x + box.w - start;
   const beside = room > BAR_MIN_MM ? barSize(scale, locale, Math.min(longest, room - 2)) : null;
   const marks = input.marks ?? [];

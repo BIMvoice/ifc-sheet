@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawingArea, placeViewports, rowGap, TITLE_ROOM_MM } from './drawing-set.js';
 import { DEFAULT_SHEET_TYPE } from './title-block-standard.js';
+import { textWidthEm } from './text-width.js';
 import { viewTitleLayout } from './view-title.js';
 import { barTitleRoom, titleScaleBar } from './viewport-marks.js';
 
@@ -47,5 +48,17 @@ describe('the room a set keeps under a drawing with a scale bar (#557)', () => {
     expect(bar.bottom, 'the bar stands under the title').toBeGreaterThan(box.y + box.h + TITLE_ROOM_MM);
     const below = lower.y - (sizes[1].h * k) / 2;
     expect(below - bar.bottom, `the bar is the row's ${gap} mm gap clear of the drawing below`).toBeGreaterThanOrEqual(gap! - 1e-9);
+  });
+
+  it('after the title, the bar starts clear of the title as the app draws it, in the reader\'s own sans face', () => {
+    // The app sets a view title in `ui-sans-serif`; San Francisco drew "Detail 1 - Erdgeschoss  1:20" 48.7 mm wide at 3.5 mm, where
+    // the engine's advance table says 44.6, and the bar's "0" stood 1 mm from the title's end. `textWidthEm` is the widest usual face.
+    const text = 'Detail 1 - Erdgeschoss  1:20';
+    const box = { x: 100, y: 100, w: 160, h: 30 };
+    const title = viewTitleLayout(box, SIZE, '1', { text, marks: [] });
+    const bar = titleScaleBar({ box, title, text, size: SIZE, scale: 20, locale: 'en' })!;
+    const left = Math.min(...bar.shapes.solids.flat().map((p) => p.x));
+    expect(left, 'the bar stands after the title, not under it').toBeGreaterThan(title.textX);
+    expect(left - (title.textX + textWidthEm(text) * SIZE), 'clear space between the title and the bar').toBeGreaterThanOrEqual(4);
   });
 });
