@@ -60,5 +60,7 @@ export { predefinedTypeReader } from '../terrain.js';
 export { terrainMeshesOf } from '../view-drawings.js';
 // The ground of an elevation and a section (#683): one heavy line at the top of the terrain, the cut ground in an earth tone; the app and the engine draw it with this
 export { EARTH_TONE, GROUND_OVERHANG_M, drawingWithGround, groundLevelY, leftOutWithoutHidden, type GroundLine } from '../ground.js';
+// What a facade elevation draws below its ground line: its outline by default, all of it, or nothing (#557)
+export { BELOW_GROUND, atBelowGround, resolveBelowGround, type BelowGround } from '../below-ground.js';
 export { contourIntervalOf, withContours } from '../contour-drawing.js';
 export { CONTOUR_IFC_TYPE, CONTOUR_LABEL_MM, contourLabelsOf, layoutContourLabels, type ContourLabel, type ContourText } from '../contour-labels.js';

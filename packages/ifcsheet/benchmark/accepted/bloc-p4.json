@@ -532,10 +532,10 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 17,
+     "paths": 5,
      "regions": 0,
-     "points": 34,
-     "hash": "e8131de19b2e2437"
+     "points": 10,
+     "hash": "1e2afb2100e87b0b"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -643,18 +643,18 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 16,
+     "paths": 7,
      "regions": 0,
-     "points": 32,
-     "hash": "4afd5b90f8c607ee"
+     "points": 14,
+     "hash": "b5b63feb7a4d140e"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 16,
+     "paths": 7,
      "regions": 0,
-     "points": 32,
-     "hash": "30f6b93aed9863d2"
+     "points": 14,
+     "hash": "65cdfeea6386c213"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,

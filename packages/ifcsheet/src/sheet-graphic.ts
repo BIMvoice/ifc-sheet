@@ -64,6 +64,7 @@ import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { paperSigns, placer, viewportRoom } from './viewport-room.js';
 import { stripHeight, viewTitleSheet } from './view-title.js';
 import { drawnPaperBox } from './view-drawn-box.js';
+import { atBelowGround, resolveBelowGround } from './below-ground.js';
 import { windowFrames, withoutHiddenInWindows } from './window-hidden.js';
 import { drawingNumbers } from './cross-ref/reference.js';
 import { dxfSheetStrokes, dxfSheetTexts } from './dxf-underlay-sheet.js';
@@ -248,7 +249,8 @@ export function sheetGraphic(
     // The detail level (#444): the viewport's scale decides it unless the view's graphics (or its template's) name one; the app's sheets call the same function.
     const detail = resolveDetailLevel(graphics, vp.scale);
     const symbols = openings.get(vp.viewId), overhangs: PaperBox[] = [], symbolRuns: Polyline[] = [];
-    const detailed = made && atDetailLevel(made, detail);
+    // What lies below an elevation's ground line is drawn as the view says (#557): its outline by default, as the app's views draw it.
+    const detailed = made && atBelowGround(atDetailLevel(made, detail), resolveBelowGround(graphics));
     // A plan draws its doors and windows from their symbols, not their cut (a roof plan keeps them: its skylights have no symbol).
     const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutHiddenInWindows(withoutOpeningBodies(detailed), windowFrames(symbols)) : detailed; // and no hidden line through a window (`window-hidden.ts`)
     // The major contours' height labels (#182): the contour lines are broken under each, and the figures printed below.
