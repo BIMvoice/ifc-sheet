@@ -11,7 +11,7 @@
 
 import { memo, useMemo } from 'react';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { atDetailLevel, type DetailLevel, type resolveViewGraphics } from '@bimvoice/ifcsheet';
+import { atBelowGround, atDetailLevel, resolveBelowGround, type DetailLevel, type resolveViewGraphics } from '@bimvoice/ifcsheet';
 import type { SectionAxisName, ViewTransform } from '@/drafting/frame';
 import { withViewPlanSymbols } from '@/project/plan-symbols';
 import { withViewContours, type TerrainSource } from '@/project/view-contours';
@@ -33,7 +33,7 @@ export function useViewDrawing(
 ): Drawing2D | null {
   const locale = useSheetLocale();
   return useMemo(
-    () => (drawing ? atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(drawing, view, models, geometry, { scale: scaleOf(view), locale }), graphics, renderIdGlobalId), view, graphics), detail) : null),
+    () => (drawing ? atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(drawing, view, models, geometry, { scale: scaleOf(view), locale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)) : null),
     [drawing, graphics, models, view, geometry, detail, locale],
   );
 }

@@ -350,7 +350,7 @@ function splitAtGround(l: DrawingLine, y: number): DrawingLine[] {
  * meet on one edge, drawn in opposite directions, put their dashes in each other's gaps and the edge prints solid (the duplex
  * South elevation): turned one way, they dash in step.
  */
-function downward(l: DrawingLine): DrawingLine {
+export function downward(l: DrawingLine): DrawingLine {
   const { start: a, end: b } = l.line;
   const flip = Math.abs(a.y - b.y) > GROUND_TOLERANCE ? a.y < b.y : a.x > b.x;
   if (!flip) return l;
