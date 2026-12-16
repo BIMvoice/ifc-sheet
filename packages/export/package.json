@@ -26,7 +26,7 @@
     "@ifc-lite/encoding": "workspace:^",
     "@ifc-lite/parser": "workspace:^",
     "@ifc-lite/mutations": "workspace:^",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "@ifc-lite/ifcx": "workspace:^"
   },
   "peerDependencies": {
