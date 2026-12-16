@@ -26,6 +26,7 @@ SectionOptions: type (type-only)
 StrokeWeight: type (type-only)
 TypedPlanSymbol: type (type-only)
 archPoints: value
+closedOutlines: value
 curtainPartsOf: value
 doorStatedOf: value
 doorSymbol: value
@@ -65,6 +66,9 @@ typedElevationSymbol: value
 typedPlanSymbol: value
 viewOpeningSymbols: value
 visibleEntities: value
+windowFrames: value
+windowGlass: value
 windowSymbol: value
 withOwnPlanRepresentations: value
+withoutHiddenInWindows: value
 withoutOpeningBodies: value
