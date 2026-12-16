@@ -138,10 +138,11 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.equal(cli.version, 'AC1015');
     assert.ok(cli.entities.length > 100, `the CLI file holds the drawing (${cli.entities.length} entities)`);
     // Both sides draw the plan's elevation marks ("1 / A-201", ...) and its sections' marks now (the engine's `cross-ref/`, #619), as drafts on
-    // the drafting layer "0", so the layers are compared whole.
-    const marks = app.entities.filter((e) => e.layer === '0');
-    assert.ok(marks.every((e) => e.type === 'LINE' || e.type === 'TEXT'), 'the drafting layer holds only the reference marks (lines and their labels)');
-    assert.ok(cli.entities.some((e) => e.layer === '0'), 'the CLI draws the reference marks on the drafting layer "0" too');
+    // their own layer REFERENCES (`REFERENCE_LAYER`), so the layers are compared whole. Nothing is left on layer 0 (milestone 1 outcome check).
+    const marks = app.entities.filter((e) => e.layer === 'REFERENCES');
+    assert.ok(marks.length > 0 && marks.every((e) => e.type === 'LINE' || e.type === 'TEXT'), 'the reference layer holds only the reference marks (lines and their labels)');
+    assert.ok(cli.entities.some((e) => e.layer === 'REFERENCES'), 'the CLI draws the reference marks on REFERENCES too');
+    assert.ok(!app.entities.some((e) => e.layer === '0') && !cli.entities.some((e) => e.layer === '0'), 'nothing on layer 0');
     assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
     const drawn = app.entities;
     const appTexts = textsOf(drawn);

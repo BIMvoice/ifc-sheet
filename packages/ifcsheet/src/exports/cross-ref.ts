@@ -13,6 +13,7 @@ export { boxesOverlap, boxOfPoints, obstacleBoxes, type CrossRefBox } from '../c
 export { ELEVATION_TEXT_MM, elevationMarkDrafts, elevationMarkPlan, markedElevation, type ElevationMarkInput } from '../cross-ref/elevation-marks.js';
 export { sectionReferenceDrafts, type SectionReferenceOptions } from '../cross-ref/section-marks.js';
 export { crossReferenceMarks, viewsNamedOnPlan, type PlanCrossRefs } from '../cross-ref/plan.js';
+export { REFERENCE_LAYER, withReferenceLayer } from '../cross-ref/reference-layer.js';
 export {
   CIRCLE_POLE, CIRCLE_R, DETAIL_LINK, DETAIL_PART, FLAG_PAD, FLAG_POINT, FLAG_POLE, SECTION_LINK, TRIANGLE_HALF_BASE, TRIANGLE_LEN,
   markHeadReach, placementOf, sectionLink, sectionNormal, symbolParts, withoutSectionLink, type SymbolPlacement,

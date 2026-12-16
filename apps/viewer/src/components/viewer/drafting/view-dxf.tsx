@@ -35,7 +35,7 @@ import { AnnotationGraphics } from './AnnotationGraphics';
 import { entityPen, layerShows, lookOf, overrideKey } from '@/drafting/styles';
 import { graphicStandardOf } from '@/drafting/graphic-standard';
 import { useProjectStore } from '@/project/project-store';
-import { inDrawOrder, type LiveSymbolContext } from '@bimvoice/ifcsheet';
+import { inDrawOrder, withReferenceLayer, type LiveSymbolContext } from '@bimvoice/ifcsheet';
 import { currentEntityStyles } from '@/project/model-styles';
 import { liveGraphics } from '@/project/view-graphics-live';
 
@@ -66,8 +66,9 @@ export function ViewSvg({ view, drawing, axis, drafts, layers, extraPatterns, ov
   const s = useProjectStore.getState();
   const pens = drawing ? viewportPens(drawing, liveGraphics(view), MM, axis, extraPatterns, cadPenContext(s.cadLayers), currentEntityStyles(), graphicStandardOf(s.graphicStandard), undefined, (view.scale ?? 100) / 1000) : [];
   const book = { textStyles: s.textStyles ?? [], dimStyles: s.dimStyles ?? [] };
-  const colour = new Map(layers.map((l) => [l.id, layerShows(l, s.layerGroups ?? [], { view: view.hiddenLayers }) ? l.color : null]));
-  const layerById = new Map(layers.map((l) => [l.id, l]));
+  const drafting = withReferenceLayer(layers);
+  const colour = new Map(drafting.map((l) => [l.id, layerShows(l, s.layerGroups ?? [], { view: view.hiddenLayers }) ? l.color : null]));
+  const layerById = new Map(drafting.map((l) => [l.id, l]));
   const paperUnit = (view.scale ?? 100) / 1000;
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={1} height={1} overflow="visible">

@@ -15,6 +15,7 @@
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
+import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
 
 export type DxfLayerScheme = 'pen' | 'element';
 export type DxfUnits = 'paper' | 'model';
@@ -58,8 +59,10 @@ export function elementLayerRules(): CadLayerRule[] {
     rule('door-symb', 'A-DOOR-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcDoor', 'IfcDoorStandardCase'] }),
     rule('glaz-symb', 'A-GLAZ-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcWindow', 'IfcWindowStandardCase'] }),
     ...ELEMENT_LAYERS.map(([layer, classes]) => rule(layer.toLowerCase(), layer, { ifcClasses: classes })),
-    // A symbol no class names, and the drafted annotations.
+    // A symbol no class names, the section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their
+    // letters would otherwise match), and the drafted annotations.
     rule('symbols', 'A-DOOR-SYMB', { source: 'SYMBOLS' }),
+    rule('anno-symb', 'A-ANNO-SYMB', { source: REFERENCE_LAYER.name }),
     rule('dims', 'A-ANNO-DIMS', { kind: 'dimension' }),
     rule('text', 'A-ANNO-TEXT', { kind: 'text' }),
     rule('patt', 'A-ANNO-PATT', { kind: 'hatch' }),
