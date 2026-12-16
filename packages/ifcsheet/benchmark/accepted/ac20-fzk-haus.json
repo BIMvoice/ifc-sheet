@@ -289,9 +289,9 @@
     }
    },
    "texts": [
-    "1 @65.75,152.89 h2.8 center",
+    "1 @65.75,154.89 h2.8 center",
     "1:100 @362,282.5 h4.5",
-    "2 @224.75,152.89 h2.8 center",
+    "2 @224.75,154.89 h2.8 center",
     "2026-10-21 @232,285 h3.5",
     "A-201 @362,266.5 h9",
     "Address @297,240.2 h2",
@@ -300,14 +300,14 @@
     "Date @232,280.2 h2",
     "Drawn by @232,270.2 h2",
     "Elevations, south and north @232,265 h3.5",
-    "North Elevation  1:100 @229,153.09 h3.5",
+    "North Elevation  1:100 @229,155.09 h3.5",
     "Organisation @297,250.2 h2",
     "Project @232,240.2 h2",
     "Projekt-FZK-Haus @232,245 h3.5",
     "Revision @297,280.2 h2",
     "Scale @362,274.2 h2",
     "Sheet no. @362,254.2 h2",
-    "South Elevation  1:100 @70,153.09 h3.5",
+    "South Elevation  1:100 @70,155.09 h3.5",
     "Title @232,260.2 h2"
    ],
    "images": 0
@@ -415,9 +415,9 @@
     }
    },
    "texts": [
-    "1 @85.75,152.89 h2.8 center",
+    "1 @85.75,154.89 h2.8 center",
     "1:100 @362,282.5 h4.5",
-    "2 @224.75,152.89 h2.8 center",
+    "2 @224.75,154.89 h2.8 center",
     "2026-10-21 @232,285 h3.5",
     "A-202 @362,266.5 h9",
     "Address @297,240.2 h2",
@@ -425,7 +425,7 @@
     "Client @232,250.2 h2",
     "Date @232,280.2 h2",
     "Drawn by @232,270.2 h2",
-    "East Elevation  1:100 @90,153.09 h3.5",
+    "East Elevation  1:100 @90,155.09 h3.5",
     "Elevations, east and west @232,265 h3.5",
     "Organisation @297,250.2 h2",
     "Project @232,240.2 h2",
@@ -434,7 +434,7 @@
     "Scale @362,274.2 h2",
     "Sheet no. @362,254.2 h2",
     "Title @232,260.2 h2",
-    "West Elevation  1:100 @229,153.09 h3.5"
+    "West Elevation  1:100 @229,155.09 h3.5"
    ],
    "images": 0
   },
