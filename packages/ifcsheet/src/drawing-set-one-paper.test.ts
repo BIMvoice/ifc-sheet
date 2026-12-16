@@ -12,7 +12,8 @@ const elevation = (direction: 'south' | 'north'): ProjectView => ({ id: directio
 const plan = (id: string, elevationM: number): ProjectView => ({ id, name: id, createdAt: 0, kind: 'plan', level: { name: id, elevation: elevationM, storeyGlobalIds: [] }, cutHeight: 1.2 } as ProjectView);
 
 describe('one paper for the whole starting set', () => {
-  const extent: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 22, y: 30, z: 6 } };
+  // 32 m tall: the elevations need A1 even with the gaps tightened to 15 mm (#557); 30 m now fits A2 with 19 mm gaps.
+  const extent: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 22, y: 32, z: 6 } };
   const plans = [plan('p0', 0), plan('p1', 3)];
   const elevations = [elevation('south'), elevation('north')];
   const views = [...plans, ...elevations];
