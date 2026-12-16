@@ -31,6 +31,7 @@ if (!existsSync(RVT01)) console.warn('[ifcsheet] skipping rvt01 in the far overh
 async function planOf(file: string, name: RegExp) {
   const model = await openModel(new Uint8Array(readFileSync(file)));
   const set = generateDefaultSet(model, { now: 0 });
+  if (!set || !model.extent) throw new Error(`no set for ${file}: the model has no extent`);
   const plan = set.document.views.find((v) => v.kind === 'plan' && name.test(v.name));
   if (!plan) throw new Error(`no plan ${name} in ${file}`);
   const floors = storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy);
@@ -47,6 +48,7 @@ describe.skipIf(noWasm !== null)('what a plan sees overhead far from what it cut
   it('FZK\'s plans keep the line of every section of the set, each crossing the house they draw', async () => {
     const model = await openModel(new Uint8Array(readFileSync(FZK)));
     const set = generateDefaultSet(model, { now: 0 });
+    if (!set || !model.extent) throw new Error('no set: the model has no extent');
     const plans = set.document.views.filter((v) => v.kind === 'plan' && /geschoss/i.test(v.name));
     const sections = set.document.views.filter((v) => v.kind === 'section').map((v) => v.id).sort();
     expect(plans.length, 'Erdgeschoss and Dachgeschoss').toBe(2);
