@@ -24,6 +24,8 @@ import type { Polyline, SheetText } from './sheet-graphic.js';
 import type { Rect } from './sheet-frame.js';
 import { sheetNumber } from './sheet-number.js';
 import { textWidthEm } from './text-width.js';
+import { TITLE_DESCENT_MM, type ViewTitleLayout } from './view-title.js';
+import { TITLE_MARK_GAP_MM, titleDrop, type PaperBox } from './title-clear.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import type { PlanDirection } from './true-north.js';
 import { worldToDrawing } from './drawing-frame.js';
@@ -278,4 +280,48 @@ export function besideMarkArea(box: Rect, drawingArea: Rect, need: { w: number; 
  */
 export function markBox(vp: Pick<SheetViewport, 'x' | 'y' | 'width' | 'height'>, drawingBox: Rect | null): Rect | null {
   return vp.width > 0 && vp.height > 0 ? { x: vp.x - vp.width / 2, y: vp.y - vp.height / 2, w: vp.width, h: vp.height } : drawingBox;
+}
+
+/** Clear space between a view's title and the scale bar after it, and between the drawing and the bar, mm. */
+const TITLE_BAR_GAP_MM = 4;
+/** Clear space between the bottom of a title's letters and a scale bar under it, mm. */
+const BAR_UNDER_TITLE_GAP_MM = 1.5;
+/** The height of a scale bar, its figures included, mm. */
+const BAR_HEIGHT_MM = BAR_H_MM + TICK_MM + LABEL_GAP_MM + LABEL_MM;
+
+/**
+ * The room under a drawing a viewport with a scale bar keeps for its title and the bar under it, paper mm (`titleSize`: the title's
+ * text height): the title's line one text height and 1.5 mm under the drawing (`viewTitleLayout`), the bar under the title's letters
+ * (`titleScaleBar`), and a millimetre clear. The set layout keeps it, so a bar under a title never reaches the drawing below (#557).
+ */
+export function barTitleRoom(titleSize: number): number {
+  return Math.ceil(titleSize + 1.5 + TITLE_DESCENT_MM + BAR_UNDER_TITLE_GAP_MM + BAR_HEIGHT_MM + 1);
+}
+
+/**
+ * The scale bar of a view that is not a site plan (#557): on its title's line, after the title's text, its bottom on the title's
+ * baseline and its labels clear of the drawing, within the width of what is drawn (`box`, the box the title stands under). With no
+ * room there, or where it would touch one of the elevation and section marks printed under the drawing (`marks`, which the title
+ * keeps clear of too), under the title at its left edge, lower still under any such mark (`titleDrop`). Never over the drawing, where
+ * the corner of a facade or a plan would be. `bottom`: the lowest point it reaches, which the viewport's title strip covers. The PDF
+ * and the app's sheet both place it here.
+ */
+export function titleScaleBar(input: { box: Rect; title: ViewTitleLayout; text: string; size: number; scale: number; locale: SheetLocale; marks?: readonly PaperBox[] }): { shapes: ViewportMarkShapes; bottom: number } | null {
+  const { box, title, scale, locale } = input;
+  const longest = Math.min(BAR_TARGET_MM, Math.max(box.w * 0.5, BAR_MIN_MM));
+  // The app sets the title in the reader's own sans face (`ui-sans-serif`), so its end is measured in the widest usual one.
+  const start = title.textX + textWidthEm(input.text) * input.size + TITLE_BAR_GAP_MM;
+  const room = box.x + box.w - start;
+  const beside = room > BAR_MIN_MM ? barSize(scale, locale, Math.min(longest, room - 2)) : null;
+  const marks = input.marks ?? [];
+  const touches = (r: PaperBox) => marks.some((m) => m.x0 < r.x1 + TITLE_MARK_GAP_MM && m.x1 > r.x0 - TITLE_MARK_GAP_MM && m.y0 < r.y1 + TITLE_MARK_GAP_MM && m.y1 > r.y0 - TITLE_MARK_GAP_MM);
+  if (beside && beside.w <= room) {
+    const bottom = Math.max(title.baseline, box.y + box.h + 1 + beside.h);
+    if (!touches({ x0: start, x1: start + beside.w, y0: bottom - beside.h, y1: bottom })) return { shapes: barMarkAt(start + 2, bottom, beside.halfM, scale, locale), bottom };
+  }
+  const under = barSize(scale, locale, longest);
+  if (!under) return null;
+  const top = title.baseline + TITLE_DESCENT_MM + BAR_UNDER_TITLE_GAP_MM;
+  const bottom = top + under.h + titleDrop({ x0: box.x, x1: box.x + under.w, y0: top, y1: top + under.h }, marks);
+  return { shapes: barMarkAt(box.x + 2, bottom, under.halfM, scale, locale), bottom };
 }

@@ -81,7 +81,7 @@ export function ringOutline({ x, y, w, h, r }: TitleRing, steps = 12): Point2D[]
 }
 
 /** The title as what the sheet prints: the ring (a stroke on the app's `VIEWPORT-LABELS` layer), the number in it and the title's text. */
-export function viewTitleSheet(box: { x: number; y: number; w: number; h: number }, size: number, text: string, number?: string, marks: readonly PaperBox[] = [], areaBottom?: number): { strokes: SheetStroke[]; texts: SheetText[]; bottom: number } {
+export function viewTitleSheet(box: { x: number; y: number; w: number; h: number }, size: number, text: string, number?: string, marks: readonly PaperBox[] = [], areaBottom?: number): { strokes: SheetStroke[]; texts: SheetText[]; bottom: number; layout: ViewTitleLayout } {
   const at = viewTitleLayout(box, size, number, { text, marks, areaBottom });
   const strokes: SheetStroke[] = [];
   const texts: SheetText[] = [];
@@ -90,5 +90,5 @@ export function viewTitleSheet(box: { x: number; y: number; w: number; h: number
     texts.push({ at: at.number.at, text: at.number.text, size: at.number.size, align: 'center', bold: true, layer: 'VIEWPORT-LABELS' });
   }
   texts.push({ at: { x: at.textX, y: at.baseline }, text, size, layer: 'VIEWPORT-LABELS' });
-  return { strokes, texts, bottom: at.baseline + TITLE_DESCENT_MM };
+  return { strokes, texts, bottom: at.baseline + TITLE_DESCENT_MM, layout: at };
 }
