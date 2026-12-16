@@ -5,8 +5,8 @@
 /**
  * Milestone 1 outcome check (#557): a paper DXF had none of the grey cut faces (poché) its PDF page fills: FZK A-101's PDF fills 63 cut faces,
  * its DXF none, because the paper writer wrote only stroked pens (the model-units writer and the app's DXF did write them). And every DXF
- * declared LEGEND and SITE-SYMBOLS with nothing on them. Now each cut face is a loop of a solid HATCH on the fill pen's layer, FILL (a fill pen
- * holds every face of one colour, so it has no one element's layer), and a layer is declared only when something is written on it.
+ * declared LEGEND and SITE-SYMBOLS with nothing on them. Now each cut face is a loop of a solid HATCH on the fill pen's layer (FILL by pen, the
+ * element's own layer by element, as its outline), in the CLI's DXF and the app's alike, and a layer is declared only when something is written on it.
  */
 
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -87,10 +87,11 @@ describe.skipIf(missing !== null)('a paper DXF of AC20-FZK-Haus fills its cut fa
     expect([...new Set(found.map((h) => h.layer))]).toEqual(['FILL']);
   });
 
-  it('by element, as many loops, on FILL too: a fill pen holds every face of its colour, of whatever element (`penGroups`)', () => {
+  it('by element, as many loops, each on the layer of the element it fills, as that element\'s outline is', () => {
     const found = hatches(element.dxf.get('A-101.dxf')!);
     expect(found.reduce((n, h) => n + h.loops, 0)).toBe(63);
-    expect([...new Set(found.map((h) => h.layer))]).toEqual(['FILL']);
+    expect(found.every((h) => h.layer.startsWith('A-')), found.map((h) => h.layer).join(', ')).toBe(true);
+    expect(new Set(found.map((h) => h.layer)).has('A-WALL-EXTR')).toBe(true);
   });
 
   it('every layer declared in every sheet carries something, in both modes', () => {

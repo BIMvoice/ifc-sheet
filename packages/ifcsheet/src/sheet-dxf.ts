@@ -97,7 +97,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     if (fill.hatch) runs(fill.hatch.strokes, 'HATCH', fill.hatch.width, FILL_HATCH.ink);
   }
   // A pen's strokes, and a fill pen's regions (the cut faces' poché) as a solid hatch on the pen's own layer, as the model-units branch above
-  // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL (a fill pen holds every face of one colour, of whatever element).
+  // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL by pen, the element's layer by element (`penGroups` splits fills by subject).
   for (const p of sheet.pens) {
     const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) };
     if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject);
