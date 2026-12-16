@@ -17,6 +17,8 @@ import { generateDefaultSet } from './default-set.js';
 import { openModel } from './headless.js';
 import { storeyFloorsOf } from './plan-projection.js';
 import { generateViewDrawings } from './view-drawings.js';
+import { tableMeasure } from './dimall/measure.js';
+import { crossReferenceMarks } from './cross-ref/plan.js';
 
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -40,6 +42,22 @@ describe.skipIf(noWasm !== null)('what a plan sees overhead far from what it cut
   it('FZK\'s ground floor keeps the upper slab it sees overhead', async () => {
     const plan = await planOf(FZK, /^Erdgeschoss$/);
     expect(plan.lines.some((l) => l.entityId === 59290 && l.category !== 'cut')).toBe(true);
+  }, 300_000);
+
+  it('FZK\'s plans keep the line of every section of the set, each crossing the house they draw', async () => {
+    const model = await openModel(new Uint8Array(readFileSync(FZK)));
+    const set = generateDefaultSet(model, { now: 0 });
+    const plans = set.document.views.filter((v) => v.kind === 'plan' && /geschoss/i.test(v.name));
+    const sections = set.document.views.filter((v) => v.kind === 'section').map((v) => v.id).sort();
+    expect(plans.length, 'Erdgeschoss and Dachgeschoss').toBe(2);
+    expect(sections.length, 'the set has sections').toBeGreaterThan(0);
+    const floors = storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy);
+    const drawings = await generateViewDrawings(plans, model.buildingMeshes, set.levels, model.extent, undefined, undefined, floors, undefined, model.dataStore);
+    for (const plan of plans) {
+      const marks = crossReferenceMarks({ drafts: [], view: plan, views: set.document.views, sheets: set.document.sheets, groundPlanId: undefined, bounds: drawings.get(plan.id)!.bounds, viewportScale: plan.scale ?? 100, measure: tableMeasure });
+      const lined = [...new Set(marks.filter((d) => d.shape.type === 'line' && d.params['o.lineType'] === 'dashdot').map((d) => d.id.split(':section:')[1]?.replace(/:\d+~?.*$/, '')))].sort();
+      expect(lined, plan.name).toEqual(sections);
+    }
   }, 300_000);
 
   it.skipIf(!existsSync(RVT01))('rvt01\'s tank plan leaves out the outside road and is framed on its tanks', async () => {

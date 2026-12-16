@@ -12,6 +12,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SECTION_CONFIG, type Drawing2D, type DrawingLine, type DrawingPolygon } from '@ifc-lite/drawing-2d';
 import { drawingWithoutFarOverhead, OVERHEAD_REACH_M } from './view-cut-options.js';
+import { tableMeasure } from './dimall/measure.js';
+import type { ProjectSheet, ProjectView, SheetViewport } from './document.js';
+import { sectionPlaneThrough } from './section-plane.js';
+import { crossReferenceMarks } from './cross-ref/plan.js';
 
 const overhead = (entityId: number, x0: number, x1: number, y = 0): DrawingLine => ({
   line: { start: { x: x0, y }, end: { x: x1, y } }, category: 'projection', visibility: 'hidden', entityId, ifcType: 'IfcSlab', modelIndex: 0, depth: 0,
@@ -50,5 +54,32 @@ describe('what a plan sees overhead far from what it cuts (#557)', () => {
     expect(drawingWithoutFarOverhead(drawing([below, visible])).lines).toHaveLength(2);
     const nothingCut = drawing([overhead(2, -20, -13)], []);
     expect(drawingWithoutFarOverhead(nothingCut)).toBe(nothingCut);
+  });
+});
+
+// The section lines a plan carries follow its drawing's extent (`sectionLineMarks` clips them to its bounds), so they follow this rule too.
+const plan = { id: 'plan', kind: 'plan', name: 'Tanks', createdAt: 0, scale: 100, cutHeight: 1.2, level: { name: 'B1', elevation: -2.8, storeyGlobalIds: [] } } as ProjectView;
+const sectionAt = (x: number): ProjectView => ({
+  id: 'sec', kind: 'section', name: 'Section A-A', createdAt: 0,
+  // A line running north-south at world x (world z is the drawing's y).
+  plane: { axis: 'front', offset: 0, flipped: false, custom: sectionPlaneThrough({ x, y: 0, z: 0 }, { x, y: 0, z: 1 }, { x: x + 1, y: 0, z: 0 })! },
+} as ProjectView);
+const vp = (id: string, viewId: string): SheetViewport => ({ id, viewId, x: 100, y: 100, scale: 100, width: 0, height: 0, center: null });
+const sheets: ProjectSheet[] = [{ id: 's1', number: 'A-101', name: 'A-101', createdAt: 0, viewports: [vp('p', 'plan')] }, { id: 's3', number: 'A-301', name: 'A-301', createdAt: 0, viewports: [vp('s', 'sec')] }];
+const sectionLines = (bounds: Drawing2D['bounds'], x: number) => crossReferenceMarks({ drafts: [], view: plan, views: [plan, sectionAt(x)], sheets, groundPlanId: undefined, bounds, viewportScale: 100, measure: tableMeasure })
+  .filter((d) => d.params['o.lineType'] === 'dashdot' && d.shape.type === 'line');
+
+describe('the section lines on a plan without what it sees far overhead (#557)', () => {
+  const before = drawing([overhead(2, -20, -13), overhead(3, 1, 4)]);
+  const after = drawingWithoutFarOverhead(before);
+
+  it('are drawn where the section passes over what the plan draws: through the tanks it cuts, as before', () => {
+    expect(sectionLines(before.bounds, 2)).toHaveLength(1);
+    expect(sectionLines(after.bounds, 2)).toHaveLength(1);
+  });
+
+  it('are not drawn where the section passes only over the road left out', () => {
+    expect(sectionLines(before.bounds, -16), 'the road framed the plan, so the section crossed it').toHaveLength(1);
+    expect(sectionLines(after.bounds, -16)).toEqual([]);
   });
 });
