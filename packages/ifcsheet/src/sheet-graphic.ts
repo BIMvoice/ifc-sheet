@@ -350,7 +350,7 @@ export function sheetGraphic(
       const drawn = drawing && at && box ? drawnPaperBox(drawing, at, box, symbolRuns) : null;
       const title = box ? viewTitleSheet(drawn ?? box, DEFAULT_SHEET_TYPE.viewTitle, text, numbers.get(vp.id), markBoxes, drawingArea.y + drawingArea.h) : null;
       // The scale bar on the title's line, or under it, never over the drawing (`titleScaleBar`); a site plan's is placed with its arrow below.
-      const scaleBar = title && box && drawing && flags.scaleBar && !site ? titleScaleBar({ box: drawn ?? box, title: title.layout, text, size: DEFAULT_SHEET_TYPE.viewTitle, scale: vp.scale, locale: marks.locale }) : null;
+      const scaleBar = title && box && drawing && flags.scaleBar && !site ? titleScaleBar({ box: drawn ?? box, title: title.layout, text, size: DEFAULT_SHEET_TYPE.viewTitle, scale: vp.scale, locale: marks.locale, marks: markBoxes }) : null;
       if (scaleBar) { out.symbols.strokes.push(...scaleBar.shapes.strokes); out.symbols.solids.push(...scaleBar.shapes.solids); out.texts.push(...onLayer(scaleBar.shapes.texts, 'SITE-SYMBOLS')); }
       if (title && box) { strokes.push(...title.strokes); out.texts.push(...title.texts); titleBottoms.set(out.viewports.length - 1, Math.max(title.bottom, scaleBar?.bottom ?? 0)); } else out.texts.push({ at: { x: vp.x, y: vp.y + 8 }, text, size: 3.5, align: 'center', layer: 'VIEWPORT-LABELS' });
     }

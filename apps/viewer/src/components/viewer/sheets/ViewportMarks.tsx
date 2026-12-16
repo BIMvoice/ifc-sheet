@@ -35,7 +35,7 @@ export function viewportMarkShapes(input: {
   /** On a site plan: what its marks keep clear of (`siteObstacles`); they are then placed by the engine's one rule (`siteMarks`, #430), as `sheetGraphic` places them. */
   site?: Pick<SiteMarkSource, 'drafts' | 'toPaper'> & { labels?: readonly Box[] };
   /** The view's title as laid out (`viewTitleLayout`) under its box: any other view's scale bar goes on its line (`titleScaleBar`), as the PDF places it. */
-  title?: { box: Rect; layout: ViewTitleLayout; text: string; size: number };
+  title?: { box: Rect; layout: ViewTitleLayout; text: string; size: number; marks: readonly { x0: number; x1: number; y0: number; y1: number }[] };
 }): ViewportMarkShapes | null {
   const flags = viewportMarkFlags(input.vp, input.view);
   const b = input.drawing?.bounds ?? null;

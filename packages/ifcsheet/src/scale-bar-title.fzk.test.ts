@@ -25,12 +25,15 @@ const NAMES = { name: 'Norway', plans: 'Floor plans', sections: 'Sections', faca
 
 describe.skipIf(missing !== null)('a facade\'s scale bar on FZK-Haus stands by its title, not over the building', () => {
   let facades: SheetGraphic;
+  let plans: SheetGraphic;
 
   beforeAll(async () => {
     const model = await openModel(new Uint8Array(readFileSync(FZK)));
     const set = generateDefaultSet(model, { setTemplate: norwaySetTemplate(NAMES), now: 0 });
     if (!set) throw new Error('no set: the model has no extent');
-    facades = (await sheetGraphics(set, model)).find((s) => s.name === 'Facades')!;
+    const sheets = await sheetGraphics(set, model);
+    facades = sheets.find((s) => s.name === 'Facades')!;
+    plans = sheets.find((s) => s.name === 'Floor plans')!;
   }, 300_000);
 
   it('each facade has its bar below every line its drawing prints, clear of its title', () => {
@@ -49,6 +52,23 @@ describe.skipIf(missing !== null)('a facade\'s scale bar on FZK-Haus stands by i
       const title = facades.texts.find((t) => t.layer === 'VIEWPORT-LABELS' && !t.bold && /Elevation/.test(t.text) && across(t.at.x))!;
       const titleEnd = title.at.x + tableWidthEm(title.text) * title.size;
       for (const t of labels) expect(t.at.x > titleEnd || t.at.y - t.size > title.at.y, `${viewId}: "${t.text}" clear of "${title.text}"`).toBe(true);
+    }
+  });
+
+  it('on a plan the bar keeps clear of the elevation and section marks under the drawing, as the title does', () => {
+    // Each mark's label names the sheet it points to ("3 / A-201", "1 / A-301"); the bar's filled half overlaps none of them.
+    const labels = plans.texts.filter((t) => /\/ ?A-\d/.test(t.text)).map((t) => {
+      const w = tableWidthEm(t.text) * t.size;
+      const x0 = t.align === 'center' ? t.at.x - w / 2 : t.at.x;
+      return { x0, x1: x0 + w, y0: t.at.y - t.size, y1: t.at.y, text: t.text };
+    });
+    expect(labels.length).toBeGreaterThan(0);
+    const bars = plans.symbols.solids.filter((r) => r.length === 5);
+    expect(bars.length, 'a bar under each plan').toBeGreaterThanOrEqual(2);
+    for (const r of bars) {
+      const xs = r.map((q) => q.x), ys = r.map((q) => q.y);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      for (const l of labels) expect(l.x1 < x0 || l.x0 > x1 || l.y1 < y0 || l.y0 > y1, `the bar at x ${x0.toFixed(1)} over "${l.text}"`).toBe(true);
     }
   });
 });
