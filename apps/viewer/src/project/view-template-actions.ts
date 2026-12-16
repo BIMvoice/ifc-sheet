@@ -11,7 +11,7 @@
 
 import {
   freshProjectId, ownGraphicsOf, resolveViewGraphics, templateGraphicsOf, templateKindOf, templateOf, untemplatedGraphics, withCoveringsMark,
-  DETAIL_LEVELS, type CategoryGraphics, type DetailLevel, type ProjectViewTemplate, type StyleRule, type TemplateGraphics,
+  DETAIL_LEVELS, resolveBelowGround, type BelowGround, type CategoryGraphics, type DetailLevel, type ProjectViewTemplate, type StyleRule, type TemplateGraphics,
 } from '@bimvoice/ifcsheet';
 import { runAsOneUndoStep } from '@/drafting/draft-store';
 import { toggleViewportLayer } from './drafting-standards';
@@ -123,7 +123,7 @@ export function resetViewOverrides(viewId: string): void {
 /** How many categories the view overrides of its template (for the card's "Reset overrides"); 0 without a template. */
 export function overrideCount(view: ProjectView | undefined, templates: readonly ProjectViewTemplate[]): number {
   if (!view || !templateOf(view, templates)) return 0;
-  return Object.values(view.graphics?.categories ?? {}).filter((c) => Object.keys(c).length > 0).length + (view.graphics?.presetId !== undefined ? 1 : 0) + (view.graphics?.grid ? 1 : 0) + (view.graphics?.detailLevel ? 1 : 0) + (view.graphics?.colouredSurfaces !== undefined ? 1 : 0) + (view.graphics?.elevationOpeningLines !== undefined ? 1 : 0);
+  return Object.values(view.graphics?.categories ?? {}).filter((c) => Object.keys(c).length > 0).length + (view.graphics?.presetId !== undefined ? 1 : 0) + (view.graphics?.grid ? 1 : 0) + (view.graphics?.detailLevel ? 1 : 0) + (view.graphics?.colouredSurfaces !== undefined ? 1 : 0) + (view.graphics?.elevationOpeningLines !== undefined ? 1 : 0) + (view.graphics?.belowGround !== undefined ? 1 : 0);
 }
 
 // ---- Editing graphics ----
@@ -193,6 +193,37 @@ export function setTemplateOpeningLines(templateId: string, on: boolean): void {
         if (t.id !== templateId) return t;
         const { elevationOpeningLines: _was, ...rest } = t.graphics;
         return { ...t, graphics: on ? rest : { ...rest, elevationOpeningLines: false } };
+      }),
+      dirty: true,
+    });
+  });
+}
+
+/**
+ * What an elevation draws below its ground line. A view with a template overrides the template's choice (a choice equal to the
+ * template's is no override); a view without one keeps the field only while it is not the default, the outline.
+ */
+export function setViewBelowGround(viewId: string, value: BelowGround): void {
+  const view = viewOf(viewId);
+  if (!view) return;
+  runAsOneUndoStep(() => {
+    const { belowGround: _old, ...others } = view.graphics ?? {};
+    const template = templateOf(view, templatesOf());
+    const given = resolveBelowGround(template?.graphics);
+    const graphics: ViewGraphics = value === given ? others : { ...others, belowGround: value };
+    setGraphics(viewId, Object.keys(graphics).length > 0 ? graphics : undefined);
+  });
+}
+
+/** What the elevations that follow a template draw below their ground line; a drawing's own choice wins over it. The outline is the default and is not stored. */
+export function setTemplateBelowGround(templateId: string, value: BelowGround): void {
+  if (!templatesOf().some((t) => t.id === templateId)) return;
+  runAsOneUndoStep(() => {
+    useProjectStore.setState({
+      viewTemplates: templatesOf().map((t) => {
+        if (t.id !== templateId) return t;
+        const { belowGround: _was, ...rest } = t.graphics;
+        return { ...t, graphics: value === 'outline' ? rest : { ...rest, belowGround: value } };
       }),
       dirty: true,
     });

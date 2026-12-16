@@ -19,7 +19,7 @@
  * app's hatches and symbols here is a follow-up.
  */
 
-import type { Drawing2D, Point2D } from '@ifc-lite/drawing-2d';
+import { withoutOverheadInCutFaces, type Drawing2D, type Point2D } from '@ifc-lite/drawing-2d';
 import { sheetScaleLine } from './sheet-scale.js';
 import { resolvedTextDrafts } from './draft-text-params.js';
 import { sheetLookup } from './title-block-print.js';
@@ -64,6 +64,8 @@ import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { paperSigns, placer, viewportRoom } from './viewport-room.js';
 import { stripHeight, viewTitleSheet } from './view-title.js';
 import { drawnPaperBox } from './view-drawn-box.js';
+import { atBelowGround, resolveBelowGround } from './below-ground.js';
+import { windowFrames, withoutHiddenInWindows } from './window-hidden.js';
 import { drawingNumbers } from './cross-ref/reference.js';
 import { dxfSheetStrokes, dxfSheetTexts } from './dxf-underlay-sheet.js';
 
@@ -247,9 +249,10 @@ export function sheetGraphic(
     // The detail level (#444): the viewport's scale decides it unless the view's graphics (or its template's) name one; the app's sheets call the same function.
     const detail = resolveDetailLevel(graphics, vp.scale);
     const symbols = openings.get(vp.viewId), overhangs: PaperBox[] = [], symbolRuns: Polyline[] = [];
-    const detailed = made && atDetailLevel(made, detail);
+    // What lies below an elevation's ground line is drawn as the view says (#557): its outline by default, as the app's views draw it.
+    const detailed = made && atBelowGround(atDetailLevel(made, detail), resolveBelowGround(graphics));
     // A plan draws its doors and windows from their symbols, not their cut (a roof plan keeps them: its skylights have no symbol).
-    const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutOpeningBodies(detailed) : detailed;
+    const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutHiddenInWindows(withoutOpeningBodies(detailed), windowFrames(symbols)) : detailed; // and no hidden line through a window (`window-hidden.ts`)
     // The major contours' height labels (#182): the contour lines are broken under each, and the figures printed below.
     const contoured = plain ? layoutContourLabels(plain, vp.scale, marks.locale) : null;
     const drawing = contoured ? contoured.drawing : plain;
@@ -280,7 +283,10 @@ export function sheetGraphic(
       // The cut by its building materials (`material-drawing.ts`), through the one function the app's sheets call: the bands filled, the lines inside one material gone.
       // Then like cut faces joined where they meet (#349), as the app's `styledDrawing` joins them: alike by material and by how this view draws them.
       const painted = scheme?.elementColours;
-      const faces = joinLikeCuts(materials ? materialFaces(drawing, materialDrawing(drawing, materials)) : { cutPolygons: drawing.cutPolygons, lines: drawing.lines, hatches: [], membranes: [] }, (p) => {
+      // A plan's overhead lines are not drawn inside a cut face this view shows (`withoutOverheadInCutFaces`), as in the app's `styledDrawing`.
+      const lines = drawing.config.plane.axis === 'y' ? withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) : drawing.lines;
+      const seen = lines === drawing.lines ? drawing : { ...drawing, lines };
+      const faces = joinLikeCuts(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
         // A face a colour scheme paints joins faces of its colour only, as the app's do (`withScheme` marks them `schemeColour`).
         const colour = painted?.get(p.entityId);
         const k = likeCutKey(colour ? { ...p, schemeColour: colour } : p, materials?.nameOf?.(p));
@@ -299,7 +305,7 @@ export function sheetGraphic(
       for (const g of penGroups(faces.cutPolygons.filter((p) => !painted?.has(p.entityId)), faces.lines, styler, element.split)) {
         const regions = g.faces.map((p) => [p.polygon.outer, ...p.polygon.holes].map((l) => clipPolygon(l.map(at), box)).filter((l) => l.length >= 3).map(closeRing)).filter((r) => r.length > 0);
         const runs = g.lines.flatMap((l) => clipPolyline([at(l.line.start), at(l.line.end)], box));
-        if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0]) });
+        if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0] ?? g.faces[0]) });
       }
       out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).

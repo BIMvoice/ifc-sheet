@@ -14,6 +14,10 @@
  * 2026-11-09). A piece on the outline of the cut (within `tolerance`) stays as it was, so a wall face that runs on behind the
  * plane keeps its line along the cut outline. A piece on a seam between two cut faces, solid on both sides of it (the layers
  * of a layered wall, a wall against a slab), is inside the cut and left out: the cut lines draw that seam.
+ *
+ * `overhead` applies the same rule to the lines in front of the plane, which are otherwise kept: a plan's dashed overhead lines
+ * (the slab or beam above that lies within a wall's thickness) are left out over the cut fill too (#557), except over the
+ * cut of their own element: a roof the plan cuts keeps its ridge above, dashed.
  */
 
 import type { DrawingLine, DrawingPolygon, Point2D } from './types.js';
@@ -25,6 +29,8 @@ export const CUT_FACE_EDGE_TOLERANCE = 1e-4;
 
 interface Face {
   rings: Point2D[][];
+  /** The element cut, so an overhead line is not hidden by its own element's cut. */
+  owner: string;
   min: Point2D;
   max: Point2D;
   /** Its edges filed for `strictlyInside`, built on first use; null for a face of few edges. */
@@ -43,7 +49,7 @@ function occludingFaces(polygons: readonly DrawingPolygon[]): Face[] {
       min.x = Math.min(min.x, q.x); min.y = Math.min(min.y, q.y);
       max.x = Math.max(max.x, q.x); max.y = Math.max(max.y, q.y);
     }
-    faces.push({ rings, min, max });
+    faces.push({ rings, min, max, owner: `${p.modelIndex}:${p.entityId}` });
   }
   return faces;
 }
@@ -178,7 +184,9 @@ function crossings(face: Face, s: Point2D, e: Point2D, tolerance: number, out: n
  * its own depth, interpolated along the parent the way the hidden-line classifier splits (`hidden-line.ts`), and the parent's
  * visibility.
  */
-export function dropInsideCutFaces(lines: readonly DrawingLine[], polygons: readonly DrawingPolygon[], tolerance = CUT_FACE_EDGE_TOLERANCE, tick?: () => void): DrawingLine[] {
+export function dropInsideCutFaces(
+  lines: readonly DrawingLine[], polygons: readonly DrawingPolygon[], tolerance = CUT_FACE_EDGE_TOLERANCE, tick?: () => void, overhead = false,
+): DrawingLine[] {
   tick?.();
   const faces = occludingFaces(polygons);
   if (faces.length === 0) return [...lines];
@@ -189,10 +197,12 @@ export function dropInsideCutFaces(lines: readonly DrawingLine[], polygons: read
     tick?.();
     const { start: s, end: e } = line.line;
     const depthEnd = line.depthEnd ?? line.depth;
-    if (line.category === 'cut' || Math.max(line.depth, depthEnd) <= 0) { out.push(line); continue; }
+    if (line.category === 'cut' || (!overhead && Math.max(line.depth, depthEnd) <= 0)) { out.push(line); continue; }
     const lo = { x: Math.min(s.x, e.x), y: Math.min(s.y, e.y) }, hi = { x: Math.max(s.x, e.x), y: Math.max(s.y, e.y) };
     // Faces within the tolerance of the line, so the face on the far side of a seam the line runs on is one of them.
-    const near = grid.near(lo, hi).filter((f) => f.max.x >= lo.x - tolerance && f.min.x <= hi.x + tolerance && f.max.y >= lo.y - tolerance && f.min.y <= hi.y + tolerance);
+    // An overhead line is not hidden by its own element's cut: a roof cut by the plan keeps its ridge above, dashed.
+    const own = Math.max(line.depth, depthEnd) <= 0 ? `${line.modelIndex}:${line.entityId}` : null;
+    const near = grid.near(lo, hi).filter((f) => f.owner !== own && f.max.x >= lo.x - tolerance && f.min.x <= hi.x + tolerance && f.max.y >= lo.y - tolerance && f.min.y <= hi.y + tolerance);
     if (near.length === 0) { out.push(line); continue; }
     const ts = [0, 1];
     for (const f of near) crossings(f, s, e, tolerance, ts);
@@ -225,4 +235,19 @@ export function dropInsideCutFaces(lines: readonly DrawingLine[], polygons: read
     }
   }
   return out;
+}
+
+/**
+ * A plan's overhead lines (in front of the cut and drawn dashed: a ring beam, the slab edge above) left out inside the cut faces
+ * given, which are the faces the view shows: a wall a structural plan hides hides nothing. An element's own cut does not hide its
+ * lines, so a cut roof keeps its ridge. The other lines come back as they are, the overhead pieces after them. When no line is left
+ * out or split, `lines` itself comes back, so a caller can keep its drawing object (a view with nothing to change is drawn as it was).
+ */
+export function withoutOverheadInCutFaces<L extends DrawingLine>(lines: L[], shownFaces: readonly DrawingPolygon[]): L[] {
+  const overhead = (l: L) => l.category !== 'cut' && l.visibility !== 'visible' && Math.max(l.depth, l.depthEnd ?? l.depth) <= 0;
+  const above = shownFaces.length === 0 ? [] : lines.filter(overhead);
+  if (above.length === 0) return lines;
+  const kept = dropInsideCutFaces(above, shownFaces, undefined, undefined, true) as L[];
+  if (kept.length === above.length && kept.every((l, i) => l === above[i])) return lines;
+  return [...lines.filter((l) => !overhead(l)), ...kept];
 }

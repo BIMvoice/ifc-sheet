@@ -34,7 +34,7 @@ export interface PenGroup<F, L> {
  * pen per element class and material); it adds to the key only.
  */
 export function penGroups<F extends StyleItem, L extends StyleItem>(
-  faces: Iterable<F>, lines: Iterable<L>, styler: ViewStyler, split?: (line: L) => string,
+  faces: Iterable<F>, lines: Iterable<L>, styler: ViewStyler, split?: (item: F | L) => string,
 ): PenGroup<F, L>[] {
   const groups = new Map<string, PenGroup<F, L>>();
   const at = (key: string, make: () => Omit<PenGroup<F, L>, 'key' | 'faces' | 'lines'>): PenGroup<F, L> => {
@@ -46,7 +46,8 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
     const s = styler.face(face);
     if (!s.visible || s.fill === null) continue;
     const fill = s.fill;
-    at(s.scheme ? `scheme:${fill}` : `fill:${fill}`, () => ({ layer: s.scheme ? 'COLOUR' : 'FILL', stroke: null, width: 0, fill })).faces.push(face);
+    // A cut fill is kept apart by subject as its lines are, so a DXF by element puts each element's poché on its own layer; a scheme's colour is the room's.
+    at(s.scheme ? `scheme:${fill}` : `fill:${fill}${split ? split(face) : ''}`, () => ({ layer: s.scheme ? 'COLOUR' : 'FILL', stroke: null, width: 0, fill })).faces.push(face);
   }
   for (const line of lines) {
     const s: ItemStyle = styler.line(line);
