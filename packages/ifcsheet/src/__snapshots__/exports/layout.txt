@@ -33,6 +33,7 @@ MeshOutlineProvider: type (type-only)
 ModelExtent: type (type-only)
 NEXT_FLOOR_CLEARANCE_M: value
 NUMBER_GROUPS: value
+OVERHEAD_REACH_M: value
 OverrideMode: type (type-only)
 PAPER_MM: value
 PER_SHEET: value
@@ -92,6 +93,7 @@ detailedScaleThatFits: value
 drawingArea: value
 drawingAreaIn: value
 drawingWithOverheadRoof: value
+drawingWithoutFarOverhead: value
 drawingWithoutLowerFloor: value
 elevationDepth: value
 elevationName: value
