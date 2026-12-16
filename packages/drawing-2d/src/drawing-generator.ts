@@ -291,8 +291,7 @@ export class Drawing2DGenerator {
       // yet must be classified. Filtering `allLines` on `category !== 'cut'`
       // would both skip them AND drop them from the recombination below.
       const toClassify = classifiable.filter((l) => l.visibility === 'visible');
-      // An overhead line inside another element's cut face is left out too, not dashed over its fill (#557); over an opening it stays.
-      const passthrough = dropInsideCutFaces(classifiable.filter((l) => l.visibility !== 'visible'), cutPolygons, undefined, tick, true);
+      const passthrough = classifiable.filter((l) => l.visibility !== 'visible');
       // A cut face hides what lies behind it, though it is not in the depth buffer: the pieces inside one are left out (#749).
       const classified = dropInsideCutFaces(this.hiddenLineClassifier.applyVisibility(refineOutlineDepths(toClassify, bounds, (l) => this.hiddenLineClassifier.coveredByItself(l), tick, (l, floor) => this.hiddenLineClassifier.hiddenAtOrBehind(l, floor)), tick), cutPolygons, undefined, tick);
       // SDK hidden-output filtering applies to occlusion results. Existing

@@ -78,17 +78,4 @@ describe('dropInsideCutFaces (#749)', () => {
     const behind = [line(0.05, 0.2, 0.25, 0.2)];
     expect(dropInsideCutFaces(behind, [face('IfcSpace', false), face('IfcOpeningElement', false)])).toEqual(behind);
   });
-
-  it('leaves out a plan\'s overhead line inside a cut face when asked, and keeps it where the wall is open (#557)', () => {
-    // The slab above, its edge within the wall's thickness, dashed over the cut fill on FZK's ground floor plan.
-    const overhead = line(0.15, -1, 0.15, 4, { visibility: 'hidden', depth: 0, ifcType: 'IfcSlab' });
-    expect(dropInsideCutFaces([overhead], [face()])).toEqual([overhead]);
-    const out = dropInsideCutFaces([overhead], [face()], undefined, undefined, true);
-    expect(out.map((l) => [l.visibility, +l.line.start.y.toFixed(9) + 0, +l.line.end.y.toFixed(9) + 0])).toEqual([['hidden', -1, 0], ['hidden', 1, 2], ['hidden', 3, 4]]);
-  });
-
-  it('keeps an overhead line over the cut of its own element: a roof cut by a plan keeps its ridge above (#557)', () => {
-    const ridge = line(0.15, 0.2, 0.15, 0.8, { visibility: 'hidden', depth: 0, entityId: 1, ifcType: 'IfcRoof' });
-    expect(dropInsideCutFaces([ridge], [face('IfcRoof')], undefined, undefined, true)).toEqual([ridge]);
-  });
 });
