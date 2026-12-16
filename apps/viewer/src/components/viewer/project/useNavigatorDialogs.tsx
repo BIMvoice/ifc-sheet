@@ -15,7 +15,7 @@ import { addProjectView, useProjectStore } from '@/project/project-store';
 import { addModelLevel } from '@/project/model-levels';
 import { addStoreyPlan } from '@/project/storey-plan';
 import { DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS } from '@/project/view-defaults';
-import { bodyElevationOffset } from '@/draft-set/body';
+import { bodyElevationDefaults } from '@/draft-set/body';
 import { placeLibraryDetail } from '@/catalogue/detail-actions';
 import { openProjectView } from '@/project/open-view';
 import type { ElevationDirection } from '@/project/types';
@@ -93,7 +93,7 @@ export function useNavigatorDialogs() {
     fields.push({ key: 'name', label: t('projectNavigator.dialog.name'), type: 'text', initial: '' });
     onSubmit = (v) => {
       const direction = (v.direction ?? 'north') as ElevationDirection;
-      const id = addProjectView({ kind: 'elevation', name: v.name?.trim() || t('projectNavigator.dialog.elevationName', { direction: t(DIRECTION_KEYS[direction]) }), direction, planeOffset: bodyElevationOffset(direction) });
+      const id = addProjectView({ kind: 'elevation', name: v.name?.trim() || t('projectNavigator.dialog.elevationName', { direction: t(DIRECTION_KEYS[direction]) }), direction, ...bodyElevationDefaults(direction) });
       openProjectView(id);
       return null;
     };

@@ -6,7 +6,9 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { useViewerStore } from '@/store';
 import { ELEVATION_CLEARANCE_M } from '@/project/view-plane';
-import { bodyElevationOffset, mainBodyExtent } from './body.js';
+import { bodyElevationDefaults, mainBodyExtent } from './body.js';
+
+const bodyElevationOffset = (d: 'north' | 'south') => bodyElevationDefaults(d).planeOffset;
 
 /** An element 1 x 1 x 1 whose local box is carried to (x, 0, z) by its placement. */
 const element = (x: number, z: number) => ({
