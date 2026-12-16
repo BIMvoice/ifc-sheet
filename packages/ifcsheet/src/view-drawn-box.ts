@@ -12,7 +12,7 @@
 import type { Drawing2D, Point2D } from '@ifc-lite/drawing-2d';
 import type { Rect } from './sheet-frame.js';
 
-/** The part of `box` the drawing's cut faces and visible lines fill, paper mm, with `extra` (runs already on the paper, such as door and window symbols) as printed; null when nothing is drawn inside `box`. */
+/** The part of `box` the drawing's cut faces and lines (visible and hidden, as both are printed) fill, paper mm, with `extra` (runs already on the paper, such as door and window symbols) as printed; null when nothing is drawn inside `box`. */
 export function drawnPaperBox(
   drawing: Pick<Drawing2D, 'cutPolygons' | 'lines'>, at: (p: Point2D) => Point2D, box: Rect, extra: readonly (readonly Point2D[])[] = [],
 ): Rect | null {
@@ -30,7 +30,8 @@ export function drawnPaperBox(
     const ring = polygon.outer.map(at);
     ring.forEach((p, i) => segment(p, ring[(i + 1) % ring.length]));
   }
-  for (const { line, visibility } of drawing.lines) if (visibility !== 'hidden') segment(at(line.start), at(line.end));
+  // Hidden lines are printed too, dashed: an elevation's foundation and basement below its ground line (#557). Its title stands under them, not on them.
+  for (const { line } of drawing.lines) segment(at(line.start), at(line.end));
   // A symbol drawn whole, as a door that opens out of the building, is as printed, past the box too.
   for (const run of extra) for (const p of run) grow(p.x, p.y);
   return x1 >= x0 && y1 >= y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
