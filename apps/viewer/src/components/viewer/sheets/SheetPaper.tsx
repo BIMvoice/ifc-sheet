@@ -202,11 +202,10 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const underlays = keyPlan || !view ? [] : printedUnderlays(allUnderlays, view.id, sheetId);
   // The DXF linework under the view (#547): the layers that are on, in the layer's colour, by the same transform; the engine's PDF prints the same lines (`dxf-underlay-sheet.ts`).
   const dxfUnderlays = keyPlan || !view ? [] : printedDxfUnderlays(allDxfUnderlays, view.id, sheetId);
-  // The north arrow and scale bar the viewport asks for, the engine's shapes (`viewport-marks.ts`) in the drawing's corners; a site plan's in a free spot clear of its plot and footprint (`site-marks.ts`, #430), as the PDF and DXF place them.
+  // The north arrow and scale bar the viewport asks for, the engine's shapes (`viewport-marks.ts`): the arrow in the drawing's corner, the bar on its title's line; a site plan's in a free spot clear of its plot and footprint (`site-marks.ts`, #430), as the PDF and DXF place them.
   const north = useSiteFrame().north;
   const sheetLocale = useSheetLocale();
   const siteLabels = content.site ? coordinateLabels(drafts, factor, t, axis, live, layerColor) : undefined;
-  const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : {}) });
   const titleText = keyPlan ? tr('site.keyPlan.label') : hasTrueScale(view) ? tr('sheets.viewportLabel', { name: view?.name ?? '?', scale: vp.scale }) : tr('sheets.viewportLabelNoScale', { name: view?.name ?? '?' });
   // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
@@ -230,7 +229,8 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
       ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} />
       : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
   };
-  const title = viewTitleLayout(viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }), standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h });
+  const titleBox = viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }); const title = viewTitleLayout(titleBox, standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h });
+  const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : { title: { box: titleBox, layout: title, text: titleText, size: standard.type.viewTitle, marks: markBoxes } }) });
   return (
     <g data-viewport-id={vp.id} data-dxf-frame={dxfFrame}>
       <clipPath id={clipId}><rect x={clip.x} y={clip.y} width={clip.width} height={clip.height} /></clipPath>

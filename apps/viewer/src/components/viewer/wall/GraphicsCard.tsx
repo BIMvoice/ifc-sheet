@@ -11,12 +11,13 @@
  */
 
 import { useState } from 'react';
-import { openingLinesOn, resolveViewGraphics, templateKindOf } from '@bimvoice/ifcsheet';
+import { openingLinesOn, resolveBelowGround, resolveViewGraphics, templateKindOf } from '@bimvoice/ifcsheet';
 import { planSymbolsOn } from '@bimvoice/ifcsheet/plan-symbols';
 import { useTranslation } from '@/i18n';
 import { updateProjectView, useProjectStore } from '@/project/project-store';
-import { applyViewTemplate, detachViewTemplate, overrideCount, resetViewOverrides, saveViewAsTemplate, setViewCategory, setViewColouredSurfaces, setViewOpeningLines, templatesFor, usersOf } from '@/project/view-template-actions';
+import { applyViewTemplate, detachViewTemplate, overrideCount, resetViewOverrides, saveViewAsTemplate, setViewCategory, setViewBelowGround, setViewColouredSurfaces, setViewOpeningLines, templatesFor, usersOf } from '@/project/view-template-actions';
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
+import { BelowGroundSelect } from './BelowGroundSelect';
 import { CardSection } from './CardSection';
 import { CategoryGraphicsList } from './CategoryGraphicsList';
 import { OpeningLinesSwitch } from './OpeningLinesSwitch';
@@ -91,6 +92,7 @@ export function GraphicsCard({ sheet, slot, view }: { sheet: ProjectSheet; slot:
               </label>
             ) : null}
             {view.kind === 'elevation' || view.kind === 'section' ? <OpeningLinesSwitch checked={openingLinesOn(effective)} onChange={(on) => setViewOpeningLines(view.id, on)} /> : null}
+            {view.kind === 'elevation' && !view.interior ? <BelowGroundSelect value={resolveBelowGround(effective)} onChange={(v) => setViewBelowGround(view.id, v)} /> : null}
             <p className="m-0 mt-4 text-2xs font-medium uppercase tracking-widest text-sky-200/70">{t('wall.gfx.categories')}</p>
             <CategoryGraphicsList graphics={effective?.categories} overridden={template ? view.graphics?.categories : undefined} onChange={(category, patch) => setViewCategory(view.id, category, patch)} />
           </>
