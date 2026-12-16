@@ -165,6 +165,12 @@ export function windowSymbol(r: OpeningRect): DraftShape[] {
   ];
 }
 
+/** A plan window's glass as one line along the middle of its frame: what a coarse or medium plan keeps of the double glazing line (#557). */
+export function windowGlass(r: OpeningRect): DraftShape {
+  const w = r.width / 2;
+  return { type: 'line', a: at(r, -w, 0), b: at(r, w, 0) };
+}
+
 export interface OpeningSymbol {
   /** The element's mesh id (the renderer's global id). */
   id: number;
@@ -174,6 +180,8 @@ export interface OpeningSymbol {
   /** A configured type's cut parts (frame, sashes), drawn heavy. */
   heavy?: DraftShape[];
   dashed?: DraftShape[];
+  /** A plan window's glass as one line, which a coarse or medium plan draws in place of the symbol's lines (`simplifyOpeningSymbol`); absent: it draws none. */
+  glass?: DraftShape;
   /** The glass of a window in an elevation or section, as closed shapes, when the view paints its panes (#980). Not drawn as lines. */
   panes?: DraftShape[];
 }
@@ -298,7 +306,7 @@ export function openingSymbols(
       // A placement whose X does not run along the opening leaves the hand unknown, but a sliding, folding or revolving door is still not a swinging one.
       const door = doorSymbol(rect, (own ?? 0) ^ flipsOf(id), stated && (own !== null || stated.motion !== 'swing') ? stated : undefined);
       out.push({ id, kind: 'door', shapes: door.thin, heavy: door.heavy, dashed: door.dashed });
-    } else out.push({ id, kind: 'window', shapes: windowSymbol(rect) });
+    } else out.push({ id, kind: 'window', shapes: windowSymbol(rect), glass: windowGlass(rect) });
   }
   return out;
 }

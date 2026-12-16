@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { MeshData } from '@ifc-lite/geometry';
-import { doorSymbol, hullCandidates, minAreaRect, openingSymbols, windowSymbol } from './opening-symbols';
+import { doorSymbol, hullCandidates, minAreaRect, openingSymbols, windowGlass, windowSymbol, type OpeningSymbol } from './opening-symbols';
 import { worldToDrawing } from './frame';
 import type { Pt } from './types';
 
@@ -92,14 +92,14 @@ describe('openingSymbols over a model of several storeys (#154)', () => {
 
   it('draws each symbol from the minimum-area rectangle of its projected vertices, as before', () => {
     for (const plane of [ground, upper]) {
-      const expected = meshes.slice(0, 3).flatMap((m) => {
+      const expected = meshes.slice(0, 3).flatMap((m): OpeningSymbol[] => {
         const p = m.positions, o = m.origin!;
         const ys = [...p].filter((_, i) => i % 3 === 1).map((y) => o[1] + y);
         if (plane.position < Math.min(...ys) || plane.position > Math.max(...ys)) return [];
         const pts: Pt[] = [];
         for (let i = 0; i + 2 < p.length; i += 3) pts.push(worldToDrawing(plane, { x: o[0] + p[i], y: o[1] + p[i + 1], z: o[2] + p[i + 2] }));
         const rect = minAreaRect(pts)!;
-        if (m.ifcType === 'IfcWindow') return [{ id: m.expressId, kind: 'window', shapes: windowSymbol(rect) }];
+        if (m.ifcType === 'IfcWindow') return [{ id: m.expressId, kind: 'window', shapes: windowSymbol(rect), glass: windowGlass(rect) }];
         const door = doorSymbol(rect, 0, undefined);
         return [{ id: m.expressId, kind: 'door', shapes: door.thin, heavy: door.heavy, dashed: door.dashed }];
       });
