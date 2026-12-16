@@ -236,3 +236,14 @@ export function dropInsideCutFaces(
   }
   return out;
 }
+
+/**
+ * A plan's overhead lines (in front of the cut and drawn dashed: a ring beam, the slab edge above) left out inside the cut faces
+ * given, which are the faces the view shows: a wall a structural plan hides hides nothing. An element's own cut does not hide its
+ * lines, so a cut roof keeps its ridge. The other lines come back as they are, the overhead pieces after them.
+ */
+export function withoutOverheadInCutFaces<L extends DrawingLine>(lines: readonly L[], shownFaces: readonly DrawingPolygon[]): L[] {
+  const overhead = (l: L) => l.category !== 'cut' && l.visibility !== 'visible' && Math.max(l.depth, l.depthEnd ?? l.depth) <= 0;
+  if (shownFaces.length === 0 || !lines.some(overhead)) return [...lines];
+  return [...lines.filter((l) => !overhead(l)), ...(dropInsideCutFaces(lines.filter(overhead), shownFaces, undefined, undefined, true) as L[])];
+}

@@ -127,7 +127,7 @@ export { isFeatureElementType } from './feature-elements.js';
 // HIDDEN LINE REMOVAL
 // ═══════════════════════════════════════════════════════════════════════════
 
-export { HiddenLineClassifier } from './hidden-line.js';
+export { HiddenLineClassifier } from './hidden-line.js'; export { withoutOverheadInCutFaces } from './cut-face-occlusion.js'; // public: a plan's overhead lines left out inside the cut faces a view shows
 export type { VisibilitySegment, VisibilityResult, HiddenLineOptions } from './hidden-line.js';
 
 // ═══════════════════════════════════════════════════════════════════════════

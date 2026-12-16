@@ -34,7 +34,8 @@ describe('discipline plans are framed on what they draw (#257)', { skip: planMod
   /** The drawing as a sheet has it: the host's drawing (`drawingShownBy`), then the sheet's styling with the view's filter. */
   async function onSheet(id: DisciplineId, level: number, viewDepth?: number): Promise<{ bounds: ReturnType<typeof extent>; content: ReturnType<typeof extent>; ids: Set<number> }> {
     const view = { ...disciplineViewFor(id, m.levels[level], []), createdAt: 0, ...(viewDepth === undefined ? {} : { viewDepth }) } as ProjectView;
-    const generated = await m.planOf(view, { omits: 'none' });
+    // The generated drawing as the host holds it, unstyled: styling it twice would let the walls the view omits hide the beams overhead (#557).
+    const generated = await m.planOf(view, { references: true });
     const stored = drawingShownBy(view, generated);
     const styled = styledDrawing(stored, view.graphics, partHostType, viewOmits(view), null);
     return { bounds: styled.bounds, content: extent(styled), ids: m.drawnIds(styled) };

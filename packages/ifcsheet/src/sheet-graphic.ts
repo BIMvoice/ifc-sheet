@@ -19,7 +19,7 @@
  * app's hatches and symbols here is a follow-up.
  */
 
-import type { Drawing2D, Point2D } from '@ifc-lite/drawing-2d';
+import { withoutOverheadInCutFaces, type Drawing2D, type Point2D } from '@ifc-lite/drawing-2d';
 import { sheetScaleLine } from './sheet-scale.js';
 import { resolvedTextDrafts } from './draft-text-params.js';
 import { sheetLookup } from './title-block-print.js';
@@ -280,7 +280,9 @@ export function sheetGraphic(
       // The cut by its building materials (`material-drawing.ts`), through the one function the app's sheets call: the bands filled, the lines inside one material gone.
       // Then like cut faces joined where they meet (#349), as the app's `styledDrawing` joins them: alike by material and by how this view draws them.
       const painted = scheme?.elementColours;
-      const faces = joinLikeCuts(materials ? materialFaces(drawing, materialDrawing(drawing, materials)) : { cutPolygons: drawing.cutPolygons, lines: drawing.lines, hatches: [], membranes: [] }, (p) => {
+      // A plan's overhead lines are not drawn inside a cut face this view shows (`withoutOverheadInCutFaces`), as in the app's `styledDrawing`.
+      const seen = drawing.config.plane.axis === 'y' ? { ...drawing, lines: withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) } : drawing;
+      const faces = joinLikeCuts(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
         // A face a colour scheme paints joins faces of its colour only, as the app's do (`withScheme` marks them `schemeColour`).
         const colour = painted?.get(p.entityId);
         const k = likeCutKey(colour ? { ...p, schemeColour: colour } : p, materials?.nameOf?.(p));
