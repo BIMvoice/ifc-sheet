@@ -14,7 +14,7 @@ import { atBelowGround, belowGroundOutline, resolveBelowGround } from './below-g
 import { drawingWithGround, isBelowGround } from './ground.js';
 import { readGraphics } from './view-graphics-read.js';
 import { resolveViewGraphics } from './view-templates.js';
-import type { ProjectView } from './types.js';
+import type { ProjectView } from './document.js';
 
 type P = [number, number];
 let id = 0;
@@ -82,8 +82,8 @@ describe('what a facade draws below its ground line (#557)', () => {
 describe('the view setting', () => {
   it('is the outline unless the view or its template says otherwise, and a project file keeps only the three values', () => {
     expect(resolveBelowGround(undefined)).toBe('outline');
-    expect(readGraphics({ belowGround: 'none' }, 'g').belowGround).toBe('none');
-    expect(readGraphics({ belowGround: 'dashed' }, 'g').belowGround).toBeUndefined();
+    expect(readGraphics({ belowGround: 'none' }).belowGround).toBe('none');
+    expect(readGraphics({ belowGround: 'dashed' }).belowGround).toBeUndefined();
     const template = { id: 't', name: 'Facades', kind: 'elevation' as const, graphics: { belowGround: 'all' as const } };
     const view = { id: 'v', templateId: 't', graphics: {} } as unknown as ProjectView;
     expect(resolveBelowGround(resolveViewGraphics(view, [template]))).toBe('all');
