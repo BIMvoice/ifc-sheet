@@ -73,6 +73,8 @@ const graphics: Required<ViewGraphics> = {
   colouredSurfaces: true,
   // An elevation's or section's opening lines switched off (#965); only `false` is a setting, on is the default.
   elevationOpeningLines: false,
+  // What an elevation draws below its ground line; only a choice other than the outline is a setting.
+  belowGround: 'none',
   // Single elements by GlobalId, including ones the model has not got (kept, #32 #33), and a hidden line.
   hiddenElements: ['2O2Fr$t4X7Zf8NOew3FLOH', '0000000000000000000000'],
   elements: {

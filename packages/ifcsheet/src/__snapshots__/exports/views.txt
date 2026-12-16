@@ -1,4 +1,6 @@
 AxonometricPreset: type (type-only)
+BELOW_GROUND: value
+BelowGround: type (type-only)
 CENTRE_DASH_MM: value
 CLASSIFICATION_BY: value
 COARSE_FROM_SCALE: value
@@ -107,6 +109,7 @@ ViewStyler: type (type-only)
 ViewTemplateKind: type (type-only)
 WeightPair: type (type-only)
 assignDefaultTemplates: value
+atBelowGround: value
 atDetailLevel: value
 categoryIdOf: value
 classKey: value
@@ -166,6 +169,7 @@ readClassificationMapping: value
 readClassificationMappings: value
 readClassificationRule: value
 readContainers: value
+resolveBelowGround: value
 resolveDetailLevel: value
 resolveElementGraphics: value
 resolveViewGraphics: value

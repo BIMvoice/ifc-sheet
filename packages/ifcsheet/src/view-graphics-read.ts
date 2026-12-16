@@ -92,6 +92,7 @@ export function readGraphics(raw: Record<string, unknown>): ViewGraphics {
   }
   if (typeof raw.colouredSurfaces === 'boolean') out.colouredSurfaces = raw.colouredSurfaces;
   if (typeof raw.elevationOpeningLines === 'boolean') out.elevationOpeningLines = raw.elevationOpeningLines;
+  if (raw.belowGround === 'outline' || raw.belowGround === 'all' || raw.belowGround === 'none') out.belowGround = raw.belowGround;
   const scheme = readColourScheme(raw.colourScheme);
   if (scheme) out.colourScheme = scheme;
   if (raw.usePlanSymbols === false) out.usePlanSymbols = false;

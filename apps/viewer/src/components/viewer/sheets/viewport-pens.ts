@@ -125,7 +125,9 @@ export function viewportPens(
   }
   for (const g of penGroups(fillOrder(drawing), drawing.lines, styler, cad ? (l) => subject(l.ifcType, l.entityId).key : undefined)) {
     if (g.fill !== null) {
-      out.push({ d: g.faces.map((p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join('')).join(''), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' ? { solid: true } : {}) });
+      // A scheme's colour and the cut faces' poché go into the DXF as solid hatches, the poché on its element's layer when the DXF is by element.
+      const face = g.faces[0];
+      out.push({ d: g.faces.map((p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join('')).join(''), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' || g.layer === 'FILL' ? { solid: true } : {}), ...(g.layer === 'FILL' && face ? subject(face.ifcType, face.entityId).tags : {}) });
       continue;
     }
     const first = g.lines[0];

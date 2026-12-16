@@ -41,13 +41,13 @@ export const drawnBySymbol = (ifcType: string | undefined): boolean => /^IFC(DOO
 
 /**
  * A symbol at a detail level (#444). Fine is the symbol as it is. Coarse and medium simplify the opening: a window keeps its frame
- * and loses the glazing lines across it (when a closed frame is left), and the dashed parts (what lies above the cut) go. A door
- * keeps its leaf and its swing.
+ * and draws its glass as one line along the middle instead of the glazing lines across it (when a closed frame is left; a plan at
+ * 1:100 must still read as having windows, #557), and the dashed parts (what lies above the cut) go. A door keeps its leaf and its swing.
  */
 export function simplifyOpeningSymbol(s: OpeningSymbol, detail: DetailLevel): OpeningSymbol {
   if (detail === 'fine') return s;
   const framed = [...s.shapes, ...(s.heavy ?? [])].some((x) => x.type === 'polyline' && x.closed);
-  const shapes = s.kind === 'window' && framed ? s.shapes.filter((x) => x.type !== 'line') : s.shapes;
+  const shapes = s.kind === 'window' && framed ? [...s.shapes.filter((x) => x.type !== 'line'), ...(s.glass ? [s.glass] : [])] : s.shapes;
   const { dashed: _dashed, ...rest } = s;
   return { ...rest, shapes };
 }

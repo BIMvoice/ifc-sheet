@@ -157,6 +157,11 @@ export interface ViewGraphics {
    */
   elevationOpeningLines?: boolean;
   /**
+   * What a facade elevation draws below its ground line (#557, `below-ground.ts`): `outline` the dashed outer outline of what is there,
+   * `all` every hidden line, `none` nothing. Absent: the outline. A view template carries it.
+   */
+  belowGround?: BelowGround;
+  /**
    * A plan draws the 2D plan symbol of an element or its type (a Plan / FootPrint or Annotation representation, `plan-symbols.ts`) in place
    * of the element's cut or projection. Absent or `true`: it does; `false` forces the 3D cut. The view's own, never a template's.
    */
@@ -185,6 +190,9 @@ export interface ViewGraphics {
 }
 
 /** The graphics a view draws with, as `resolveViewGraphics` resolves them: the view's own, plus what only a resolution knows. */
+/** What a facade elevation draws below its ground line (`ViewGraphics.belowGround`). */
+export type BelowGround = 'outline' | 'all' | 'none';
+
 export interface ResolvedViewGraphics extends ViewGraphics {
   /** Set with a template's `styleRules`: the view's OWN category graphics, which beat the mapping (`categories` holds the template's under them). */
   ownCategories?: Record<string, CategoryGraphics>;
