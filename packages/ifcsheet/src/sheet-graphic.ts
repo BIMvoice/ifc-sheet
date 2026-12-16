@@ -64,6 +64,7 @@ import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { paperSigns, placer, viewportRoom } from './viewport-room.js';
 import { stripHeight, viewTitleSheet } from './view-title.js';
 import { drawnPaperBox } from './view-drawn-box.js';
+import { windowFrames, withoutHiddenInWindows } from './window-hidden.js';
 import { drawingNumbers } from './cross-ref/reference.js';
 import { dxfSheetStrokes, dxfSheetTexts } from './dxf-underlay-sheet.js';
 
@@ -249,7 +250,7 @@ export function sheetGraphic(
     const symbols = openings.get(vp.viewId), overhangs: PaperBox[] = [], symbolRuns: Polyline[] = [];
     const detailed = made && atDetailLevel(made, detail);
     // A plan draws its doors and windows from their symbols, not their cut (a roof plan keeps them: its skylights have no symbol).
-    const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutOpeningBodies(detailed) : detailed;
+    const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutHiddenInWindows(withoutOpeningBodies(detailed), windowFrames(symbols)) : detailed; // and no hidden line through a window (`window-hidden.ts`)
     // The major contours' height labels (#182): the contour lines are broken under each, and the figures printed below.
     const contoured = plain ? layoutContourLabels(plain, vp.scale, marks.locale) : null;
     const drawing = contoured ? contoured.drawing : plain;
