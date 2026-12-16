@@ -103,6 +103,13 @@ describe('an opening at a coarse or medium level (#444)', () => {
     }
   });
 
+  it('a plan window draws its glass as one line along the middle in place of the glazing lines, so a 1:100 plan reads as having windows (#557)', () => {
+    const glass: DraftShape = { type: 'line', a: { x: 0, y: 0.1 }, b: { x: 1, y: 0.1 } };
+    const planWindow: OpeningSymbol = { ...window, glass };
+    for (const level of ['coarse', 'medium'] as const) assert.deepEqual(simplifyOpeningSymbol(planWindow, level).shapes, [frame, glass]);
+    assert.equal(simplifyOpeningSymbol(planWindow, 'fine'), planWindow);
+  });
+
   it('fine is the symbol as it is, and a window with no closed frame keeps its lines', () => {
     assert.equal(simplifyOpeningSymbol(window, 'fine'), window);
     const bare: OpeningSymbol = { id: 3, kind: 'window', shapes: [glazing, glazing] };

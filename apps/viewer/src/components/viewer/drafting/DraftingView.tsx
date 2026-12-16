@@ -95,7 +95,7 @@ import { selectedSectionBand } from '@/drafting/section-depth';
 
 import { useModelCommandBridge } from './ModelCommandLayer';
 
-import { OpeningSymbolsLayer } from './OpeningSymbolsLayer';
+import { OpeningSymbolsLayer, useOpeningSymbols } from './OpeningSymbolsLayer';
 import { CutHatchLayer } from './CutHatchLayer';
 import { MembraneLayer } from './MembraneLayer';
 import { OnDrawingText } from './OnDrawingText';
@@ -210,8 +210,6 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   // The detail level (#444): the view's own, its template's, else the one its scale gives; the sheets resolve it the same way (at the viewport's scale).
   const detail = useMemo(() => resolveDetailLevel(graphics, view.scale), [graphics, view.scale]);
   const runtimeGeometry = useDrawingRuntime().geometryResult;
-  const viewDrawing = useViewDrawing(drawing, view, models, runtimeGeometry, graphics, detail); const contourLabels = useContourOverlays(viewDrawing, view);
-  const references = useSnapReferences(viewDrawing, view.id);
   const materialsTable = useProjectStore((st) => st.materials);
   const mutationVersionForMaterials = useViewerStore((st) => st.mutationVersion);
   const phaseSource = useProjectStore((st) => st.phaseSource);
@@ -220,6 +218,10 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
     void mutationVersionForMaterials;
     return phaseViewOf(graphics, phaseSource);
   }, [graphics, phaseSource, mutationVersionForMaterials]);
+  const hidden = useMemo(() => hiddenClasses(graphics), [graphics]);
+  const planSymbols = useOpeningSymbols({ plane: view.kind === 'plan' ? plane ?? null : null, drawing: null, hidden, phases, graphics, detail, level: view.kind === 'plan' ? view.level : undefined }); // made once: its layer draws them, and no hidden line is drawn through a window (#557)
+  const viewDrawing = useViewDrawing(drawing, view, models, runtimeGeometry, graphics, detail, planSymbols); const contourLabels = useContourOverlays(viewDrawing, view);
+  const references = useSnapReferences(viewDrawing, view.id);
   const discipline = view.kind === 'plan' ? view.discipline : undefined;
   const shown = useMemo(() => {
     void materialsTable; void mutationVersionForMaterials;
@@ -227,7 +229,6 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   }, [viewDrawing, graphics, detail, view.kind, discipline, materialsTable, mutationVersionForMaterials, phases, runtimeGeometry]);
   // Each face's and line's style: the view's one styler, its sheets' too (#34).
   const canvasStyler = useViewCanvasStyler(graphics, shown);
-  const hidden = useMemo(() => hiddenClasses(graphics), [graphics]);
   const hatches = useMemo(() => (shown ? cutHatches(shown, graphics, undefined, materialOf) : []), [shown, graphics]);
 
   useDraftingProviders({ view, drawing: viewDrawing, references, entities, plane, levels, scale: viewTransform.scale });
@@ -352,7 +353,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         <MembraneLayer shapes={shown?.membranes} transform={viewTransform} axis={axis} />
         {ghosts ? <HiddenGhostLayer ghosts={ghosts} transform={viewTransform} axis={axis} onShowElement={showElement} onShowLine={showLineEntry} /> : null}
         <ViewportState state={viewportState(entry, view.kind)} />
-        <OpeningSymbolsLayer plane={view.kind === 'plan' || view.kind === 'elevation' || view.kind === 'section' ? plane ?? null : null} drawing={view.kind === 'plan' ? null : shown} hidden={hidden} phases={phases} graphics={graphics} detail={detail} level={view.kind === 'plan' ? view.level : undefined} transform={viewTransform} axis={axis} />
+        <OpeningSymbolsLayer plane={view.kind === 'plan' || view.kind === 'elevation' || view.kind === 'section' ? plane ?? null : null} drawing={view.kind === 'plan' ? null : shown} hidden={hidden} phases={phases} graphics={graphics} detail={detail} level={view.kind === 'plan' ? view.level : undefined} transform={viewTransform} axis={axis} symbols={view.kind === 'plan' ? planSymbols : undefined} />
         <RoofPlanLayer view={view} plane={view.kind === 'plan' ? plane ?? null : null} transform={viewTransform} axis={axis} />
         <GridLayer view={view} plane={plane ?? null} drawing={shown} transform={viewTransform} axis={axis} />
         <ContourLabelsLayer overlays={contourLabels} view={view} transform={viewTransform} axis={axis} />

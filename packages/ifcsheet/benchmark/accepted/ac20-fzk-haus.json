@@ -88,18 +88,18 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 204,
+     "paths": 173,
      "regions": 0,
-     "points": 408,
-     "hash": "365c4781e4681de4"
+     "points": 346,
+     "hash": "7000cc074f26af6d"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 124,
+     "paths": 119,
      "regions": 0,
-     "points": 248,
-     "hash": "c369c2354e4eb975"
+     "points": 238,
+     "hash": "e89694bd1f878c30"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
@@ -120,18 +120,18 @@
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
      "dash": "",
-     "paths": 17,
+     "paths": 26,
      "regions": 0,
-     "points": 91,
-     "hash": "4edc98f7755ccb5e"
+     "points": 109,
+     "hash": "7b4077df9ebead1d"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
      "dash": "",
-     "paths": 2,
+     "paths": 4,
      "regions": 0,
-     "points": 10,
-     "hash": "f4e69d6b4ef41c2d"
+     "points": 14,
+     "hash": "192d7b16aa895632"
     },
     "SYMBOLS stroke=#000000 fill=- #3": {
      "width": 0.5,
