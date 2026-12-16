@@ -31,6 +31,7 @@ import { WhatChanged } from '../whatchanged/WhatChanged';
 import { AnnotateSet } from '../annotate/AnnotateSet';
 import { openDemoModel } from './demo-model';
 import { LanguagePicker } from './LanguagePicker';
+import { AutosaveSign } from './AutosaveSign';
 import { HelpMenu } from '@/onboarding/HelpMenu';
 import { EVENT_SHOW_SHORTCUTS } from '@/lib/tours/events';
 import { useIfcSheetTour } from './useIfcSheetTour';
@@ -99,6 +100,7 @@ export function IfcSheetShell() {
             {t('wall.shell.saveProject')}{dirty ? ' •' : ''}
           </button>
         ) : null}
+        <AutosaveSign className={quiet} />
         {/* The shortcut list, "Customise keys" and the AutoCAD mode switch are one dialog, opened on its Shortcuts tab; the layout under the face owns it (#299). */}
         <button type="button" aria-haspopup="dialog" className={quiet} onClick={() => window.dispatchEvent(new CustomEvent(EVENT_SHOW_SHORTCUTS, { detail: { tab: 'shortcuts' } }))}>{t('wall.keys.title')}</button>
         <FeedbackButton className={quiet} />

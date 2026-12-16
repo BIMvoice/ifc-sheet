@@ -13,6 +13,7 @@ import { downloadFile, sanitizeFilename } from '@/lib/export/download.js';
 import { declaredVersion, migrateProject, PROJECT_FILE_VERSION, PROJECT_MIGRATIONS, type ProjectMigration } from './project-migrations';
 import { withoutModelState } from './autosave-snapshots';
 import { markProjectSaved } from './project-saved';
+import { projectSavedToFile } from './autosave-notice';
 import { loadProjectDocument, projectDocument } from './project-store';
 import { fail, isObject } from '@bimvoice/ifcsheet';
 import { readDocumentFields } from './fields';
@@ -30,10 +31,11 @@ export interface ProjectFile extends ProjectDocument {
   savedAt: string;
 }
 
-export function serializeProject(doc: ProjectDocument, now = new Date()): string {
+/** `indent`: 2 for a file a person may read; 0 where only the reader does (the autosave slot). */
+export function serializeProject(doc: ProjectDocument, now = new Date(), indent = 2): string {
   // The working copy of a joinery type's drafted view (#492) is not saved: the type holds the shapes.
   const file: ProjectFile = { format: PROJECT_FILE_FORMAT, version: PROJECT_FILE_VERSION, savedAt: now.toISOString(), ...withoutJoineryDraftViews(doc) };
-  return JSON.stringify(file, null, 2);
+  return JSON.stringify(file, null, indent || undefined);
 }
 
 /**
@@ -50,6 +52,7 @@ export function exportProjectFile(doc: ProjectDocument): void {
   const stem = sanitizeFilename(doc.name, { fallback: 'project' });
   downloadFile(serializeProject(doc), `${stem}${PROJECT_FILE_SUFFIX}`, 'application/json');
   noteProjectFile(doc);
+  projectSavedToFile();
 }
 
 /**
