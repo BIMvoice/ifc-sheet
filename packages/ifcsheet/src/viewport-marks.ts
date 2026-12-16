@@ -285,6 +285,19 @@ export function markBox(vp: Pick<SheetViewport, 'x' | 'y' | 'width' | 'height'>,
 
 /** Clear space between a view's title and the scale bar after it, and between the drawing and the bar, mm. */
 const TITLE_BAR_GAP_MM = 4;
+/** Clear space between the bottom of a title's letters and a scale bar under it, mm. */
+const BAR_UNDER_TITLE_GAP_MM = 1.5;
+/** The height of a scale bar, its figures included, mm. */
+const BAR_HEIGHT_MM = BAR_H_MM + TICK_MM + LABEL_GAP_MM + LABEL_MM;
+
+/**
+ * The room under a drawing a viewport with a scale bar keeps for its title and the bar under it, paper mm (`titleSize`: the title's
+ * text height): the title's line one text height and 1.5 mm under the drawing (`viewTitleLayout`), the bar under the title's letters
+ * (`titleScaleBar`), and a millimetre clear. The set layout keeps it, so a bar under a title never reaches the drawing below (#557).
+ */
+export function barTitleRoom(titleSize: number): number {
+  return Math.ceil(titleSize + 1.5 + TITLE_DESCENT_MM + BAR_UNDER_TITLE_GAP_MM + BAR_HEIGHT_MM + 1);
+}
 
 /**
  * The scale bar of a view that is not a site plan (#557): on its title's line, after the title's text, its bottom on the title's
@@ -308,7 +321,7 @@ export function titleScaleBar(input: { box: Rect; title: ViewTitleLayout; text: 
   }
   const under = barSize(scale, locale, longest);
   if (!under) return null;
-  const top = title.baseline + TITLE_DESCENT_MM + 1.5;
+  const top = title.baseline + TITLE_DESCENT_MM + BAR_UNDER_TITLE_GAP_MM;
   const bottom = top + under.h + titleDrop({ x0: box.x, x1: box.x + under.w, y0: top, y1: top + under.h }, marks);
   return { shapes: barMarkAt(box.x + 2, bottom, under.halfM, scale, locale), bottom };
 }

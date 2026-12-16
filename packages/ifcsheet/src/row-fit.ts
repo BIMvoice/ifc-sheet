@@ -23,17 +23,20 @@ export const TITLE_ROOM_MM = 12;
 export type Arrangement = 'row' | 'column';
 export const arrangementOf = (area: { w: number; h: number }): Arrangement => (area.h > area.w ? 'column' : 'row');
 
-type Size = { w: number; h: number };
+/** A drawing's size, metres, and the paper mm it keeps under it for its title: `TITLE_ROOM_MM` unless it says more (a scale bar under the title, `barTitleRoom`). */
+type Size = { w: number; h: number; titleRoom?: number };
+/** The room a drawing keeps under it for its title, paper mm. */
+export const titleRoomOf = (s: Size): number => s.titleRoom ?? TITLE_ROOM_MM;
 
 function fitsWithGap(sizes: readonly Size[], area: Size, scale: number, gap: number): boolean {
   const k = 1000 / scale;
   if (arrangementOf(area) === 'column') {
     const width = Math.max(0, ...sizes.map((s) => s.w * k)) + gap * 2;
-    const height = sizes.reduce((sum, s) => sum + s.h * k + TITLE_ROOM_MM, 0) + gap * (sizes.length + 1);
+    const height = sizes.reduce((sum, s) => sum + s.h * k + titleRoomOf(s), 0) + gap * (sizes.length + 1);
     return width <= area.w && height <= area.h;
   }
   const width = sizes.reduce((sum, s) => sum + s.w * k, 0) + gap * (sizes.length + 1);
-  const height = Math.max(0, ...sizes.map((s) => s.h * k)) + TITLE_ROOM_MM + gap * 2;
+  const height = Math.max(0, ...sizes.map((s) => s.h * k + titleRoomOf(s))) + gap * 2;
   return width <= area.w && height <= area.h;
 }
 
