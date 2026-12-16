@@ -57,7 +57,9 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     const chosen = layerAndPens(cad, (name) => tags[`data-dxf-${name}` as keyof typeof tags], tags['data-dxf-layer'] ?? role, colour);
     return { layer: writer.layer(chosen.name, chosen.layer), own: chosen.own };
   };
+  // A layer is declared only when something is written on it: an empty LEGEND or SITE-SYMBOLS is no layer of the sheet's.
   const runs = (list: readonly Polyline[], role: string, width: number, colour = '#000000', dashed = false, drafted?: DxfTags, subject: DxfSubject = {}, to: (p: Point2D) => Point2D = flip, arcs = false) => {
+    if (list.length === 0) return;
     const { layer, own } = pen(role, width, colour, dashed, subject, drafted);
     for (const run of list) {
       if (arcs) {
@@ -69,6 +71,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     }
   };
   const solid = (loops: readonly Polyline[], role: string, width: number, colour: string, drafted?: DxfTags, to: (p: Point2D) => Point2D = flip, subject: DxfSubject = {}) => {
+    if (loops.length === 0) return;
     const { layer, own } = pen(role, width, colour, false, subject, drafted);
     writer.hatch(loops.map((l) => (closes(l) ? l.slice(0, -1) : l).map(to)), layer, own);
   };
@@ -93,7 +96,13 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     solid(fill.loops, 'COLOUR', 0, fill.colour, undefined, flip, fill.ifcType ? { ifcType: fill.ifcType } : {});
     if (fill.hatch) runs(fill.hatch.strokes, 'HATCH', fill.hatch.width, FILL_HATCH.ink);
   }
-  for (const p of sheet.pens) if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) });
+  // A pen's strokes, and a fill pen's regions (the cut faces' poché) as a solid hatch on the pen's own layer, as the model-units branch above
+  // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL (a fill pen holds every face of one colour, of whatever element).
+  for (const p of sheet.pens) {
+    const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) };
+    if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject);
+    else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
+  }
   runs(sheet.marks, 'LEGEND', LEGEND_PEN);
   for (const s of sheet.strokes ?? []) {
     if (s.fill) solid(s.runs, 'SHEET', s.width, s.colour, s.dxf);
