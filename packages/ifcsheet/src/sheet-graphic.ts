@@ -56,7 +56,7 @@ import { joinLikeCuts, likeCutKey } from './cut-join-drawing.js';
 import { materialPens } from './sheet-material-pens.js';
 import type { Obstacle } from './free-spot.js';
 import { siteMarks, siteObstacles } from './site-marks.js';
-import { markArea, markBox, northDegrees, viewportMarkFlags, viewportMarks } from './viewport-marks.js';
+import { markArea, markBox, northDegrees, viewportMarkFlags, viewportMarks, titleScaleBar } from './viewport-marks.js';
 import type { PlanDirection } from './true-north.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import { printedUnderlays, underlayMatrix, type UnderlayMatrix } from './underlay.js';
@@ -340,7 +340,6 @@ export function sheetGraphic(
         const inside = markArea(marksBox, drawingArea);
         if (inside) {
           if (north !== null) drawMarks(inside, vp.scale, north, false);
-          if (flags.scaleBar) drawMarks(inside, vp.scale, null, true);
         }
       }
     }
@@ -350,7 +349,10 @@ export function sheetGraphic(
       // It stands under what is drawn, left with it, not at the corner of the room the layout made for the drawing (`drawnPaperBox`).
       const drawn = drawing && at && box ? drawnPaperBox(drawing, at, box, symbolRuns) : null;
       const title = box ? viewTitleSheet(drawn ?? box, DEFAULT_SHEET_TYPE.viewTitle, text, numbers.get(vp.id), markBoxes, drawingArea.y + drawingArea.h) : null;
-      if (title && box) { strokes.push(...title.strokes); out.texts.push(...title.texts); titleBottoms.set(out.viewports.length - 1, title.bottom); } else out.texts.push({ at: { x: vp.x, y: vp.y + 8 }, text, size: 3.5, align: 'center', layer: 'VIEWPORT-LABELS' });
+      // The scale bar on the title's line, or under it, never over the drawing (`titleScaleBar`); a site plan's is placed with its arrow below.
+      const scaleBar = title && box && drawing && flags.scaleBar && !site ? titleScaleBar({ box: drawn ?? box, title: title.layout, text, size: DEFAULT_SHEET_TYPE.viewTitle, scale: vp.scale, locale: marks.locale }) : null;
+      if (scaleBar) { out.symbols.strokes.push(...scaleBar.shapes.strokes); out.symbols.solids.push(...scaleBar.shapes.solids); out.texts.push(...onLayer(scaleBar.shapes.texts, 'SITE-SYMBOLS')); }
+      if (title && box) { strokes.push(...title.strokes); out.texts.push(...title.texts); titleBottoms.set(out.viewports.length - 1, Math.max(title.bottom, scaleBar?.bottom ?? 0)); } else out.texts.push({ at: { x: vp.x, y: vp.y + 8 }, text, size: 3.5, align: 'center', layer: 'VIEWPORT-LABELS' });
     }
   }
   // The viewports, their titles and the title block are not free: the legends and a site plan's outside marks keep off them.

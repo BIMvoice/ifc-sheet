@@ -24,6 +24,8 @@ import type { Polyline, SheetText } from './sheet-graphic.js';
 import type { Rect } from './sheet-frame.js';
 import { sheetNumber } from './sheet-number.js';
 import { textWidthEm } from './text-width.js';
+import { tableWidthEm } from './text-advance.js';
+import { TITLE_DESCENT_MM, type ViewTitleLayout } from './view-title.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import type { PlanDirection } from './true-north.js';
 import { worldToDrawing } from './drawing-frame.js';
@@ -278,4 +280,29 @@ export function besideMarkArea(box: Rect, drawingArea: Rect, need: { w: number; 
  */
 export function markBox(vp: Pick<SheetViewport, 'x' | 'y' | 'width' | 'height'>, drawingBox: Rect | null): Rect | null {
   return vp.width > 0 && vp.height > 0 ? { x: vp.x - vp.width / 2, y: vp.y - vp.height / 2, w: vp.width, h: vp.height } : drawingBox;
+}
+
+/** Clear space between a view's title and the scale bar after it, and between the drawing and the bar, mm. */
+const TITLE_BAR_GAP_MM = 4;
+
+/**
+ * The scale bar of a view that is not a site plan (#557): on its title's line, after the title's text, its bottom on the title's
+ * baseline and its labels clear of the drawing, within the width of what is drawn (`box`, the box the title stands under). With no
+ * room there, under the title at its left edge. Never over the drawing, where the corner of a facade or a plan would be. `bottom`:
+ * the lowest point it reaches, which the viewport's title strip covers. The PDF and the app's sheet both place it here.
+ */
+export function titleScaleBar(input: { box: Rect; title: ViewTitleLayout; text: string; size: number; scale: number; locale: SheetLocale }): { shapes: ViewportMarkShapes; bottom: number } | null {
+  const { box, title, scale, locale } = input;
+  const longest = Math.min(BAR_TARGET_MM, Math.max(box.w * 0.5, BAR_MIN_MM));
+  const start = title.textX + tableWidthEm(input.text) * input.size + TITLE_BAR_GAP_MM;
+  const room = box.x + box.w - start;
+  const beside = room > BAR_MIN_MM ? barSize(scale, locale, Math.min(longest, room - 2)) : null;
+  if (beside && beside.w <= room) {
+    const bottom = Math.max(title.baseline, box.y + box.h + 1 + beside.h);
+    return { shapes: barMarkAt(start + 2, bottom, beside.halfM, scale, locale), bottom };
+  }
+  const under = barSize(scale, locale, longest);
+  if (!under) return null;
+  const bottom = title.baseline + TITLE_DESCENT_MM + 1.5 + under.h;
+  return { shapes: barMarkAt(box.x + 2, bottom, under.halfM, scale, locale), bottom };
 }

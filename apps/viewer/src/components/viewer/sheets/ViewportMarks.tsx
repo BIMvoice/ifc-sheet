@@ -15,7 +15,8 @@ import { drawnPaperBox, flattenShape, symbolsClipped } from '@bimvoice/ifcsheet'
 import type { PlanOverlay } from '@/project/plan-overlays';
 import type { PlanDirection } from '@bimvoice/ifcsheet/true-north';
 import { siteMarks, siteObstacles, type Box, type SiteMarkSource } from '@bimvoice/ifcsheet/site-marks';
-import { markArea, markBox, northDegrees, viewportMarkFlags, viewportMarks, type ViewportMarkShapes } from '@bimvoice/ifcsheet/viewport-marks';
+import { markArea, markBox, northDegrees, titleScaleBar, viewportMarkFlags, viewportMarks, type ViewportMarkShapes } from '@bimvoice/ifcsheet/viewport-marks';
+import type { ViewTitleLayout } from '@bimvoice/ifcsheet';
 import type { SheetLocale } from '@bimvoice/ifcsheet/names';
 import type { ProjectView, SheetViewport } from '@/project/types';
 import type { Rect } from '@/project/sheet-frame';
@@ -33,6 +34,8 @@ export function viewportMarkShapes(input: {
   drawingArea: Rect; north: PlanDirection | null; locale: SheetLocale;
   /** On a site plan: what its marks keep clear of (`siteObstacles`); they are then placed by the engine's one rule (`siteMarks`, #430), as `sheetGraphic` places them. */
   site?: Pick<SiteMarkSource, 'drafts' | 'toPaper'> & { labels?: readonly Box[] };
+  /** The view's title as laid out (`viewTitleLayout`) under its box: any other view's scale bar goes on its line (`titleScaleBar`), as the PDF places it. */
+  title?: { box: Rect; layout: ViewTitleLayout; text: string; size: number };
 }): ViewportMarkShapes | null {
   const flags = viewportMarkFlags(input.vp, input.view);
   const b = input.drawing?.bounds ?? null;
@@ -46,7 +49,9 @@ export function viewportMarkShapes(input: {
     const obstacles = siteObstacles({ polygons: input.drawing.cutPolygons, viewId: input.vp.viewId, locale: input.locale, ...input.site });
     return siteMarks({ box, drawingArea: input.drawingArea, scale: input.vp.scale, arrowDegrees, bar: flags.scaleBar, locale: input.locale, obstacles });
   }
-  return viewportMarks({ area, scale: input.vp.scale, bar: flags.scaleBar, locale: input.locale, arrowDegrees });
+  const marks = viewportMarks({ area, scale: input.vp.scale, bar: false, locale: input.locale, arrowDegrees });
+  const bar = flags.scaleBar && input.title ? titleScaleBar({ ...input.title, title: input.title.layout, scale: input.vp.scale, locale: input.locale }) : null;
+  return bar ? { strokes: [...marks.strokes, ...bar.shapes.strokes], solids: [...marks.solids, ...bar.shapes.solids], texts: [...marks.texts, ...bar.shapes.texts] } : marks;
 }
 
 const run = (pts: readonly { x: number; y: number }[]): string => pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ');
