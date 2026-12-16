@@ -6,7 +6,7 @@
 
 // Doors and windows as a plan draws them: read from the mesh, with the stated operation and the configured type
 export {
-  DOUBLE_LEAF_WIDTH, doorSymbol, hullCandidates, minAreaRect, openingSymbols, symbolShapes, windowSymbol,
+  DOUBLE_LEAF_WIDTH, doorSymbol, hullCandidates, minAreaRect, openingSymbols, symbolShapes, windowGlass, windowSymbol,
   type OpeningRect, type OpeningSymbol,
 } from '../opening-symbols.js';
 // The host-wall rule: a door or window whose host wall the plan cuts is drawn on it (#586)
@@ -41,3 +41,5 @@ export {
   type ElevationSymbolOptions, type PaneGeometry, type PanePaint,
 } from '../pane-paint.js';
 export { PANE_CLASS, panesOnSheet } from '../pane-sheet.js';
+// A plan's window draws no hidden line through it (#557): the app's drafting view and sheets cut them as the engine's sheets do
+export { closedOutlines, windowFrames, withoutHiddenInWindows } from '../window-hidden.js';

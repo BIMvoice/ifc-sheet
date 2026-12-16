@@ -15,7 +15,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { atDetailLevel, boundsAbout, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf } from '@bimvoice/ifcsheet';
+import { atDetailLevel, boundsAbout, closedOutlines, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf } from '@bimvoice/ifcsheet';
 import { parsePat } from '@/drafting/hatch/pattern';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
@@ -142,10 +142,14 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         const detail = resolveDetailLevel(graphics, vp.scale);
         const kept = raw ? atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail) : null;
         const symbolMeshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult?.meshes, phases), graphics, renderIdGlobalId);
-        const styledKept = kept ? styledDrawing(kept, graphics, partHostType, viewOmits(view), viewMaterials(kept), phases, schemeResultOf(view, kept, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
+        const symbols = view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : [];
+        // No hidden line is drawn through a plan's window (#557): cut at the frames its symbols draw, as the engine's sheets do (`window-hidden.ts`).
+        const windows = view?.kind === 'plan' && view.discipline !== 'roof' ? symbols.filter((o) => o.ifcType === 'IfcWindow').flatMap((o) => closedOutlines(o.shapes)) : [];
+        const plain = kept ? withoutHiddenInWindows(kept, windows) : null;
+        const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
-        const overlays = [...(view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : []), ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
+        const overlays = [...symbols, ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
         return { drawing, overlays };
       };
       out.set(vp.viewId, raw
