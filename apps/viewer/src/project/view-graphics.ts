@@ -124,7 +124,8 @@ export function styledDrawing(
 ): StyledDrawing {
   const shown = styledByGraphics(drawing, graphics, hostTypeOf, replaced, materials, phases, globalIdOf);
   // A plan's overhead lines are not drawn inside the cut faces the view shows, the engine's one function, which the headless sheets call too.
-  const seen = shown.config?.plane.axis === 'y' ? { ...shown, lines: withoutOverheadInCutFaces(shown.lines, shown.cutPolygons) } : shown;
+  const lines = shown.config?.plane.axis === 'y' ? withoutOverheadInCutFaces(shown.lines, shown.cutPolygons) : shown.lines;
+  const seen = lines === shown.lines ? shown : { ...shown, lines };
   const styled = withScheme(seen, shownRooms(scheme, graphics, globalIdOf));
   // Like cut faces joined where they meet (#349), the engine's one function, which the headless sheets call too.
   return joinLikeCuts(styled, (p) => likeCutKey(p, materialNameOf?.(p)));

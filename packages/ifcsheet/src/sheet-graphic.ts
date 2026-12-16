@@ -282,7 +282,8 @@ export function sheetGraphic(
       // Then like cut faces joined where they meet (#349), as the app's `styledDrawing` joins them: alike by material and by how this view draws them.
       const painted = scheme?.elementColours;
       // A plan's overhead lines are not drawn inside a cut face this view shows (`withoutOverheadInCutFaces`), as in the app's `styledDrawing`.
-      const seen = drawing.config.plane.axis === 'y' ? { ...drawing, lines: withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) } : drawing;
+      const lines = drawing.config.plane.axis === 'y' ? withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) : drawing.lines;
+      const seen = lines === drawing.lines ? drawing : { ...drawing, lines };
       const faces = joinLikeCuts(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
         // A face a colour scheme paints joins faces of its colour only, as the app's do (`withScheme` marks them `schemeColour`).
         const colour = painted?.get(p.entityId);

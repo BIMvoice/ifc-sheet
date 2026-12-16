@@ -240,10 +240,14 @@ export function dropInsideCutFaces(
 /**
  * A plan's overhead lines (in front of the cut and drawn dashed: a ring beam, the slab edge above) left out inside the cut faces
  * given, which are the faces the view shows: a wall a structural plan hides hides nothing. An element's own cut does not hide its
- * lines, so a cut roof keeps its ridge. The other lines come back as they are, the overhead pieces after them.
+ * lines, so a cut roof keeps its ridge. The other lines come back as they are, the overhead pieces after them. When no line is left
+ * out or split, `lines` itself comes back, so a caller can keep its drawing object (a view with nothing to change is drawn as it was).
  */
-export function withoutOverheadInCutFaces<L extends DrawingLine>(lines: readonly L[], shownFaces: readonly DrawingPolygon[]): L[] {
+export function withoutOverheadInCutFaces<L extends DrawingLine>(lines: L[], shownFaces: readonly DrawingPolygon[]): L[] {
   const overhead = (l: L) => l.category !== 'cut' && l.visibility !== 'visible' && Math.max(l.depth, l.depthEnd ?? l.depth) <= 0;
-  if (shownFaces.length === 0 || !lines.some(overhead)) return [...lines];
-  return [...lines.filter((l) => !overhead(l)), ...(dropInsideCutFaces(lines.filter(overhead), shownFaces, undefined, undefined, true) as L[])];
+  const above = shownFaces.length === 0 ? [] : lines.filter(overhead);
+  if (above.length === 0) return lines;
+  const kept = dropInsideCutFaces(above, shownFaces, undefined, undefined, true) as L[];
+  if (kept.length === above.length && kept.every((l, i) => l === above[i])) return lines;
+  return [...lines.filter((l) => !overhead(l)), ...kept];
 }
