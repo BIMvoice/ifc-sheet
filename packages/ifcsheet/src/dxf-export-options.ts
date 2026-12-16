@@ -50,11 +50,13 @@ const ELEMENT_LAYERS: readonly [string, string[]][] = [
   ['A-FURN', ['IfcFurnishingElement', 'IfcFurniture']],
   ['A-AREA', ['IfcSpace']],
   ['S-FNDN', ['IfcFooting']],
+  ['C-TOPO', ['IfcSite']],
 ];
 
 /** The layer of an element whose class does not say its discipline: X is the standard's "other disciplines". */
 export const GENERIC_LAYER = 'X-ELEM';
-const GENERIC_CLASSES = ['IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting'];
+const GENERIC_CLASSES = ['IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting',
+  'IfcFlowController', 'IfcEnergyConversionDevice', 'IfcDistributionElement'];
 
 const WALLS = ['IfcWall', 'IfcWallStandardCase', 'IfcWallElementedCase'];
 
