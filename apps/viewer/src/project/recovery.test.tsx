@@ -225,11 +225,12 @@ describe('after a crash', () => {
 
   it('tells the person when the browser refuses the slot, instead of only logging it', async () => {
     const ui = render(<Toaster />);
-    const full = { setItem: () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); } };
+    // A refusal other than a full storage (#1066 has its own words) says what the browser said.
+    const refused = { getItem: () => null, removeItem: () => {}, setItem: () => { throw new DOMException('The operation is insecure.', 'SecurityError'); } };
     useProjectStore.setState({ models: MODELS });
-    writeAutosave(KEY, projectDocument(), full, SAVED_AT);
+    writeAutosave(KEY, projectDocument(), refused, SAVED_AT);
     await waitFor(() => /not being autosaved/.test(latestToast(ui.ownerDocument.body)), 'a notice to show');
-    assert.match(latestToast(ui.ownerDocument.body), /not being autosaved.*quota has been exceeded/);
+    assert.match(latestToast(ui.ownerDocument.body), /not being autosaved.*operation is insecure/);
     cleanup();
   });
 

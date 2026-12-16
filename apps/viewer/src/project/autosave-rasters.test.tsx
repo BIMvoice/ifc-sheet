@@ -119,7 +119,8 @@ describe('the autosave of a project with a raster capture', () => {
       if (real) Object.defineProperty(globalThis, 'localStorage', real);
     }
     await waitFor(() => latestToast(ui.ownerDocument.body) !== '', 'a notice to show');
-    assert.match(latestToast(ui.ownerDocument.body), /not being autosaved.*quota has been exceeded/);
+    // Storage full and no slot a file holds to make room with: said in words (#1066).
+    assert.match(latestToast(ui.ownerDocument.body), /storage for IfcSheet is full/);
   });
 });
 

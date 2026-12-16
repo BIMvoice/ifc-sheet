@@ -9,6 +9,7 @@ import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { docsLinksEn } from '../catalogues/docs-links.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
 import { afterReloadEn } from '../catalogues/after-reload.en';
+import { autosaveFullEn } from '../catalogues/autosave-full.en';
 import { aiReportsEn } from '../catalogues/ai-reports.en';
 import { alignmentSectionEn } from '../catalogues/alignment-section.en';
 import { analysisPanelEn } from '../catalogues/analysis-panel.en';
@@ -195,4 +196,5 @@ export const enAE = {
   ...docsLinksEn,
   ...dimensionLeadersEn,
   ...afterReloadEn,
+  ...autosaveFullEn,
 } as const;

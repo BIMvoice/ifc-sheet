@@ -14,6 +14,8 @@ import { toast } from '@/components/ui/toast';
 import { resolve } from '@/i18n/registry';
 import { sanitizeFilename } from '@/lib/export/download';
 import { projectDocument, useProjectStore } from '../project-store';
+import { noteProjectFile } from '../project-file';
+import { projectSavedToFile } from '../autosave-notice';
 import { canWriteInPlace, downloadPackage, pickSaveTarget, writeToHandle } from './file-access';
 import { PACKAGE_SUFFIX, type PackageVersionInfo } from './format';
 import { packageCurrentProject, type PackagedProject } from './project-save';
@@ -49,6 +51,9 @@ export async function saveProject(as: boolean, versionInfo?: PackageVersionInfo,
         savedMutationVersion: useViewerStore.getState().mutationVersion, savedDocument: JSON.stringify(projectDocument()),
       });
       await clearRecovery();
+      // The package holds the project now: its autosave is no longer the only copy, and the notice that said so goes (#1066).
+      noteProjectFile(projectDocument());
+      projectSavedToFile();
       toast.success(resolve('projectPackage.saved', { name: fileName, mb: (packaged.bytes.byteLength / 1e6).toFixed(1) }));
       return packaged;
     } catch (err) {

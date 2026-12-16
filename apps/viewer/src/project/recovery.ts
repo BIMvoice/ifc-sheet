@@ -20,7 +20,8 @@
  */
 
 import { readModelState, withoutModelState, writeModelState } from './autosave-snapshots';
-import { noticeAutosaveFailed, noticeAutosaveImagesFailed } from './autosave-notice';
+import { autosaveWritten, noticeAutosaveFailed, noticeAutosaveImagesFailed } from './autosave-notice';
+import { dropOldestHeldSlot, isStorageFull, type RoomStore } from './autosave-room';
 import { copyRasters, withoutRasters, writeRasters } from './autosave-rasters';
 import { parseProjectFile, serializeProject } from './project-file';
 import { ProjectFileTooNewError } from './project-migrations';
@@ -76,20 +77,38 @@ export function readAutosave(key: string, storage: Pick<Storage, 'getItem'> | un
   return readSlot(key, storage).autosave;
 }
 
-export async function writeAutosave(key: string, doc: ProjectDocument, storage: Pick<Storage, 'setItem'> | undefined = safeStorage(), now = new Date()): Promise<void> {
+export async function writeAutosave(key: string, doc: ProjectDocument, storage: RoomStore | undefined = safeStorage(), now = new Date()): Promise<void> {
   // The model state and the raster captures are far larger than the drawings: they are kept apart, in IndexedDB, so they cannot fill the slot.
   const { slim: noState, modelState } = withoutModelState(doc);
   const { slim, rasters } = withoutRasters(noState);
-  try {
-    storage?.setItem(key, serializeProject(slim, now));
-  } catch (err) {
-    // The slot keeps its older copy: said on screen, so it is not mistaken for the current work.
-    console.warn('[project] autosave failed', err);
-    noticeAutosaveFailed(err);
+  // Without indentation: about a third smaller than the file a person saves, in a quota counted in characters (#1066).
+  const text = serializeProject(slim, now, 0);
+  let written = !storage;
+  while (storage) {
+    try {
+      storage.setItem(key, text);
+      written = true;
+      break;
+    } catch (err) {
+      const full = isStorageFull(err);
+      // Room is made only from slots a project file holds: the next attempt is tried after each one removed.
+      if (full && dropOldestHeldSlot(key, storage, (slot) => heldAt(slot, storage))) continue;
+      // The slot keeps its older copy: said on screen, once, so it is not mistaken for the current work.
+      console.warn('[project] autosave failed', err);
+      noticeAutosaveFailed(err, full);
+      break;
+    }
   }
   // Never written empty: a slot restored before its state has been read back must not erase it.
   const kept = await Promise.all([modelState ? writeModelState(key, modelState) : true, writeRasters(key, rasters)]);
   if (kept.includes(false)) noticeAutosaveImagesFailed();
+  else if (written) autosaveWritten();
+}
+
+/** When the autosave in `slot` was written, if a project file holds what it holds; null when it is work no file has. */
+function heldAt(slot: string, storage: Pick<Storage, 'getItem'>): number | null {
+  const { autosave } = readSlot(slot, storage);
+  return autosave && !isUnsavedWork(slot, autosave, storage) ? autosave.savedAt : null;
 }
 
 /** Whether a slot written at `savedAt` holding `doc` is work the last project file does not have. */

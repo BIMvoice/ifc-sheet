@@ -106,6 +106,11 @@ export const toast = {
     const id = addToast('error', message, durationMs);
     return () => dismiss(id);
   },
+  /** Takes away the toast shown under `key`, if one is on screen. */
+  dismissKey: (key: string): void => {
+    const shown = toasts.find((t) => t.key === key);
+    if (shown) dismiss(shown.id);
+  },
   /**
    * A notice that lasts as long as a state does (#863): it stays until the
    * returned function takes it away or the user dismisses it, its text is
