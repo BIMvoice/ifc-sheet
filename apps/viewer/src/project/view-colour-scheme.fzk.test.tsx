@@ -118,15 +118,22 @@ describe('a plan coloured by room function', { skip }, () => {
     const svg = ui.querySelector('svg') as unknown as SVGSVGElement;
     assert.ok(svg, 'the sheet draws');
     const colours = labelsAndColours(view).map(([, c]) => c).sort();
-    const drawn = [...svg.querySelectorAll('path[data-dxf-fill="solid"]')].map((p) => p.getAttribute('fill')!).sort();
+    // The cut faces' poché is a solid fill too (layer FILL, #1081); the scheme's are on COLOUR.
+    const drawn = [...svg.querySelectorAll('path[data-dxf-fill="solid"][data-dxf-layer="COLOUR"]')].map((p) => p.getAttribute('fill')!).sort();
     assert.deepEqual(drawn, colours, 'the sheet SVG fills each function in its colour');
     const dxf = new TextDecoder('windows-1252').decode(svgToDxf(svg, 594, 'test', 100));
-    const hatches = dxf.split(/\r?\n/).filter((l, i, all) => l.trim() === '0' && all[i + 1] === 'HATCH').length;
+    const hatches = dxf.split(/\r?\n/).filter((l, i, all) => l.trim() === '0' && all[i + 1] === 'HATCH' && !hatchOnFill(all, i)).length;
     assert.equal(hatches, GROUND_ROOMS.length, 'one solid hatch per function');
     assert.ok(dxf.includes('SOLID'));
     for (const c of colours) assert.ok(dxf.includes(`\n${parseInt(c.slice(1), 16)}\n`), `the DXF carries ${c} as a true colour`);
   });
 });
+
+/** Whether the HATCH starting at line `at` is on layer FILL (the cut faces' poché, #1081). */
+function hatchOnFill(lines: readonly string[], at: number): boolean {
+  for (let j = at + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) if (lines[j].trim() === '8') return lines[j + 1].trim() === 'FILL';
+  return false;
+}
 
 describe('the colours of values are stable', { skip }, () => {
   it('gives the same colours when the same plan is coloured again', () => {
