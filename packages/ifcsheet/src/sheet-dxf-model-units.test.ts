@@ -102,3 +102,45 @@ describe('a sheet DXF in model millimetres (#1078)', () => {
     expect(points(dxfText(dashed, { units: 'model-mm' }), 'HIDDEN').length).toBeGreaterThan(0);
   });
 });
+
+/** Each entity of a DXF's ENTITIES section on `layer`, as its group codes, code by code. */
+function entityCodes(dxf: string, layer: string): Map<string, string>[] {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const start = lines.indexOf('ENTITIES');
+  const out: Map<string, string>[] = [];
+  let current: Map<string, string> | null = null;
+  for (let i = start + 1; i + 1 < lines.length; i += 2) {
+    if (lines[i] === '0') {
+      if (current?.get('8') === layer) out.push(current);
+      if (lines[i + 1] === 'ENDSEC') break;
+      current = new Map();
+    } else current?.set(lines[i], lines[i + 1]);
+  }
+  return out;
+}
+
+describe('a sheet DXF in model units with viewports at two scales', () => {
+  // A 1:50 view (20 mm of paper per metre) and a 1:100 view (10 mm per metre), each with a dashed line.
+  const line = [{ x: 100, y: 100 }, { x: 140, y: 100 }];
+  const twoScales: SheetGraphic = {
+    ...sheet,
+    pens: [
+      { layer: 'HIDDEN', stroke: '#000000', width: 0.25, fill: null, dash: [2, 1], runs: [line], regions: [], frame: { x: 100, y: 100, s: 20 } },
+      { layer: 'HIDDEN', stroke: '#000000', width: 0.25, fill: null, dash: [2, 1], runs: [line.map((p) => ({ x: p.x + 150, y: p.y }))], regions: [], frame: { x: 250, y: 100, s: 10 } },
+    ],
+  };
+
+  it('draws each view\'s dashes at its own scale: the 1:100 view\'s entities carry line-type scale 2 (group code 48)', () => {
+    for (const units of ['model', 'model-mm'] as const) {
+      const [first, second] = entityCodes(dxfText(twoScales, { units }), 'HIDDEN');
+      expect(first.has('48'), units).toBe(false);
+      expect(Number(second.get('48')), units).toBeCloseTo(2, 9);
+    }
+  });
+
+  it('writes no line-type scale on a sheet in paper units, nor where every view has the one scale', () => {
+    expect(entityCodes(dxfText(twoScales), 'HIDDEN').some((e) => e.has('48'))).toBe(false);
+    const oneScale: SheetGraphic = { ...twoScales, pens: twoScales.pens.map((p) => ({ ...p, frame: { ...p.frame!, s: 20 } })) };
+    expect(entityCodes(dxfText(oneScale, { units: 'model' }), 'HIDDEN').some((e) => e.has('48'))).toBe(false);
+  });
+});

@@ -119,6 +119,17 @@ export class DxfR2000 {
   /** `patternScale` multiplies line-type dash lengths (paper mm): the view's scale for a 1:1 model export. */
   constructor(private readonly patternScale = 1) {}
 
+  /** The line-type scale of the entities written next (group code 48), against `patternScale`; 1 writes none. */
+  private entityLineTypeScale = 1;
+
+  /**
+   * The entities written from now on draw their line types `scale` times the pattern: in a working file whose viewports
+   * differ in scale, each view's dashes at its own scale while the line types are defined once, at the first view's.
+   */
+  setEntityLineTypeScale(scale: number): void {
+    this.entityLineTypeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  }
+
   private readonly custom = new Map<string, { name: string; display: string; dash: number[] }>();
 
   /** Add a line type of the project, its dash pattern in paper mm (as `dashOf` gives for the built-in ones). */
@@ -158,7 +169,8 @@ export class DxfR2000 {
   }
 
   private head(kind: string, layer: string, pen?: PenSpec): string[] {
-    return ['0', kind, '5', this.next(), '330', MODEL_SPACE, '100', 'AcDbEntity', '8', layer, ...this.own(layer, pen)];
+    const scale = Math.abs(this.entityLineTypeScale - 1) > 1e-9 ? ['48', fmt(this.entityLineTypeScale)] : [];
+    return ['0', kind, '5', this.next(), '330', MODEL_SPACE, '100', 'AcDbEntity', '8', layer, ...this.own(layer, pen), ...scale];
   }
 
   line(a: P, b: P, layer: string, pen?: PenSpec): void {
