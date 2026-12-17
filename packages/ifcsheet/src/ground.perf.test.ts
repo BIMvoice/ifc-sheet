@@ -106,19 +106,47 @@ describe('the ground of an elevation on a triangulated terrain', () => {
     return { ms, out, span };
   };
 
+  /** Both sizes, warmed and then timed in turn, round after round: each sees the same load, and its median is not one lucky run. */
+  const pair = (rounds: number) => {
+    const sized = (steps: number, wallCount: number) => drawing([...strip(steps, 100), ...walls(100, wallCount)]);
+    const [smallDrawing, largeDrawing] = [sized(2500, 250), sized(10_000, 1000)];
+    const time = (d: Drawing2D) => {
+      const started = performance.now();
+      const out = drawingWithGround(d, 'elevation');
+      return { ms: performance.now() - started, out };
+    };
+    for (let warm = 0; warm < 2; warm++) {
+      time(smallDrawing);
+      time(largeDrawing);
+    }
+    const small: number[] = [];
+    const large: number[] = [];
+    let out = time(largeDrawing).out;
+    for (let round = 0; round < rounds; round++) {
+      small.push(time(smallDrawing).ms);
+      const run = time(largeDrawing);
+      large.push(run.ms);
+      out = run.out;
+    }
+    const median = (xs: number[]) => [...xs].sort((p, q) => p - q)[Math.floor(xs.length / 2)];
+    const reach = largeDrawing.lines.filter((l) => l.ifcType === 'IfcWall').flatMap((l) => [l.line.start.x, l.line.end.x]);
+    const span = { lo: Math.min(...reach) - GROUND_OVERHANG_M, hi: Math.max(...reach) + GROUND_OVERHANG_M };
+    return { small: median(small), large: median(large), out, span };
+  };
+
   // The work grows with the terrain, not with its square: this is a ratio, so it holds on any machine, loaded or not. A quadratic
   // pass (the pairwise rule, or a scan of the profile per bisection step) takes about sixteen times as long for four times the edges.
+  // Each size was once timed apart, the fastest of three: on a shared runner the small one's fastest came in at half its usual time
+  // and the ratio read x8.3 and x9.7, where main reads x2.7 to x3.7 (#1085). The two are now timed in turn, and their medians compared.
   it('grows with the terrain, not with its square: four times the edges take less than eight times as long', () => {
-    timed(1000, 100); // warm the engine up
-    const small = timed(2500, 250);
-    const large = timed(10_000, 1000);
-    console.log(`ground profile scaling: ${small.ms.toFixed(0)} ms for 5 000 edges, ${large.ms.toFixed(0)} ms for 20 000 (x${(large.ms / small.ms).toFixed(1)})`);
+    const { small, large, out, span } = pair(5);
+    console.log(`ground profile scaling: ${small.toFixed(0)} ms for 5 000 edges, ${large.toFixed(0)} ms for 20 000 (x${(large / small).toFixed(1)}), medians of 5`);
     // The top chain is the profile, less what lies past the building's overhang (#648): the strip's edges are all of one width.
-    const kept = large.out.lines.filter((l) => l.ifcType === 'IfcSite');
+    const kept = out.lines.filter((l) => l.ifcType === 'IfcSite');
     assert.ok(kept.length > 9_800 && kept.length <= 10_000, `the top chain is the profile (${kept.length})`);
-    assert.ok(kept.every((l) => Math.min(l.line.start.x, l.line.end.x) >= large.span.lo - 1e-9 && Math.max(l.line.start.x, l.line.end.x) <= large.span.hi + 1e-9), 'and stays within the overhang');
-    assert.ok(large.out.lines.filter((l) => l.ifcType === 'IfcWall').length >= 1000, 'the walls stay');
-    assert.ok(large.ms < 8 * small.ms, `x${(large.ms / small.ms).toFixed(1)}`);
+    assert.ok(kept.every((l) => Math.min(l.line.start.x, l.line.end.x) >= span.lo - 1e-9 && Math.max(l.line.start.x, l.line.end.x) <= span.hi + 1e-9), 'and stays within the overhang');
+    assert.ok(out.lines.filter((l) => l.ifcType === 'IfcWall').length >= 1000, 'the walls stay');
+    assert.ok(large < 8 * small, `x${(large / small).toFixed(1)}`);
   });
 
   // A ceiling for gross regressions only: a healthy pass takes tens of milliseconds, and the pairwise rule takes seconds, so a loaded
