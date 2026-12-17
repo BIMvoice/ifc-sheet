@@ -462,12 +462,12 @@
    "cut": {
     "paths": 57,
     "points": 1638,
-    "hash": "eac022b852d70f11"
+    "hash": "404d4d75015792cf"
    },
    "lines": {
     "paths": 2259,
     "points": 4518,
-    "hash": "3e068b535cce2a07"
+    "hash": "d10bd68cec39bbbd"
    },
    "marks": {
     "paths": 0,
@@ -489,7 +489,7 @@
      "paths": 691,
      "regions": 0,
      "points": 1382,
-     "hash": "0a6f6c9f86ddb2d6"
+     "hash": "e7ad9043b05013eb"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -505,7 +505,7 @@
      "paths": 0,
      "regions": 41,
      "points": 1445,
-     "hash": "df6a506ddb6852a3"
+     "hash": "24e9ce79e26fae6c"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
@@ -521,13 +521,13 @@
      "paths": 576,
      "regions": 0,
      "points": 1152,
-     "hash": "10fc5b6575020967"
+     "hash": "5fefc143953a24fc"
     }
    },
    "texts": [
     "1 @79.75,154.89 h2.8 center",
     "1:100 @362,282.5 h4.5",
-    "2 @214.75,146.68 h2.8 center",
+    "2 @214.75,154.89 h2.8 center",
     "2026-10-21 @232,285 h3.5",
     "A-301 @362,266.5 h9",
     "Address @297,240.2 h2",
@@ -541,7 +541,7 @@
     "Revision @297,280.2 h2",
     "Scale @362,274.2 h2",
     "Section A-A  1:100 @84,155.09 h3.5",
-    "Section B-B  1:100 @219,146.88 h3.5",
+    "Section B-B  1:100 @219,155.09 h3.5",
     "Sections @232,265 h3.5",
     "Sheet no. @362,254.2 h2",
     "Title @232,260.2 h2"

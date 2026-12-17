@@ -736,9 +736,9 @@
     "hash": "36bcd358947d85d2"
    },
    "cut": {
-    "paths": 324,
-    "points": 2970,
-    "hash": "65bbee3e2d2820c5"
+    "paths": 346,
+    "points": 2992,
+    "hash": "44720ac9d68f4aef"
    },
    "lines": {
     "paths": 3493,
@@ -772,16 +772,16 @@
      "dash": "",
      "paths": 0,
      "regions": 186,
-     "points": 1718,
-     "hash": "78f873ed3b8f9382"
+     "points": 1716,
+     "hash": "5b9004e84539aed9"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
      "dash": "",
      "paths": 0,
      "regions": 138,
-     "points": 1252,
-     "hash": "c81c381ae7c79f6c"
+     "points": 1250,
+     "hash": "550f6efc27215e25"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
