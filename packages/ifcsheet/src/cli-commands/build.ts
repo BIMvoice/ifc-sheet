@@ -13,6 +13,8 @@ import { dxfName } from '../sheet-file-name.js';
 import { buildHandoverZip, type HandoverPart } from '../handover.js';
 import { annotateSetHeadless, annotationsOf, exportPdf, openModel, paperStepNote, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, sheetGraphicToDxf, type ProjectFacts } from '../headless.js';
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from '../exports/annotate.js';
+import { annotateWithLabelPreset, labelPresetOfProject, presetLabelsAdded } from '../cli-label-preset.js';
+import type { LabelPresetChoice } from '../annotate/views.js';
 import { projectTagAllTypes } from '../labels/label-spec-read.js';
 import { withTypedProjectName } from '../title-block-fields.js';
 import { projectSetOf } from '../project-set.js';
@@ -54,6 +56,8 @@ interface BuildArgs {
   annotate?: string;
   /** A book of the --project (`sheet-books.ts`): only its sheets are printed, in its order. */
   book?: string;
+  /** A label preset of the --project, run on every plan (#1076). */
+  labelPreset?: string;
 }
 
 async function build(args: BuildArgs, io: CliIo): Promise<number> {
@@ -77,6 +81,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   let project: ProjectFacts | undefined;
   let presets: ReturnType<typeof readAnnotationPresets> = [];
   let tagAllTypes: ReturnType<typeof projectTagAllTypes> | undefined;
+  let labelPreset: LabelPresetChoice | undefined;
   if (args.project !== undefined) {
     let projectText: string;
     try { projectText = await readFile(args.project, 'utf8'); } catch (error) {
@@ -85,10 +90,19 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     }
     try {
       project = readProjectFile(projectText);
-      const json = JSON.parse(projectText) as { annotationPresets?: unknown; annotationTypes?: unknown };
+      const json = JSON.parse(projectText) as { annotationPresets?: unknown; annotationTypes?: unknown; labelPresets?: unknown };
       presets = readAnnotationPresets(json.annotationPresets);
       // TAGALL draws with the project's own door and window mark and room tag, as the app does (#842: their gap).
       tagAllTypes = projectTagAllTypes(json.annotationTypes);
+      if (args.labelPreset !== undefined) {
+        const found = labelPresetOfProject(json, args.labelPreset);
+        if (!found.ok) {
+          io.stderr(`ifcsheet build --label-preset: ${found.message}.\n`);
+          return EXIT.usage;
+        }
+        if (found.missing.length) io.stderr(`ifcsheet: label preset ${found.choice.preset.name} names label types the project does not have: ${found.missing.join(', ')}; their groups label nothing.\n`);
+        labelPreset = found.choice;
+      }
     } catch (error) {
       io.stderr(`ifcsheet: ${args.project} cannot be used as a project: ${(error as Error).message}\n`);
       return EXIT.failed;
@@ -118,6 +132,8 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     }
     annotate = spec;
   }
+  // A label preset runs with TAGALL on the plans (#1076).
+  if (labelPreset) annotate = annotateWithLabelPreset(annotate);
   const { language, notes } = resolveLanguage({ project, locale: args.locale, pac: args.pac });
   for (const note of notes) io.stderr(note);
   // The permit project: --pac-mode, else the project file's (the mode the app saved), else the full one.
@@ -162,12 +178,14 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   let annotations = extras.annotations;
   let annotatedSheets = document.sheets;
   if (annotate) {
-    const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
+    const before = annotations?.drafts ?? [];
+    const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), ...(labelPreset ? { labelPreset } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
     annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
     // The drawings stand apart by their annotation, on a larger paper where the one the layout chose is too small (`annotation-layout.ts`).
     annotatedSheets = done.sheets;
     for (const step of done.papers) io.stderr(`ifcsheet: ${paperStepNote(step)}\n`);
     for (const t of done.tight) io.stderr(`ifcsheet: ${t.sheet}: the annotation needs ${Math.ceil(t.need)} mm ${t.direction} and the drawing area has ${Math.floor(t.room)} mm: the scale is kept and the annotation is printed whole, over what is beside it.\n`);
+    if (labelPreset) io.stderr(`ifcsheet: label preset ${labelPreset.preset.name}: ${presetLabelsAdded(labelPreset, before, done.all)} labels placed on the plans.\n`);
     for (const view of done.summary.views) io.stderr(`ifcsheet: annotated ${view.name}: ${view.skipped ? 'left out, the view has no drawing' : view.results.map((r) => `${r.command} ${r.outcome === 'added' ? `+${r.added}` : r.outcome === 'already' ? 'complete' : 'nothing to do'}`).join(', ')}\n`);
   }
   const dxfWanted = args.dxfOptions ?? DEFAULT_DXF_EXPORT;
@@ -220,7 +238,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
 export const buildCommand: CliCommand = {
   name: 'build',
   usageRank: 100,
-  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model|model-mm>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--book <name>]`,
+  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model|model-mm>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--label-preset <name>] [--book <name>]`,
   helpRank: 100,
   help: `  build   Lay out the starting drawing set of the model (a plan per level, the
           elevations, the proposed sections) and write it as one PDF, a page per
@@ -241,7 +259,9 @@ export const buildCommand: CliCommand = {
           viewports where they were put, the dimensions and texts drawn on the views, the schedules placed: lists, rooms, bill of
           quantities, drawing register);
           a project with no sheet gets the starting set. Which one is printed is said on stderr.
-          With --annotate, the dimension strings, tags and level marks of "Annotate the set" are drafted on the views first (see Options).`,
+          With --annotate, the dimension strings, tags and level marks of "Annotate the set" are drafted on the views first (see Options).
+          With --label-preset, a label preset of the --project labels the elements its groups match on every plan, as
+          LABELALL does in the app (a condition's value may hold * and ?: GE* takes every value that starts with GE).`,
   async run(rest, values, io) {
     if (values.csv || values.detail) {
       io.stderr('ifcsheet build has no --csv or --detail; they are options of boq and rooms.\n');
@@ -285,12 +305,16 @@ export const buildCommand: CliCommand = {
       return EXIT.usage;
     }
     const dxfOptions: DxfExportOptions | undefined = layers || units ? { ...DEFAULT_DXF_EXPORT, ...(layers ? { layers } : {}), ...(units ? { units } : {}) } : undefined;
+    if (values['label-preset'] !== undefined && !values.project) {
+      io.stderr('ifcsheet build --label-preset runs a label preset of the --project; it needs --project.\n');
+      return EXIT.usage;
+    }
     if (rest.length !== 1 || (!values.out && !values.handover)) {
       io.stderr(`ifcsheet build needs one model and --out or --handover: ifcsheet build <model.ifc> --out <set.pdf>\n`);
       return EXIT.usage;
     }
     try {
-      return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.book !== undefined ? { book: values.book } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
+      return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.book !== undefined ? { book: values.book } : {}), ...(values['label-preset'] !== undefined ? { labelPreset: values['label-preset'] } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
     } catch (error) {
       io.stderr(`ifcsheet: build of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
       return EXIT.failed;

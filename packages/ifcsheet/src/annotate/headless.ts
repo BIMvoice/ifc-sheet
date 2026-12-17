@@ -54,7 +54,7 @@ import type { SheetLocale } from '../units-and-numbers.js';
 import { generateViewDrawings, terrainMeshesOf } from '../view-drawings.js';
 import type { AnnotateChoices } from './choices.js';
 import { roomNumberOf } from '../labels/room-number.js';
-import { annotateViews, type AnnotateReaders, type AnnotateView, type AnnotateViewsResult, type ReadCall } from './views.js';
+import { annotateViews, type AnnotateReaders, type AnnotateView, type AnnotateViewsResult, type LabelPresetChoice, type ReadCall } from './views.js';
 
 export { DEFAULT_DRAFT_LAYER };
 
@@ -68,6 +68,8 @@ export interface HeadlessAnnotateInput {
   choices: AnnotateChoices;
   /** Which labels TAGALL places; absent: every kind. */
   tagParts?: TagParts;
+  /** A label preset TAGALL runs on each plan after its own tags (#1076), with the project's label types its groups name. */
+  labelPreset?: LabelPresetChoice;
   /** The label types TAGALL draws with, a project's own (`projectTagAllTypes`, #842: its gap); absent: the standard ones. */
   tagAllTypes?: { mark: AnnotationType; room: AnnotationType };
   /** The set's drafts before the run; a command adds only what is missing from them. */
@@ -255,7 +257,7 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
     ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)
     : new Map<string, Drawing2D>();
   const result = await annotateViews<HeadlessView, Drawing2D>({
-    views, choices, ...(input.tagParts ? { presets: { tagParts: input.tagParts } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes),
+    views, choices, ...(input.tagParts || input.labelPreset ? { presets: { ...(input.tagParts ? { tagParts: input.tagParts } : {}), ...(input.labelPreset ? { labelPreset: input.labelPreset } : {}) } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes),
     drawingOf: async (view) => {
       const drawing = drawings.get(view.id);
       return drawing ? { drawing } : { drawing: null, error: 'the view has nothing to draw' };

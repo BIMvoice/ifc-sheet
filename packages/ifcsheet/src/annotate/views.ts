@@ -20,6 +20,9 @@ import type { TagParts } from '../tagall/types.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { commandsFor, type AnnotatedKind, type AnnotateChoices, type AnnotateCommand } from './choices.js';
 import { messagesOf, outcomeOf, type CommandResult, type Said } from './outcome.js';
+import type { AnnotationType } from '../annotation-type.js';
+import { runLabelPreset } from '../labels/label-preset-run.js';
+import type { LabelPreset } from '../labels/label-preset.js';
 
 export type { AnnotateKey, CommandResult, Outcome, ReasonKey, Said } from './outcome.js';
 
@@ -98,8 +101,8 @@ export interface AnnotateProgress {
 export interface AnnotateViewsInput<V extends AnnotateView, D> {
   views: readonly V[];
   choices: AnnotateChoices;
-  /** Which labels TAGALL places (an annotation preset, #497); absent: every kind. */
-  presets?: { tagParts?: TagParts };
+  /** Which labels TAGALL places (an annotation preset, #497); absent: every kind. With `labelPreset`, TAGALL also runs that label preset on each plan (#1076). */
+  presets?: { tagParts?: TagParts; labelPreset?: LabelPresetChoice | undefined };
   readers: AnnotateReaders<V, D>;
   /** The drawing of a view; it may take a while. Given the run's `signal`, so Stop ends the wait at once (#869). */
   drawingOf(view: V, signal?: AbortSignal): Promise<DrawingResult<D>>;
@@ -134,7 +137,13 @@ interface Planned extends DraftChange {
 }
 
 /** The command's inputs read for `call`, and the command planned on them. */
-function planCommand<V extends AnnotateView, D>(command: AnnotateCommand, readers: AnnotateReaders<V, D>, call: ReadCall<V, D>, tagParts: TagParts | undefined): Planned {
+/** A label preset and the project's label types its groups name. */
+export interface LabelPresetChoice {
+  preset: LabelPreset;
+  types: readonly AnnotationType[];
+}
+
+function planCommand<V extends AnnotateView, D>(command: AnnotateCommand, readers: AnnotateReaders<V, D>, call: ReadCall<V, D>, tagParts: TagParts | undefined, labelPreset?: LabelPresetChoice): Planned {
   const say = (key: Said['key']): Planned => ({ add: [], update: new Map(), messages: [{ key }] });
   if (command === 'dimall') {
     // A detail at a detail scale is dimensioned through what its cut passes through, whatever its source: a plan, a section or an elevation (`planDetailDimAll`).
@@ -150,7 +159,11 @@ function planCommand<V extends AnnotateView, D>(command: AnnotateCommand, reader
   if (command === 'tagall') {
     const inputs = readers.tagall(call);
     if (!inputs) return say('drafting.msg.tagAllNeedsTypes');
-    return planTagAll(tagParts ? { ...inputs, parts: tagParts } : inputs);
+    const tagged = planTagAll(tagParts ? { ...inputs, parts: tagParts } : inputs);
+    // A label preset labels a plan's elements after TAGALL's tags, clear of them; a section or an elevation has no elements to label here.
+    if (!labelPreset || !inputs.onPlan) return tagged;
+    const labelled = runLabelPreset(labelPreset.preset, labelPreset.types, { ...inputs, existing: [...inputs.existing, ...tagged.add] });
+    return { ...tagged, add: [...tagged.add, ...labelled.add] };
   }
   return planLevelAll(readers.levelall(call));
 }
@@ -165,11 +178,12 @@ export function runAnnotateCommand<V extends AnnotateView, D>(run: {
   newId: () => string;
   locale: SheetLocale;
   tagParts?: TagParts | undefined;
+  labelPreset?: LabelPresetChoice | undefined;
 }): { change: DraftChange; result: CommandResult } {
   const { readers, view, drawing, command } = run;
   const started = performance.now();
   const call: ReadCall<V, D> = { view, drawing, placed: run.placed, newId: run.newId, locale: run.locale };
-  const plan = () => planCommand(command, readers, call, run.tagParts);
+  const plan = () => planCommand(command, readers, call, run.tagParts, run.labelPreset);
   const planned = readers.inFrame ? readers.inFrame(view, drawing, plan) : plan();
   const added = planned.add.length;
   const outcome = outcomeOf(added, planned.messages);
@@ -205,7 +219,7 @@ export async function annotateViews<V extends AnnotateView, D>(input: AnnotateVi
       // One command at a time, the page free between them: DIMALL after TAGALL on a big plan is a second long.
       for (const command of commandsFor(view, choices)) {
         try {
-          const { change, result } = runAnnotateCommand({ readers, view, drawing, command, placed, newId: input.newId, locale: input.locale, tagParts: input.presets?.tagParts });
+          const { change, result } = runAnnotateCommand({ readers, view, drawing, command, placed, newId: input.newId, locale: input.locale, tagParts: input.presets?.tagParts, labelPreset: input.presets?.labelPreset });
           await input.afterCommand?.(view, command, change);
           placed = applied(placed, change);
           entry.results.push(result);

@@ -44,6 +44,7 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
         dxf: { type: 'string' },
         'dxf-layers': { type: 'string' },
         'dxf-units': { type: 'string' },
+        'label-preset': { type: 'string' },
         handover: { type: 'string' },
         pattern: { type: 'string' },
         name: { type: 'string' },
