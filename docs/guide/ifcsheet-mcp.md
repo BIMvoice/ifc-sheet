@@ -124,7 +124,7 @@ The assistant tells you where the PDF is. The title block fields are kept in the
 
 ### Try before you change: dry run
 
-`ifcsheet_annotate` adds the dimensions, tags and level marks of "Annotate the set" to the views (`commands`: `dimension`, `tag`, `level`, or a project `preset`). They are kept in the set, so the next PDF, DXF or issue prints them, and a second call adds only what is missing. The reply lists per view what was added and what was left out and why. It is one undo step.
+`ifcsheet_annotate` adds the dimensions, tags and level marks of "Annotate the set" to the views (`commands`: `dimension`, `tag`, `level`, or a project `preset`). `label_preset` runs one of the loaded project's label presets on every plan, as the app's LABELALL does with a preset: its groups label the elements their conditions match (class, type, property or model, with `*` and `?`), and the reply says how many labels it placed. They are kept in the set, so the next PDF, DXF or issue prints them, and a second call adds only what is missing. The reply lists per view what was added and what was left out and why. It is one undo step.
 
 Six editing tools accept `"dry_run": true`: `ifcsheet_add_view`, `ifcsheet_place_view`, `ifcsheet_set_title_block`, `ifcsheet_add_schedule`, `ifcsheet_apply_template` and `ifcsheet_renumber`. A dry run reports what the call would do and changes nothing.
 
