@@ -26,7 +26,7 @@ import { squareAcross, viewTurn, type SquareFrame } from './plan-orientation.js'
 import { facadeLength } from './square-elevation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
-import { GAP_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowGap, titleRoomOf } from './row-fit.js';
+import { GAP_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
 import { DEFAULT_SCHEME, nextNumber, numberGroupOf, numberSheets } from './numbering.js';
 import type { ElevationDirection, NumberingScheme, Paper, PaperSize, ProjectSheet, ProjectView, SheetTemplate, SheetViewport, TemplateSeries } from './document.js';
 
@@ -44,7 +44,7 @@ export const SET_PAPER: PaperSize = 'A2';
 export const SET_PAPERS: readonly PaperSize[] = ['A3', 'A2', 'A1', 'A0'];
 /** A paper is accepted when its drawings reach at least this scale (1:100). */
 export const TARGET_SCALE = 100;
-export { GAP_MM, TIGHT_GAP_MM, TITLE_ROOM_MM, fitsScale, rowGap, type Arrangement } from './row-fit.js';
+export { GAP_MM, TIGHT_GAP_MM, TITLE_ROOM_MM, fitsScale, rowFit, rowGap, type Arrangement, type RowFit } from './row-fit.js';
 
 /** The model's extent in the viewer frame, metres (X east, Y up, Z south). */
 export interface ModelExtent {
@@ -158,7 +158,7 @@ export function choosePaper(rows: readonly (readonly { w: number; h: number }[])
 
 /**
  * Viewports for `views` across the drawing area of `layout` at `scale`: in one
- * row on a landscape area, one above the other on a portrait one, centred,
+ * row on a landscape area (stacked when only that fits, `rowFit`), one above the other on a portrait one, centred,
  * each centred on its drawing. With the model's `extent`, a view that has a
  * centre (`viewCentre`) is centred on that instead, the point its `sizes` were
  * measured around.
@@ -166,11 +166,12 @@ export function choosePaper(rows: readonly (readonly { w: number; h: number }[])
 export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | ProjectView)[], sizes: readonly { w: number; h: number; titleRoom?: number }[], scale: number, layout: SheetLayout = SET_PAPER, extent?: ModelExtent | null): SheetViewport[] {
   const area = drawingArea(layout);
   const k = 1000 / scale;
-  const gap = rowGap(sizes, area, scale) ?? GAP_MM;
+  const fit = rowFit(sizes, area, scale);
+  const gap = fit?.gap ?? GAP_MM;
   const make = (view: Pick<ProjectView, 'id'> | ProjectView, x: number, y: number): SheetViewport => ({
     id: freshProjectId('viewport'), viewId: view.id, x, y, scale, width: 0, height: 0, center: extent && 'kind' in view ? viewCentre(view, extent) : null,
   });
-  if (arrangementOf(area) === 'column') {
+  if ((fit?.arrangement ?? arrangementOf(area)) === 'column') {
     const heights = sizes.map((s) => s.h * k + titleRoomOf(s));
     const total = heights.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
     let top = area.y + (area.h - total) / 2;

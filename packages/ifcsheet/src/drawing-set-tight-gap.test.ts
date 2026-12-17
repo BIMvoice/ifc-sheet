@@ -14,13 +14,14 @@ import type { ProjectView } from './document.js';
 
 const plan = (id: string, elevationM: number): ProjectView => ({ id, name: id, createdAt: 0, kind: 'plan', level: { name: id, elevation: elevationM, storeyGlobalIds: [] }, cutHeight: 1.2 } as ProjectView);
 const views = [plan('p0', 0), plan('p1', 3)];
-const extentOf = (length: number): ModelExtent => ({ min: { x: 0, y: 0, z: 0 }, max: { x: length, y: 6, z: 14 } });
+// 16 m deep, so a pair that misses side by side does not fit stacked either (row-fit.ts): these are about the gap.
+const extentOf = (length: number): ModelExtent => ({ min: { x: 0, y: 0, z: 0 }, max: { x: length, y: 6, z: 16 } });
 const plansSheet = (length: number) => buildDrawingSet({ views, extent: extentOf(length) })[0];
 
 describe('a pair of plans that misses the smaller paper by a little (#557)', () => {
   it('fits A2 with 24 mm gaps instead of 25, where 25 mm would have taken the set to A1', () => {
     // Two 25 m plans at 1:100: 500 mm of drawing and three gaps in A2's 574 mm.
-    expect(rowGap([{ w: 25, h: 14 }, { w: 25, h: 14 }], drawingArea('A2'), 100)).toBe(24);
+    expect(rowGap([{ w: 25, h: 16 }, { w: 25, h: 16 }], drawingArea('A2'), 100)).toBe(24);
     expect(plansSheet(25).paper).toBe('A2');
     expect(plansSheet(25).viewports?.map((vp) => vp.scale)).toEqual([100, 100]);
   });
@@ -37,7 +38,7 @@ describe('a pair of plans that misses the smaller paper by a little (#557)', () 
     const [a, b] = plansSheet(20).viewports ?? [];
     expect(b.x - a.x).toBeCloseTo(200 + 25, 6);
     // Two 27.5 m plans need 550 mm and three gaps: 8 mm each on A2, below the least gap.
-    expect(rowGap([{ w: 27.5, h: 14 }, { w: 27.5, h: 14 }], drawingArea('A2'), 100)).toBeNull();
+    expect(rowGap([{ w: 27.5, h: 16 }, { w: 27.5, h: 16 }], drawingArea('A2'), 100)).toBeNull();
     expect(plansSheet(27.5).paper).toBe('A1');
   });
 
