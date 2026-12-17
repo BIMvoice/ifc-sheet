@@ -83,6 +83,19 @@ export const escapeDxfText = (value: string): string =>
   });
 
 const fmt = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(4)).toString() : '0');
+/** A polyline's vertices as printed, without a vertex that prints as the one before it, nor (closed) a last that prints as the first. */
+function printedVertices(pts: readonly P[], closed: boolean): [string, string][] {
+  const out: [string, string][] = [];
+  for (const p of pts) {
+    const v: [string, string] = [fmt(p.x), fmt(p.y)];
+    const last = out[out.length - 1];
+    if (!last || last[0] !== v[0] || last[1] !== v[1]) out.push(v);
+  }
+  const first = out[0];
+  const last = out[out.length - 1];
+  if (closed && out.length > 2 && first && last && first[0] === last[0] && first[1] === last[1]) out.pop();
+  return out;
+}
 const safeName = (s: string) => s.replace(/[<>/\\":;?*|=`]/g, '_').trim().slice(0, 255) || '0';
 const LINE_TYPE_NAME: Record<LineType, string> = { continuous: 'Continuous', dashed: 'DASHED', dotted: 'DOT', dashdot: 'DASHDOT' };
 
@@ -177,10 +190,16 @@ export class DxfR2000 {
     this.out.push(...this.head('LINE', layer, pen), '100', 'AcDbLine', '10', fmt(a.x), '20', fmt(a.y), '30', '0', '11', fmt(b.x), '21', fmt(b.y), '31', '0');
   }
 
+  /**
+   * An LWPOLYLINE through `pts`, compared as printed: a vertex that prints the same as the one before it is left out, and so is a closed
+   * polyline's last vertex when it prints as its first. A polyline left with fewer than two vertices is not written. FreeCAD's DXF importer
+   * aborts the whole file on a zero-length segment, which a segment shorter than the printed precision becomes.
+   */
   polyline(pts: readonly P[], layer: string, pen?: PenSpec, closed = false): void {
-    if (pts.length < 2) return;
-    this.out.push(...this.head('LWPOLYLINE', layer, pen), '100', 'AcDbPolyline', '90', String(pts.length), '70', closed ? '1' : '0');
-    for (const p of pts) this.out.push('10', fmt(p.x), '20', fmt(p.y));
+    const printed = printedVertices(pts, closed);
+    if (printed.length < 2) return;
+    this.out.push(...this.head('LWPOLYLINE', layer, pen), '100', 'AcDbPolyline', '90', String(printed.length), '70', closed ? '1' : '0');
+    for (const [x, y] of printed) this.out.push('10', x, '20', y);
   }
 
   /** A run of points stroked along one circular arc (`arcThrough`) as an exact ARC; a run that is not one stays a polyline. */

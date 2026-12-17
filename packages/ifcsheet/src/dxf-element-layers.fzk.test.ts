@@ -126,24 +126,40 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
   it.each(['A-101.dxf', 'A-201.dxf', 'A-202.dxf', 'A-301.dxf'])('in model units %s reads as it does on the paper, only scaled, not mirrored (#831)', (name) => {
     // The same element linework in both files, in the same order: on the paper (mm, y up) and in the model (m). Each run's every step
     // is the paper's step divided by the viewport's mm per metre, x and y alike: a mirror turns one of them round.
+    // Metres print shorter numbers than paper millimetres, so the model file can leave out a sliver the paper keeps (the writer drops a
+    // polyline shorter than its printed precision), never the reverse. The pairing walks both in order and lets a paper entity under
+    // 0.01 mm go unmatched when the next model entity is not its size at the scale the last paired run showed (within the 4 decimals
+    // printed); every other one must pair, point for point.
     const pick = (text: string) => dxfEntities(text).filter((s) => (s.type === 'LWPOLYLINE' || s.type === 'LINE') && s.layer.startsWith('A-') && !s.layer.startsWith('A-ANNO'));
+    const span = (e: { points: { x: number; y: number }[] }) => {
+      const xs = e.points.map((q) => q.x), ys = e.points.map((q) => q.y);
+      return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    };
     const onPaper = pick(element.get(name) ?? ''), inModel = pick(model.get(name) ?? '');
-    expect(inModel.length).toBe(onPaper.length);
-    let compared = 0;
+    let compared = 0, skipped = 0, m = 0, scale = 0;
     onPaper.forEach((p, i) => {
-      const m = inModel[i].points;
-      expect(m.length, `#${i}`).toBe(p.points.length);
+      const tiny = span(p) < 0.01;
+      const next = inModel[m];
+      const partner = next && next.points.length === p.points.length && (scale ? Math.abs(span(next) - span(p) * scale) <= 0.00015 : span(next) < 0.002);
+      if (tiny && !partner) { skipped++; return; }
+      expect(next, `paper #${i} has no partner`).toBeDefined();
+      const mp = next!.points;
+      m++;
+      expect(mp.length, `#${i}`).toBe(p.points.length);
       let k = 0;
-      for (let j = 1; j < m.length; j++) {
+      for (let j = 1; j < mp.length; j++) {
         const pd = { x: p.points[j].x - p.points[j - 1].x, y: p.points[j].y - p.points[j - 1].y };
-        const md = { x: m[j].x - m[j - 1].x, y: m[j].y - m[j - 1].y };
+        const md = { x: mp[j].x - mp[j - 1].x, y: mp[j].y - mp[j - 1].y };
         if (Math.hypot(pd.x, pd.y) < 1) continue;
         k ||= Math.hypot(md.x, md.y) / Math.hypot(pd.x, pd.y);
+        scale = k;
         expect(md.x, `#${i} step ${j} x`).toBeCloseTo(pd.x * k, 3);
         expect(md.y, `#${i} step ${j} y`).toBeCloseTo(pd.y * k, 3);
         compared++;
       }
     });
+    expect(m, 'every model entity paired').toBe(inModel.length);
+    expect(skipped).toBe(onPaper.length - inModel.length);
     expect(compared).toBeGreaterThan(20);
   });
 
