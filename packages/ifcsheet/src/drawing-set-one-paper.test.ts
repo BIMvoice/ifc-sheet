@@ -19,8 +19,8 @@ describe('one paper for the whole starting set', () => {
   const views = [...plans, ...elevations];
   const paperFor = (vs: ProjectView[]) => choosePaper([vs.map((v) => viewExtent(v, extent))]).paper;
 
-  it('premise: the plans alone fit A2 and the elevations need A1', () => {
-    expect(paperFor(plans)).toBe('A2');
+  it('premise: the plans alone fit a smaller paper (A3, stacked) and the elevations need A1', () => {
+    expect(paperFor(plans)).toBe('A3');
     expect(paperFor(elevations)).toBe('A1');
   });
 
