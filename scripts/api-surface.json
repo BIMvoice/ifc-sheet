@@ -5955,6 +5955,7 @@
     "vec3Scale: function",
     "vec3Sub: function",
     "worldBoundsOfMeshes: function",
+    "withoutOverheadInCutFaces: function",
     "worldLengthToPdfMm: function",
     "worldPointToPdfMm: function"
   ],

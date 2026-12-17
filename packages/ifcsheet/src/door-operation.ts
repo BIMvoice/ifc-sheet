@@ -114,16 +114,39 @@ function operationTextAt(dataStore: IfcDataStore, attrs: unknown[] | null, type:
 /**
  * The operation of door `expressId`: its own OperationType, and only when that is NOTDEFINED or absent
  * (IFC2X3 has none on the door) its type's (`typeId`). A USERDEFINED door states no handedness and does not fall through.
+ * When neither states one, a door whose Name or whose type's Name says it is a lift door slides (`LIFT_DOOR_OPERATION`): schependomlaan's
+ * 36 `liftdeur` doors (IFC2X3, an IfcDoorStyle of NOTDEFINED operation) were drawn as a pair of swinging leaves into the shaft (#557).
  */
 export function doorOperationOf(live: Live, expressId: number, typeId: number | null): DoorOperation | null {
   const { dataStore, view } = live;
   const typeName = (id: number) => String((view?.getNewEntity(id) ?? dataStore.getEntity(id))?.type ?? '');
-  const own = operationTextAt(dataStore, attributes(live, expressId), typeName(expressId));
+  const ownAttrs = attributes(live, expressId);
+  const own = operationTextAt(dataStore, ownAttrs, typeName(expressId));
   if (own && own !== 'NOTDEFINED') return parseDoorOperation(own);
-  if (typeId === null) return null;
-  const inherited = operationTextAt(dataStore, attributes(live, typeId), typeName(typeId));
-  return inherited ? parseDoorOperation(inherited) : null;
+  const typeAttrs = typeId === null ? null : attributes(live, typeId);
+  const inherited = typeId === null ? null : operationTextAt(dataStore, typeAttrs, typeName(typeId));
+  if (inherited && inherited !== 'NOTDEFINED') return parseDoorOperation(inherited);
+  // Nothing stated: a lift door slides (`LIFT_DOOR_NAME`).
+  return [ownAttrs?.[2], typeAttrs?.[2]].some(namesLiftDoor) ? LIFT_DOOR_OPERATION : null;
 }
+
+/**
+ * A door's or its type's Name that says it is a lift door, in the languages of the models and standards IfcSheet reads: Dutch `liftdeur`,
+ * English `lift door` / `elevator door`, German `Aufzugstür` / `Fahrstuhltür`, Norwegian `heisdør`, Romanian `ușă lift`. A lift's car and
+ * landing doors slide along the shaft wall; they never swing into it. A word that only ends in `lift` (`forklift`) does not count.
+ */
+const LIFT_DOOR_NAME = /(?<![a-z])(lift|elevator|aufzugs?|fahrstuhl|heis)[\s_-]*(deur|door|t(?:ü|ue?)r|d(?:ø|o)r)|u(?:ș|ş|s)(?:ă|a)[\s_-]+(?:de[\s_-]+)?lift/i;
+
+/** Whether an IfcRoot Name names a lift door (`LIFT_DOOR_NAME`). */
+export function namesLiftDoor(name: unknown): boolean {
+  return typeof name === 'string' && LIFT_DOOR_NAME.test(name);
+}
+
+/**
+ * The operation drawn for a lift door that states none: sliding, as two leaves parting (DOUBLE_DOOR_SLIDING). The name says the door
+ * slides but not which way; centre-opening is drawn because it commits to no side, and a model that states SLIDING_TO_LEFT / RIGHT is drawn as it states.
+ */
+export const LIFT_DOOR_OPERATION: DoorOperation = { motion: 'sliding', hinge: null, towards: null, leaves: 2, doubleActing: false };
 
 /**
  * The hand a door is drawn with when neither it nor its type states one (OperationType unset or NOTDEFINED), relative to its own placement:

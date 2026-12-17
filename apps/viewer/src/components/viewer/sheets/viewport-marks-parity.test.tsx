@@ -31,7 +31,9 @@ import { sheetDxf } from './sheet-dxf';
 const drawing = {
   bounds: { min: { x: 0, y: 0 }, max: { x: 30, y: 20 } },
   config: { plane: { axis: 'y', position: 0, flipped: false }, projectionDepth: 0, includeHiddenLines: false, creaseAngle: 30, scale: 1 },
-  lines: [], cutPolygons: [], projectionPolygons: [],
+  // An outline round its bounds: the title stands under what is drawn on both sides, and the scale bar on the title's line (#557).
+  lines: [[0, 0, 30, 0], [30, 0, 30, 20], [30, 20, 0, 20], [0, 20, 0, 0]].map(([x0, y0, x1, y1]) => ({ line: { start: { x: x0, y: y0 }, end: { x: x1, y: y1 } }, category: 'projection', visibility: 'visible', entityId: 1, ifcType: 'IfcWall', modelIndex: 0, depth: 1 })),
+  cutPolygons: [], projectionPolygons: [],
   stats: { cutLineCount: 0, projectionLineCount: 0, hiddenLineCount: 0, silhouetteLineCount: 0, polygonCount: 0, totalTriangles: 0, processingTimeMs: 0 },
 } as unknown as Drawing2D;
 const view = { id: 'v', kind: 'plan', name: 'Plan', createdAt: 0, level: { name: 'L0', elevation: 0, storeyGlobalIds: [] }, cutHeight: 1.2, scale: 100 } as unknown as ProjectView;
@@ -50,7 +52,7 @@ async function bothSides(vp: SheetViewport, v: ProjectView = view, site?: object
   const store = await parseSiteFixture();
   useViewerStore.setState({ ifcDataStore: store } as never);
   const sheet = sheetOf(vp);
-  const ui = render(<SheetPaper sheet={sheet} projectName="House" content={() => ({ view: v, drawing: shown.drawing, drafts: shown.drafts, ...(site ? { site: site as never } : {}) })} layers={[]} extraPatterns={[]} selectedViewportId={null} pxPerMm={1} />);
+  const ui = render(<SheetPaper sheet={sheet} projectName="House" content={() => ({ view: v, drawing: shown.drawing, drafts: shown.drafts, drawingNumber: '1', ...(site ? { site: site as never } : {}) })} layers={[]} extraPatterns={[]} selectedViewportId={null} pxPerMm={1} />);
   const marks = ui.querySelector('[data-viewport-marks]');
   const units = useProjectStore.getState().unitsAndNumbers;
   const doc = { name: 'House', models: [], views: [v], sheets: [sheet] } as unknown as ProjectDocument;

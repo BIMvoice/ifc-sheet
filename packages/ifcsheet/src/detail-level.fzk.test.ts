@@ -18,6 +18,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { atDetailLevel, generateDefaultSet, type DefaultSet, type ProjectDocument, type ProjectSheet, type ProjectView } from './index.js';
 import { generateViewDrawings, openModel, sheetGraphic, type OpenedModel, type SheetGraphic } from './headless.js';
+import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
@@ -53,7 +54,7 @@ function sheetAt({ model, set, ground, drawing }: Loaded, scale: number, graphic
   return sheetGraphic(sheet, doc, new Map([[ground.id, drawing]]), model.extent);
 }
 /**
- * The drawing's line entities in the sheet's DXF. The section marks (#1060) are left out: they are paper-sized symbols on layer "0" whose
+ * The drawing's line entities in the sheet's DXF. The section marks (#1060) are left out: they are paper-sized symbols on their own layer (`REFERENCE_LAYER`) whose
  * line runs round the plan, so how much of them the viewport shows depends on the scale, not on the detail level this file is about.
  */
 const dxfEntities = (sheet: SheetGraphic) => {
@@ -63,7 +64,7 @@ const dxfEntities = (sheet: SheetGraphic) => {
     if (lines[i - 1] !== '0' || !['LINE', 'LWPOLYLINE', 'POLYLINE'].includes(lines[i])) continue;
     let j = i + 1;
     while (j < lines.length && lines[j] !== '8') j += 2;
-    if (lines[j + 1] !== '0') n += 1;
+    if (lines[j + 1] !== REFERENCE_LAYER.name) n += 1;
   }
   return n;
 };

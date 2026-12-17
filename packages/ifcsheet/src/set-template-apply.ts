@@ -24,6 +24,8 @@ import { DEFAULT_SCHEME, numberSheets } from './numbering.js';
 import { findAllByRule, ruledViews, RULED_SERIES, type RuledSeries, type SetTemplate, type SheetLayoutRule, type SheetRule, type ViewRule } from './set-template.js';
 import type { TemplateNote } from './set-template-notes.js';
 import { rescaledNote, steppedUpNote } from './sheet-notes.js';
+import { DEFAULT_SHEET_TYPE } from './title-block-standard.js';
+import { barTitleRoom } from './viewport-marks.js';
 
 export interface TemplateSetInput {
   views: readonly ProjectView[];
@@ -96,7 +98,8 @@ function sheetOf(rule: SheetRule, views: readonly ProjectView[], claimed: Set<st
     }
   }
   if (members.length === 0) return null;
-  const sizes = members.map((v) => viewExtent(v, input.extent));
+  // A viewport with a scale bar keeps room under its drawing for the bar under its title (`barTitleRoom`), so the drawing below stays clear.
+  const sizes = members.map((v, i) => (marks[i].scaleBar ? { ...viewExtent(v, input.extent), titleRoom: barTitleRoom(DEFAULT_SHEET_TYPE.viewTitle) } : viewExtent(v, input.extent)));
   const wanted = wantedScale(scales);
   const start = paperFor(rule.layout, sizes, wanted);
   const scale = scaleOn(sizes, start, wanted);

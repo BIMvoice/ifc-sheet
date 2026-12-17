@@ -12,7 +12,7 @@
  */
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { drawingWithGround, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
+import { drawingWithGround, drawingWithoutFarOverhead, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
 import { cropDrawing } from './drawing-crop';
 import { interiorCropRect } from './interior-crop';
 import { outlineLines } from './elevation-outline';
@@ -62,10 +62,11 @@ function withoutOverlays(source: Drawing2D, view: Shown): Drawing2D {
     return { ...drawing, lines: lines.map((l) => (outline.has(l) ? { ...l, category: 'silhouette' as const } : l)) };
   }
   const kept = viewShowsHidden(view) ? drawing : { ...drawing, lines: drawing.lines.filter((l) => !occluded(l)) };
-  // A plan that leaves the floor below out drops the dashed lines beyond its floor (one rule, `packages/ifcsheet`).
-  return view.kind === 'plan' && view.cutHeight !== undefined
-    ? drawingWithoutLowerFloor(kept, { cutHeight: view.cutHeight, showLowerFloor: view.showLowerFloor })
-    : kept;
+  if (view.kind !== 'plan') return kept;
+  // A plan that leaves the floor below out drops the dashed lines beyond its floor, and what it sees overhead far from anything
+  // it cuts (one rule each, `packages/ifcsheet`).
+  const floored = view.cutHeight !== undefined ? drawingWithoutLowerFloor(kept, { cutHeight: view.cutHeight, showLowerFloor: view.showLowerFloor }) : kept;
+  return drawingWithoutFarOverhead(floored);
 }
 
 /** The drawing as `view` shows it: hidden lines and outline as above, a detail cropped to its area and an interior elevation to its wall and the side walls cut at its ends. The generated drawing is not changed. */

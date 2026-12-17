@@ -107,8 +107,9 @@ describe('fittingScale', () => {
     assert.equal(fittingScale([{ w: 10, h: 7 }, { w: 10, h: 7 }], area), 50);
     assert.equal(fittingScale([{ w: 22, h: 15 }, { w: 22, h: 15 }], area), 100);
     assert.equal(fittingScale([{ w: 45, h: 30 }, { w: 45, h: 30 }], area), 200);
-    // Two 50 m plans are 575 mm at 1:200, wider than the A2 area: the set goes on to 1:250, it does not stop at 1:200 and overrun.
-    assert.equal(fittingScale([{ w: 50, h: 30 }, { w: 50, h: 30 }], area), 250);
+    // Two 54 m plans are 585 mm at 1:200 even with the gaps tightened to 15 mm (#557), wider than the A2 area: the set goes on
+    // to 1:250, it does not stop at 1:200 and overrun.
+    assert.equal(fittingScale([{ w: 54, h: 30 }, { w: 54, h: 30 }], area), 250);
     assert.ok(area.w < PAPER_MM.A2.w);
   });
 });
