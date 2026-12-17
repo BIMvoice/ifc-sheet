@@ -82,7 +82,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       const frame = p.frame;
       if (!frame) continue;
       const to = (q: Point2D) => modelPoint(frame, q);
-      const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) };
+      const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
       if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject, to);
       else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
@@ -99,7 +99,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   // A pen's strokes, and a fill pen's regions (the cut faces' poché) as a solid hatch on the pen's own layer, as the model-units branch above
   // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL by pen, the element's layer by element (`penGroups` splits fills by subject).
   for (const p of sheet.pens) {
-    const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) };
+    const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
     if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject);
     else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }

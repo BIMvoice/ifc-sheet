@@ -35,6 +35,8 @@ export interface CadLayerRule {
   material?: string;
   /** The element's `IsExternal` property: true for external, false for internal (a wall's AIA layer, #831). Not stored in project files; the element-layer preset sets it. */
   external?: boolean;
+  /** Whether the element is a curtain wall panel (`curtainPanelIdsOf`): a plate goes on A-GLAZ-CURT only then. Not stored in project files; the element-layer preset sets it. */
+  curtainPanel?: boolean;
   /** The CAD layer name (stored as typed; the DXF writer folds it, see `cadLayerName`). */
   layer: string;
   /** True colour, `#rrggbb`; the ACI index is derived from it. Absent: the drawing's own. */
@@ -52,6 +54,8 @@ export interface CadSubject {
   material?: string;
   /** The element's `IsExternal` property; absent when it has none. */
   external?: boolean;
+  /** True for a curtain wall panel (`curtainPanelIdsOf`); absent otherwise. */
+  curtainPanel?: boolean;
 }
 
 export interface CadLayerChoice {
@@ -65,7 +69,7 @@ export interface CadLayerChoice {
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** A rule with no criterion would swallow everything: it never matches. */
-const hasCriterion = (r: CadLayerRule) => !!(r.source?.trim() || r.kind || r.ifcClasses?.length || r.material?.trim() || r.external !== undefined);
+const hasCriterion = (r: CadLayerRule) => !!(r.source?.trim() || r.kind || r.ifcClasses?.length || r.material?.trim() || r.external !== undefined || r.curtainPanel !== undefined);
 
 function matches(r: CadLayerRule, s: CadSubject): boolean {
   if (!hasCriterion(r)) return false;
@@ -73,6 +77,7 @@ function matches(r: CadLayerRule, s: CadSubject): boolean {
   if (r.kind && r.kind !== s.kind) return false;
   if (r.ifcClasses?.length && !(s.ifcClass && r.ifcClasses.some((c) => c.trim().toUpperCase() === s.ifcClass?.toUpperCase()))) return false;
   if (r.external !== undefined && r.external !== s.external) return false;
+  if (r.curtainPanel !== undefined && r.curtainPanel !== (s.curtainPanel ?? false)) return false;
   if (r.material?.trim() && !(s.material && norm(r.material) === norm(s.material))) return false;
   return true;
 }

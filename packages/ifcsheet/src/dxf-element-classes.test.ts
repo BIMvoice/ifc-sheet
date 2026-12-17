@@ -26,7 +26,7 @@ describe('the element layer standard has a layer for every class of the mileston
     ['IfcEnergyConversionDevice', GENERIC_LAYER], // bimcollab 8 (3 253 lines)
     ['IfcDistributionElement', GENERIC_LAYER], // schependomlaan 13
     ['IfcSite', 'C-TOPO'], // every model's terrain: 4 lines each
-    ['IfcPlate', 'A-GLAZ-CURT'], // skole 230, rvt01 17: all curtain wall "System Panel"s
+    ['IfcPlate', GENERIC_LAYER], // a plate that is no curtain panel (a curtain panel goes on A-GLAZ-CURT: curtain-panel.test.ts)
     ['IfcFooting', 'S-FNDN'], // bimcollab 75, duplex 7
     ['IfcTransportElement', 'A-FLOR-EVTR'], // rvt01 1
   ])('%s goes on %s', (ifcClass, layer) => {
@@ -36,7 +36,7 @@ describe('the element layer standard has a layer for every class of the mileston
 
   it.each([
     ['IfcDoorStandardCase', 'A-DOOR'], ['IfcWindowStandardCase', 'A-GLAZ'], ['IfcSlabStandardCase', 'A-FLOR'], ['IfcSlabElementedCase', 'A-FLOR'],
-    ['IfcColumnStandardCase', 'A-COLS'], ['IfcBeamStandardCase', 'A-BEAM'], ['IfcMemberStandardCase', 'A-BEAM'], ['IfcPlateStandardCase', 'A-GLAZ-CURT'],
+    ['IfcColumnStandardCase', 'A-COLS'], ['IfcBeamStandardCase', 'A-BEAM'], ['IfcMemberStandardCase', 'A-BEAM'], ['IfcPlateStandardCase', GENERIC_LAYER],
     ['IfcWallElementedCase', 'A-WALL'],
   ])('%s goes with its base class, on %s', (ifcClass, layer) => {
     expect(layerOf(ifcClass)).toBe(layer);
