@@ -179,7 +179,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   let annotatedSheets = document.sheets;
   if (annotate) {
     const before = annotations?.drafts ?? [];
-    const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), ...(labelPreset ? { labelPreset } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
+    const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), ...(labelPreset ? { labelPreset, modelName: basename(args.model) } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
     annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
     // The drawings stand apart by their annotation, on a larger paper where the one the layout chose is too small (`annotation-layout.ts`).
     annotatedSheets = done.sheets;

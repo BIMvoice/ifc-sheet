@@ -5,7 +5,7 @@
 /**
  * `ifcsheet build --project p --label-preset <name>` through `run` on AC20-FZK-Haus (#1076): a label preset of the project
  * labels every element of the plans its groups match, as LABELALL does in the app, and the labels are on the sheets the PDF
- * prints. A wildcard in a condition widens it; an unknown preset or a missing --project is a usage error.
+ * prints. A wildcard in a condition widens it, a model condition reads the model's file name; an unknown preset or a missing --project is a usage error.
  */
 
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,6 +38,8 @@ writeFileSync(project, JSON.stringify({
   labelPresets: [
     { id: 'p1', name: 'Exact', groups: [{ labelType: 'Element mark', filters: [{ by: 'class', value: 'IfcWall' }] }] },
     { id: 'p2', name: 'Wild', groups: [{ labelType: 'Element mark', filters: [{ by: 'class', value: 'IfcW*' }] }] },
+    { id: 'p4', name: 'Haus walls', groups: [{ labelType: 'Element mark', filters: [{ by: 'class', value: 'IfcWall' }, { by: 'model', value: 'AC20-FZK-*' }] }] },
+    { id: 'p5', name: 'Other model', groups: [{ labelType: 'Element mark', filters: [{ by: 'class', value: 'IfcWall' }, { by: 'model', value: 'ARK' }] }] },
     { id: 'p3', name: 'Ghost', groups: [{ labelType: 'No such type', filters: [{ by: 'class', value: 'IfcWall' }] }] },
   ],
 }));
@@ -49,7 +51,7 @@ async function build(...extra: string[]): Promise<Built> {
   printed.sheets = [];
   const code = await run(['build', FZK, '--out', join(dir, `set-${++n}.pdf`), ...extra], { stdout: () => undefined, stderr: (t) => void err.push(t) });
   const stderr = err.join('');
-  const said = Number(stderr.match(/label preset \w+: (\d+) labels placed/)?.[1] ?? NaN);
+  const said = Number(stderr.match(/label preset .+?: (\d+) labels placed/)?.[1] ?? NaN);
   return { code, labels: printed.sheets.flatMap((s) => s.texts.filter((t) => t.text.startsWith('P:'))).length, said, stderr };
 }
 
@@ -78,6 +80,14 @@ describe.skipIf(missing !== null)('ifcsheet build --label-preset on AC20-FZK-Hau
     expect(both.stderr).toMatch(/tagall \+\d+/);
   }, 300_000);
 
+  it('a model condition reads the model\'s file name: AC20-FZK-* takes the walls, another model none', async () => {
+    const exact = await build('--project', project, '--label-preset', 'Exact');
+    const haus = await build('--project', project, '--label-preset', 'Haus walls');
+    const other = await build('--project', project, '--label-preset', 'Other model');
+    expect(haus.said).toBe(exact.said);
+    expect(other.said).toBe(0);
+  }, 300_000);
+
   it('says which label types a preset names that the project lacks, and labels nothing for them', async () => {
     const ghost = await build('--project', project, '--label-preset', 'Ghost');
     expect(ghost.code, ghost.stderr).toBe(EXIT.ok);
@@ -88,7 +98,7 @@ describe.skipIf(missing !== null)('ifcsheet build --label-preset on AC20-FZK-Hau
   it('refuses a preset the project does not have, and --label-preset without --project', async () => {
     const unknown = await build('--project', project, '--label-preset', 'Nope');
     expect(unknown.code).toBe(EXIT.usage);
-    expect(unknown.stderr).toMatch(/no label preset "Nope"; it has "Exact", "Wild", "Ghost"/);
+    expect(unknown.stderr).toMatch(/no label preset "Nope"; it has "Exact", "Wild", "Haus walls", "Other model", "Ghost"/);
     const alone = await build('--label-preset', 'Exact');
     expect(alone.code).toBe(EXIT.usage);
     expect(alone.stderr).toMatch(/needs --project/);
