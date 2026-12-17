@@ -36,7 +36,9 @@ const LABELS = {
   ],
 };
 
-type Reply = { result?: { isError?: boolean; structuredContent?: any; content?: { text: string }[]; tools?: any[] }; error?: unknown };
+/** What a tool replies: `Content` is what the test reads of it. */
+interface Content { document_id: string; model_id: string; message?: string; details?: unknown; added: number; views: { kind: string }[]; label_preset: { name: string; labels_placed: number; label_types_missing: string[] } }
+type Reply = { result?: { isError?: boolean; structuredContent?: Content; content?: { text: string }[] }; error?: unknown };
 
 describe.skipIf(missing !== null)('ifcsheet_annotate label_preset over stdio on AC20-FZK-Haus (#1076)', () => {
   let tmp: string;
@@ -55,10 +57,11 @@ describe.skipIf(missing !== null)('ifcsheet_annotate label_preset over stdio on 
   };
   const tool = async (name: string, args: Record<string, unknown>) => (await call('tools/call', { name, arguments: args })).result!;
   /** A tool call that must succeed. */
-  const ok = async (name: string, args: Record<string, unknown>) => {
+  const ok = async (name: string, args: Record<string, unknown>): Promise<Content> => {
     const r = await tool(name, args);
     expect(r.isError, `${name}: ${JSON.stringify(r.content)}`).toBeFalsy();
-    return r.structuredContent;
+    expect(r.structuredContent).toBeDefined();
+    return r.structuredContent as Content;
   };
   /** A tool call that must be refused, with `message` in the reason. */
   const refused = async (name: string, args: Record<string, unknown>, message: string | RegExp) => {
@@ -68,7 +71,6 @@ describe.skipIf(missing !== null)('ifcsheet_annotate label_preset over stdio on 
     expect(reason).toMatch(message instanceof RegExp ? message : new RegExp(message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     return r.structuredContent;
   };
-  const generate = async () => (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
 
   beforeAll(async () => {
     tmp = await realpath(await mkdtemp(join(tmpdir(), 'ifcsheet-mcp-label-preset-')));
@@ -99,11 +101,11 @@ describe.skipIf(missing !== null)('ifcsheet_annotate label_preset over stdio on 
   /** A fresh set loaded from a project that holds `LABELS`. */
   let saved = 0;
   const project = async (): Promise<string> => {
-    const document_id = (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
+    const document_id = (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id;
     const file = join(tmp, `set-${saved++}.ifclite-project.json`);
     await ok('ifcsheet_save_project', { document_id, file_path: file });
     const json = { ...JSON.parse(await readFile(file, 'utf8')), ...LABELS };
-    return (await ok('ifcsheet_load_project', { model_id: modelId, project_json: JSON.stringify(json) })).document_id as string;
+    return (await ok('ifcsheet_load_project', { model_id: modelId, project_json: JSON.stringify(json) })).document_id;
   };
   const labelsOf = async (name: string, extra: Record<string, unknown> = {}) => ok('ifcsheet_annotate', { document_id: await project(), label_preset: name, ...extra });
 
@@ -113,7 +115,7 @@ describe.skipIf(missing !== null)('ifcsheet_annotate label_preset over stdio on 
     expect(first.label_preset).toEqual({ name: 'Exact', labels_placed: expect.any(Number), label_types_missing: [] });
     expect(first.label_preset.labels_placed).toBeGreaterThan(0);
     expect(first.added).toBe(first.label_preset.labels_placed);
-    expect(first.views.every((v: any) => v.kind === 'plan')).toBe(true);
+    expect(first.views.every((v) => v.kind === 'plan')).toBe(true);
     const again = await ok('ifcsheet_annotate', { document_id, label_preset: 'Exact' });
     expect(again.label_preset.labels_placed).toBe(0);
     expect(again.added).toBe(0);
