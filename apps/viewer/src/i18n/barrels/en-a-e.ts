@@ -15,6 +15,7 @@ import { aiReportsEn } from '../catalogues/ai-reports.en';
 import { alignmentSectionEn } from '../catalogues/alignment-section.en';
 import { analysisPanelEn } from '../catalogues/analysis-panel.en';
 import { annotateAllEn } from '../catalogues/annotate-all.en';
+import { annotatePaletteEn } from '../catalogues/annotate-palette.en';
 import { annotateRunEn } from '../catalogues/annotate-run.en';
 import { annotateScopeEn } from '../catalogues/annotate-scope.en';
 import { annotateSetEn } from '../catalogues/annotate-set.en';
@@ -108,6 +109,7 @@ export const enAE = {
   ...addDrawingKindsEn,
   ...contoursEn,
   ...annotateAllEn,
+  ...annotatePaletteEn,
   ...annotateRunEn,
   ...annotateScopeEn,
   ...annotateSetEn,
