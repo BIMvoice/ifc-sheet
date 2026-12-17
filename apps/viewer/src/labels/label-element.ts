@@ -97,6 +97,7 @@ export function labelElementOf(modelId: string, expressId: number): LabelElement
     classification: () => tagClassification({ className: p.getEntityTypeName(expressId), typeName: p.getEntityDefiningTypeName?.(expressId) || null, materials: p.getMaterialNames?.(expressId) ?? [], modelId, expressId }),
     lengthUnitScale: () => lengthScale,
     tagFields: useProjectStore.getState().tagFields,
+    modelName: () => useViewerStore.getState().models.get(modelId)?.name ?? '',
   };
 }
 

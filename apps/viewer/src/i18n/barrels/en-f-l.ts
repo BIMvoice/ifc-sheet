@@ -40,6 +40,7 @@ import { joineryHeadEn } from '../catalogues/joinery-head.en';
 import { joineryReachEn } from '../catalogues/joinery-reach.en';
 import { joinLinesEn } from '../catalogues/join-lines.en';
 import { labelPresetsEn } from '../catalogues/labelpresets.en';
+import { labelPresetsMatchEn } from '../catalogues/labelpresets-match.en';
 import { labelAllTypeEn } from '../catalogues/label-all-type.en';
 import { listScheduleEn } from '../catalogues/list-schedule.en';
 import { listsEn } from '../catalogues/lists.en';
@@ -87,6 +88,7 @@ export const enFL = {
   ...joinLinesEn,
   ...listScheduleEn,
   ...labelPresetsEn,
+  ...labelPresetsMatchEn,
   ...labelAllTypeEn,
   ...listsEn,
 } as const;

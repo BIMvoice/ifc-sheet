@@ -13,7 +13,7 @@ import { useProjectStore } from '@/project/project-store';
 import { WALL_PILL } from '../wall/wall-type';
 
 const field = 'min-w-0 rounded border border-sky-300/30 bg-transparent px-2 py-1 text-xs text-white';
-const KIND_LABEL = { class: 'labelPreset.by.class', type: 'labelPreset.by.type', material: 'labelPreset.by.material', classification: 'labelPreset.by.classification', property: 'labelPreset.by.property' } as const;
+const KIND_LABEL = { class: 'labelPreset.by.class', type: 'labelPreset.by.type', material: 'labelPreset.by.material', classification: 'labelPreset.by.classification', property: 'labelPreset.by.property', model: 'labelPreset.by.model' } as const;
 
 interface Draft { labelType: string; filters: LabelFilter[] }
 const blank = (labelType = ''): Draft => ({ labelType, filters: [{ by: 'class', value: '' }] });
@@ -38,6 +38,7 @@ export function LabelPresets() {
     <section aria-label={t('labelPreset.title')} className="flex flex-col gap-1.5 border-t border-sky-300/20 pt-3" data-testid="label-presets">
       <p className="m-0 text-xs text-sky-200">{t('labelPreset.title')}</p>
       <p className="m-0 text-xs text-sky-300">{t('labelPreset.hint')}</p>
+      <p className="m-0 text-xs text-sky-300">{t('labelPreset.valueHint')}</p>
       {presets.map((p) => (
         <div key={p.id} className="flex items-start gap-2">
           <div className="min-w-0 flex-1 text-xs text-white">

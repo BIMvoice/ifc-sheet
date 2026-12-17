@@ -79,6 +79,7 @@ import { landxmlRo } from '../catalogues/landxml.ro';
 import { lineStyleRo } from '../catalogues/line-style.ro';
 import { layerDuplicateRo } from '../catalogues/layer-duplicate.ro';
 import { labelPresetsRo } from '../catalogues/labelpresets.ro';
+import { labelPresetsMatchRo } from '../catalogues/labelpresets-match.ro';
 import { labelAllTypeRo } from '../catalogues/label-all-type.ro';
 import { levelNamesRo } from '../catalogues/level-names.ro';
 import { listScheduleRo } from '../catalogues/list-schedule.ro';
@@ -156,6 +157,7 @@ export const roAL = {
   ...layerDuplicateRo,
   ...listScheduleRo,
   ...labelPresetsRo,
+  ...labelPresetsMatchRo,
   ...labelAllTypeRo,
   ...levelNamesRo,
   ...dimensionChainCardRo,
