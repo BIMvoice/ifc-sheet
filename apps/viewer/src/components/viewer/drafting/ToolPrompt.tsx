@@ -14,6 +14,7 @@ import { useTranslation } from '@/i18n';
 import { usePlainT } from '@/lib/commands/plain-texts';
 import { useAutocadMode } from '@/lib/commands/autocad-mode';
 import { CommandLine, TEXT_PROMPTS, type CommandLineProps } from './CommandLine';
+import { useToolNotes } from './useToolNotes';
 import { cancelByUser, endCommand, submitCommandLine, useDraftingSession } from '@/drafting/session';
 
 const BUTTON = 'shrink-0 rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800';
@@ -46,5 +47,8 @@ export function ToolPrompt() {
 export const DraftingPrompt = forwardRef<HTMLTextAreaElement, CommandLineProps>(function DraftingPrompt(props, ref) {
   const autocad = useAutocadMode((s) => s.on);
   const typingText = useDraftingSession((s) => s.prompt !== null && TEXT_PROMPTS.includes(s.prompt.key));
-  return autocad || typingText ? <CommandLine ref={ref} {...props} /> : <ToolPrompt />;
+  const commandLine = autocad || typingText;
+  // Without the command line, what a command says shows as a toast (useToolNotes).
+  useToolNotes(!commandLine);
+  return commandLine ? <CommandLine ref={ref} {...props} /> : <ToolPrompt />;
 });
