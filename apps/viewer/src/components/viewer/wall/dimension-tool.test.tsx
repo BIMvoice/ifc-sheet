@@ -163,6 +163,19 @@ describe('the Wall\'s dimension tool (#141)', () => {
     assert.equal(backs, 0);
   });
 
+  it('ends the chain from Cancel under the drawing, with no Esc: no new dimension starts, and the rail lets go (Wall audit 2026-12-17)', () => {
+    const ui = stepIn();
+    pickDimension(ui);
+    act(() => clickDrawing({ x: 0, y: 0 }, TOL, false));
+    const cancel = [...ui.querySelectorAll('[data-tool-prompt] button')].find((b) => b.textContent?.trim() === 'Cancel');
+    assert.ok(cancel, 'the prompt offers Cancel beside Done');
+    act(() => click(cancel));
+    assert.equal(runningCommand(), null, 'the chain must not start again after Cancel');
+    assert.equal(dimensions().length, 0, 'the half-picked dimension is dropped');
+    assert.ok(![...ui.querySelectorAll('button[aria-pressed="true"]')].some((b) => b.textContent?.trim() === 'Dimension'), 'the rail let go of the tool');
+    assert.equal(backs, 0);
+  });
+
   it('lets go of the tool when another command ends: only a finished dimension chain restarts', () => {
     const ui = stepIn();
     pickDimension(ui);

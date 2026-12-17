@@ -342,6 +342,16 @@ export function endCommand(): void {
   if (command || pending) cancelCommand();
 }
 
+/**
+ * Cancel: the visible Esc. Drops the running command and what it has not yet made, as Esc does, for a person without a
+ * keyboard (UX principles, "No modes you can get stuck in"); a tool that chains does not start again, as after Done.
+ */
+export function cancelByUser(): void {
+  if (!command && !pending) return;
+  endedByUser = true;
+  cancelCommand();
+}
+
 /** Whether the last command was ended by {@link endCommand} (a tool that chains must not start again), read once. */
 export function takeEndedByUser(): boolean {
   const was = endedByUser;
@@ -386,13 +396,4 @@ export function submitCommandLine(text: string, cursor: Pt | null): void {
   else if (result) finish(result);
 }
 
-export function toggleOrtho(): void { set({ ortho: !get().ortho }); }
-
-/** The view reports Ctrl going down or up (key and pointer events). */
-export function setOrthoHeld(held: boolean): void {
-  if (get().orthoHeld !== held) set({ orthoHeld: held });
-}
-
-export function toggleSnap(): void { set({ snap: !get().snap }); }
-
-export function setDraftSelection(ids: ReadonlySet<string>): void { set({ selection: ids }); }
+export { setDraftSelection, setOrthoHeld, toggleOrtho, toggleSnap } from './session-toggles';
