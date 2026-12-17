@@ -13,4 +13,5 @@ export const dxfWorkingFileRo = {
   'dxfWorkingFile.units': 'Unități DXF',
   'dxfWorkingFile.units.paper': 'Hârtie (mm)',
   'dxfWorkingFile.units.model': 'Model 1:1 (m)',
+  'dxfWorkingFile.units.model-mm': 'Model 1:1 (mm)',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

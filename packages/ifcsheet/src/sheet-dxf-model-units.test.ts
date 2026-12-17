@@ -57,3 +57,48 @@ describe('a sheet DXF in model units (#831)', () => {
     expect(pts.map((p) => [p.x, p.y])).toEqual(path.map((p) => [Number(p.x.toFixed(4)), Number((297 - p.y).toFixed(4))]));
   });
 });
+
+/** The dash lengths of line type `name` in a DXF's LTYPE table (group 49), as written. */
+function dashesOf(dxf: string, name: string): number[] {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const at = lines.findIndex((l, i) => l === 'LTYPE' && lines[i - 1] === '0' && lines.slice(i, i + 12).includes(name));
+  if (at < 0) return [];
+  const out: number[] = [];
+  // Code and value pairs from the record's first code to the next record (code 0).
+  for (let i = at + 1; i + 1 < lines.length && lines[i] !== '0'; i += 2) if (lines[i] === '49') out.push(Number(lines[i + 1]));
+  return out;
+}
+
+describe('a sheet DXF in model millimetres (#1078)', () => {
+  const dashed: SheetGraphic = { ...sheet, pens: [{ ...sheet.pens[0], layer: 'HIDDEN', dash: [2, 1] }] };
+  const points = (dxf: string, layer: string) => dxfEntities(dxf).filter((e) => e.layer === layer).flatMap((e) => e.points);
+
+  it('writes every point at 1000 times its place in metres, and says millimetres ($INSUNITS 4)', () => {
+    const m = cutPoints(dxfText(sheet, { units: 'model' }));
+    const mm = cutPoints(dxfText(sheet, { units: 'model-mm' }));
+    expect(mm[1].x).toBeCloseTo(1000, 6);
+    expect(mm[2].y).toBeCloseTo(2000, 6);
+    expect(mm.length).toBe(m.length);
+    // The writer rounds to 4 decimals: the metre file to a tenth of a millimetre.
+    mm.forEach((p, i) => {
+      expect(p.x / 1000).toBeCloseTo(m[i].x, 3);
+      expect(p.y / 1000).toBeCloseTo(m[i].y, 3);
+    });
+    expect(dxfText(sheet, { units: 'model-mm' })).toMatch(/\$INSUNITS\s+70\s+4\b/);
+    expect(dxfText(sheet, { units: 'model' })).toMatch(/\$INSUNITS\s+70\s+6\b/);
+  });
+
+  it('draws a line type\'s dashes at the view\'s scale in the file\'s units: what the paper draws 2 mm long at 1:50 is 100 mm', () => {
+    const dashedLines = (units: 'paper' | 'model' | 'model-mm') => dashesOf(dxfText(dashed, { units }), 'DASHED');
+    const paper = dashedLines('paper');
+    const m = dashedLines('model');
+    const mm = dashedLines('model-mm');
+    expect(paper.length).toBeGreaterThan(0);
+    // 20 mm of paper per metre: a paper dash of d mm is d / 20 m of model, d / 20 * 1000 mm.
+    expect(m.length).toBe(paper.length);
+    expect(mm.length).toBe(paper.length);
+    m.forEach((d, i) => expect(d).toBeCloseTo(paper[i] / 20, 4));
+    mm.forEach((d, i) => expect(d).toBeCloseTo(paper[i] * 50, 4));
+    expect(points(dxfText(dashed, { units: 'model-mm' }), 'HIDDEN').length).toBeGreaterThan(0);
+  });
+});

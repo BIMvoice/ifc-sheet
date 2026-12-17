@@ -17,7 +17,7 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import type { CustomLineType } from './draft-look.js';
 import { layerAndPens } from './dxf-cad-layers.js';
-import { dxfCadRules, insunitsOf, modelPoint, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
+import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
 import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
@@ -30,7 +30,7 @@ export interface SheetDxfOptions {
   lineTypes?: readonly CustomLineType[];
   /** Layers by pen (default) or by element, AIA-style (#831): the project's own CAD layer rules win over the element names. */
   layers?: DxfLayerScheme;
-  /** `paper` (default): the sheet in millimetres. `model`: each viewport's pens at their model coordinates in metres (the sheet must be made with `modelFrames`); the frame, title block, notes and drafts are left out. */
+  /** `paper` (default): the sheet in millimetres. `model` / `model-mm`: each viewport's pens at their model coordinates in metres / millimetres (the sheet must be made with `modelFrames`); the frame, title block, notes and drafts are left out. */
   units?: DxfUnits;
 }
 
@@ -46,8 +46,11 @@ const closes = (run: Polyline): boolean => run.length > 3 && run[0].x === run[ru
 /** One sheet as DXF R2000 text (windows-1252 bytes), paper millimetres with y up and the origin at the paper's bottom-left corner. */
 export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions = {}): Uint8Array {
   const cad = dxfCadRules(options.cadLayers, options.layers ?? 'pen');
-  const model = options.units === 'model';
-  const writer = new DxfR2000();
+  const model = isModelUnits(options.units);
+  const units = options.units ?? 'paper';
+  // A working file's line-type patterns are drawn at the view's scale in its units, as the app writes them (`svgToDxf`).
+  const firstFrame = sheet.pens.find((p) => p.frame)?.frame;
+  const writer = new DxfR2000(model && firstFrame ? 1 / frameInUnits(firstFrame, units).s : 1);
   for (const l of options.lineTypes ?? []) writer.defineLineType(l.id, l.name, l.dash);
   const flip = (p: Point2D): Point2D => ({ x: p.x, y: sheet.paper.h - p.y });
 
@@ -77,16 +80,16 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   };
 
   if (model) {
-    // A CAD working file: the viewports' drawings only, each at its model coordinates in metres.
+    // A CAD working file: the viewports' drawings only, each at its model coordinates in metres or millimetres.
     for (const p of sheet.pens) {
-      const frame = p.frame;
-      if (!frame) continue;
+      if (!p.frame) continue;
+      const frame = frameInUnits(p.frame, units);
       const to = (q: Point2D) => modelPoint(frame, q);
       const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}) };
       if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject, to);
       else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
-    return writer.bytes(`units: metres (model 1:1), sheet ${sheet.number} ${sheet.name}`, insunitsOf('model'));
+    return writer.bytes(`units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, insunitsOf(units));
   }
 
   // The frame is the first rectangle, the title block's box and rules follow it.
