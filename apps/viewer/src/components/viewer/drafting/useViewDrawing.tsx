@@ -11,7 +11,7 @@
 
 import { memo, useMemo } from 'react';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { atDetailLevel, windowFrames, withoutHiddenInWindows, type DetailLevel, type OpeningSymbol, type resolveViewGraphics } from '@bimvoice/ifcsheet';
+import { atBelowGround, atDetailLevel, resolveBelowGround, windowFrames, withoutHiddenInWindows, type DetailLevel, type OpeningSymbol, type resolveViewGraphics } from '@bimvoice/ifcsheet';
 import type { SectionAxisName, ViewTransform } from '@/drafting/frame';
 import { withViewPlanSymbols } from '@/project/plan-symbols';
 import { withViewContours, type TerrainSource } from '@/project/view-contours';
@@ -37,7 +37,7 @@ export function useViewDrawing(
   const locale = useSheetLocale();
   const windows = useMemo(() => (view.kind === 'plan' && view.discipline !== 'roof' ? windowFrames(symbols) : []), [symbols, view]);
   return useMemo(
-    () => (drawing ? withoutHiddenInWindows(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(drawing, view, models, geometry, { scale: scaleOf(view), locale }), graphics, renderIdGlobalId), view, graphics), detail), windows) : null),
+    () => (drawing ? withoutHiddenInWindows(atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(drawing, view, models, geometry, { scale: scaleOf(view), locale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)), windows) : null),
     [drawing, graphics, models, view, geometry, detail, locale, windows],
   );
 }
