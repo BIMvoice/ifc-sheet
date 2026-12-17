@@ -14,7 +14,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSetTemplate, serializeSetTemplate, type SetTemplate } from '@bimvoice/ifcsheet';
+import { parseSetTemplate, REFERENCE_LAYER, serializeSetTemplate, type SetTemplate } from '@bimvoice/ifcsheet';
 import { cleanup, click, render } from '@/test/render.js';
 import { parseCatalogue, serializeCatalogue } from '@/catalogue/catalogue-file';
 import { clearDraftHistory, redoDrafts, undoDrafts } from '@/drafting/draft-store';
@@ -84,7 +84,8 @@ describe('files from before the office part (#987)', () => {
     assert.ok(startSet(null, HOUSE));
     assert.equal(state().sheets[0].name, 'Office plans');
     assert.deepEqual(state().titleBlockParams, [{ name: 'Office', value: 'Atelier' }]);
-    assert.deepEqual(state().draftLayers.map((l) => l.name), ['0']);
+    // The template brings no layer; the set's own section symbols go on REFERENCES, which laying it out adds (#1087).
+    assert.deepEqual(state().draftLayers.map((l) => l.name), ['0', REFERENCE_LAYER.name]);
     assert.deepEqual({ ...baseDraftSettings() }, before);
     assert.deepEqual(useSetTemplates.getState().report?.arrived, []);
   });

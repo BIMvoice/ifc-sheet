@@ -18,6 +18,7 @@ import { openModel, sheetGraphics, type OpenedModel, type SheetGraphic } from '.
 import type { SheetStroke } from './sheet-stroke.js';
 import { groundPlan } from './ground-plan.js';
 import { viewReference } from './cross-ref/reference.js';
+import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
 import { runsPaperBox, textPaperBox, type PaperBox } from './title-clear.js';
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -85,9 +86,9 @@ for (const { name, file } of MODELS) {
       expect(weighted('0.35')).toHaveLength(3 * 2 * sections.length * plans);
     });
 
-    it('is written on its plan layer in the DXF', () => {
-      for (const c of chains()) expect(c.dxf?.['data-dxf-layer']).toBe('0');
-      for (const p of weighted('0.35')) expect(p.dxf?.['data-dxf-layer']).toBe('0');
+    it('is written on the reference marks\' layer in the DXF, not on layer 0', () => {
+      for (const c of chains()) expect(c.dxf?.['data-dxf-layer']).toBe(REFERENCE_LAYER.name);
+      for (const p of weighted('0.35')) expect(p.dxf?.['data-dxf-layer']).toBe(REFERENCE_LAYER.name);
     });
 
     it('stands clear of the elevation marks', () => {

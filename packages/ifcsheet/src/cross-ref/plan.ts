@@ -18,6 +18,7 @@ import { elevationMarkDrafts, elevationMarkPlan, markedElevation, MARK_MARGIN_MM
 import { namedSections, sectionReferenceDrafts } from './section-marks.js';
 import { sectionLineMarks, sectionsWithLines } from './section-lines.js';
 import { withoutSectionLink } from './section-geometry.js';
+import { REFERENCE_LAYER } from './reference-layer.js';
 import type { DrawingPlane } from '../world-frame.js';
 
 export interface PlanCrossRefs {
@@ -59,7 +60,7 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
   // The stored symbols' references as they were placed; the derived section lines' (never stored) stand outside the building too.
   const stored = view?.kind === 'plan' ? sectionReferenceDrafts(drafts, views, sheets, { measure, obstacles: symbols, paperUnit, factor, markStyle: input.markStyle }) : [];
   const lines = view?.kind === 'plan' && !view.site && !view.detail && bounds
-    ? sectionLineMarks({ measure, planViewId: view.id, layerId: '0', views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, clearOf: [...dimensionBoxes, ...symbols.filter(outside)] })
+    ? sectionLineMarks({ measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, clearOf: [...dimensionBoxes, ...symbols.filter(outside)] })
     : { parts: [], obstacles: [] };
   const inner = bounds ? [{ x0: bounds.min.x, y0: bounds.min.y, x1: bounds.max.x, y1: bounds.max.y }] : [];
   const lineRefs = lines.parts.length ? sectionReferenceDrafts(lines.parts, views, sheets, { measure, obstacles: [...symbols, ...inner, ...lines.obstacles, ...dimensionBoxes, ...obstacleBoxes(stored, measure)], paperUnit, factor, markStyle: input.markStyle }) : [];
@@ -70,7 +71,7 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
   const dimensions = view && view.id === groundPlanId ? dimensionBoxes : [];
   const elevations = view && view.id === groundPlanId && bounds
     ? elevationMarkDrafts({
-      measure, planViewId: view.id, layerId: '0', views, sheets, bounds, paperUnit,
+      measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, sheets, bounds, paperUnit,
       factor, obstacles: [...obstacleBoxes(withSections, measure), ...lines.obstacles, ...dimensions, ...symbols.filter(outside)], clearOf: dimensions, markStyle: input.markStyle, turn: input.turn,
     })
     : [];

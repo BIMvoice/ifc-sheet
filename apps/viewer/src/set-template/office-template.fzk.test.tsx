@@ -13,7 +13,7 @@
 import '@/test/setup-dom.js';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { SetTemplate } from '@bimvoice/ifcsheet';
+import { REFERENCE_LAYER, type SetTemplate } from '@bimvoice/ifcsheet';
 import { cleanup, click, render, type } from '@/test/render.js';
 import { FZK_HAUS, OPEN_HOUSE, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
 import { setExtent } from '@/draft-set/body';
@@ -107,7 +107,8 @@ describe('my template carries an office setup from one model to another (#987)',
     const s = state();
     assert.equal(s.sheets[0].name, 'Office plan sheet');
     assert.equal(s.sheets[0].paper, 'A1');
-    assert.deepEqual(s.draftLayers.map((l) => [l.name, l.lineWeight]), [['0', undefined], ['OFFICE-WALLS', 0.5]]);
+    // The REFERENCES layer came with the template: the first project laid out a set, whose section symbols go on it (#1087).
+    assert.deepEqual(s.draftLayers.map((l) => [l.name, l.lineWeight]), [['0', undefined], [REFERENCE_LAYER.name, undefined], ['OFFICE-WALLS', 0.5]]);
     assert.deepEqual(s.textStyles!.map((t) => [t.name, t.height]), [['Standard', 3], ['Office 3.5', 3.5]], 'the office\'s Standard, not the app\'s');
     assert.deepEqual(s.dimStyles!.map((d) => d.name), ['Standard', 'Office dims']);
     assert.equal(s.textStyles!.find((t) => t.id === s.dimStyles![1].textStyle)?.name, 'Office 3.5');
@@ -127,7 +128,8 @@ describe('my template carries an office setup from one model to another (#987)',
     assert.equal(undoDrafts(), false, 'the start is no undo step');
     const said = render(<TemplateReport />).textContent ?? '';
     assert.match(said, /Made from the template My office/);
-    assert.match(said, /From the template's library: Layers and layer groups 1, Text styles 2, Dimension styles 1/);
+    // Two layers: OFFICE-WALLS and REFERENCES, which the first project's set added for its section symbols (#1087).
+    assert.match(said, /From the template's library: Layers and layer groups 2, Text styles 2, Dimension styles 1/);
     assert.match(said, /Settings from the template: .*scale and angle of hatch patterns/);
     assert.match(said, /hatch CONCRETE2 \(scale 0\.35, angle 10\), text style Office 3\.5, dimension style Office dims, layer OFFICE-WALLS/);
     cleanup();
@@ -159,7 +161,8 @@ describe('my template carries an office setup from one model to another (#987)',
     loadProjectDocument(JSON.parse(JSON.stringify({ ...projectDocument(), name: 'Saved' })) as ReturnType<typeof projectDocument>);
     syncProjectWithModels([{ key: 'm', name: 'm' }], modelLevels('m'));
     layOut();
-    assert.deepEqual(state().draftLayers.map((l) => l.name), ['0'], 'restored');
+    // The set laid out again draws its section symbols on REFERENCES, which it adds (#1087).
+    assert.deepEqual(state().draftLayers.map((l) => l.name), ['0', REFERENCE_LAYER.name], 'restored');
   });
 
   it('switched off on the start page, a new project is the automatic one; the page says nothing when no template is mine', async () => {
@@ -170,7 +173,7 @@ describe('my template carries an office setup from one model to another (#987)',
     click(on);
     newPage();
     await openNewProject(OPEN_HOUSE, 'Open house');
-    assert.deepEqual(state().draftLayers.map((l) => l.name), ['0']);
+    assert.deepEqual(state().draftLayers.map((l) => l.name), ['0', REFERENCE_LAYER.name], 'the automatic set adds the layer its section symbols go on (#1087)');
     assert.equal(useSetTemplates.getState().report, null);
     useMine.setState({ mine: null });
     assert.equal(render(<MyTemplateStart />).textContent, '');

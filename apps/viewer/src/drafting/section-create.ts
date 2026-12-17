@@ -10,7 +10,7 @@
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
-import { graphicStandardOf, markStyleOf, sectionPlaneThrough } from '@bimvoice/ifcsheet';
+import { graphicStandardOf, markStyleOf, REFERENCE_LAYER, sectionPlaneThrough } from '@bimvoice/ifcsheet';
 import { addProjectView, useProjectStore } from '@/project/project-store';
 import { styledParams } from '@/project/drafting-standards';
 import { viewPlaneConfig } from '@/project/view-plane-config';
@@ -80,8 +80,12 @@ export function createProposedSection(plan: PlanProjectView, levels: readonly Pr
   const config = viewPlaneConfig(plan, levels, null);
   if (!config) return null;
   const at = (p: { x: number; z: number }): Pt => worldToDrawing(config, { x: p.x, y: config.position, z: p.z });
+  // Its symbol goes on the layer the derived section and elevation marks print on (`REFERENCE_LAYER`), not on "0", added to the project once
+  // so it can be switched off and edited like any other.
+  const s = useProjectStore.getState();
+  if (!s.draftLayers.some((l) => l.id === REFERENCE_LAYER.id)) useProjectStore.setState({ draftLayers: [...s.draftLayers, { ...REFERENCE_LAYER }], dirty: true });
   return createSectionOnPlan({
-    planViewId: plan.id, plan: config, a: at(proposal.a), b: at(proposal.b), side: at(proposal.side), layerId: '0',
+    planViewId: plan.id, plan: config, a: at(proposal.a), b: at(proposal.b), side: at(proposal.side), layerId: REFERENCE_LAYER.id,
     textHeight: (SYMBOL_TEXT_MM * (plan.scale ?? 100)) / 1000, through: proposal.label,
   });
 }

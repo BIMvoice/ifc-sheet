@@ -40,7 +40,7 @@ import { dxfIgnore, SchemeHatchDxf } from './SchemeHatchDxf';
 import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
 import { memoOn, sharedMemo } from './shared-memo';
-import { AXIS_NAME, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout } from '@bimvoice/ifcsheet';
+import { AXIS_NAME, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, withReferenceLayer, type ViewTitleLayout } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
 import { dxfCadRules } from '@bimvoice/ifcsheet/dxf';
@@ -189,8 +189,8 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
     : { x: left, y: top, width: box.width, height: box.height };
   const { book, groups } = useDraftingStandards();
   // A layer shows in a viewport by its own switch, its group's, its view's and the viewport's (`viewportHiddenLayers`).
-  const layerColor = new Map(layers.map((l) => [l.id, layerShows(l, groups, { view: viewportHiddenLayers(view, vp) }) ? l.color : null]));
-  const layerById = new Map(layers.map((l) => [l.id, l]));
+  const layerColor = new Map(withReferenceLayer(layers).map((l) => [l.id, layerShows(l, groups, { view: viewportHiddenLayers(view, vp) }) ? l.color : null]));
+  const layerById = new Map(withReferenceLayer(layers).map((l) => [l.id, l])); // the derived marks' layer joins the project's
   // Annotation prints at the paper size it was drawn for, whatever scale the viewport shows the view at.
   const paperUnit = viewportPaperUnit(vp.scale);
   const factor = annotationFactor(vp.scale, view?.scale);
@@ -343,8 +343,8 @@ export const printOnly = (layer: DraftLayer | undefined) => (layer?.print === fa
 function SheetDrafts({ sheet, projectName, issueDate, entities, layers, extraPatterns }: { sheet: ProjectSheet; projectName: string; issueDate?: string; entities: readonly DraftEntity[]; layers: readonly DraftLayer[]; extraPatterns: readonly HatchPattern[] }) {
   const { book, groups } = useDraftingStandards();
   const lookup = useSheetParamLookup(sheet, projectName, issueDate);
-  const colour = new Map(layers.map((l) => [l.id, layerShows(l, groups, { view: sheet.hiddenLayers }) ? l.color : null]));
-  const layerById = new Map(layers.map((l) => [l.id, l]));
+  const colour = new Map(withReferenceLayer(layers).map((l) => [l.id, layerShows(l, groups, { view: sheet.hiddenLayers }) ? l.color : null]));
+  const layerById = new Map(withReferenceLayer(layers).map((l) => [l.id, l]));
   return (
     <g>
       {entities.map((drafted) => {
