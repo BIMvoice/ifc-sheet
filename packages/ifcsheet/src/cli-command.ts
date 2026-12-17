@@ -24,6 +24,7 @@ export interface CliValues {
   dxf?: string;
   'dxf-layers'?: string;
   'dxf-units'?: string;
+  'label-preset'?: string;
   handover?: string;
   pattern?: string;
   name?: string;
