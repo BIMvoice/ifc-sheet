@@ -30,23 +30,36 @@ export const DEFAULT_DXF_EXPORT: DxfExportOptions = { layers: 'pen', units: 'pap
 export const DXF_LAYER_SCHEMES: readonly DxfLayerScheme[] = ['pen', 'element'];
 export const DXF_UNITS: readonly DxfUnits[] = ['paper', 'model'];
 
-/** IFC class (without the type-predefined suffix) to its AIA-style layer; walls are split by `IsExternal` first. */
+/**
+ * IFC class (without the type-predefined suffix) to its AIA-style layer (US National CAD Standard names); walls are split by `IsExternal`
+ * first. A class that names its discipline goes on that discipline's layer (a footing on S-FNDN, a lift on A-FLOR-EVTR, the site's terrain on C-TOPO); one that does not
+ * (a proxy, a part, an assembly, a generic flow terminal or segment, a civil element) goes on the generic GENERIC_LAYER, not on a guessed
+ * one. An IfcPlate is a curtain wall's panel by its IFC definition, and every plate of the milestone models is one ("System Panel").
+ */
 const ELEMENT_LAYERS: readonly [string, string[]][] = [
-  ['A-DOOR', ['IfcDoor']],
-  ['A-GLAZ', ['IfcWindow']],
-  ['A-GLAZ-CURT', ['IfcCurtainWall']],
+  ['A-DOOR', ['IfcDoor', 'IfcDoorStandardCase']],
+  ['A-GLAZ', ['IfcWindow', 'IfcWindowStandardCase']],
+  ['A-GLAZ-CURT', ['IfcCurtainWall', 'IfcPlate', 'IfcPlateStandardCase']],
   ['A-FLOR-STRS', ['IfcStair', 'IfcStairFlight']],
   ['A-FLOR-HRAL', ['IfcRailing']],
-  ['A-FLOR', ['IfcSlab']],
+  ['A-FLOR-EVTR', ['IfcTransportElement']],
+  ['A-FLOR', ['IfcSlab', 'IfcSlabStandardCase', 'IfcSlabElementedCase']],
   ['A-ROOF', ['IfcRoof']],
-  ['A-COLS', ['IfcColumn']],
-  ['A-BEAM', ['IfcBeam', 'IfcMember']],
+  ['A-COLS', ['IfcColumn', 'IfcColumnStandardCase']],
+  ['A-BEAM', ['IfcBeam', 'IfcBeamStandardCase', 'IfcMember', 'IfcMemberStandardCase']],
   ['A-FLOR-FNSH', ['IfcCovering']],
   ['A-FURN', ['IfcFurnishingElement', 'IfcFurniture']],
   ['A-AREA', ['IfcSpace']],
+  ['S-FNDN', ['IfcFooting']],
+  ['C-TOPO', ['IfcSite']],
 ];
 
-const WALLS = ['IfcWall', 'IfcWallStandardCase'];
+/** The layer of an element whose class does not say its discipline: X is the standard's "other disciplines". */
+export const GENERIC_LAYER = 'X-ELEM';
+const GENERIC_CLASSES = ['IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting',
+  'IfcFlowController', 'IfcEnergyConversionDevice', 'IfcDistributionElement'];
+
+const WALLS = ['IfcWall', 'IfcWallStandardCase', 'IfcWallElementedCase'];
 
 /** The element layer standard: a table of CAD layer rules (`cad-layers.ts`), the first match winning. A new array on every call. */
 export function elementLayerRules(): CadLayerRule[] {
@@ -59,6 +72,7 @@ export function elementLayerRules(): CadLayerRule[] {
     rule('door-symb', 'A-DOOR-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcDoor', 'IfcDoorStandardCase'] }),
     rule('glaz-symb', 'A-GLAZ-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcWindow', 'IfcWindowStandardCase'] }),
     ...ELEMENT_LAYERS.map(([layer, classes]) => rule(layer.toLowerCase(), layer, { ifcClasses: classes })),
+    rule('generic', GENERIC_LAYER, { ifcClasses: GENERIC_CLASSES }),
     // A symbol no class names, the section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their
     // letters would otherwise match), and the drafted annotations.
     rule('symbols', 'A-DOOR-SYMB', { source: 'SYMBOLS' }),
