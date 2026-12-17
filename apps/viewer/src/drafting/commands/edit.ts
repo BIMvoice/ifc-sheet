@@ -10,7 +10,7 @@
 import { editDrafts, newDraft } from '../draft-store';
 import { shapeBounds } from '../curves';
 import { offsetShape } from '../offset';
-import { extendShape, trimShape } from '../trim';
+import { extendShape, trimSplit } from '../trim';
 import { useProjectStore } from '@/project/project-store';
 import { isLockedToView, withoutSectionLink } from '../section-symbol';
 import { isGeometry, type DraftEntity, type DraftShape } from '../types';
@@ -114,7 +114,7 @@ function cutCommand(id: 'trim' | 'extend'): DraftCommandDef {
           const margin = id === 'trim' ? 0.01 : 1000;
           const boundaries = boundariesFor(ctx, entity, margin);
           if (id === 'trim') {
-            const pieces = trimShape(entity.shape, boundaries, at);
+            const pieces = trimSplit(entity.shape, boundaries, at)?.kept;
             if (!pieces) {
               ctx.say('drafting.msg.nothingToTrim');
               return 'continue';
@@ -135,6 +135,13 @@ function cutCommand(id: 'trim' | 'extend'): DraftCommandDef {
           return 'continue';
         },
         onEnter: () => 'done',
+        // Under the cursor, dashed: the piece a click would take away, or the line as a click would lengthen it.
+        preview: (cursor, hover) => {
+          if (!hover || !isGeometry(hover.shape) || lockedSymbol(ctx, hover)) return [];
+          const boundaries = boundariesFor(ctx, hover, id === 'trim' ? 0.01 : 1000);
+          const shape = id === 'trim' ? trimSplit(hover.shape, boundaries, cursor)?.removed : extendShape(hover.shape, boundaries, cursor);
+          return shape ? [shape] : [];
+        },
       };
     },
   };

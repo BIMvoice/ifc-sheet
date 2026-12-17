@@ -164,7 +164,8 @@ export interface DraftCommand {
   onCorner?(p: Pt): StepResult;
   /** A freehand step (`input()` is 'stroke'): points of the pointer's path while it is down, then its end; `tolerance` is how far the saved line may stray, drawing units. */
   stroke?: { move(p: Pt): void; end(tolerance: number): StepResult };
-  preview?(cursor: Pt): DraftShape[];
+  /** What the next click would make, dashed; `hover` is the entity under the cursor while the step picks one (TRIM shows the piece it would take away). */
+  preview?(cursor: Pt, hover?: DraftEntity | null): DraftShape[];
 }
 
 export interface DraftCommandDef {

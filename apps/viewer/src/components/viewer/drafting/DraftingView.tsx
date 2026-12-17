@@ -289,7 +289,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   });
 
   const command = runningCommand();
-  const preview = state.selectionDrag?.preview ?? (command && state.cursor && command.preview ? command.preview(state.cursor) : []);
+  const preview = state.selectionDrag?.preview ?? (command && state.cursor && command.preview ? command.preview(state.cursor, entities.find((e) => e.id === state.hoverId) ?? null) : []);
 
   return (
     <div className="flex h-full w-full flex-col">
