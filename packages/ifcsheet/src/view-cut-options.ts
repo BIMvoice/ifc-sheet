@@ -59,3 +59,40 @@ export function drawingWithoutLowerFloor(drawing: Drawing2D, view: Pick<PlanProj
   const lines = drawing.lines.filter((l) => !(dashed(l) && Math.min(l.depth, l.depthEnd ?? l.depth) > floor));
   return lines.length === drawing.lines.length ? drawing : { ...drawing, lines };
 }
+
+/** How far beyond what a plan cuts an element overhead may lie and still be drawn, metres (`drawingWithoutFarOverhead`). */
+export const OVERHEAD_REACH_M = 2;
+
+type Line = Drawing2D['lines'][number];
+/** A line the plan sees overhead: above its cut, drawn dashed. */
+const overhead = (l: Line): boolean => l.category !== 'cut' && l.visibility !== 'visible' && Math.max(l.depth, l.depthEnd ?? l.depth) <= 0;
+
+/**
+ * `drawing` without the elements it sees overhead that lie wholly away from what it cuts: farther than `OVERHEAD_REACH_M`
+ * outside the box of its cut faces and cut lines. The overhead band ends at the floor of the storey above, which is that
+ * storey's lowest point, so the element that sets it is drawn by its underside however far it lies: rvt01's outside road,
+ * 13 m from the underground tanks, framed the tank plan 70 m wide. A roof's eaves or a canopy beside the walls stay.
+ * The bounds are those of what is kept when anything is left out; a drawing that cuts nothing is returned as it is.
+ */
+export function drawingWithoutFarOverhead(drawing: Drawing2D): Drawing2D {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const take = (p: { x: number; y: number }): void => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); };
+  for (const p of drawing.cutPolygons) for (const q of p.polygon.outer) take(q);
+  for (const l of drawing.lines) if (l.category === 'cut') { take(l.line.start); take(l.line.end); }
+  if (x0 > x1) return drawing;
+  const [ax0, ax1, ay0, ay1] = [x0 - OVERHEAD_REACH_M, x1 + OVERHEAD_REACH_M, y0 - OVERHEAD_REACH_M, y1 + OVERHEAD_REACH_M];
+  // Each element by the box of its overhead lines: left out only when that box misses the reach.
+  const boxes = new Map<string, [number, number, number, number]>();
+  const key = (l: Line): string => `${l.modelIndex}:${l.entityId}`;
+  for (const l of drawing.lines) {
+    if (!overhead(l)) continue;
+    const b = boxes.get(key(l)) ?? [Infinity, -Infinity, Infinity, -Infinity];
+    for (const p of [l.line.start, l.line.end]) { b[0] = Math.min(b[0], p.x); b[1] = Math.max(b[1], p.x); b[2] = Math.min(b[2], p.y); b[3] = Math.max(b[3], p.y); }
+    boxes.set(key(l), b);
+  }
+  const far = new Set([...boxes].filter(([, b]) => b[1] < ax0 || b[0] > ax1 || b[3] < ay0 || b[2] > ay1).map(([k]) => k));
+  if (far.size === 0) return drawing;
+  const lines = drawing.lines.filter((l) => !(overhead(l) && far.has(key(l))));
+  for (const l of lines) { take(l.line.start); take(l.line.end); }
+  return { ...drawing, lines, bounds: { min: { x: x0, y: y0 }, max: { x: x1, y: y1 } } };
+}

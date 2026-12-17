@@ -22,7 +22,7 @@ import { customPlaneCenter } from './section-plane.js';
 import { drawAxonometricView, isVectorAxonometric } from './axonometric.js';
 import * as IfcWasm from '@ifc-lite/wasm';
 import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-provider.js';
-import { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
+import { drawingWithoutFarOverhead, drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
 import { automaticDepthOfSpan, planLevelFloors, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
 import { levelFloorY, resolvePlanLevel } from './view-defaults.js';
 import { drawingWithGround, groundLevelY, leftOutWithoutHidden } from './ground.js';
@@ -197,7 +197,8 @@ export async function generateViewDrawings(
         // below its ground line is drawn hidden in every case, `leftOutWithoutHidden`), and a
         // plan that leaves the floor below out drops its dashed lines (as the app).
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => !leftOutWithoutHidden(l)) };
-        const drawing = view.kind === 'plan' ? drawingWithoutLowerFloor(kept, view) : kept;
+        // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
+        const drawing = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);
       } catch (err) {
