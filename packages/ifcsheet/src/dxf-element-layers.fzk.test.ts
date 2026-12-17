@@ -37,12 +37,14 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
   let paper: Map<string, string>;
   let element: Map<string, string>;
   let model: Map<string, string>;
+  let modelMm: Map<string, string>;
   let explicit: Map<string, string>;
   beforeAll(async () => {
     paper = await build();
     explicit = await build('--dxf-layers', 'pen', '--dxf-units', 'paper');
     element = await build('--dxf-layers', 'element');
     model = await build('--dxf-layers', 'element', '--dxf-units', 'model');
+    modelMm = await build('--dxf-layers', 'element', '--dxf-units', 'model-mm');
   }, 600_000);
 
   const layersOf = (files: Map<string, string>) => new Set([...files.values()].flatMap((t) => dxfLayers(t)));
@@ -72,6 +74,18 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
     expect(e!.x1 - e!.x0).toBeCloseTo(12, 1);
     expect(model.get('A-101.dxf')).toMatch(/\$INSUNITS\s+70\s+6\b/);
     expect(paper.get('A-101.dxf')).toMatch(/\$INSUNITS\s+70\s+4\b/);
+  });
+
+  // #1078: in model millimetres a 10 m wall is 10000 drawing units, with $INSUNITS 4, and nothing needs scaling in the CAD program.
+  it('in model millimetres the same walls read 1000 times their size in metres, and the file says millimetres', () => {
+    const m = dxfLayerExtent(model.get('A-101.dxf') ?? '', 'A-WALL-EXTR');
+    const mm = dxfLayerExtent(modelMm.get('A-101.dxf') ?? '', 'A-WALL-EXTR');
+    expect(mm).toBeDefined();
+    expect(mm!.y1 - mm!.y0).toBeCloseTo(10_000, -1);
+    expect(mm!.x1 - mm!.x0).toBeCloseTo(12_000, -1);
+    for (const k of ['x0', 'x1', 'y0', 'y1'] as const) expect(mm![k]).toBeCloseTo(m![k] * 1000, 3);
+    expect(modelMm.get('A-101.dxf')).toMatch(/\$INSUNITS\s+70\s+4\b/);
+    expect([...modelMm.keys()]).toEqual([...model.keys()]);
   });
 
   // #831: a model-unit plan was mirrored about X, written at (x, -y): the paper's y-down was taken back through the cut's signs.
