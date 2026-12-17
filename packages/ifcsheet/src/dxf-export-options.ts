@@ -18,7 +18,8 @@ import type { CadLayerRule } from './cad-layers.js';
 import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
 
 export type DxfLayerScheme = 'pen' | 'element';
-export type DxfUnits = 'paper' | 'model';
+/** `paper`: the sheet in millimetres. `model`: each view at its model size in metres; `model-mm`: the same in millimetres (#1078). */
+export type DxfUnits = 'paper' | 'model' | 'model-mm';
 
 export interface DxfExportOptions {
   layers: DxfLayerScheme;
@@ -28,7 +29,13 @@ export interface DxfExportOptions {
 export const DEFAULT_DXF_EXPORT: DxfExportOptions = { layers: 'pen', units: 'paper' };
 
 export const DXF_LAYER_SCHEMES: readonly DxfLayerScheme[] = ['pen', 'element'];
-export const DXF_UNITS: readonly DxfUnits[] = ['paper', 'model'];
+export const DXF_UNITS: readonly DxfUnits[] = ['paper', 'model', 'model-mm'];
+
+/** Whether a DXF is a CAD working file: each view at its model size, not the sheet. */
+export const isModelUnits = (units: DxfUnits | undefined): boolean => units === 'model' || units === 'model-mm';
+
+/** Drawing units per metre of a working file: 1 in metres, 1000 in millimetres (#1078). */
+export const modelUnitsPerMetre = (units: DxfUnits | undefined): number => (units === 'model-mm' ? 1000 : 1);
 
 /**
  * IFC class (without the type-predefined suffix) to its AIA-style layer (US National CAD Standard names); walls are split by `IsExternal`
@@ -132,8 +139,14 @@ export function modelPoint(frame: ModelFrame, p: Point2D): Point2D {
   return { x: (p.x - frame.x) / frame.s, y: (frame.y - p.y) / frame.s };
 }
 
-/** `$INSUNITS` of a DXF: 4 millimetres (paper), 6 metres (model). */
+/** `$INSUNITS` of a DXF: 4 millimetres (paper, and a model in millimetres), 6 metres (model). */
 export const insunitsOf = (units: DxfUnits): number => (units === 'model' ? 6 : 4);
+
+/**
+ * A viewport's frame for a working file in `units`: paper millimetres per drawing unit instead of per metre, so that `modelPoint`, the
+ * text heights and the line-type patterns all come out in the file's units together (#1078: a 10 m wall is 10000 in millimetres).
+ */
+export const frameInUnits = (frame: ModelFrame, units: DxfUnits | undefined): ModelFrame => ({ ...frame, s: frame.s / modelUnitsPerMetre(units) });
 
 /** What a sheet is drawn with for a DXF (`sheetGraphic`'s last argument): pens split by element (`byElement`), viewports' frames kept (`modelFrames`), and the names the external-or-not rule reads. */
 export interface DxfSheetOptions {

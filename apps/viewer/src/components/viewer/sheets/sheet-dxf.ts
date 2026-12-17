@@ -29,7 +29,7 @@ import { resolve } from '@/i18n/registry';
 import type { ProjectSheet } from '@/project/types';
 import type { CadLayerRule } from '@/project/cad-layers';
 import { layerAndPens } from './dxf-cad-layers';
-import { dxfCadRules, insunitsOf, modelPoint, type ModelFrame } from '@bimvoice/ifcsheet/dxf';
+import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfUnits, type ModelFrame } from '@bimvoice/ifcsheet/dxf';
 import { useDxfExportOptions } from './dxf-export-options';
 import { clipLoop } from './dxf-hatch';
 import { findPattern } from '@/drafting/hatch/library';
@@ -168,18 +168,18 @@ function clipPolyline(pts: P[], clip: Rect | null): P[][] {
   return pieces;
 }
 
-/** The sheet's DXF as the export options choose (#831): layers by pen or element, units of the paper or of the model (each viewport at its true size in metres). */
+/** The sheet's DXF as the export options choose (#831): layers by pen or element, units of the paper or of the model (each viewport at its true size in metres, or in millimetres, #1078). */
 export function sheetDxf(svg: SVGSVGElement, sheet: ProjectSheet): Uint8Array {
   const { layers, units } = useDxfExportOptions.getState();
   const cad = dxfCadRules(useProjectStore.getState().cadLayers, layers);
-  if (units === 'model') return svgToDxf(svg, paperOf(sheet).h, `units: metres (model 1:1), sheet ${sheet.number} ${sheet.name}`, 1, cad, true);
+  if (isModelUnits(units)) return svgToDxf(svg, paperOf(sheet).h, `units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, 1, cad, units);
   return svgToDxf(svg, paperOf(sheet).h, `units: millimetres (paper), sheet ${sheet.number} ${sheet.name}`, 1, cad);
 }
 
-/** Where a viewport's drawing is on the sheet (`data-dxf-frame`: x y mm-per-metre), or null. */
-function frameOf(el: Element): ModelFrame | null {
+/** Where a viewport's drawing is on the sheet (`data-dxf-frame`: x y mm-per-metre), or null; in a working file's `units`, per drawing unit (`frameInUnits`). */
+function frameOf(el: Element, units: DxfUnits = 'model'): ModelFrame | null {
   const v = el.closest('[data-dxf-frame]')?.getAttribute('data-dxf-frame')?.split(' ').map(Number);
-  return v && v.length === 3 && v.every(Number.isFinite) && v[2] > 0 ? { x: v[0], y: v[1], s: v[2] } : null;
+  return v && v.length === 3 && v.every(Number.isFinite) && v[2] > 0 ? frameInUnits({ x: v[0], y: v[1], s: v[2] }, units) : null;
 }
 
 /**
@@ -187,21 +187,22 @@ function frameOf(el: Element): ModelFrame | null {
  * `h` (y_dxf = h − y_svg) so the drawing reads the same way up. `cad` is the
  * project's CAD layer standard (default: the open
  * project's): the layer, colour, pen and line type an element goes on
- * (`layerAndPens`); empty, the layers its tags name. `model` (#831): only what
+ * (`layerAndPens`); empty, the layers its tags name. `units` `model` (#831): only what
  * stands in a viewport (`data-dxf-frame`) is written, each point taken from
- * the paper to the model in metres, as the sheet reads it and never mirrored
+ * the paper to the model in metres (`model-mm`: millimetres, #1078), as the sheet reads it and never mirrored
  * (`modelPoint`): a plan's x and y are the IFC's.
  */
-export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, patternScale = 1, cad: readonly CadLayerRule[] = useProjectStore.getState().cadLayers ?? [], model = false): Uint8Array {
+export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, patternScale = 1, cad: readonly CadLayerRule[] = useProjectStore.getState().cadLayers ?? [], units: DxfUnits = 'paper'): Uint8Array {
+  const model = isModelUnits(units);
   const root = svg.getScreenCTM()?.inverse();
-  const insunits = insunitsOf(model ? 'model' : 'paper');
-  const writer = new DxfR2000(model ? 1 / (frameOf(svg.querySelector('[data-dxf-frame]') ?? svg)?.s ?? 1000) : patternScale);
+  const insunits = insunitsOf(units);
+  const writer = new DxfR2000(model ? 1 / (frameOf(svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s ?? 1000) : patternScale);
   for (const l of useProjectStore.getState().lineTypes ?? []) writer.defineLineType(l.id, l.name, l.dash);
   if (!root) return writer.bytes(comment, insunits);
   // Element-local → paper millimetres, Y up.
   const mapper = (el: SVGGraphicsElement) => {
     const m = root.multiply(el.getScreenCTM() ?? new DOMMatrix());
-    const frame = model ? frameOf(el) : null;
+    const frame = model ? frameOf(el, units) : null;
     return (p: P): P => {
       const q = new DOMPoint(p.x, p.y).matrixTransform(m);
       return frame ? modelPoint(frame, q) : { x: q.x, y: h - q.y };
@@ -214,7 +215,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     const rect = id ? svg.querySelector(`clipPath[id="${CSS.escape(id)}"] rect`) as SVGRectElement | null : null;
     if (!rect) return null;
     const x = rect.x.baseVal.value, y = rect.y.baseVal.value, w = rect.width.baseVal.value, hh = rect.height.baseVal.value;
-    const frame = model ? frameOf(el) : null;
+    const frame = model ? frameOf(el, units) : null;
     if (frame) {
       const a = modelPoint(frame, { x, y }), b = modelPoint(frame, { x: x + w, y: y + hh });
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
@@ -224,7 +225,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   // In a working file the sheet's own parts (frame, title block, notes) and a viewport's title are left out: they are not the building.
   const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS'));
   // Paper millimetres of an element's size in the file's units: one in paper, 1/s of a metre in a model.
-  const unitOf = (el: Element) => (model ? 1 / (frameOf(el)?.s ?? 1) : 1);
+  const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
   const emit = (el: SVGGraphicsElement, subpaths: { pts: P[]; closed: boolean }[]) => {
     const stroke = strokeOf(el);

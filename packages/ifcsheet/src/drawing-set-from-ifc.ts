@@ -22,7 +22,7 @@ import type { PaperStep, TightSheet } from './annotation-layout.js';
 import { buildStandard, TITLE_BLOCK_STANDARD_IDS, withTitleBlock } from './cli-standard.js';
 import { generateDefaultSet, type SetNote } from './default-set.js';
 import type { ProjectDocument, ProjectView } from './document.js';
-import { DEFAULT_DXF_EXPORT, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
+import { DEFAULT_DXF_EXPORT, isModelUnits, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
 import { exportPdf, type PdfOptions } from './export.js';
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
 import { openModel } from './model.js';
@@ -147,7 +147,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     language,
     ...(standard.openingLines ? { joinery: { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING, openingLines: standard.openingLines } } : {}),
     ...(annotations ? { annotations } : {}),
-    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: dxfWanted.units === 'model' },
+    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units) },
     onEmptyView: (view: ProjectView) => void emptyViews.push(view.name),
   });
 
