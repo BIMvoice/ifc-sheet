@@ -15,8 +15,7 @@ import {
 } from '@/icons';
 import { resolve } from '@/i18n/registry';
 import { toast } from '@/components/ui/toast';
-import { isDrawingTabActive } from '@/project/document-tabs';
-import { startDraftCommand } from '@/drafting/session';
+import { startOnDrawingInFront } from '@/drafting/drawing-in-front';
 import { importHatchPatternFile } from '@/drafting/hatch-import';
 import { openStandards } from '@/project/standards-dialog-store';
 import { addLegend } from '@/legend/legend-actions';
@@ -29,13 +28,10 @@ const ribbonOnly = ['ribbon'] as const;
 const paletteAndRibbon = ['palette', 'ribbon'] as const;
 const always = (): boolean => true;
 
+/** Starts the command on the drawing in front: a drawing tab, or a drawing of the sheet stepped into on the Wall (#842). */
 function draft(id: string): () => void {
   return () => {
-    if (!isDrawingTabActive()) {
-      toast.info(resolve('drafting.needsView'));
-      return;
-    }
-    startDraftCommand(id);
+    if (!startOnDrawingInFront(id)) toast.info(resolve('drafting.needsView'));
   };
 }
 

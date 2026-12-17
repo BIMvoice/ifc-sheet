@@ -10,13 +10,16 @@
  */
 
 import '@/test/setup-dom.js';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { paletteSurfaceCommands } from './surface-commands.js';
+import { buildCommandPaletteCommands } from './commandPaletteCommands.js';
 import { rankCommand } from './commandPaletteSearch.js';
+import { registerSheetDrawingStart } from '@/drafting/drawing-in-front';
 
 /** Each tool, and a plain query that must find it. */
 const PLAIN_WORDS: ReadonlyArray<readonly [string, string]> = [
+  ['annotate:select-similar', 'select similar'],
+  ['annotate:match-properties', 'match properties'],
   ['annotate:standards', 'layers'],
   ['annotate:label', 'label'],
   ['annotate:label-all', 'label all'],
@@ -33,7 +36,12 @@ const PLAIN_WORDS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 describe('annotate tools in the palette (UX principles, "Ask for what you want")', () => {
-  const rows = paletteSurfaceCommands({ canEditInSession: true, cesiumAvailable: false }, () => {});
+  // The palette's whole list, as CommandPalette builds it: a row registered for the palette but dropped while the list is put together is not in the palette (it was, for every annotate row, until 2026-12-17).
+  const rows = buildCommandPaletteCommands({
+    execute: () => {}, recentFiles: [], cachedNames: { current: new Set() }, extensionCommands: [], extensionHost: null,
+    canEditInSession: true, cesiumAvailable: false, activateRightPanel: () => {}, activateBottomPanel: () => {},
+    runExport: () => {}, extensionExporters: [], sheets: [],
+  });
 
   it('lists every annotate tool the Wall rows do not', () => {
     const ids = new Set(rows.map((row) => row.id));
@@ -46,5 +54,20 @@ describe('annotate tools in the palette (UX principles, "Ask for what you want")
       assert.ok(row, id);
       assert.ok(rankCommand(row, query) > 0, `"${query}" does not find ${id}`);
     }
+  });
+
+  let unregister: (() => void) | null = null;
+  afterEach(() => { unregister?.(); unregister = null; });
+
+  it('starts the tool on the drawing in front of a sheet stepped into on the Wall', () => {
+    // On the Wall a stepped-in sheet is no document tab, so a check for a drawing tab alone refused every tool there (found 2026-12-17).
+    const started: string[] = [];
+    unregister = registerSheetDrawingStart((command) => { started.push(command); return true; });
+    for (const id of ['annotate:dim-linear', 'annotate:axis', 'annotate:match-properties']) {
+      const row = rows.find((r) => r.id === id);
+      assert.ok(row, id);
+      row.action();
+    }
+    assert.deepEqual(started, ['dimlinear', 'axis', 'matchprop']);
   });
 });
