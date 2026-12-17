@@ -281,8 +281,11 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     writer.patternHatch(subpaths.map((s) => (clip ? clipLoop(s.pts.map(map), clip) : s.pts.map(map))), pattern, unit * unitOf(el), writer.layer(pens.name, pens.layer), pens.own);
   };
 
+  // The line types are defined at the first viewport's scale; a viewport at another scale draws its dashes at its own (group code 48).
+  const firstScale = model ? frameOf(svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s : undefined;
   for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
     if (skip(el)) continue;
+    if (firstScale) writer.setEntityLineTypeScale(firstScale / (frameOf(el, units)?.s ?? firstScale));
     if (el instanceof SVGPathElement && el.hasAttribute('data-dxf-pattern')) {
       patternHatch(el);
       continue;

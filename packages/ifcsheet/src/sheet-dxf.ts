@@ -48,7 +48,8 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   const cad = dxfCadRules(options.cadLayers, options.layers ?? 'pen');
   const model = isModelUnits(options.units);
   const units = options.units ?? 'paper';
-  // A working file's line-type patterns are drawn at the view's scale in its units, as the app writes them (`svgToDxf`).
+  // A working file's line-type patterns are defined at the first view's scale in its units, as the app writes them (`svgToDxf`);
+  // a view at another scale gives its entities their own line-type scale (group code 48).
   const firstFrame = sheet.pens.find((p) => p.frame)?.frame;
   const writer = new DxfR2000(model && firstFrame ? 1 / frameInUnits(firstFrame, units).s : 1);
   for (const l of options.lineTypes ?? []) writer.defineLineType(l.id, l.name, l.dash);
@@ -84,6 +85,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     for (const p of sheet.pens) {
       if (!p.frame) continue;
       const frame = frameInUnits(p.frame, units);
+      writer.setEntityLineTypeScale((firstFrame?.s ?? p.frame.s) / p.frame.s);
       const to = (q: Point2D) => modelPoint(frame, q);
       const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
       if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject, to);
