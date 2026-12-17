@@ -69,6 +69,12 @@ describe('what a drafting command says, with AutoCAD mode off', () => {
     assert.equal(text().split(CEILING_ONLY).length - 1, 1, 'shown, and once');
   });
 
+  it("shows nothing as a tool starts: its name, which the history echoes, is no news", () => {
+    mountOnPlan();
+    act(() => { startDraftCommand('levelalign'); });
+    assert.ok(!text().includes('LEVELALIGN'), 'no toast naming the command');
+  });
+
   it('shows nothing for a cancel: the tool ending is the answer', () => {
     const ui = mountOnPlan();
     act(() => click([...ui.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Polyline')!));

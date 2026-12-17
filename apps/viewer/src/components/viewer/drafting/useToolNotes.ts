@@ -14,9 +14,13 @@ import { useTranslation } from '@/i18n';
 import { toast } from '@/components/ui/toast';
 import { useDraftingSession, type HistoryLine } from '@/drafting/session';
 import type { TranslationKey } from '@/i18n/en';
+import { DRAFT_COMMANDS } from '@/drafting/commands/registry';
 
-/** Lines that need no toast: a cancel is the person's own act, seen as the tool ending. */
-const SILENT: ReadonlySet<TranslationKey> = new Set<TranslationKey>(['drafting.msg.cancelled']);
+/**
+ * Lines that need no toast: a command's own name, which the history echoes as it starts (the tool's prompt shows that it
+ * runs), and a cancel, the person's own act, seen as the tool ending.
+ */
+const SILENT: ReadonlySet<TranslationKey> = new Set<TranslationKey>(['drafting.msg.cancelled', ...DRAFT_COMMANDS.map((c) => c.labelKey)]);
 
 /** Lines already shown, so two drawings mounted at once do not show one line twice. */
 const shown = new WeakSet<HistoryLine>();
