@@ -12,8 +12,8 @@ const elevation = (direction: ElevationDirection): ProjectView => ({ id: directi
 const plan = (id: string, elevationM: number): ProjectView => ({ id, name: id, createdAt: 0, kind: 'plan', level: { name: id, elevation: elevationM, storeyGlobalIds: [] }, cutHeight: 1.2 } as ProjectView);
 
 describe('a pair too wide for the set paper is split', () => {
-  // Long east to west (dz): east and west elevations are wide, south and north narrow.
-  const extent: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 14, y: 6, z: 28 } };
+  // Long east to west (dz): east and west elevations are wide, south and north narrow. 15 m tall, so the wide pair does not fit A2 stacked either (row-fit.ts).
+  const extent: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 14, y: 15, z: 28 } };
   const views = [plan('p0', 0), plan('p1', 3), ...(['south', 'north', 'east', 'west'] as const).map(elevation)];
   const paperFor = (vs: ProjectView[]) => choosePaper([vs.map((v) => viewExtent(v, extent))]).paper;
 
@@ -60,7 +60,7 @@ describe('a pair too wide for the set paper is split', () => {
   });
 
   it('a set whose plans need the larger paper keeps every pair on it, plans never split', () => {
-    const big: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 30, y: 6, z: 30 } };
+    const big: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 30, y: 15, z: 30 } };
     const paperOf = (vs: ProjectView[]) => choosePaper([vs.map((v) => viewExtent(v, big))]).paper;
     expect(paperOf(views.slice(0, 2))).toBe('A1'); // the plans as a pair decide
     expect(paperOf([elevation('east'), elevation('west')])).toBe('A1'); // the pair fits there too

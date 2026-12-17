@@ -63,8 +63,9 @@ describe('buildDrawingSet', () => {
     assert.deepEqual(choosePaper([[{ w: 4, h: 3 }, { w: 4, h: 3 }]]), { paper: 'A3', fits: true });
     const small = buildDrawingSet({ views, extent: { min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 3, z: 3 } } });
     assert.deepEqual(small[0].viewports?.map((v) => v.scale), [50, 50]);
-    // 30 x 12 m: two plans side by side need A1 at 1:100; the rest of the set is chosen apart.
-    assert.equal(choosePaper([[{ w: 30, h: 12 }, { w: 30, h: 12 }]]).paper, 'A1');
+    // 30 x 12 m: two plans side by side need A1 at 1:100, stacked they fit A2 (row-fit.ts); 16 m deep, not stacked either.
+    assert.equal(choosePaper([[{ w: 30, h: 12 }, { w: 30, h: 12 }]]).paper, 'A2');
+    assert.equal(choosePaper([[{ w: 30, h: 16 }, { w: 30, h: 16 }]]).paper, 'A1');
     assert.equal(choosePaper([[{ w: 12, h: 10 }, { w: 12, h: 10 }]]).paper, 'A3');
   });
 

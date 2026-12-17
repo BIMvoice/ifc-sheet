@@ -118,11 +118,12 @@ describe.skipIf(noWasm !== null || !existsSync(FZK))('AC20-FZK-Haus, with and wi
     expect(generateDefaultSet(marked)!.document.includeFarElements).toBeUndefined();
   });
 
-  it('lays the marked model out on the same scales as the plain one, and the setting back on the old scales', () => {
-    const scales = (set: DefaultSet) => set.document.views.map((v) => [v.kind, v.name, v.scale]);
+  it('lays the marked model out on the same papers and scales as the plain one, and the setting back on the old ones', () => {
+    // Since a pair can be stacked (row-fit.ts) the far setting keeps 1:100 and changes the paper (A0 for A3), so the sheets are compared, not the views' scales.
+    const layout = (set: DefaultSet) => set.document.sheets.map((s) => [s.number, s.paper, s.viewports?.map((vp) => vp.scale)]);
     const set = (m: OpenedModel) => generateDefaultSet(m, { now: Date.UTC(2026, 9, 24) })!;
-    expect(scales(set(marked))).toEqual(scales(set(plain)));
-    expect(scales(set(markedAll))).not.toEqual(scales(set(plain)));
+    expect(layout(set(marked))).toEqual(layout(set(plain)));
+    expect(layout(set(markedAll))).not.toEqual(layout(set(plain)));
   });
 
   it('says so in the readiness, naming the element and its distance', () => {
@@ -209,13 +210,17 @@ describe.skipIf(noWasm !== null || !existsSync(SKOLEBYGG))('Skolebygg', () => {
     expectBox(boxOf(old), vertexBox(all.buildingMeshes));
   });
 
-  it('keeps 1:200 on A0, which is what a 90 x 84 m building needs, and the groups now fit the paper', () => {
+  it('keeps the plans at 1:200 on A0, which is what a 90 x 84 m building needs, and the groups now fit the paper', () => {
     const set = generateDefaultSet(model)!;
     const before = generateDefaultSet(all)!;
     const scales = (d: DefaultSet) => [...new Set(d.document.sheets.flatMap((s) => (s.viewports ?? []).map((v) => v.scale)))];
-    expect(scales(set)).toEqual([200]);
+    expect(scales(set)).toEqual([200, 100]);
+    // The plans pair at 1:200; the 90 m elevations and sections, stacked two to a sheet, reach 1:100 (row-fit.ts).
+    expect(set.document.sheets.map((s) => [s.number, s.viewports?.map((vp) => vp.scale)])).toEqual([
+      ['A-101', [200, 200]], ['A-102', [200, 200]], ['A-103', [200]], ['A-201', [100, 100]], ['A-202', [100, 100]], ['A-301', [100, 100]],
+    ]);
     // The old frame (200 x 206 m, the survey cube with it) overran A0 at 1:200; the set now goes on to 1:400, where it fits.
-    expect(scales(before)).toEqual([400]);
+    expect(scales(before)).toEqual([400, 200]); // the elevations and sections stacked
     expect(set.notes.filter((n) => n.key === 'draftSet.note.noFit')).toEqual([]);
     expect(before.notes.filter((n) => n.key === 'draftSet.note.noFit')).toEqual([]);
     expect(set.document.sheets.filter((s) => s.number === 'A-101' || s.number === 'A-102').map((s) => [s.paper, s.viewports?.length])).toEqual([['A0', 2], ['A0', 2]]);

@@ -8,6 +8,11 @@
  * given a larger paper or a coarser scale, never to draw it finer than 1:100 (#557: HouseZ's two 25 m plans needed 575 mm
  * of A2's 574 and took the whole set to A1). The choice of paper and scale and the placement read the same gap, so a
  * tightened row is placed as it was fitted.
+ *
+ * Two or more drawings that do not fit side by side on a landscape area at 1:100 or coarser, even tightened, are
+ * stacked one above the other when that fits, before a larger paper or a coarser scale (2026-12-17 reprint: C20's and
+ * rvt01's 43 m plans side by side needed 955 mm of A1's 821 and took both sets to A0; stacked they need 490 x 503 mm of
+ * its 821 x 524). As with the gap, never to draw finer than 1:100.
  */
 
 /** Space between two drawings on a sheet, paper mm. */
@@ -28,9 +33,9 @@ type Size = { w: number; h: number; titleRoom?: number };
 /** The room a drawing keeps under it for its title, paper mm. */
 export const titleRoomOf = (s: Size): number => s.titleRoom ?? TITLE_ROOM_MM;
 
-function fitsWithGap(sizes: readonly Size[], area: Size, scale: number, gap: number): boolean {
+function fitsWithGap(sizes: readonly Size[], area: Size, scale: number, gap: number, arrangement: Arrangement): boolean {
   const k = 1000 / scale;
-  if (arrangementOf(area) === 'column') {
+  if (arrangement === 'column') {
     const width = Math.max(0, ...sizes.map((s) => s.w * k)) + gap * 2;
     const height = sizes.reduce((sum, s) => sum + s.h * k + titleRoomOf(s), 0) + gap * (sizes.length + 1);
     return width <= area.w && height <= area.h;
@@ -40,17 +45,38 @@ function fitsWithGap(sizes: readonly Size[], area: Size, scale: number, gap: num
   return width <= area.w && height <= area.h;
 }
 
-/**
- * The gap `sizes` (metres) are laid out with in `area` at 1:`scale`: 25 mm, or at 1:100 and coarser the widest whole millimetre
- * down to 15 at which they fit; null when none does.
- */
-export function rowGap(sizes: readonly Size[], area: Size, scale: number): number | null {
+/** How `sizes` (metres) are laid out in `area` at 1:`scale`, and with what gap; null when they do not fit. */
+export interface RowFit {
+  arrangement: Arrangement;
+  gap: number;
+}
+
+function gapIn(sizes: readonly Size[], area: Size, scale: number, arrangement: Arrangement): number | null {
   const least = scale >= TIGHTEN_FROM_SCALE ? TIGHT_GAP_MM : GAP_MM;
-  for (let gap = GAP_MM; gap >= least; gap--) if (fitsWithGap(sizes, area, scale, gap)) return gap;
+  for (let gap = GAP_MM; gap >= least; gap--) if (fitsWithGap(sizes, area, scale, gap, arrangement)) return gap;
   return null;
 }
 
-/** Whether `sizes` (metres) fit in `area` at 1:`scale`, side by side or stacked as the area's shape asks, the gap tightened if need be. */
+/**
+ * How `sizes` (metres) fit in `area` at 1:`scale`: as the area's shape asks (side by side on a landscape area, stacked on a
+ * portrait one) at 25 mm, or at 1:100 and coarser the widest whole millimetre down to 15; failing that, at 1:100 and coarser,
+ * several drawings on a landscape area stacked. Null when none fits.
+ */
+export function rowFit(sizes: readonly Size[], area: Size, scale: number): RowFit | null {
+  const natural = arrangementOf(area);
+  const gap = gapIn(sizes, area, scale, natural);
+  if (gap !== null) return { arrangement: natural, gap };
+  if (natural === 'column' || sizes.length < 2 || scale < TIGHTEN_FROM_SCALE) return null;
+  const stacked = gapIn(sizes, area, scale, 'column');
+  return stacked === null ? null : { arrangement: 'column', gap: stacked };
+}
+
+/** The gap `sizes` (metres) are laid out with in `area` at 1:`scale` (`rowFit`); null when they do not fit. */
+export function rowGap(sizes: readonly Size[], area: Size, scale: number): number | null {
+  return rowFit(sizes, area, scale)?.gap ?? null;
+}
+
+/** Whether `sizes` (metres) fit in `area` at 1:`scale`, side by side or stacked (`rowFit`), the gap tightened if need be. */
 export function fitsScale(sizes: readonly Size[], area: Size, scale: number): boolean {
-  return rowGap(sizes, area, scale) !== null;
+  return rowFit(sizes, area, scale) !== null;
 }
