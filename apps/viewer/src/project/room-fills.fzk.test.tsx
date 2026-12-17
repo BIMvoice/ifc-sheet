@@ -72,6 +72,18 @@ const svgOf = (view: ProjectView): SVGSVGElement => {
   return ui.querySelector('svg') as unknown as SVGSVGElement;
 };
 const entities = (dxf: string, kind: string): number => dxf.split(/\r?\n/).filter((l, i, all) => l.trim() === '0' && all[i + 1] === kind).length;
+/** The HATCH entities of a DXF but the cut faces' poché (layer FILL, written since #1081): the scheme's own fills and patterns. */
+const schemeHatches = (dxf: string): number => {
+  const lines = dxf.split(/\r?\n/);
+  let n = 0;
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (lines[i].trim() !== '0' || lines[i + 1] !== 'HATCH') continue;
+    let layer = '';
+    for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) if (lines[j].trim() === '8') layer = lines[j + 1].trim();
+    if (layer !== 'FILL') n += 1;
+  }
+  return n;
+};
 const decode = (svg: SVGSVGElement): string => new TextDecoder('windows-1252').decode(svgToDxf(svg, 594, 'test', 100));
 
 before(async () => {
@@ -115,7 +127,7 @@ describe('rooms filled by name with one value hatched', { skip }, () => {
     assert.equal(svg.querySelectorAll('path[data-dxf-pattern="PARQUET"]').length, 1);
     assert.equal(svg.querySelectorAll('path[data-export-ignore-dxf="true"]').length, 1, 'the strokes are on the sheet and not in the DXF');
     const dxf = decode(svg);
-    assert.equal(entities(dxf, 'HATCH'), GROUND_ROOMS.length + 1, 'one solid hatch per value and the pattern over the Wohnen');
+    assert.equal(schemeHatches(dxf), GROUND_ROOMS.length + 1, 'one solid hatch per value and the pattern over the Wohnen');
     assert.ok(dxf.includes('\nPARQUET\n'));
     // The pattern's definition lines travel with it: two families, one horizontal and one vertical.
     const lines = dxf.split(/\r?\n/).map((l) => l.trim());
@@ -123,7 +135,7 @@ describe('rooms filled by name with one value hatched', { skip }, () => {
     const after = lines.slice(at);
     assert.equal(after[after.indexOf('78') + 1], '2');
     assert.equal(entities(dxf, 'LINE') + entities(dxf, 'LWPOLYLINE'), entities(flat, 'LINE') + entities(flat, 'LWPOLYLINE'), 'no stroke of the pattern is written as a line');
-    assert.equal(entities(flat, 'HATCH'), GROUND_ROOMS.length);
+    assert.equal(schemeHatches(flat), GROUND_ROOMS.length);
     assert.ok(!flat.includes('\nPARQUET\n'));
   });
 
@@ -152,8 +164,8 @@ describe('rooms filled by name with one value hatched', { skip }, () => {
     assert.equal(schemeResultOf(off, raw, meshes), null);
     assert.equal(pensOf(off).filter((p) => p.layer === 'COLOUR' || p.schemeHatch).length, 0);
     const svg = svgOf(off);
-    assert.equal(svg.querySelectorAll('path[data-dxf-fill="solid"], path[data-dxf-pattern]').length, 0);
-    assert.equal(entities(decode(svg), 'HATCH'), 0);
+    assert.equal(svg.querySelectorAll('path[data-dxf-fill="solid"]:not([data-dxf-layer="FILL"]), path[data-dxf-pattern]').length, 0);
+    assert.equal(schemeHatches(decode(svg)), 0);
     assert.deepEqual(pensOf(off), pensOf(withScheme(ground, undefined)), 'the plan is drawn as if it had no scheme');
   });
 });

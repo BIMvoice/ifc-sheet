@@ -218,7 +218,8 @@ describe.skipIf(missing !== null)('the Germany set of AC20-FZK-Haus', () => {
     expect(viewsOf(land, 'Floor plans').length).toBe(sets.get(land)!.levels.length);
     expect(viewsOf(land, 'Elevations').map((v) => (v.kind === 'elevation' ? v.direction : null))).toEqual(['north', 'east', 'south', 'west']);
     expect(sets.get(land)!.notes.filter((n) => n.key === 'setTemplate.note.rescaled')).toEqual([]);
-    expect(sets.get(land)!.document.sheets.find((s) => s.name === 'Elevations')!.paper).toBe('A1');
+    // The four elevations in a row fit A2 with their gaps tightened to 15 mm (#557); they used to step up to A1.
+    expect(sets.get(land)!.document.sheets.find((s) => s.name === 'Elevations')!.paper).toBe('A2');
   });
 
   it('lists the sheets: Bayern and NRW have no Abstandsflächenplan, BW has one after the Lageplan', () => {
