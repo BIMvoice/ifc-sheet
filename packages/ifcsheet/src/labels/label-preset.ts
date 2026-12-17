@@ -44,7 +44,7 @@ const norm = (s: string): string => s.trim().toLowerCase();
 const text = (v: unknown): string => (typeof v === 'boolean' ? (v ? 'true' : 'false') : typeof v === 'number' || typeof v === 'string' ? String(v) : '');
 
 /** Whether a value holds a wildcard (`*` any run, `?` one character). */
-export const hasWildcard = (value: string): boolean => /[*?]/.test(value);
+const hasWildcard = (value: string): boolean => /[*?]/.test(value);
 
 /**
  * How a condition's value compares with what an element has, case aside: exactly, or with `*` and `?` as wildcards
