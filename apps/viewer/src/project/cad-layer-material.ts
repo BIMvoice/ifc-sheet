@@ -17,7 +17,7 @@
 
 import { extractPropertiesOnDemand, type IfcDataStore } from '@ifc-lite/parser';
 import { elementProperties } from '@bimvoice/ifcsheet';
-import { isExternalOf } from '@bimvoice/ifcsheet/dxf';
+import { curtainPanelIdsOf, isExternalOf } from '@bimvoice/ifcsheet/dxf';
 import { useViewerStore } from '@/store';
 import { layerSetBehind, liveConforms, liveRelatedLists, readLayerSet, type LiveModel } from '@/lib/commands/modeling/authored-kinds';
 import type { CadPenContext } from '@/components/viewer/sheets/viewport-pens';
@@ -72,6 +72,11 @@ export function cadPenContext(rules: readonly CadLayerRule[] | undefined): CadPe
       }
       external.set(entityId, value);
       return value;
+    },
+    // A plate goes on A-GLAZ-CURT only when it is a curtain panel, by the engine's one rule (`curtainPanelIdsOf`).
+    curtainPanelOf(entityId) {
+      const m = modelOf(entityId);
+      return !!m && curtainPanelIdsOf(m.dataStore).has(m.expressId);
     },
     materialOf(entityId, materialId) {
       const m = modelOf(entityId);

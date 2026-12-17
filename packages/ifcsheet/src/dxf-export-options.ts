@@ -41,12 +41,14 @@ export const modelUnitsPerMetre = (units: DxfUnits | undefined): number => (unit
  * IFC class (without the type-predefined suffix) to its AIA-style layer (US National CAD Standard names); walls are split by `IsExternal`
  * first. A class that names its discipline goes on that discipline's layer (a footing on S-FNDN, a lift on A-FLOR-EVTR, the site's terrain on C-TOPO); one that does not
  * (a proxy, a part, an assembly, a generic flow terminal or segment, a civil element) goes on the generic GENERIC_LAYER, not on a guessed
- * one. An IfcPlate is a curtain wall's panel by its IFC definition, and every plate of the milestone models is one ("System Panel").
+ * one. An IfcPlate is not a curtain panel by definition (its PredefinedType says CURTAIN_PANEL or SHEET, and a steel plate is a SHEET):
+ * a plate goes on A-GLAZ-CURT only when it is a curtain panel (`curtainPanelIdsOf`: CURTAIN_PANEL, or aggregated into an IfcCurtainWall),
+ * and on the generic layer otherwise.
  */
 const ELEMENT_LAYERS: readonly [string, string[]][] = [
   ['A-DOOR', ['IfcDoor', 'IfcDoorStandardCase']],
   ['A-GLAZ', ['IfcWindow', 'IfcWindowStandardCase']],
-  ['A-GLAZ-CURT', ['IfcCurtainWall', 'IfcPlate', 'IfcPlateStandardCase']],
+  ['A-GLAZ-CURT', ['IfcCurtainWall']],
   ['A-FLOR-STRS', ['IfcStair', 'IfcStairFlight']],
   ['A-FLOR-HRAL', ['IfcRailing']],
   ['A-FLOR-EVTR', ['IfcTransportElement']],
@@ -63,7 +65,8 @@ const ELEMENT_LAYERS: readonly [string, string[]][] = [
 
 /** The layer of an element whose class does not say its discipline: X is the standard's "other disciplines". */
 export const GENERIC_LAYER = 'X-ELEM';
-const GENERIC_CLASSES = ['IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting',
+const PLATES = ['IfcPlate', 'IfcPlateStandardCase'];
+const GENERIC_CLASSES = [...PLATES, 'IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting',
   'IfcFlowController', 'IfcEnergyConversionDevice', 'IfcDistributionElement'];
 
 const WALLS = ['IfcWall', 'IfcWallStandardCase', 'IfcWallElementedCase'];
@@ -78,6 +81,8 @@ export function elementLayerRules(): CadLayerRule[] {
     // The plan's door and window symbols, each kind on its own layer (#831); before the class layers, which they would otherwise match.
     rule('door-symb', 'A-DOOR-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcDoor', 'IfcDoorStandardCase'] }),
     rule('glaz-symb', 'A-GLAZ-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcWindow', 'IfcWindowStandardCase'] }),
+    // A plate that is a curtain panel goes with its curtain wall; any other plate is on the generic layer.
+    rule('glaz-curt-panel', 'A-GLAZ-CURT', { ifcClasses: PLATES, curtainPanel: true }),
     ...ELEMENT_LAYERS.map(([layer, classes]) => rule(layer.toLowerCase(), layer, { ifcClasses: classes })),
     rule('generic', GENERIC_LAYER, { ifcClasses: GENERIC_CLASSES }),
     // A symbol no class names, the section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their
@@ -121,7 +126,7 @@ export function isExternalOf(properties: Record<string, Record<string, unknown>>
 export interface ModelFrame { x: number; y: number; s: number }
 
 /** On a sheet pen, with the DXF options (`DxfSheetOptions`): the class and `IsExternal` of what the pen draws, and where its viewport's drawing is on the paper. */
-export interface DxfPenTags { ifcType?: string; external?: boolean; frame?: ModelFrame }
+export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame }
 
 /**
  * A paper point (millimetres, y down as drawn) in the model, metres, y up, as a CAD file reads it: the viewport as it reads on the sheet,
@@ -144,7 +149,13 @@ export const insunitsOf = (units: DxfUnits): number => (units === 'model' ? 6 : 
 export const frameInUnits = (frame: ModelFrame, units: DxfUnits | undefined): ModelFrame => ({ ...frame, s: frame.s / modelUnitsPerMetre(units) });
 
 /** What a sheet is drawn with for a DXF (`sheetGraphic`'s last argument): pens split by element (`byElement`), viewports' frames kept (`modelFrames`), and the names the external-or-not rule reads. */
-export interface DxfSheetOptions { byElement?: boolean; modelFrames?: boolean; nameOf?: (entityId: number) => string | undefined }
+export interface DxfSheetOptions {
+  byElement?: boolean;
+  modelFrames?: boolean;
+  nameOf?: (entityId: number) => string | undefined;
+  /** Whether an element is a curtain wall panel (`curtainPanelIdsOf`): only those plates go on A-GLAZ-CURT. */
+  curtainPanelOf?: (entityId: number) => boolean;
+}
 
 /** A pen's line, as far as the element layer standard reads it. */
 interface Subjected { ifcType?: string; entityId?: number }
@@ -152,12 +163,13 @@ interface Subjected { ifcType?: string; entityId?: number }
 /** How the pens of a viewport are split and tagged by element: `split` (for `penGroups`; absent unless by element) and `tags` (the class and `IsExternal` of a pen's first line). */
 export function elementPens(dxf: DxfSheetOptions, propertiesOf: ((id: number) => Record<string, Record<string, unknown>> | undefined) | undefined) {
   const externalOf = (id: number | undefined) => (id === undefined ? undefined : isExternalOf(propertiesOf?.(id), dxf.nameOf?.(id)));
+  const panel = (id: number | undefined) => id !== undefined && !!dxf.curtainPanelOf?.(id);
   return {
-    split: dxf.byElement ? (l: Subjected) => `|${l.ifcType ?? ''}|${externalOf(l.entityId) ?? ''}` : undefined,
-    tags: (who: Subjected | undefined): { ifcType?: string; external?: boolean } => {
+    split: dxf.byElement ? (l: Subjected) => `|${l.ifcType ?? ''}|${externalOf(l.entityId) ?? ''}|${panel(l.entityId) ? 'panel' : ''}` : undefined,
+    tags: (who: Subjected | undefined): { ifcType?: string; external?: boolean; curtainPanel?: boolean } => {
       if (!dxf.byElement || !who) return {};
       const external = externalOf(who.entityId);
-      return { ...(who.ifcType ? { ifcType: who.ifcType } : {}), ...(external !== undefined ? { external } : {}) };
+      return { ...(who.ifcType ? { ifcType: who.ifcType } : {}), ...(external !== undefined ? { external } : {}), ...(panel(who.entityId) ? { curtainPanel: true } : {}) };
     },
   };
 }
