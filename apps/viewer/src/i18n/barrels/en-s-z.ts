@@ -47,6 +47,7 @@ import { tagCustomEn } from '../catalogues/tag-custom.en';
 import { symbolToolFieldsEn } from '../catalogues/symbol-tool-fields.en';
 import { terrainImageryEn } from '../catalogues/terrain-imagery.en';
 import { titleBlockParamsEn } from '../catalogues/title-block-params.en';
+import { toolCancelEn } from '../catalogues/tool-cancel.en';
 import { titleBlockRoEn } from '../catalogues/title-block-ro.en';
 import { titleBlockIso7200En } from '../catalogues/title-block-iso7200.en';
 import { titleBlockSourcesEn } from '../catalogues/title-block-sources.en';
@@ -145,6 +146,7 @@ export const enSZ = {
   ...tagCustomEn,
   ...terrainImageryEn,
   ...titleBlockParamsEn,
+  ...toolCancelEn,
   ...titleBlockRoEn,
   ...titleBlockIso7200En,
   ...titleBlockSourcesEn,

@@ -4,7 +4,7 @@
 
 /**
  * What the running tool wants next, in one sentence under the drawing, with its
- * choices as buttons and Done next to it. This is the drawing's answer to the
+ * choices as buttons and Done and Cancel next to it (Done keeps what is drawn, Cancel drops it, as Enter and Esc). This is the drawing's answer to the
  * AutoCAD command line while AutoCAD mode is off (#168): no history, no typed
  * field. It shows only while a tool runs.
  */
@@ -14,7 +14,7 @@ import { useTranslation } from '@/i18n';
 import { usePlainT } from '@/lib/commands/plain-texts';
 import { useAutocadMode } from '@/lib/commands/autocad-mode';
 import { CommandLine, TEXT_PROMPTS, type CommandLineProps } from './CommandLine';
-import { endCommand, submitCommandLine, useDraftingSession } from '@/drafting/session';
+import { cancelByUser, endCommand, submitCommandLine, useDraftingSession } from '@/drafting/session';
 
 const BUTTON = 'shrink-0 rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800';
 
@@ -34,6 +34,7 @@ export function ToolPrompt() {
         </button>
       ))}
       <button type="button" className={BUTTON} onClick={endCommand}>{t('drafting.done')}</button>
+      <button type="button" className={BUTTON} onClick={cancelByUser}>{t('drafting.cancelTool')}</button>
     </div>
   );
 }
