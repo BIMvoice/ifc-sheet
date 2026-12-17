@@ -26,4 +26,6 @@ export { COMPUTED_AREA, COMPUTED_SET, extrasOf, resolveWithExtras, type LabelExt
 export { MISSING_MODES, readField, readFieldValue, readStored, resolveTemplate, type FieldValue, type LabelElement, type MissingMode, type PropertySetLike, type QuantitySetLike } from '../labels/label-resolve.js';
 export { centredAnchor, classesOf, unlabelledTargets, type LabelTarget } from '../labels/label-place.js';
 export { runLabelPreset } from '../labels/label-preset-run.js';
+export { annotateWithLabelPreset, labelPresetOfProject, presetLabelsAdded, type LabelPresetOfProject } from '../cli-label-preset.js';
+export type { LabelPresetChoice } from '../annotate/views.js';
 export { LABEL_FILTER_KINDS, describeFilter, labelTypeNamed, matchesFilter, matchesFilters, planLabelPreset, presetNamed, readLabelPresets, type LabelFilter, type LabelFilterKind, type LabelGroupPlan, type LabelPreset, type LabelPresetGroup } from '../labels/label-preset.js';
