@@ -89,3 +89,38 @@ export function dxfLayerExtent(dxf: string, layer: string): { x0: number; x1: nu
   }
   return out;
 }
+
+/**
+ * The LWPOLYLINEs of a DXF that a strict reader refuses: fewer than two distinct printed vertices, two consecutive vertices printed the same,
+ * or (closed) a last vertex printed as the first. Each zero-length segment aborts FreeCAD's DXF import of the whole file.
+ */
+export function degeneratePolylines(dxf: string): { handle: string; layer: string; why: string }[] {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const start = lines.findIndex((l, i) => l === 'ENTITIES' && lines[i - 1] === '2');
+  const out: { handle: string; layer: string; why: string }[] = [];
+  for (let i = start + 1; i + 1 < lines.length; i += 2) {
+    if (lines[i] !== '0') continue;
+    if (lines[i + 1] === 'ENDSEC') break;
+    if (lines[i + 1] !== 'LWPOLYLINE') continue;
+    let handle = '';
+    let layer = '';
+    let closed = false;
+    let x: string | null = null;
+    const vertices: string[] = [];
+    for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
+      const code = lines[j];
+      const value = lines[j + 1];
+      if (code === '5') handle = value;
+      else if (code === '8') layer = value;
+      else if (code === '70') closed = (Number(value) & 1) === 1;
+      else if (code === '10') x = value;
+      else if (code === '20' && x !== null) { vertices.push(`${x},${value}`); x = null; }
+    }
+    const why = new Set(vertices).size < 2 ? 'fewer than two distinct vertices'
+      : vertices.some((v, k) => k > 0 && v === vertices[k - 1]) ? 'a vertex repeated'
+      : closed && vertices.length > 2 && vertices[0] === vertices[vertices.length - 1] ? 'closed, and the last vertex is the first'
+      : '';
+    if (why) out.push({ handle, layer, why });
+  }
+  return out;
+}
