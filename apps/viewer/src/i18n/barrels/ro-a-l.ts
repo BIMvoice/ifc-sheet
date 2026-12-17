@@ -13,6 +13,7 @@ import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
 import { afterReloadRo } from '../catalogues/after-reload.ro';
 import { autosaveFullRo } from '../catalogues/autosave-full.ro';
+import { belowGroundRo } from '../catalogues/below-ground.ro';
 import { annotateAllRo } from '../catalogues/annotate-all.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
 import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
@@ -163,4 +164,5 @@ export const roAL = {
   ...dimensionLeadersRo,
   ...afterReloadRo,
   ...autosaveFullRo,
+  ...belowGroundRo,
 } as const;

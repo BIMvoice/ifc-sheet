@@ -15,7 +15,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { atDetailLevel, boundsAbout, closedOutlines, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf } from '@bimvoice/ifcsheet';
+import { atBelowGround, atDetailLevel, boundsAbout, closedOutlines, resolveBelowGround, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf } from '@bimvoice/ifcsheet';
 import { parsePat } from '@/drafting/hatch/pattern';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
@@ -140,7 +140,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         // What the view hides element by element (#33) is left out first, so no hatch, membrane or symbol is made for it.
         // The detail level (#444) at the viewport's scale, the function the headless sheets call (`sheetGraphic`).
         const detail = resolveDetailLevel(graphics, vp.scale);
-        const kept = raw ? atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail) : null;
+        const kept = raw ? atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)) : null;
         const symbolMeshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult?.meshes, phases), graphics, renderIdGlobalId);
         const symbols = view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : [];
         // No hidden line is drawn through a plan's window (#557): cut at the frames its symbols draw, as the engine's sheets do (`window-hidden.ts`).

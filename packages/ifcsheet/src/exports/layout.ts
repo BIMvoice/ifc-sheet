@@ -22,7 +22,7 @@ export {
   DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, LEVEL_MATCH_TOLERANCE_M, NEXT_FLOOR_CLEARANCE_M, defaultPlanCutHeight, defaultViews, elevationName, levelFloorY, levelsFromStoreys, planDepthBelowCut, planViewFor,
   resolvePlanLevel, sameElevation, syncDefaultViews, uniqueViewName, type StoreyInput,
 } from '../view-defaults.js';
-export { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden, viewShowsLowerFloor, type ViewCutOptions } from '../view-cut-options.js';
+export { drawingWithoutFarOverhead, drawingWithoutLowerFloor, OVERHEAD_REACH_M, viewCutOptions, viewShowsHidden, viewShowsLowerFloor, type ViewCutOptions } from '../view-cut-options.js';
 export { roofIdsOf } from '../roof-overhead.js';
 export { drawingWithOverheadRoof } from '../roof-framing.js';
 export { automaticDepthOfSpan, boundedProjectionBands, planLevelFloors, planProjectionBands, SECTION_VIEW_DEPTH_FRACTION, storeyFloorsOf, viewOverheadHeight, viewProjection, type BoundedBandsInput, type PlanBandOptions, type PlanLevelFloors, type PlanBandsInput, type ProjectionBands, type ViewProjection } from '../plan-projection.js';

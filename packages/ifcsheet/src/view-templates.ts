@@ -34,7 +34,7 @@ export type ViewTemplateKind = 'plan' | 'section' | 'elevation';
 export const VIEW_TEMPLATE_KINDS: readonly ViewTemplateKind[] = ['plan', 'section', 'elevation'];
 
 /** The part of a view's graphics a template carries. */
-export type TemplateGraphics = Pick<ViewGraphics, 'presetId' | 'grid' | 'categories' | 'styleRules' | 'colourScheme' | 'detailLevel' | 'colouredSurfaces' | 'elevationOpeningLines'>;
+export type TemplateGraphics = Pick<ViewGraphics, 'presetId' | 'grid' | 'categories' | 'styleRules' | 'colourScheme' | 'detailLevel' | 'colouredSurfaces' | 'elevationOpeningLines' | 'belowGround'>;
 
 export interface ProjectViewTemplate {
   id: string;
@@ -94,10 +94,12 @@ function layered(template: TemplateGraphics, own: ViewGraphics | undefined): Res
   const detailLevel = own?.detailLevel ?? template.detailLevel;
   const coloured = own?.colouredSurfaces !== undefined ? own.colouredSurfaces : template.colouredSurfaces;
   const openingLines = own?.elevationOpeningLines !== undefined ? own.elevationOpeningLines : template.elevationOpeningLines;
+  const belowGround = own?.belowGround ?? template.belowGround;
   return {
     ...(detailLevel ? { detailLevel } : {}),
     ...(coloured !== undefined ? { colouredSurfaces: coloured } : {}),
     ...(openingLines !== undefined ? { elevationOpeningLines: openingLines } : {}),
+    ...(belowGround ? { belowGround } : {}),
     ...(grid ? { grid } : {}),
     ...(rules ? { styleRules: rules, ...(own?.categories ? { ownCategories: own.categories } : {}) } : {}),
     ...(presetId !== undefined ? { presetId } : {}),
@@ -161,6 +163,7 @@ export function templateGraphicsOf(graphics: ViewGraphics | undefined): Template
   if (graphics?.detailLevel) out.detailLevel = graphics.detailLevel;
   if (graphics?.colouredSurfaces !== undefined) out.colouredSurfaces = graphics.colouredSurfaces;
   if (graphics?.elevationOpeningLines !== undefined) out.elevationOpeningLines = graphics.elevationOpeningLines;
+  if (graphics?.belowGround) out.belowGround = graphics.belowGround;
   return out;
 }
 
