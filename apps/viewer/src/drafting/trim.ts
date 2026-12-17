@@ -114,7 +114,13 @@ export function cutPoints(shape: DraftShape, cutters: readonly DraftShape[]): Pt
   return pts;
 }
 
+/** TRIM: the pieces that stay, or null when nothing cuts the shape. */
 export function trimShape(shape: DraftShape, cutters: DraftShape[], pick: Pt): DraftShape[] | null {
+  return trimSplit(shape, cutters, pick)?.kept ?? null;
+}
+
+/** TRIM split in two: the pieces that stay and the piece the pick takes away (what the tool previews under the cursor). */
+export function trimSplit(shape: DraftShape, cutters: DraftShape[], pick: Pt): { kept: DraftShape[]; removed: DraftShape | null } | null {
   const param = shapeParam(shape);
   if (!param) return null;
   const pts = cutPoints(shape, cutters);
@@ -131,18 +137,18 @@ export function trimShape(shape: DraftShape, cutters: DraftShape[], pick: Pt): D
     if (cuts.length === 0) return null;
     const bounds = [0, ...cuts, param.length];
     const out: DraftShape[] = [];
-    let removed = false;
+    let removed: DraftShape | null | undefined;
     for (let i = 0; i + 1 < bounds.length; i++) {
       const s0 = bounds[i];
       const s1 = bounds[i + 1];
-      if (!removed && pickS >= s0 && pickS <= s1) {
-        removed = true;
+      if (removed === undefined && pickS >= s0 && pickS <= s1) {
+        removed = param.piece(s0, s1);
         continue;
       }
       const piece = param.piece(s0, s1);
       if (piece) out.push(piece);
     }
-    return out;
+    return { kept: out, removed: removed ?? null };
   }
 
   const cuts = pts.map((p) => param.paramOf(p)).sort((a, b) => a - b);
@@ -160,5 +166,8 @@ export function trimShape(shape: DraftShape, cutters: DraftShape[], pick: Pt): D
   let keepEnd = cuts[j];
   if (keepEnd <= keepStart) keepEnd += L;
   const piece = param.piece(keepStart, keepEnd);
-  return piece ? [piece] : [];
+  const goStart = cuts[j];
+  let goEnd = cuts[(j + 1) % cuts.length];
+  if (goEnd <= goStart) goEnd += L;
+  return { kept: piece ? [piece] : [], removed: param.piece(goStart, goEnd) };
 }
