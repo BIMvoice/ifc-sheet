@@ -63,6 +63,8 @@ export const RIBBON_ANNOTATE_SURFACE_COMMANDS = [
   { id: 'annotate:symbol', labelKey: 'drafting.tool.symbol', keywords: 'symbol block north arrow scale bar insert place', category: 'Tools', icon: AnnoSymbol, surfaces: ribbonOnly, enabled: always, run: draft('symbol') },
   { id: 'annotate:make-symbol', labelKey: 'drafting.tool.makeSymbol', keywords: 'symbol block make create selection', category: 'Tools', icon: AnnoSymbolMake, surfaces: paletteAndRibbon, enabled: always, run: draft('makesymbol') },
   { id: 'annotate:edit-symbol', labelKey: 'drafting.tool.explodeSymbol', keywords: 'symbol block edit explode redefine', category: 'Tools', icon: AnnoSymbolMake, surfaces: paletteAndRibbon, enabled: always, run: draft('explodesymbol') },
+  // CEILTAG had no way in but its typed name (the Wall audit, 2026-12-17): one action on a reflected ceiling plan, so a palette row is all it needs.
+  { id: 'annotate:ceiling-tags', labelKey: 'drafting.tool.ceilTag', keywords: 'ceiling height tag reflected ceiling plan rcp soffit', category: 'Tools', icon: AnnoTag, surfaces: ['palette'] as const, enabled: always, run: draft('ceiltag') },
   { id: 'annotate:legend', labelKey: 'legend.new', keywords: 'legend key table materials hatches layers symbols', category: 'Tools', icon: AnnoLegend, surfaces: paletteAndRibbon, enabled: always, run: newLegend },
   // The palette's way to the two selection commands (#981, #982); typed SELECTSIMILAR / SIM and MATCHPROP / MA, and the bar under a selection.
   { id: 'annotate:select-similar', labelKey: 'drafting.tool.selectSimilar', keywords: 'select similar same kind layer style pattern tag text all like', category: 'Tools', icon: ScanSearch, surfaces: ['palette'] as const, enabled: always, run: draft('selectsimilar') },
