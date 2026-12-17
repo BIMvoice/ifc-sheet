@@ -132,3 +132,55 @@ describe('a sheet exported as DXF in model millimetres (#1078)', () => {
   });
 });
 
+
+describe('a sheet exported as DXF in model units with viewports at two scales', () => {
+  const proto = SVGElement.prototype as unknown as { getScreenCTM?: () => DOMMatrix };
+  const own = Object.getOwnPropertyDescriptor(proto, 'getScreenCTM');
+  beforeEach(() => { proto.getScreenCTM = () => new DOMMatrix(); });
+  afterEach(() => {
+    cleanup();
+    if (own) Object.defineProperty(proto, 'getScreenCTM', own);
+    else delete proto.getScreenCTM;
+  });
+
+  /** A 1:50 viewport (20 mm per metre) and a 1:100 one (10 mm per metre), each with one line on CUT. */
+  const twoViews = () => {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 420 297');
+    for (const [x, s] of [[100, 20], [250, 10]] as const) {
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('data-dxf-frame', `${x} 100 ${s}`);
+      const line = document.createElementNS(NS, 'line');
+      for (const [k, v] of Object.entries({ x1: String(x), y1: '100', x2: String(x + 40), y2: '100', style: 'stroke:#000000', 'data-dxf-layer': 'CUT' })) line.setAttribute(k, v);
+      g.appendChild(line);
+      svg.appendChild(g);
+    }
+    document.body.appendChild(svg);
+    return svg;
+  };
+  /** The line-type scale (group code 48) of each entity on CUT, 1 where it has none. */
+  const scales = (dxf: string) => {
+    const l = entities(dxf).split(/\r?\n/).map((v) => v.trim());
+    const out: number[] = [];
+    let layer = '';
+    let scale = 1;
+    for (let i = 0; i + 1 < l.length; i += 2) {
+      if (l[i] === '0') {
+        if (layer === 'CUT') out.push(scale);
+        layer = '';
+        scale = 1;
+      } else if (l[i] === '8') layer = l[i + 1];
+      else if (l[i] === '48') scale = Number(l[i + 1]);
+    }
+    if (layer === 'CUT') out.push(scale);
+    return out;
+  };
+
+  it('draws the 1:100 view\'s dashes at its own scale: its entities carry line-type scale 2, the 1:50 view\'s none', () => {
+    for (const units of ['model', 'model-mm'] as const) assert.deepEqual(scales(text(twoViews(), units)), [1, 2], units);
+  });
+
+  it('writes no line-type scale in paper units', () => {
+    assert.deepEqual(scales(text(twoViews(), 'paper')), [1, 1]);
+  });
+});
