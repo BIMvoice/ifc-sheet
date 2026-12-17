@@ -76,9 +76,12 @@ describe.skipIf(missing !== null)('doors hosted in nothing that share a gap draw
   it('draws the lift door once, from its 1.54 m leaf set, and none of its panels, posts or profile', () => {
     const lift = symbols.filter((s) => model.dataStore.entities.getName(s.id) === 'liftdeur');
     expect(lift, 'one symbol for the six liftdeur pieces').toHaveLength(1);
-    const arcs = lift[0].shapes.filter((s) => s.type === 'arc');
-    // Its type states OperationType NOTDEFINED, so it is drawn as an unstated door is: a 1.54 m opening as two 0.77 m leaves.
-    expect(arcs.map((a) => (a.type === 'arc' ? +a.r.toFixed(3) : 0))).toEqual([0.77, 0.77]);
+    // Its type states OperationType NOTDEFINED and its name says it is a lift door, so it slides (#557): the 1.54 m opening as two 0.77 m
+    // leaves along the wall, parting, and no swing.
+    expect(lift[0].shapes.filter((s) => s.type === 'arc')).toEqual([]);
+    const side = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(b.x - a.x, b.y - a.y);
+    const leaves = (lift[0].heavy ?? []).flatMap((s) => (s.type === 'polyline' && s.closed ? [Math.max(...s.pts.map((p, i) => side(p, s.pts[(i + 1) % s.pts.length])))] : []));
+    expect(leaves.map((w) => +w.toFixed(2))).toEqual([0.77, 0.77]);
   });
 
   it('keeps both leaves of the double door, the door that states its size, and the whole a lining is part of', () => {
