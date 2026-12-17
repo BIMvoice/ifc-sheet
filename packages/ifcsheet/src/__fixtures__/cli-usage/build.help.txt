@@ -18,3 +18,5 @@
           quantities, drawing register);
           a project with no sheet gets the starting set. Which one is printed is said on stderr.
           With --annotate, the dimension strings, tags and level marks of "Annotate the set" are drafted on the views first (see Options).
+          With --label-preset, a label preset of the --project labels the elements its groups match on every plan, as
+          LABELALL does in the app (a condition's value may hold * and ?: GE* takes every value that starts with GE).
