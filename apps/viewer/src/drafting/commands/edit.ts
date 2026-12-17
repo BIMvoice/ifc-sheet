@@ -135,6 +135,7 @@ function cutCommand(id: 'trim' | 'extend'): DraftCommandDef {
           return 'continue';
         },
         onEnter: () => 'done',
+        previewsHover: true,
         // Under the cursor, dashed: the piece a click would take away, or the line as a click would lengthen it.
         preview: (cursor, hover) => {
           if (!hover || !isGeometry(hover.shape) || lockedSymbol(ctx, hover)) return [];
