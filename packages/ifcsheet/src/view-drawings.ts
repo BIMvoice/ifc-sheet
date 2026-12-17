@@ -18,7 +18,7 @@ import { createSectionConfig, Drawing2DGenerator, type Drawing2D, type SectionCo
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
 import type { ElevationDirection, PlanProjectView, ProjectLevel, ProjectView, SectionProjectPlane } from './document.js';
-import { customPlaneCenter } from './section-plane.js';
+import { CUT_AXIS as AXIS, customPlaneCenter } from './section-plane.js';
 import { drawAxonometricView, isVectorAxonometric } from './axonometric.js';
 import * as IfcWasm from '@ifc-lite/wasm';
 import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-provider.js';
@@ -44,7 +44,6 @@ const ELEVATION_PLANES: Record<ElevationDirection, { axis: 'x' | 'z'; atMax: boo
 /** The Rust outline the app projects non-extruded geometry with; the runtime is initialised once a model is opened. */
 const meshOutline2dFn = (IfcWasm as unknown as { meshOutline2d?: MeshOutline2dFn }).meshOutline2d;
 
-const AXIS = { down: 'y', front: 'z', side: 'x' } as const;
 
 /**
  * A vertical cut at `position` along `axis`, with the bands the app gives it (`planProjectionBands`, the automatic depth

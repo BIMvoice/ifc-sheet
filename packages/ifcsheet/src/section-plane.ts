@@ -8,7 +8,10 @@
  * starting set's proposed sections both cut on it.
  */
 
-import type { SectionCustomPlane } from './document.js';
+import type { SectionCustomPlane, SectionPlaneAxis } from './document.js';
+
+/** The world axis a section plane named `down`, `front` or `side` is cut on (a plan cuts on y, a front view on z, a side view on x). */
+export const CUT_AXIS = { down: 'y', front: 'z', side: 'x' } as const satisfies Record<SectionPlaneAxis, 'x' | 'y' | 'z'>;
 
 /** A world point, metres. */
 export interface WorldPoint {

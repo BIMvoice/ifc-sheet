@@ -20,6 +20,7 @@
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import { paperSigns } from './viewport-room.js';
+import { CUT_AXIS } from './section-plane.js';
 import { drawingToWorld, drawingProjector, turnOf, turnedPoint, unturnedPoint, worldToDrawing, type DrawingPlane, type Vec3 } from './world-frame.js';
 
 export { drawingToWorld, drawingProjector, turnOf, turnedPoint, unturnedPoint, worldToDrawing, type DrawingPlane, type Vec3 };
@@ -29,8 +30,6 @@ export type SectionAxisName = 'down' | 'front' | 'side';
 /** The drafting name of each cut axis (a plan cuts on y, a front view on z, a side view on x). */
 export const AXIS_NAME = { y: 'down', z: 'front', x: 'side' } as const satisfies Record<'x' | 'y' | 'z', SectionAxisName>;
 
-/** The cut axis of each view kind (`AXIS_NAME` in the sheet inverts it). */
-const CUT_AXIS = { down: 'y', front: 'z', side: 'x' } as const;
 
 /** Screen sign per drawing axis for a cut axis (mirrors `axisFlipForSection`): the engine's `paperSigns`, so the PDF and the sheet are mirrored the same way. */
 export function screenSigns(axis: SectionAxisName): { kx: 1 | -1; ky: 1 | -1 } {
