@@ -32,6 +32,7 @@ const PLAIN_WORDS: ReadonlyArray<readonly [string, string]> = [
   ['annotate:make-symbol', 'make symbol'],
   ['annotate:edit-symbol', 'explode'],
   ['annotate:legend', 'legend'],
+  ['annotate:ceiling-tags', 'ceiling height'],
   ['annotate:load-pattern', 'load pattern'],
 ];
 
@@ -63,11 +64,11 @@ describe('annotate tools in the palette (UX principles, "Ask for what you want")
     // On the Wall a stepped-in sheet is no document tab, so a check for a drawing tab alone refused every tool there (found 2026-12-17).
     const started: string[] = [];
     unregister = registerSheetDrawingStart((command) => { started.push(command); return true; });
-    for (const id of ['annotate:dim-linear', 'annotate:axis', 'annotate:match-properties']) {
+    for (const id of ['annotate:dim-linear', 'annotate:axis', 'annotate:match-properties', 'annotate:ceiling-tags']) {
       const row = rows.find((r) => r.id === id);
       assert.ok(row, id);
       row.action();
     }
-    assert.deepEqual(started, ['dimlinear', 'axis', 'matchprop']);
+    assert.deepEqual(started, ['dimlinear', 'axis', 'matchprop', 'ceiltag']);
   });
 });

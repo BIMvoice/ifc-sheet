@@ -59,6 +59,8 @@ export function buildCoreCommands(p: CommandPaletteBuildParams): Command[] {
   c.push(...shared.filter((command) => command.id.startsWith('tool:') || command.id === 'model:reposition'));
   // The drafting tools the Wall rows do not list (dimensions, axes, symbols, legends); before 2026-12-17 none reached the palette, though select similar and match properties were registered for it (#981, #982).
   c.push(...shared.filter((command) => command.id.startsWith('annotate:')));
+  // The model's room commands registered for the palette (interior elevations of the selected room, #1101's audit).
+  c.push(...shared.filter((command) => command.id.startsWith('context:')));
 
   // ── Visibility ── (static rows are generated from the shared table)
   c.push(...shared.filter((command) => command.id.startsWith('vis:')));
