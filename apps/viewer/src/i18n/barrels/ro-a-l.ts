@@ -15,6 +15,7 @@ import { afterReloadRo } from '../catalogues/after-reload.ro';
 import { autosaveFullRo } from '../catalogues/autosave-full.ro';
 import { belowGroundRo } from '../catalogues/below-ground.ro';
 import { annotateAllRo } from '../catalogues/annotate-all.ro';
+import { annotatePaletteRo } from '../catalogues/annotate-palette.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
 import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
 import { annotateSetRo } from '../catalogues/annotate-set.ro';
@@ -90,6 +91,7 @@ export const roAL = {
   ...addDrawingKindsRo,
   ...contoursRo,
   ...annotateAllRo,
+  ...annotatePaletteRo,
   ...annotateRunRo,
   ...annotateScopeRo,
   ...annotateSetRo,
