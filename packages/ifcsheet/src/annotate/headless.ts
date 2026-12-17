@@ -54,7 +54,7 @@ import type { SheetLocale } from '../units-and-numbers.js';
 import { generateViewDrawings, terrainMeshesOf } from '../view-drawings.js';
 import type { AnnotateChoices } from './choices.js';
 import { roomNumberOf } from '../labels/room-number.js';
-import { annotateViews, type AnnotateReaders, type AnnotateView, type AnnotateViewsResult, type ReadCall } from './views.js';
+import { annotateViews, type AnnotateReaders, type AnnotateView, type AnnotateViewsResult, type LabelPresetChoice, type ReadCall } from './views.js';
 
 export { DEFAULT_DRAFT_LAYER };
 
@@ -68,6 +68,10 @@ export interface HeadlessAnnotateInput {
   choices: AnnotateChoices;
   /** Which labels TAGALL places; absent: every kind. */
   tagParts?: TagParts;
+  /** The model's file name, which a label preset's model condition reads (#1076); absent: a model condition matches nothing. */
+  modelName?: string;
+  /** A label preset TAGALL runs on each plan after its own tags (#1076), with the project's label types its groups name. */
+  labelPreset?: LabelPresetChoice;
   /** The label types TAGALL draws with, a project's own (`projectTagAllTypes`, #842: its gap); absent: the standard ones. */
   tagAllTypes?: { mark: AnnotationType; room: AnnotationType };
   /** The set's drafts before the run; a command adds only what is missing from them. */
@@ -101,7 +105,7 @@ const withLengths = (set: QuantitySet): QuantitySetLike => ({
 });
 
 /** An element of the model as a label reads it, by GlobalId, from the same list provider the schedules use. */
-function elementReader(dataStore: NonNullable<AnnotateModel['dataStore']>, renderIdOf: (guid: string) => number | undefined, markOf: (id: number, tag: string) => string): (guid: string) => LabelElement | null {
+function elementReader(dataStore: NonNullable<AnnotateModel['dataStore']>, renderIdOf: (guid: string) => number | undefined, markOf: (id: number, tag: string) => string, modelName?: string): (guid: string) => LabelElement | null {
   const p = createHeadlessListProvider(dataStore);
   const longNames = new Map<number, string>();
   const longNameOf = (id: number): string => {
@@ -139,12 +143,14 @@ function elementReader(dataStore: NonNullable<AnnotateModel['dataStore']>, rende
       materials: () => p.getMaterialNames?.(id) ?? [],
       storey: () => p.getStoreyName?.(id) ?? '',
       lengthUnitScale: () => dataStore.lengthUnitScale ?? 1,
+      // A label preset's model condition reads the model's file name (#1076).
+      ...(modelName ? { modelName: () => modelName } : {}),
     };
   };
 }
 
 /** What the commands read from a view of `model`: its drawing's parts and elements, the plan's rooms, the labels of the elements. */
-export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document' | 'levels'>, existing: readonly DraftEntity[], joinery: HeadlessAnnotateInput['joinery'], tagAllTypes?: HeadlessAnnotateInput['tagAllTypes']): AnnotateReaders<HeadlessView, Drawing2D> {
+export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document' | 'levels'>, existing: readonly DraftEntity[], joinery: HeadlessAnnotateInput['joinery'], tagAllTypes?: HeadlessAnnotateInput['tagAllTypes'], modelName?: string): AnnotateReaders<HeadlessView, Drawing2D> {
   const book = styleBookOf(undefined, undefined);
   const current = { textStyle: DEFAULT_TEXT_STYLE.id, dimStyle: DEFAULT_DIM_STYLE.id };
   const ds = model.dataStore;
@@ -163,7 +169,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     }
     return marks.get(markKey('model', id)) ?? elementMark({ tag, typeMark: '' });
   };
-  const read = ds ? elementReader(ds, (guid) => byGuid.get(guid), markOf) : () => null;
+  const read = ds ? elementReader(ds, (guid) => byGuid.get(guid), markOf, modelName) : () => null;
   // The frame a view is annotated in, by the cut axis of its drawing as the app's `annotationFrameOf` says: a cut on y runs drawing-y down the screen (up = -1), a side cut mirrors x (right = -1). One measure serves the label's anchor, its box and the boxes of what is placed.
   const measureOf = (drawing: Drawing2D): DimAllMeasure => ({ ...tableMeasure, frame: { ...tableMeasure.frame, ...annotationFrameOf(AXIS_NAME[drawing.config.plane.axis]) } });
   const rectsOfView = (drawing: Drawing2D) => annotationRects(measureOf(drawing), set.levels);
@@ -255,7 +261,7 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
     ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)
     : new Map<string, Drawing2D>();
   const result = await annotateViews<HeadlessView, Drawing2D>({
-    views, choices, ...(input.tagParts ? { presets: { tagParts: input.tagParts } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes),
+    views, choices, ...(input.tagParts || input.labelPreset ? { presets: { ...(input.tagParts ? { tagParts: input.tagParts } : {}), ...(input.labelPreset ? { labelPreset: input.labelPreset } : {}) } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes, input.modelName),
     drawingOf: async (view) => {
       const drawing = drawings.get(view.id);
       return drawing ? { drawing } : { drawing: null, error: 'the view has nothing to draw' };
