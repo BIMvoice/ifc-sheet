@@ -88,7 +88,7 @@ describe('a sheet DXF in model millimetres (#1078)', () => {
     expect(dxfText(sheet, { units: 'model' })).toMatch(/\$INSUNITS\s+70\s+6\b/);
   });
 
-  it('draws a line type\'s dashes at the view\'s scale in the file\'s units: what the paper draws 2 mm long at 1:50 is 100 mm', () => {
+  it('draws a line type\'s dashes at the view\'s scale in the file\'s units: a 3 mm dash on the paper at 1:50 is 150 mm', () => {
     const dashedLines = (units: 'paper' | 'model' | 'model-mm') => dashesOf(dxfText(dashed, { units }), 'DASHED');
     const paper = dashedLines('paper');
     const m = dashedLines('model');
