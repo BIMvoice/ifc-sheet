@@ -9,7 +9,7 @@
  * step. The result says per view what was added and what was left out and why, as message keys with their parameters.
  */
 
-import { ANNOTATE_WORDS, readAnnotateSpec, readAnnotationPresets, readProjectSet, type DraftEntity, type TagParts } from '@bimvoice/ifcsheet';
+import { ANNOTATE_WORDS, annotateWithLabelPreset, labelPresetOfProject, presetLabelsAdded, readAnnotateSpec, readAnnotationPresets, readProjectSet, type DraftEntity, type TagParts } from '@bimvoice/ifcsheet';
 import { annotateSetHeadless, annotatableViews, withDrafts } from '@bimvoice/ifcsheet/headless';
 import { ToolErrorCode, ToolExecutionError } from '../errors.js';
 import { getSheetSet, replaceSheetDocument } from './ifcsheet-store.js';
@@ -37,7 +37,7 @@ function draftsOf(document: object): DraftEntity[] {
 export const ifcsheetAnnotate: Tool = {
   name: 'ifcsheet_annotate',
   description:
-    `Annotate a drawing set the way the app's "Annotate the set" does: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. The annotation is drafted into the set (ifcsheet_export_pdf, ifcsheet_export_dxf and ifcsheet_issue print it) and a second call adds only what is missing. One undo step (ifcsheet_undo). Choose the commands with commands (any of ${ANNOTATE_WORDS.join(', ')}; default all) or with preset, the name of an annotation preset the loaded project saved; tag_parts limits the tags to doors, windows and rooms; views limits the views (names or ids of plans, elevations and sections; default all). Needs the model's geometry: a view with no drawing is left out. With dry_run true nothing is kept: the same result, as a plan. Returns, per view, its commands each with outcome (added, already: the view had everything, skipped), added (drafts) and messages [{key, params}] saying why a command did nothing, and what was added by kind (dimension, text, level, ...); a view that was left out has left_out {key, params}. Also the total added, and larger_papers [{sheets, from, to, tight}] when the sheets of a set ifcsheet_generate_set laid out went to a larger paper to hold their annotation.`,
+    `Annotate a drawing set the way the app's "Annotate the set" does: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. The annotation is drafted into the set (ifcsheet_export_pdf, ifcsheet_export_dxf and ifcsheet_issue print it) and a second call adds only what is missing. One undo step (ifcsheet_undo). Choose the commands with commands (any of ${ANNOTATE_WORDS.join(', ')}; default all) or with preset, the name of an annotation preset the loaded project saved; tag_parts limits the tags to doors, windows and rooms; views limits the views (names or ids of plans, elevations and sections; default all). label_preset runs a label preset of the loaded project (the app's LABELALL with a preset, ifcsheet build --label-preset) on every plan, after TAGALL's own tags: alone, only its labels are placed; with commands or preset, beside them. Needs the model's geometry: a view with no drawing is left out. With dry_run true nothing is kept: the same result, as a plan. Returns, per view, its commands each with outcome (added, already: the view had everything, skipped), added (drafts) and messages [{key, params}] saying why a command did nothing, and what was added by kind (dimension, text, level, ...); a view that was left out has left_out {key, params}. Also the total added, label_preset {name, labels_placed, label_types_missing} when one ran, and larger_papers [{sheets, from, to, tight}] when the sheets of a set ifcsheet_generate_set laid out went to a larger paper to hold their annotation.`,
   scope: 'read',
   inputSchema: {
     type: 'object',
@@ -46,6 +46,7 @@ export const ifcsheetAnnotate: Tool = {
       dry_run: DRY_RUN,
       commands: { type: 'array', items: { type: 'string', enum: [...ANNOTATE_WORDS] }, description: 'dimension (DIMALL, plans), tag (TAGALL, plans), level (LEVELALL, elevations and sections). Default: all three.' },
       preset: { type: 'string', description: 'The name of an annotation preset of the loaded project (its commands and the kinds of tag). Not with commands.' },
+      label_preset: { type: 'string', description: 'The name of a label preset of the loaded project: its groups label the elements their conditions match (class, type, property, model, with * and ? wildcards), on every plan. A label type the preset names and the project lacks labels nothing and is listed in label_types_missing.' },
       tag_parts: { type: 'array', items: { type: 'string', enum: [...PARTS] }, description: 'Which tags TAGALL places. Default: all (with a preset: its).' },
       views: { type: 'array', items: { type: 'string' }, description: 'Names or ids of the views to annotate. Default: every plan, elevation and section.' },
     },
@@ -61,15 +62,20 @@ export const ifcsheetAnnotate: Tool = {
     const preset = typeof input.preset === 'string' ? input.preset : undefined;
     if (commands && preset !== undefined) throw invalid('Give commands or a preset, not both.');
     const presets = readAnnotationPresets((doc as unknown as Record<string, unknown>).annotationPresets);
-    const spec = readAnnotateSpec(preset ?? commands?.join(',') ?? 'all', presets);
-    if ('error' in spec) throw invalid(spec.error);
+    const labelName = typeof input.label_preset === 'string' ? input.label_preset : undefined;
+    const label = labelName === undefined ? undefined : labelPresetOfProject(doc as unknown as Record<string, unknown>, labelName);
+    if (label && !label.ok) throw invalid(`${label.message}.`);
+    const read = label && !commands && preset === undefined ? undefined : readAnnotateSpec(preset ?? commands?.join(',') ?? 'all', presets);
+    if (read && 'error' in read) throw invalid(read.error);
+    const spec = read && !label ? read : annotateWithLabelPreset(read);
     const parts = strings(input, 'tag_parts');
     const tagParts: TagParts | undefined = parts ? { doors: parts.includes('doors'), windows: parts.includes('windows'), rooms: parts.includes('rooms') } : spec.tagParts;
     const names = strings(input, 'views');
     const viewIds = names ? new Set(names.map((n) => findView(doc, n).id)) : undefined;
     if (viewIds && annotatableViews(doc, viewIds).views.length === 0) throw invalid('None of the views is a plan, an elevation or a section: only those are annotated.');
     const existing = draftsOf(doc);
-    const result = await annotateSetHeadless({ model: entry.model.model, set: entry.set, choices: spec.choices, ...(tagParts ? { tagParts } : {}), existing, ...(viewIds ? { viewIds } : {}) });
+    const choice = label?.ok ? label.choice : undefined;
+    const result = await annotateSetHeadless({ model: entry.model.model, set: entry.set, choices: spec.choices, ...(tagParts ? { tagParts } : {}), existing, ...(viewIds ? { viewIds } : {}), ...(choice ? { labelPreset: choice, modelName: entry.model.name } : {}) });
     const { summary } = result;
     if (summary.views.length === 0) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: 'The commands chosen have no view to run on in this set (dimension and tag are for plans, level for elevations and sections).' });
     const moved = [...result.drafts.values()].some((d) => d.update.size > 0);
@@ -87,7 +93,8 @@ export const ifcsheetAnnotate: Tool = {
     const left = views.filter((v) => v.left_out).length;
     return okResult(
       dryPrefix(dry, `${dry ? 'Would add' : 'Added'} ${summary.added} drafted item${summary.added === 1 ? '' : 's'} on ${views.length - left} view${views.length - left === 1 ? '' : 's'}${left > 0 ? `; ${left} left out (no drawing)` : ''}.${summary.added === 0 ? ' The views already have what the commands draw, or have nothing for them.' : ''}`),
-      { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views, ...(result.papers.length > 0 ? { larger_papers: result.papers } : {}), ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
+      { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views,
+        ...(label?.ok ? { label_preset: { name: label.choice.preset.name, labels_placed: presetLabelsAdded(label.choice, existing, result.all), label_types_missing: label.missing } } : {}), ...(result.papers.length > 0 ? { larger_papers: result.papers } : {}), ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
     );
   },
 };
