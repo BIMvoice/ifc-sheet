@@ -49,7 +49,6 @@ async function build(...extra: string[]): Promise<Built> {
   printed.sheets = [];
   const code = await run(['build', FZK, '--out', join(dir, `set-${++n}.pdf`), ...extra], { stdout: () => undefined, stderr: (t) => void err.push(t) });
   const stderr = err.join('');
-  // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
   const said = Number(stderr.match(/label preset \w+: (\d+) labels placed/)?.[1] ?? NaN);
   return { code, labels: printed.sheets.flatMap((s) => s.texts.filter((t) => t.text.startsWith('P:'))).length, said, stderr };
 }
@@ -76,14 +75,12 @@ describe.skipIf(missing !== null)('ifcsheet build --label-preset on AC20-FZK-Hau
     const both = await build('--project', project, '--annotate=tag', '--label-preset', 'Exact');
     expect(both.code, both.stderr).toBe(EXIT.ok);
     expect(both.said).toBeGreaterThan(0);
-    // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
     expect(both.stderr).toMatch(/tagall \+\d+/);
   }, 300_000);
 
   it('says which label types a preset names that the project lacks, and labels nothing for them', async () => {
     const ghost = await build('--project', project, '--label-preset', 'Ghost');
     expect(ghost.code, ghost.stderr).toBe(EXIT.ok);
-    // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
     expect(ghost.stderr).toMatch(/names label types the project does not have: No such type/);
     expect(ghost.said).toBe(0);
   }, 300_000);
@@ -91,11 +88,9 @@ describe.skipIf(missing !== null)('ifcsheet build --label-preset on AC20-FZK-Hau
   it('refuses a preset the project does not have, and --label-preset without --project', async () => {
     const unknown = await build('--project', project, '--label-preset', 'Nope');
     expect(unknown.code).toBe(EXIT.usage);
-    // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
     expect(unknown.stderr).toMatch(/no label preset "Nope"; it has "Exact", "Wild", "Ghost"/);
     const alone = await build('--label-preset', 'Exact');
     expect(alone.code).toBe(EXIT.usage);
-    // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
     expect(alone.stderr).toMatch(/needs --project/);
   }, 60_000);
 });
