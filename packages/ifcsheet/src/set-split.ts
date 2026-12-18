@@ -7,9 +7,13 @@
  * paper, the smallest on which every plan row reaches 1:100 as a pair and
  * every single view of the other rows does. A row of two views other than
  * plans that does not reach 1:100 as a pair is split into one sheet per view
- * instead of raising the paper for the whole set. Plan rows and rows that
- * fit as a pair are never split. When even a single view is too large
- * for the largest paper, the set is made on that paper unsplit.
+ * instead of raising the paper for the whole set. Plans print in pairs, but
+ * not at the price of A0: when the pairs would need A0 and one plan per sheet
+ * reaches 1:100 on A1, the plans are split on A1 (decided
+ * 2026-12-18: BIMcollab's two plans stacked need 583 mm of height where A1 has
+ * 524, so it went on A0; now it is one plan per A1 sheet). Rows that fit as a
+ * pair are never split. When even a single view is too large for the largest
+ * paper, the set is made on that paper unsplit.
  */
 
 import { nameOf, type EngineNameKey } from './names.js';
@@ -50,8 +54,8 @@ function renumbered(rows: SetRow[]): SetRow[] {
   });
 }
 
-/** The rows of the set on `paper`: a row of several views other than plans that does not reach 1:100 together, but does one by one, is split; null when a row cannot be made to reach it. */
-function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize): SetRow[] | null {
+/** The rows of the set on `paper`: a row of several views other than plans (plans too, with `splitPlans`) that does not reach 1:100 together, but does one by one, is split; null when a row cannot be made to reach it. */
+function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize, splitPlans = false): SetRow[] | null {
   const area = drawingArea(paper);
   const out: SetRow[] = [];
   let split = false;
@@ -59,7 +63,7 @@ function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize):
     const sizes = row.members.map((v) => viewExtent(v, extent));
     if (reaches(sizes, area)) out.push(row);
     // Plans are printed as pairs: a plan row never splits, it raises the paper.
-    else if (row.group !== 'plans' && row.members.length > 1 && sizes.every((s) => reaches([s], area))) { out.push(...splitRow(row)); split = true; }
+    else if ((splitPlans || row.group !== 'plans') && row.members.length > 1 && sizes.every((s) => reaches([s], area))) { out.push(...splitRow(row)); split = true; }
     else return null;
   }
   return split ? renumbered(out) : out;
@@ -68,8 +72,13 @@ function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize):
 /** The layout of the starting set: the smallest paper on which every row, split where that is what makes it fit, reaches 1:100. */
 export function setLayout(rows: readonly SetRow[], extent: ModelExtent): SetLayout {
   const groups = [...new Set(rows.map((r) => r.group))];
-  for (const paper of SET_PAPERS) {
-    const made = rowsOn(rows, extent, paper);
+  const largest = SET_PAPERS[SET_PAPERS.length - 1];
+  const below = SET_PAPERS.filter((p) => p !== largest);
+  // Plans in pairs below the largest paper; else one plan per sheet on the paper just below it (A1, not a smaller one: the set
+  // keeps the paper its pairs nearly fit); else the largest paper, plans in pairs.
+  const tries: [PaperSize, boolean][] = [...below.map((p): [PaperSize, boolean] => [p, false]), [below[below.length - 1], true], [largest, false]];
+  for (const [paper, splitPlans] of tries) {
+    const made = rowsOn(rows, extent, paper, splitPlans);
     if (made) return { rows: made, papers: new Map(groups.map((g) => [g, { paper, fits: true }])) };
   }
   // Even one view is larger than the largest paper at 1:100: today's answer, that paper, and per group whether it holds at the coarsest scale.

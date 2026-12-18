@@ -33,24 +33,41 @@ export interface StyledLine<L> {
 }
 
 type Span = readonly [number, number];
-interface Line { sx: number; sy: number; ex: number; ey: number; ux: number; uy: number; len: number }
+interface Line { sx: number; sy: number; ex: number; ey: number; ux: number; uy: number; len: number; bin: number; seq: number; seen: number }
 
 /**
  * The cells `l` passes; with `near`, the cells around them too: a drawing's lines sit on round coordinates, so one line drawn
  * twice lies across a cell's edge (x = 0 and x = -7.5e-9), and a short line can sit in a cell a long one crosses at a corner.
  */
-function cellsOf(l: Line, near: boolean): string[] {
+function cellsOf(l: Line, near: boolean): readonly CellKey[] {
   const n = Math.ceil(l.len / (CELL / 2)) + 1;
-  const keys = new Set<string>();
+  cellSeen.clear();
+  cellList.length = 0;
+  const add = (key: CellKey) => { if (!cellSeen.has(key)) { cellSeen.add(key); cellList.push(key); } };
   for (let i = 0; i < n; i++) {
     const t = (i * l.len) / (n - 1);
     const cx = Math.floor((l.sx + l.ux * t) / CELL);
     const cy = Math.floor((l.sy + l.uy * t) / CELL);
-    if (!near) { keys.add(`${cx}:${cy}`); continue; }
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) keys.add(`${cx + dx}:${cy + dy}`);
+    if (!near) { add(cellKey(cx, cy)); continue; }
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) add(cellKey(cx + dx, cy + dy));
   }
-  return [...keys];
+  return cellList;
 }
+
+/**
+ * Scratch for `cellsOf`, reused by every call rather than made anew for each of a large set's millions of lines: its answer is
+ * read before the next call, which overwrites it.
+ */
+const cellSeen = new Set<CellKey>();
+const cellList: CellKey[] = [];
+
+/**
+ * A cell's key: one number while both indices are within `KEY_REACH` of 0 (8,000 km at `CELL`), else a string. A string per
+ * cell was a third of Holter Tower's set: 34 s of the merge itself and the garbage it left, of 163 s.
+ */
+type CellKey = number | string;
+const KEY_REACH = 2 ** 25;
+const cellKey = (cx: number, cy: number): CellKey => (Math.abs(cx) < KEY_REACH && Math.abs(cy) < KEY_REACH ? (cx + KEY_REACH) * 2 ** 26 + (cy + KEY_REACH) : `${cx}:${cy}`);
 
 /**
  * `a` and `b` are on one straight line: the shorter's ends lie within `TOL` of the longer's line. Their directions are not
@@ -79,28 +96,76 @@ function uncovered(lo: number, hi: number, covered: readonly Span[]): Span[] {
   return left;
 }
 
-function lineOf(a: Pt, b: Pt): Line | null {
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  return len < EPS ? null : { sx: a.x, sy: a.y, ex: b.x, ey: b.y, ux: (b.x - a.x) / len, uy: (b.y - a.y) / len, len };
+/**
+ * The lines of a cell are listed by direction too, in `BINS` bins over half a turn, so a line meets only the lines that can lie on
+ * it rather than every line crossing it: on Holter Tower's elevations, thousands of lines at right angles, which made the merge a
+ * third of the set's time. Two lines on one line differ in direction by at most asin(2 * TOL / the shorter's length), 0.167 rad
+ * for a line `SHORT` long, under a bin's width (pi / 16, 0.196 rad): such a line is in its own bin or the next. A shorter line
+ * can point anywhere: it is listed apart (`BINS`) and met by every line, and meets every line itself. Curved faces are drawn in
+ * facets a few centimetres long, so `SHORT` is as small as that bound allows: at 5 cm, half of Holter's lines met every line.
+ */
+const BINS = 16;
+const SHORT = 0.012;
+function binOf(ux: number, uy: number, len: number): number {
+  if (len < SHORT) return BINS;
+  const angle = Math.atan2(uy, ux);
+  const half = angle < 0 ? angle + Math.PI : angle;
+  return Math.min(BINS - 1, Math.floor((half / Math.PI) * BINS));
 }
 
-type Grid = Map<string, Line[]>;
+let nextSeq = 0;
+let nextQuery = 0;
+
+function lineOf(a: Pt, b: Pt): Line | null {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < EPS) return null;
+  const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+  return { sx: a.x, sy: a.y, ex: b.x, ey: b.y, ux, uy, len, bin: binOf(ux, uy, len), seq: -1, seen: -1 };
+}
+
+/** A cell's lines by direction bin (`binOf`), each list in the order the lines were registered. */
+type Grid = Map<CellKey, (Line[] | undefined)[]>;
 
 function register(grid: Grid, g: Line): void {
+  // Its place in registration order, once: a line registered in two grids (`shapesOffLines`) keeps one.
+  if (g.seq < 0) g.seq = nextSeq++;
   for (const cell of cellsOf(g, false)) {
-    const listed = grid.get(cell);
-    if (listed) listed.push(g); else grid.set(cell, [g]);
+    let bins = grid.get(cell);
+    if (!bins) { bins = new Array<Line[] | undefined>(BINS + 1); grid.set(cell, bins); }
+    const listed = bins[g.bin];
+    if (listed) listed.push(g); else bins[g.bin] = [g];
   }
+}
+
+/** Scratch for `coveredSpans`: the lists of a cell it reads, and how far it has read each. */
+const heads: Line[][] = [];
+const at: number[] = [];
+
+/** The lists of a cell whose lines can lie on `g` (`binOf`) into `heads`; how many. */
+function listsFor(bins: readonly (Line[] | undefined)[], g: Line): number {
+  let n = 0;
+  const take = (list: Line[] | undefined) => { if (list?.length) { heads[n] = list; at[n] = 0; n++; } };
+  if (g.bin === BINS) for (const list of bins) take(list);
+  else { take(bins[(g.bin + BINS - 1) % BINS]); take(bins[g.bin]); take(bins[(g.bin + 1) % BINS]); take(bins[BINS]); }
+  return n;
 }
 
 /** What the lines in `grid` cover of `g`, measured along it from its start. */
 function coveredSpans(grid: Grid, g: Line): Span[] {
   const spans: Span[] = [];
-  const met = new Set<Line>();
+  const query = nextQuery++;
   for (const cell of cellsOf(g, true)) {
-    for (const k of grid.get(cell) ?? []) {
-      if (met.has(k)) continue;
-      met.add(k);
+    const bins = grid.get(cell);
+    if (!bins) continue;
+    const n = listsFor(bins, g);
+    // The lines of those lists in the order they were registered, as the cell's one list gave them before.
+    for (;;) {
+      let pick = -1;
+      for (let i = 0; i < n; i++) if (at[i] < heads[i].length && (pick < 0 || heads[i][at[i]].seq < heads[pick][at[pick]].seq)) pick = i;
+      if (pick < 0) break;
+      const k = heads[pick][at[pick]++];
+      if (k.seen === query) continue;
+      k.seen = query;
       if (!onOneLine(g, k)) continue;
       const t0 = g.ux * (k.sx - g.sx) + g.uy * (k.sy - g.sy);
       const t1 = g.ux * (k.ex - g.sx) + g.uy * (k.ey - g.sy);

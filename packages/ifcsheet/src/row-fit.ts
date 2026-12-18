@@ -21,6 +21,12 @@ export const GAP_MM = 25;
 export const TIGHT_GAP_MM = 15;
 /** Gaps are tightened only at this scale and coarser: to keep a row at 1:100 on its paper, never to draw it finer than that. */
 const TIGHTEN_FROM_SCALE = 100;
+/**
+ * Paper mm a plan keeps clear on each side in a row, when the row has the space, for the marks outside its building: a section line
+ * runs 6.5 mm past the walls and its "n / sheet" about 5.5 mm past that, so across the 25 mm gap the facing marks of two plans met
+ * ("2 / A-301 2 / A-301" on the federated pair's and bloc P+4's A-101).
+ */
+export const PLAN_MARK_ROOM_MM = 5;
 /** Room under a drawing for its title, paper mm. */
 export const TITLE_ROOM_MM = 12;
 

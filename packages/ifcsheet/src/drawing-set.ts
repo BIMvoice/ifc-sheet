@@ -26,7 +26,7 @@ import { squareAcross, viewTurn, type SquareFrame } from './plan-orientation.js'
 import { facadeLength } from './square-elevation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
-import { GAP_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
+import { GAP_MM, PLAN_MARK_ROOM_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
 import { DEFAULT_SCHEME, nextNumber, numberGroupOf, numberSheets } from './numbering.js';
 import type { ElevationDirection, NumberingScheme, Paper, PaperSize, ProjectSheet, ProjectView, SheetTemplate, SheetViewport, TemplateSeries } from './document.js';
 
@@ -182,13 +182,16 @@ export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | Projec
     });
   }
   const widths = sizes.map((s) => s.w * k);
-  const total = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
+  // A plan keeps room for its marks either side when the row has it (`PLAN_MARK_ROOM_MM`), so two plans' facing marks do not meet.
+  const roomy = widths.map((w, i) => { const v = views[i]; return w + ('kind' in v && v.kind === 'plan' ? 2 * PLAN_MARK_ROOM_MM : 0); });
+  const slots = roomy.reduce((a, b) => a + b, 0) + gap * (views.length + 1) <= area.w ? roomy : widths;
+  const total = slots.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
   let x = area.x + (area.w - total) / 2;
   // The block is the drawings and their titles: centred as that, so the titles are as far from the title block as the drawings are from the top.
   const y = area.y + (area.h - Math.max(TITLE_ROOM_MM, ...sizes.map(titleRoomOf))) / 2;
   return views.map((view, i) => {
-    const vp = make(view, x + widths[i] / 2, y);
-    x += widths[i] + gap;
+    const vp = make(view, x + slots[i] / 2, y);
+    x += slots[i] + gap;
     return vp;
   });
 }

@@ -40,12 +40,12 @@
    "cut": {
     "paths": 63,
     "points": 730,
-    "hash": "8181dcfa7b9f531d"
+    "hash": "a05b6dae1c75cfff"
    },
    "lines": {
     "paths": 856,
     "points": 1712,
-    "hash": "e4b09ba19b723a78"
+    "hash": "433cf3cebfbd83ff"
    },
    "marks": {
     "paths": 0,
@@ -59,7 +59,7 @@
      "paths": 196,
      "regions": 0,
      "points": 392,
-     "hash": "ed80690591d8a0f0"
+     "hash": "fcecf79a1b47be63"
     },
     "CUT stroke=#000000 fill=- #2": {
      "width": 0.5,
@@ -67,7 +67,7 @@
      "paths": 226,
      "regions": 0,
      "points": 452,
-     "hash": "8204c4feddcc51de"
+     "hash": "ab35f18aa0370915"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -75,7 +75,7 @@
      "paths": 0,
      "regions": 15,
      "points": 252,
-     "hash": "9442e0a6e79b9a14"
+     "hash": "58ce5221e974a9f2"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
@@ -83,7 +83,7 @@
      "paths": 0,
      "regions": 48,
      "points": 478,
-     "hash": "39d49b46ed6f3bc9"
+     "hash": "83d17c6176ee9569"
     },
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
@@ -91,7 +91,7 @@
      "paths": 137,
      "regions": 0,
      "points": 274,
-     "hash": "bf2f9070183a90f5"
+     "hash": "6f5100042a375a64"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -99,7 +99,7 @@
      "paths": 71,
      "regions": 0,
      "points": 142,
-     "hash": "2f4b1049adc41b4c"
+     "hash": "7d0b2037050d1232"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
@@ -107,7 +107,7 @@
      "paths": 108,
      "regions": 0,
      "points": 216,
-     "hash": "113183201e211e50"
+     "hash": "02ef59701ad5d895"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -115,7 +115,7 @@
      "paths": 205,
      "regions": 0,
      "points": 410,
-     "hash": "eb10c7c23dc25020"
+     "hash": "d35f8e65c330d78d"
     },
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
@@ -123,7 +123,7 @@
      "paths": 26,
      "regions": 0,
      "points": 109,
-     "hash": "a711bf8c5881252b"
+     "hash": "9821c58d10d31b5f"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
@@ -131,7 +131,7 @@
      "paths": 4,
      "regions": 0,
      "points": 14,
-     "hash": "192d7b16aa895632"
+     "hash": "8fba1504393cc7bc"
     },
     "SYMBOLS stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -139,42 +139,42 @@
      "paths": 6,
      "regions": 0,
      "points": 30,
-     "hash": "84185de809b05ffa"
+     "hash": "df605814837083d5"
     }
    },
    "texts": [
-    "1 / A-201 @127.43,177 h2.5 left",
-    "1 / A-202 @202,122.57 h2.5 left rot90",
-    "1 / A-301 @161.49,175.2 h2.4 left",
-    "1 / A-301 @161.49,62.2 h2.4 left",
-    "1 / A-301 @316.49,180.2 h2.4 left",
-    "1 / A-301 @316.49,57.2 h2.4 left",
-    "1 @74.75,172.3 h2.8 center",
+    "1 / A-201 @122.43,177 h2.5 left",
+    "1 / A-202 @197,122.57 h2.5 left rot90",
+    "1 / A-301 @156.49,175.2 h2.4 left",
+    "1 / A-301 @156.49,62.2 h2.4 left",
+    "1 / A-301 @321.49,180.2 h2.4 left",
+    "1 / A-301 @321.49,57.2 h2.4 left",
+    "1 @69.75,172.3 h2.8 center",
     "1:100 @362,282.5 h4.5",
-    "2 / A-201 @127.43,57.5 h2.5 left",
-    "2 / A-202 @65.5,122.57 h2.5 left rot90",
-    "2 / A-301 @194.13,167.67 h2.4 left",
-    "2 / A-301 @211.13,167.67 h2.4 left",
-    "2 / A-301 @354.13,167.67 h2.4 left",
-    "2 / A-301 @61.13,167.67 h2.4 left",
-    "2 @224.75,177.3 h2.8 center",
+    "2 / A-201 @122.43,57.5 h2.5 left",
+    "2 / A-202 @60.5,122.57 h2.5 left rot90",
+    "2 / A-301 @189.13,167.67 h2.4 left",
+    "2 / A-301 @216.13,167.67 h2.4 left",
+    "2 / A-301 @359.13,167.67 h2.4 left",
+    "2 / A-301 @56.13,167.67 h2.4 left",
+    "2 @229.75,177.3 h2.8 center",
     "2026-10-21 @232,285 h3.5",
-    "A @156.37,175.5 h3 left",
-    "A @156.37,62.5 h3 left",
-    "A @311.37,180.5 h3 left",
-    "A @311.37,57.5 h3 left",
+    "A @151.37,175.5 h3 left",
+    "A @151.37,62.5 h3 left",
+    "A @316.37,180.5 h3 left",
+    "A @316.37,57.5 h3 left",
     "A-101 @362,266.5 h9",
     "Address @297,240.2 h2",
-    "B @198,162.15 h3 left",
-    "B @215,162.15 h3 left",
-    "B @358,162.15 h3 left",
-    "B @65,162.15 h3 left",
+    "B @193,162.15 h3 left",
+    "B @220,162.15 h3 left",
+    "B @363,162.15 h3 left",
+    "B @60,162.15 h3 left",
     "Checked by @297,270.2 h2",
     "Client @232,250.2 h2",
-    "Dachgeschoss  1:100 @229,177.5 h3.5",
+    "Dachgeschoss  1:100 @234,177.5 h3.5",
     "Date @232,280.2 h2",
     "Drawn by @232,270.2 h2",
-    "Erdgeschoss  1:100 @79,172.5 h3.5",
+    "Erdgeschoss  1:100 @74,172.5 h3.5",
     "Floor plans @232,265 h3.5",
     "Organisation @297,250.2 h2",
     "Project @232,240.2 h2",

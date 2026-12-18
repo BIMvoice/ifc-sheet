@@ -26,6 +26,7 @@ import { ifcsheetTourInviteEn } from '../catalogues/ifcsheet-tour-invite.en';
 import { ionUploadEn } from '../catalogues/ion-upload.en';
 import { issueChangesEn } from '../catalogues/issue-changes.en';
 import { issueEn } from '../catalogues/issue.en';
+import { issueProgressEn } from '../catalogues/issue-progress.en';
 import { joineryEn } from '../catalogues/joinery.en';
 import { keyboardShortcutsEn } from '../catalogues/keyboard-shortcuts.en';
 import { landXmlEn } from '../catalogues/landxml.en';
@@ -75,6 +76,7 @@ export const enFL = {
   ...ionUploadEn,
   ...issueChangesEn,
   ...issueEn,
+  ...issueProgressEn,
   ...joineryEn,
   ...keyboardShortcutsEn,
   ...landXmlEn,
