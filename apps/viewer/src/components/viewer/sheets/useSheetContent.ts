@@ -251,7 +251,9 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     overlays: styled.get(vp.viewId)?.overlays,
     site: vp.keyPlanOf ? undefined : sites.get(vp.viewId),
     styleOf,
-  }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf]);
+    // Waiting for the sheet's other plans (`awaitsPlanSlots`): the first says so, the rest are not drawn.
+    ...(holding ? { held: vp.id === sheet.viewports?.[0]?.id ? 'label' as const : 'quiet' as const } : {}),
+  }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf, holding, sheet.viewports]);
 
   const boxOf = useCallback((v: SheetViewport) => {
     const placed = placedSchedules.get(v.viewId) ?? placedCivil.get(v.viewId) ?? placedLegends.get(v.viewId);

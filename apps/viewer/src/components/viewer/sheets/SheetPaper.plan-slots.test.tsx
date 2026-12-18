@@ -63,6 +63,7 @@ describe('a sheet of plans sized to what they draw, in the app', () => {
     patchViewDrawing('p1', { status: 'generating', drawing: null });
     const ui = render(<Sheet />);
     assert.deepEqual(drawnPaths(ui), [0, 0], 'the plan already drawn waits for the other');
+    assert.equal(ui.querySelectorAll('[data-held-plans]').length, 1, 'one plain line says the plans are being drawn, not an empty page');
     assert.ok((useProjectStore.getState().sheets[0].viewports ?? []).every((vp) => !vp.room), 'not sized before both are in');
 
     act(() => patchViewDrawing('p1', { status: 'ready', drawing: floor(4, 2, 18, 18) }));
@@ -70,6 +71,7 @@ describe('a sheet of plans sized to what they draw, in the app', () => {
     assert.deepEqual(vps.map((vp) => vp.room), [{ w: 20, h: 20 }, { w: 20, h: 20 }], 'one room for both: what they draw, with its margin');
     assert.deepEqual(vps[0].center, vps[1].center, 'one centre, so the plans stay in line');
     assert.ok(drawnPaths(ui).every((n) => n > 0), 'both plans drawn once sized');
+    assert.equal(ui.querySelectorAll('[data-held-plans]').length, 0, 'and the line is gone');
   });
 
   it('does not mark the project changed, and shows a plan whose drawing failed', () => {

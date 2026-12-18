@@ -4,6 +4,7 @@
 
 import { polylineCardEn } from '../catalogues/polyline-card.en';
 import { penEn } from '../catalogues/pen.en';
+import { planSlotsEn } from '../catalogues/plan-slots.en';
 import { repeatToolEn } from '../catalogues/repeat-tool.en';
 import { manualValidationEn } from '../catalogues/manual-validation.en';
 import { materialsEn } from '../catalogues/materials.en';
@@ -139,4 +140,5 @@ export const enMR = {
   ...roomToolEn,
   ...polylineCardEn,
   ...penEn,
+  ...planSlotsEn,
 } as const;
