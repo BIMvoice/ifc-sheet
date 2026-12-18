@@ -24,6 +24,12 @@ describe('door and window symbols on the lines of the drawing (shapesOffLines)',
     expect(door.thin).toEqual([line(0, 0.1, 1, 0.1)]);
   });
 
+  it('keeps a closed frame whole on the wall lines it lies on: one object on its layer in a DXF', () => {
+    const frame: DraftShape = { type: 'polyline', pts: [p(0, 0), p(1, 0), p(1, 0.2), p(0, 0.2)], closed: true };
+    const [s] = shapesOffLines([{ heavy: [], thin: [frame, line(0, 0, 1, 0)] }], [cover(0, 0, 1, 0, false), cover(0, 0, 0, 0.2, true)]);
+    expect(s.thin).toEqual([frame]);
+  });
+
   it('keeps what a line covers only partly, as the pieces left of it', () => {
     const [s] = shapesOffLines([{ heavy: [], thin: [{ type: 'polyline', pts: [p(0, 0), p(2, 0), p(2, 1)], closed: false }] }], [cover(0.5, 0, 1.5, 0, true)]);
     expect(s.thin.every((x) => x.type === 'line')).toBe(true);

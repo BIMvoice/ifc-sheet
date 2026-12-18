@@ -153,7 +153,9 @@ export interface SymbolShapes { heavy: DraftShape[]; thin: DraftShape[] }
  * symbols): a door's jamb drawn by its symbol on the wall's cut line, a window's sill on the wall's seen line. A heavy shape
  * (the cut pen) gives way to a cut line only, a thin one (the hatch pen, the thinnest) to any; the heavy shapes are taken
  * first, so a thin line on a heavy one goes too. A shape nothing lies on is kept as it is; one partly covered becomes the
- * straight pieces left of it. No straight line lies on an arc or a circle: one is kept whole, unless a symbol before it
+ * straight pieces left of it. A closed outline, a frame, is kept whole even where it lies on a wall line: in a DXF by element it
+ * is the window's or door's one object on its own layer, and a frame broken into loose lines is worse than a thin line under a
+ * heavier one. No straight line lies on an arc or a circle: one is kept whole, unless a symbol before it
  * drew the same one (two doors drawn at one place swing on one arc).
  */
 export function shapesOffLines(symbols: readonly SymbolShapes[], lines: readonly CoverLine[]): SymbolShapes[] {
@@ -178,6 +180,11 @@ export function shapesOffLines(symbols: readonly SymbolShapes[], lines: readonly
       return [shape];
     }
     const segs = segmentsOf(shape);
+    // A closed outline (a window's or door's frame) is one object on its layer in a DXF: it is kept whole, and covers what comes after it.
+    if (shape.type === 'polyline' && shape.closed) {
+      for (const g of segs) { register(any, g); if (heavy) register(cut, g); }
+      return [shape];
+    }
     const lefts = segs.map((g) => uncovered(0, g.len, coveredSpans(grid, g)));
     // What is kept covers the shapes after it: a heavy shape is in the cut pen.
     for (const g of segs) { register(any, g); if (heavy) register(cut, g); }
