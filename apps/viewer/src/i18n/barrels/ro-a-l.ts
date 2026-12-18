@@ -41,6 +41,7 @@ import { cutawayAxoRo } from '../catalogues/cutaway-axo.ro';
 import { documentRo } from '../catalogues/document.ro';
 import { draftingRo } from '../catalogues/drafting.ro';
 import { drawOrderRo } from '../catalogues/draw-order.ro';
+import { drawChoicesRo } from '../catalogues/draw-choices.ro';
 import { drawingMainThreadRo } from '../catalogues/drawing-main-thread.ro';
 import { draftingStandardsRo } from '../catalogues/drafting-standards.ro';
 import { dxfViewRo } from '../catalogues/dxf-view.ro';
@@ -118,6 +119,7 @@ export const roAL = {
   ...documentRo,
   ...draftingRo,
   ...drawOrderRo,
+  ...drawChoicesRo,
   ...drawingMenuRo,
   ...drawingMainThreadRo,
   ...draftingStandardsRo,

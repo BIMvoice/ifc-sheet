@@ -11,7 +11,7 @@
 
 import { Paintbrush, PenLine, ScanSearch } from 'lucide-react';
 import {
-  AnnoAxis, AnnoDimAligned, AnnoDimAngular, AnnoDimLinear, AnnoDimRadius, AnnoHatch, AnnoLeader, AnnoLevel, AnnoLegend, AnnoLoadPattern, AnnoSymbol, AnnoSymbolMake, AnnoTag, AnnoText, DraftingStandards,
+  AnnoAxis, AnnoDimAligned, AnnoDimAngular, AnnoDimLinear, AnnoDimRadius, AnnoHatch, AnnoLeader, AnnoLevel, AnnoLegend, AnnoLoadPattern, AnnoSymbol, AnnoSymbolMake, AnnoTag, AnnoText, DraftingStandards, DraftMirror,
 } from '@/icons';
 import { resolve } from '@/i18n/registry';
 import { toast } from '@/components/ui/toast';
@@ -66,6 +66,8 @@ export const RIBBON_ANNOTATE_SURFACE_COMMANDS = [
   // CEILTAG had no way in but its typed name (the Wall audit, 2026-12-17): one action on a reflected ceiling plan, so a palette row is all it needs.
   { id: 'annotate:ceiling-tags', labelKey: 'drafting.tool.ceilTag', keywords: 'ceiling height tag reflected ceiling plan rcp soffit', category: 'Tools', icon: AnnoTag, surfaces: ['palette'] as const, enabled: always, run: draft('ceiltag') },
   { id: 'annotate:line-pen', labelKey: 'lineStylePlain.palette', keywords: 'line style pen weight heavy light dashed hidden linestyle override', category: 'Tools', icon: PenLine, surfaces: ['palette'] as const, enabled: always, run: draft('linestyle') },
+  // MIRROR about a line the person draws: in the IfcSheet edition nothing else starts it (the Design ribbon is the modelling edition's).
+  { id: 'annotate:mirror', labelKey: 'drafting.tool.mirror', keywords: 'mirror reflect symmetry axis flip copy MI', category: 'Tools', icon: DraftMirror, surfaces: ['palette'] as const, enabled: always, run: draft('mirror') },
   { id: 'annotate:legend', labelKey: 'legend.new', keywords: 'legend key table materials hatches layers symbols', category: 'Tools', icon: AnnoLegend, surfaces: paletteAndRibbon, enabled: always, run: newLegend },
   // The palette's way to the two selection commands (#981, #982); typed SELECTSIMILAR / SIM and MATCHPROP / MA, and the bar under a selection.
   { id: 'annotate:select-similar', labelKey: 'drafting.tool.selectSimilar', keywords: 'select similar same kind layer style pattern tag text all like', category: 'Tools', icon: ScanSearch, surfaces: ['palette'] as const, enabled: always, run: draft('selectsimilar') },

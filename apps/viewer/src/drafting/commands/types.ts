@@ -34,9 +34,10 @@ export interface Prompt {
   params?: Record<string, string | number>;
   /**
    * Answers the step offers to click, besides typing: each is submitted as typed. A count, when there is one, shows beside it;
-   * `chosen` marks a choice already in effect (a pen's weight), shown pressed.
+   * `chosen` marks a choice already in effect (a pen's weight), shown pressed. `labelKey` names it in plain words on the tool
+   * prompt ("Erase the original" for MIRROR's `E`); the AutoCAD command line shows the word that is typed.
    */
-  choices?: readonly { value: string; count?: number; chosen?: boolean }[];
+  choices?: readonly { value: string; count?: number; chosen?: boolean; labelKey?: TranslationKey }[];
 }
 
 /** What a click on the drawing means at the current step. */
