@@ -355,7 +355,7 @@ export function sheetGraphic(
       // The title under the drawing's box (and under the marks that stand there) with the drawing's number in a ring at its start, as the app's sheet places it (`viewTitleLayout`).
       // It stands under what is drawn, left with it, not at the corner of the room the layout made for the drawing (`drawnPaperBox`).
       const drawn = drawing && at && box ? drawnPaperBox(drawing, at, box, symbolRuns) : null;
-      const title = box ? viewTitleSheet(drawn ?? box, DEFAULT_SHEET_TYPE.viewTitle, text, numbers.get(vp.id), markBoxes, drawingArea.y + drawingArea.h) : null;
+      const title = box ? viewTitleSheet(drawn ?? box, DEFAULT_SHEET_TYPE.viewTitle, text, numbers.get(vp.id), markBoxes, drawingArea.y + drawingArea.h, box) : null;
       // The scale bar on the title's line, or under it, never over the drawing (`titleScaleBar`); a site plan's is placed with its arrow below.
       const scaleBar = title && box && drawing && flags.scaleBar && !site ? titleScaleBar({ box: drawn ?? box, title: title.layout, text, size: DEFAULT_SHEET_TYPE.viewTitle, scale: vp.scale, locale: marks.locale, marks: markBoxes }) : null;
       if (scaleBar) { out.symbols.strokes.push(...scaleBar.shapes.strokes); out.symbols.solids.push(...scaleBar.shapes.solids); out.texts.push(...onLayer(scaleBar.shapes.texts, 'SITE-SYMBOLS')); }
