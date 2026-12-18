@@ -27,13 +27,20 @@ export function placePlanned(ctx: DraftContext, planned: PlannedPlacement): void
 }
 
 /**
- * The preview step for `planned`; null when there is nothing to place, after saying why (the command then ends as it is named).
+ * The preview step for `planned`: what it adds, and the drafts it moves at their new place, drawn faintly. Null when there is nothing to place, after saying why (the command then ends as it is named).
  */
 export function placeAllStep(ctx: DraftContext, planned: PlannedPlacement): DraftCommand | null {
   if (planned.add.length === 0) {
     placePlanned(ctx, planned);
     return null;
   }
+  // A draft the command moves (a tag DIMALL slides clear of its strings) shows faintly where it goes, under an id of its own.
+  const byId = new Map(ctx.entities().map((e) => [e.id, e]));
+  const moved = [...(planned.update ?? [])].flatMap(([id, shape]) => {
+    const was = byId.get(id);
+    return was ? [{ ...was, id: `${id}:moved`, shape }] : [];
+  });
+  const ghosts = [...planned.add, ...moved];
   const place = () => {
     placePlanned(ctx, planned);
     return 'done' as const;
@@ -45,6 +52,6 @@ export function placeAllStep(ctx: DraftContext, planned: PlannedPlacement): Draf
     onPoint: place,
     onEnter: place,
     onDone: place,
-    ghosts: () => planned.add,
+    ghosts: () => ghosts,
   };
 }
