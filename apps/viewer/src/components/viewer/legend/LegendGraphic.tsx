@@ -45,8 +45,14 @@ export function useLegendLabels(): LegendLabels {
   }), [t, locale]);
 }
 
-/** Everything a legend lists, as of now; a new object whenever any of it changes. */
-function useLegendEnv(): LegendEnv {
+const NO_DRAWINGS: LegendEnv['byView'] = {};
+
+/**
+ * Everything a legend lists, as of now; a new object whenever any of it changes. `drawings` false: no legend will be laid out
+ * with it, so it does not follow the views' drawings, whose every progress tick would draw the caller again (every sheet on
+ * the Wall calls it, legend or not: about 800 times each on Holter's Wall, 2026-12-18).
+ */
+function useLegendEnv(drawings = true): LegendEnv {
   const labels = useLegendLabels();
   const views = useProjectStore((s) => s.views);
   const sheets = useProjectStore((s) => s.sheets);
@@ -57,7 +63,7 @@ function useLegendEnv(): LegendEnv {
   const symbols = useProjectStore((s) => s.symbols);
   const patterns = useProjectStore((s) => s.hatchPatterns) ?? '';
   const textStyles = useProjectStore((s) => s.textStyles);
-  const byView = useViewDrawings((s) => s.byView);
+  const byView = useViewDrawings((s) => (drawings ? s.byView : NO_DRAWINGS));
   const meshes = useDrawingRuntime().geometryResult?.meshes;
   const viewTemplates = useProjectStore((s) => s.viewTemplates);
   // The viewer store: material names are read from the loaded models, which edits and loads change.
@@ -80,7 +86,7 @@ export function useLegendLayout(legend: LegendConfig | undefined, placedOn?: str
 /** The layouts of the legends placed on `sheet`, by legend id. */
 export function useSheetLegends(sheet: ProjectSheet): Map<string, LegendLayout> {
   const legends = useProjectStore((s) => s.legends);
-  const env = useLegendEnv();
+  const env = useLegendEnv((sheet.viewports ?? []).some((vp) => legends?.some((l) => l.id === vp.viewId)));
   return useMemo(() => {
     const out = new Map<string, LegendLayout>();
     for (const vp of sheet.viewports ?? []) {
