@@ -22,6 +22,8 @@ export interface CommandLineProps {
 
 /** The prompts that ask for the words of a text, which may run to several lines. */
 export const TEXT_PROMPTS: readonly string[] = ['textLines.prompt', 'tbparams.text.prompt'];
+/** Steps answered by typing one line (AXIS's next label, its bubble size): the command line shows for them with AutoCAD mode off too. */
+export const ANSWER_PROMPTS: readonly string[] = ['drafting.prompt.axisLabel', 'drafting.prompt.axisSize'];
 const MAX_ROWS = 5;
 
 export const CommandLine = forwardRef<HTMLTextAreaElement, CommandLineProps>(function CommandLine({ value, onChange, onSubmit, onEscape }, ref) {
