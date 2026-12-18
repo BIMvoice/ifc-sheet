@@ -45,6 +45,7 @@ function readViewport(v: unknown, path: string): SheetViewport {
     ...(typeof v.scaleBar === 'boolean' ? { scaleBar: v.scaleBar } : {}),
     ...(isString(v.keyPlanOf) && v.keyPlanOf ? { keyPlanOf: v.keyPlanOf } : {}),
     ...(isString(v.drawingNumber) && v.drawingNumber.trim() ? { drawingNumber: v.drawingNumber.trim() } : {}),
+    ...(isObject(v.room) && isNumber(v.room.w) && isNumber(v.room.h) && v.room.w > 0 && v.room.h > 0 ? { room: { w: v.room.w, h: v.room.h } } : {}),
   };
 }
 
