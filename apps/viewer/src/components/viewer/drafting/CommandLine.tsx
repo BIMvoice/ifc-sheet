@@ -47,11 +47,12 @@ export const CommandLine = forwardRef<HTMLTextAreaElement, CommandLineProps>(fun
           {prompt.choices.map((c) => (
             <button
               key={c.value}
+              aria-pressed={c.chosen}
               type="button"
-              className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+              className={`rounded border px-1.5 py-0.5 hover:bg-zinc-200 dark:hover:bg-zinc-800 ${c.chosen ? 'border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-200' : 'border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200'}`}
               onClick={() => submitCommandLine(c.value, null)}
             >
-              {c.value} <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span>
+              {c.value}{c.count !== undefined && <> <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span></>}
             </button>
           ))}
         </fieldset>

@@ -24,7 +24,14 @@ export const lineStyleCommand: DraftCommandDef = {
     let pen: LineStyleOverride = {};
     let reset = false;
     return {
-      prompt: () => ({ key: reset ? 'drafting.prompt.linestyleReset' : 'drafting.prompt.linestyle' }),
+      // The pen's words are offered to click too: with AutoCAD mode off there is no field to type them in (the Wall audit, 2026-12-17).
+      prompt: () => ({
+        key: reset ? 'drafting.prompt.linestyleReset' : 'drafting.prompt.linestyle',
+        choices: [
+          ...[...WEIGHTS, ...TYPES].map((value) => ({ value, chosen: !reset && (pen.weight === value || pen.type === value) })),
+          { value: 'RESET', chosen: reset },
+        ],
+      }),
       input: () => 'pick',
       basePoint: () => null,
       onKeyword(word) {

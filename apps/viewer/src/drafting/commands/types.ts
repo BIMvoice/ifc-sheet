@@ -32,8 +32,11 @@ export type StepResult = 'continue' | 'done';
 export interface Prompt {
   key: TranslationKey;
   params?: Record<string, string | number>;
-  /** Answers the step offers to click, besides typing: each is submitted as typed, with a count shown beside it. */
-  choices?: readonly { value: string; count: number }[];
+  /**
+   * Answers the step offers to click, besides typing: each is submitted as typed. A count, when there is one, shows beside it;
+   * `chosen` marks a choice already in effect (a pen's weight), shown pressed.
+   */
+  choices?: readonly { value: string; count?: number; chosen?: boolean }[];
 }
 
 /** What a click on the drawing means at the current step. */

@@ -1,0 +1,12 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import type { TranslationValue } from '../types';
+
+/** LINESTYLE with AutoCAD mode off: its pens are clicked, not typed (the Wall audit, 2026-12-17). */
+export const lineStylePlainEn = {
+  'lineStylePlain.prompt': 'Choose a weight, a line type or both, then click lines of the drawing. RESET gives lines their own pen back:',
+  'lineStylePlain.reset': 'Click lines to give them their own pen back, or choose a pen to restyle them:',
+  'lineStylePlain.palette': 'Draw a line of the drawing in another pen',
+} as const satisfies Record<string, TranslationValue>;

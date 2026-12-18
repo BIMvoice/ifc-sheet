@@ -37,6 +37,8 @@ export const PLAIN_TEXT: Readonly<Partial<Record<TranslationKey, TranslationKey>
   'drafting.prompt.polylineNext': 'plainHints.polylineNext',
   'drafting.prompt.dimNext': 'plainHints.dimNext',
   'drafting.prompt.extendPick': 'plainHints.extendPick',
+  'drafting.prompt.linestyle': 'lineStylePlain.prompt',
+  'drafting.prompt.linestyleReset': 'lineStylePlain.reset',
 };
 
 /** `t`, with the plain text in place of the AutoCAD one while AutoCAD mode is off. */
