@@ -174,7 +174,12 @@ export const mirrorCommand: DraftCommandDef = {
     let first: Pt | null = null;
     let eraseSource = false;
     return {
-      prompt: () => ({ key: first ? 'drafting.prompt.mirrorSecond' : 'drafting.prompt.mirrorFirst', params: { erase: eraseSource ? 'Y' : 'N' } }),
+      prompt: () => ({
+        key: first ? 'drafting.prompt.mirrorSecond' : 'drafting.prompt.mirrorFirst',
+        params: { erase: eraseSource ? 'Y' : 'N' },
+        // Clicked as well as typed: with AutoCAD mode off there is no field to type E in.
+        choices: [{ value: 'E', labelKey: 'drawChoices.eraseSource', chosen: eraseSource }],
+      }),
       input: () => 'point',
       basePoint: () => first,
       onPoint(p) {

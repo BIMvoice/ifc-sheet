@@ -34,7 +34,7 @@ export function ToolPrompt() {
       <output aria-live="polite" className={`min-w-0 truncate ${prompt?.choices?.length ? 'basis-full' : 'flex-1'}`} title={text}>{text}</output>
       {prompt?.choices?.map((c) => (
         <button key={c.value} type="button" aria-pressed={c.chosen} className={c.chosen ? `${BUTTON} ${CHOSEN}` : BUTTON} onClick={() => submitCommandLine(c.value, null)}>
-          {c.value}{c.count !== undefined && <> <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span></>}
+          {c.labelKey ? t(c.labelKey) : c.value}{c.count !== undefined && <> <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span></>}
         </button>
       ))}
       <button type="button" className={BUTTON} onClick={endCommand}>{t('drafting.done')}</button>

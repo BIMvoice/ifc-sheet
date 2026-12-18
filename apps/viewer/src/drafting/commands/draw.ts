@@ -24,7 +24,11 @@ export const lineCommand: DraftCommandDef = {
   create(ctx) {
     const pts: Pt[] = [];
     return {
-      prompt: () => ({ key: pts.length === 0 ? 'drafting.prompt.firstPoint' : 'drafting.prompt.nextPointOrClose' }),
+      // Close is clicked as well as typed once there is a shape to close (three points): with AutoCAD mode off there is no field to type C in.
+      prompt: () => ({
+        key: pts.length === 0 ? 'drafting.prompt.firstPoint' : 'drafting.prompt.nextPointOrClose',
+        ...(pts.length >= 3 ? { choices: [{ value: 'C', labelKey: 'polylineCard.close' as const }] } : {}),
+      }),
       input: () => 'point',
       basePoint: () => pts.at(-1) ?? null,
       onPoint(p) {
