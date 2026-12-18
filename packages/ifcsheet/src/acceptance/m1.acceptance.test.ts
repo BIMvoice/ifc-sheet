@@ -197,6 +197,33 @@ function notDrawnOf(r: Run, c: Case, ifcType: string, type: string): string[] {
 /** The plan views of the project: only they carry a level. */
 const planViewsOf = (r: Run): PlanProjectView[] => r.set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan');
 /** The door and window symbols of a plan view, as the sheets and the app make them (the default project: no configured types). */
+/**
+ * The segments a set's sheets draw more than once (FZK's DXF held 787 extra copies before `line-overlap.ts`): two segments of a
+ * sheet whose ends meet within 0.005 mm on paper. A speck under 0.05 mm (a curve's facet, its direction all float noise) is left
+ * out. `lines` counts the copies among the CUT, SEEN and HIDDEN pens; `symbols`, the line segments that lie on a door or window
+ * symbol, which is drawn apart from them.
+ */
+function stackedStrokes(sheets: Awaited<ReturnType<typeof sheetGraphics>>): { lines: number; symbols: number } {
+  let lines = 0, symbols = 0;
+  const q = (v: number) => Math.round(v / 0.005);
+  for (const sheet of sheets) {
+    const at = new Map<string, string>();
+    for (const pen of sheet.pens) {
+      if (!['CUT', 'SEEN', 'HIDDEN', 'SYMBOLS'].includes(pen.layer)) continue;
+      for (const run of pen.runs) for (let i = 1; i < run.length; i++) {
+        const a = run[i - 1], b = run[i];
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 0.05) continue;
+        const [p, o] = [[q(a.x), q(a.y)], [q(b.x), q(b.y)]].sort((u, v) => u[0] - v[0] || u[1] - v[1]);
+        const key = `${p}|${o}`;
+        const before = at.get(key);
+        if (before === undefined) { at.set(key, pen.layer); continue; }
+        if (before === 'SYMBOLS' || pen.layer === 'SYMBOLS') symbols++; else lines++;
+      }
+    }
+  }
+  return { lines, symbols };
+}
+
 function planSymbolsOf(r: Run, view: PlanProjectView) {
   const drawing = r.plans.find((p) => p.name === view.name)!.drawing;
   const project = { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING };
@@ -337,6 +364,12 @@ describe.skipIf(missingWasm)('Milestone 1 acceptance set (#557)', () => {
         expect(r.plans.reduce((n, p) => n + cutOf(p.drawing, 'IfcWindow'), 0)).toBeGreaterThan(0);
         expect(notDrawnOf(r, c, 'IfcWindow', 'IFCWINDOW')).toEqual(c.notDrawn.filter((id) => typeOf(r, id) === 'IFCWINDOW').sort());
       });
+
+      it('draws no segment twice: a seen or hidden line on a cut line, or two copies of one line, is one stroke (stacked strokes)', async () => {
+        const { lines, symbols } = stackedStrokes(await sheetGraphics(r.set, r.model));
+        if (symbols) console.warn(`[ifcsheet] ${c.name}: ${symbols} line segments lie on a door or window symbol (drawn apart from the lines, not yet merged)`);
+        expect(lines, 'segments drawn more than once on the CUT, SEEN and HIDDEN layers').toBe(0);
+      }, 600_000);
 
       it('has sections with cut faces, through the classes that must be cut', () => {
         expect(r.sections).toHaveLength(c.sections);

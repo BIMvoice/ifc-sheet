@@ -129,7 +129,7 @@ import { phaseMeshes, phaseViewOf } from '@/project/phase-view';
 import { isFreeText, resolveDetailLevel, resolveViewGraphics } from '@bimvoice/ifcsheet';
 import { cutHatches, hiddenClasses, styledDrawing } from '@/project/view-graphics';
 import { materialOf } from '@/project/view-styler';
-import { useViewCanvasStyler } from './useViewCanvasStyler';
+import { useLinesDrawnOnce, useViewCanvasStyler } from './useViewCanvasStyler';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { withoutHiddenElementMeshes } from '@/project/view-element-filter';
 import { useHiddenElementsUi } from './useHiddenElementsUi';
@@ -228,7 +228,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
     return viewDrawing ? styledDrawing(viewDrawing, graphics, partHostType, viewOmits(view), viewMaterials(viewDrawing), phases, schemeResultOf(view, viewDrawing, runtimeGeometry?.meshes), renderIdGlobalId, cutMaterialName) : null;
   }, [viewDrawing, graphics, detail, view.kind, discipline, materialsTable, mutationVersionForMaterials, phases, runtimeGeometry]);
   // Each face's and line's style: the view's one styler, its sheets' too (#34).
-  const canvasStyler = useViewCanvasStyler(graphics, shown);
+  const canvasStyler = useViewCanvasStyler(graphics, shown); const drawn = useLinesDrawnOnce(graphics, shown); // each segment once, as its sheets draw it
   const hatches = useMemo(() => (shown ? cutHatches(shown, graphics, undefined, materialOf) : []), [shown, graphics]);
 
   useDraftingProviders({ view, drawing: viewDrawing, references, entities, plane, levels, scale: viewTransform.scale });
@@ -339,9 +339,9 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         {/* A detail shows only its area of the drawing and of the symbols derived from the model. */}
         <div className="absolute inset-0" style={view.detail ? { clipPath: cropClipPath({ min: view.detail.min, max: view.detail.max }, viewTransform, axis) } : undefined}>
         {target?.underlay(viewTransform)}
-        {shown ? (
+        {drawn ? (
           <Drawing2DCanvas
-            drawing={shown}
+            drawing={drawn}
             transform={viewTransform}
             showHiddenLines={showHiddenLines}
             styler={canvasStyler}
