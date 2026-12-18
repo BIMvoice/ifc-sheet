@@ -31,12 +31,19 @@ export function ToolPrompt() {
   return (
     <div data-tool-prompt="" className="flex shrink-0 min-w-0 flex-wrap items-center gap-2 overflow-hidden border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-sm text-zinc-800 dark:text-zinc-200">
       {/* With choices to click, the sentence takes its own line: squeezed beside nine buttons it was cut to its first words. */}
-      <output aria-live="polite" className={`min-w-0 truncate ${prompt?.choices?.length ? 'basis-full' : 'flex-1'}`} title={text}>{text}</output>
+      <output aria-live="polite" className={`min-w-0 truncate ${prompt?.choices?.length || prompt?.colour ? 'basis-full' : 'flex-1'}`} title={text}>{text}</output>
       {prompt?.choices?.map((c) => (
         <button key={c.value} type="button" aria-pressed={c.chosen} className={c.chosen ? `${BUTTON} ${CHOSEN}` : BUTTON} onClick={() => submitCommandLine(c.value, null)}>
           {c.labelKey ? t(c.labelKey) : c.value}{c.count !== undefined && <> <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span></>}
         </button>
       ))}
+      {prompt?.colour ? (
+        // Submitted as the typed `#rrggbb` would be, so the field and the command line cannot differ.
+        <label className={`${BUTTON} flex items-center gap-1.5 ${prompt.colour.value ? CHOSEN : ''}`}>
+          {t(prompt.colour.labelKey)}
+          <input type="color" className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0" value={prompt.colour.value ?? '#000000'} onChange={(e) => submitCommandLine(e.target.value, null)} />
+        </label>
+      ) : null}
       <button type="button" className={BUTTON} onClick={endCommand}>{t('drafting.done')}</button>
       <button type="button" className={BUTTON} onClick={cancelByUser}>{t('drafting.cancelTool')}</button>
     </div>

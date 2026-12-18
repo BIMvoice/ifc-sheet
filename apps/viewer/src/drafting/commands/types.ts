@@ -38,6 +38,8 @@ export interface Prompt {
    * prompt ("Erase the original" for MIRROR's `E`); the AutoCAD command line shows the word that is typed.
    */
   choices?: readonly { value: string; count?: number; chosen?: boolean; labelKey?: TranslationKey }[];
+  /** A colour the step takes as a typed `#rrggbb`, offered as a colour field on the tool prompt: `value` is the one in effect, if any. */
+  colour?: { value: string | null; labelKey: TranslationKey };
 }
 
 /** What a click on the drawing means at the current step. */

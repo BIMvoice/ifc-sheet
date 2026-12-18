@@ -31,6 +31,7 @@ export const lineStyleCommand: DraftCommandDef = {
           ...[...WEIGHTS, ...TYPES].map((value) => ({ value, chosen: !reset && (pen.weight === value || pen.type === value) })),
           { value: 'RESET', chosen: reset },
         ],
+        colour: { value: reset ? null : pen.color ?? null, labelKey: 'lineStylePlain.colour' },
       }),
       input: () => 'pick',
       basePoint: () => null,

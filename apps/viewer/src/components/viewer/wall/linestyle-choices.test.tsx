@@ -8,9 +8,9 @@ installLayout();
 import { act } from 'react';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanup, click, render } from '@/test/render.js';
+import { cleanup, click, render, type } from '@/test/render.js';
 import { useAutocadMode } from '@/lib/commands/autocad-mode';
-import { attachDraftingView, cancelCommand, runningCommand, startDraftCommand } from '@/drafting/session';
+import { attachDraftingView, cancelCommand, runningCommand, startDraftCommand, submitCommandLine } from '@/drafting/session';
 import { clearDraftHistory } from '@/drafting/draft-store';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { startDrawingSet } from '@/project/drawing-set-actions';
@@ -74,6 +74,25 @@ describe('LINESTYLE\'s pen, clicked with AutoCAD mode off', () => {
     const set = Object.values(lineStyles() ?? {});
     assert.equal(set.length, 1, 'the picked line is restyled');
     assert.deepEqual({ weight: set[0].weight, type: set[0].type }, { weight: 'heavy', type: 'centre' });
+  });
+
+  it('a colour from the colour field is the pen\'s colour, as a typed #rrggbb would be, and shows chosen', () => {
+    const ui = startOnPlan();
+    const field = ui.querySelector<HTMLInputElement>('[data-tool-prompt] input[type="color"]');
+    assert.ok(field, 'a colour field is offered: with AutoCAD mode off a colour could not be typed');
+    act(() => type(field, '#cc0000'));
+    assert.equal(ui.querySelector<HTMLInputElement>('[data-tool-prompt] input[type="color"]')!.value, '#cc0000', 'the field shows the colour in effect');
+    act(() => { runningCommand()!.onPickModelLine!(wall, wall.a); });
+    const set = Object.values(lineStyles() ?? {});
+    assert.equal(set.length, 1);
+    assert.equal(set[0].color, '#cc0000');
+  });
+
+  it('a colour typed on the command line reaches the pen: #rrggbb was refused as a coordinate before', () => {
+    startOnPlan();
+    act(() => submitCommandLine('#00AA00', null));
+    act(() => { runningCommand()!.onPickModelLine!(wall, wall.a); });
+    assert.equal(Object.values(lineStyles() ?? {})[0]?.color, '#00aa00');
   });
 
   it('RESET, clicked, shows pressed and the pen is let go', () => {
