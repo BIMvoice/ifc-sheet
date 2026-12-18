@@ -78,6 +78,7 @@ import { joineryReachRo } from '../catalogues/joinery-reach.ro';
 import { joinLinesRo } from '../catalogues/join-lines.ro';
 import { landxmlRo } from '../catalogues/landxml.ro';
 import { lineStyleRo } from '../catalogues/line-style.ro';
+import { lineStylePlainRo } from '../catalogues/line-style-plain.ro';
 import { layerDuplicateRo } from '../catalogues/layer-duplicate.ro';
 import { labelPresetsRo } from '../catalogues/labelpresets.ro';
 import { labelPresetsMatchRo } from '../catalogues/labelpresets-match.ro';
@@ -156,6 +157,7 @@ export const roAL = {
   ...joinLinesRo,
   ...landxmlRo,
   ...lineStyleRo,
+  ...lineStylePlainRo,
   ...layerDuplicateRo,
   ...listScheduleRo,
   ...labelPresetsRo,

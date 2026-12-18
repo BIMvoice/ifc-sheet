@@ -17,6 +17,8 @@ import { CommandLine, TEXT_PROMPTS, type CommandLineProps } from './CommandLine'
 import { cancelByUser, endCommand, submitCommandLine, useDraftingSession } from '@/drafting/session';
 
 const BUTTON = 'shrink-0 rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800';
+/** A choice already in effect (a pen's weight while LINESTYLE runs). */
+const CHOSEN = 'border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-200';
 
 export function ToolPrompt() {
   const { t } = useTranslation();
@@ -29,8 +31,8 @@ export function ToolPrompt() {
     <div data-tool-prompt="" className="flex shrink-0 min-w-0 flex-wrap items-center gap-2 overflow-hidden border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-sm text-zinc-800 dark:text-zinc-200">
       <output aria-live="polite" className="min-w-0 flex-1 truncate" title={text}>{text}</output>
       {prompt?.choices?.map((c) => (
-        <button key={c.value} type="button" className={BUTTON} onClick={() => submitCommandLine(c.value, null)}>
-          {c.value} <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span>
+        <button key={c.value} type="button" aria-pressed={c.chosen} className={c.chosen ? `${BUTTON} ${CHOSEN}` : BUTTON} onClick={() => submitCommandLine(c.value, null)}>
+          {c.value}{c.count !== undefined && <> <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span></>}
         </button>
       ))}
       <button type="button" className={BUTTON} onClick={endCommand}>{t('drafting.done')}</button>
