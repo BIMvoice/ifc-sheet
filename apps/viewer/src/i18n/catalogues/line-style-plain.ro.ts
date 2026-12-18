@@ -10,4 +10,5 @@ export const lineStylePlainRo = {
   'lineStylePlain.prompt': 'Alegeți o grosime, un tip de linie sau amândouă, apoi faceți clic pe liniile desenului. RESET le dă înapoi creionul lor:',
   'lineStylePlain.reset': 'Faceți clic pe linii ca să primească înapoi creionul lor, sau alegeți un creion ca să le restilizați:',
   'lineStylePlain.palette': 'Desenați o linie a desenului cu alt creion',
+  'lineStylePlain.cutOutline': 'Conturul secționat își păstrează creionul: acest instrument restilizează liniile văzute dincolo de secțiune. Ca să desenați altfel secțiunea acestui element, alegeți-l și deschideți Grafica acestui element.',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

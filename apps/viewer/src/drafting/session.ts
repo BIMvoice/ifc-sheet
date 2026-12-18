@@ -283,7 +283,7 @@ export function clickDrawing(p: Pt, tolerance: number, additive: boolean): void 
   if (command.input() === 'pick') {
     const hit = pickEntity(p, tolerance);
     if (hit && command.onPick) finish(command.onPick(hit, p));
-    else if (!hit && command.onPickModelLine) { const m = modelLineAt(p, tolerance); if (m) finish(command.onPickModelLine(m, p)); }
+    else if (!hit && command.onPickModelLine) { const m = modelLineAt(p, tolerance); if (m) finish(command.onPickModelLine(m, p)); else if (command.onNoModelLine) finish(command.onNoModelLine(p)); }
     return;
   }
   if (command.onPoint) finish(command.onPoint(constrainPoint(p)));
