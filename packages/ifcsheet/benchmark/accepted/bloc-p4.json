@@ -46,12 +46,12 @@
    "cut": {
     "paths": 404,
     "points": 4885,
-    "hash": "07632e55a8c391b9"
+    "hash": "e29d8bce00726ef5"
    },
    "lines": {
     "paths": 5139,
     "points": 10278,
-    "hash": "37c3e71419bdcf00"
+    "hash": "d49f707f94a83b5f"
    },
    "marks": {
     "paths": 0,
@@ -65,7 +65,7 @@
      "paths": 1156,
      "regions": 0,
      "points": 2312,
-     "hash": "633154ec6c885e58"
+     "hash": "b087a410d50a4e57"
     },
     "CUT stroke=#000000 fill=- #2": {
      "width": 0.5,
@@ -73,7 +73,7 @@
      "paths": 1150,
      "regions": 0,
      "points": 2300,
-     "hash": "9995d6ab0e2aa809"
+     "hash": "6a7d6cb7851031d3"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -81,7 +81,7 @@
      "paths": 0,
      "regions": 202,
      "points": 2445,
-     "hash": "0732de94f991b16f"
+     "hash": "19ec29521bfdce19"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
@@ -89,7 +89,7 @@
      "paths": 0,
      "regions": 202,
      "points": 2440,
-     "hash": "ee93bcfb884c09cb"
+     "hash": "f5d6872b5b587fae"
     },
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
@@ -97,7 +97,7 @@
      "paths": 140,
      "regions": 0,
      "points": 280,
-     "hash": "d01cf33b00d7fd25"
+     "hash": "1248b1adc46ca54f"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -105,7 +105,7 @@
      "paths": 112,
      "regions": 0,
      "points": 224,
-     "hash": "49c125a976e0968d"
+     "hash": "ce9e334fafe5023e"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
@@ -113,7 +113,7 @@
      "paths": 292,
      "regions": 0,
      "points": 584,
-     "hash": "924b54cd073ae0de"
+     "hash": "20f69326f38960a7"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -121,7 +121,7 @@
      "paths": 292,
      "regions": 0,
      "points": 584,
-     "hash": "bafde3c703b0e18c"
+     "hash": "50ede39c29f61830"
     },
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
@@ -129,7 +129,7 @@
      "paths": 52,
      "regions": 0,
      "points": 281,
-     "hash": "b2c90ea900122dc6"
+     "hash": "cfea029ae0f1fe40"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
@@ -137,7 +137,7 @@
      "paths": 53,
      "regions": 0,
      "points": 279,
-     "hash": "a703f1baf1939e87"
+     "hash": "7e8a62725b682066"
     },
     "SYMBOLS stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -145,7 +145,7 @@
      "paths": 18,
      "regions": 0,
      "points": 90,
-     "hash": "6c523d50e20f81da"
+     "hash": "d3883a1efad18e2a"
     },
     "SYMBOLS stroke=#000000 fill=- #4": {
      "width": 0.5,
@@ -153,45 +153,45 @@
      "paths": 17,
      "regions": 0,
      "points": 85,
-     "hash": "cc3d259c747afd51"
+     "hash": "05d3e28743ec9285"
     }
    },
    "texts": [
-    "1 / A-201 @149.75,264.8 h2.5 left",
-    "1 / A-202 @294,195.95 h2.5 left rot90",
-    "1 / A-301 @181.22,263 h2.4 left",
-    "1 / A-301 @181.22,97.4 h2.4 left",
-    "1 / A-301 @434.42,263 h2.4 left",
-    "1 / A-301 @434.42,97.5 h2.4 left",
-    "1 @58.55,260.1 h2.8 center",
+    "1 / A-201 @144.75,264.8 h2.5 left",
+    "1 / A-202 @289,195.95 h2.5 left rot90",
+    "1 / A-301 @176.22,263 h2.4 left",
+    "1 / A-301 @176.22,97.4 h2.4 left",
+    "1 / A-301 @439.42,263 h2.4 left",
+    "1 / A-301 @439.42,97.5 h2.4 left",
+    "1 @53.55,260.1 h2.8 center",
     "1:100 @536,405.5 h4.5",
-    "2 / A-201 @149.75,92.7 h2.5 left",
-    "2 / A-202 @49.3,195.95 h2.5 left rot90",
-    "2 / A-301 @286.13,163.27 h2.4 left",
-    "2 / A-301 @298.23,163.27 h2.4 left",
-    "2 / A-301 @44.93,163.27 h2.4 left",
-    "2 / A-301 @539.23,163.27 h2.4 left",
-    "2 @311.85,260.1 h2.8 center",
+    "2 / A-201 @144.75,92.7 h2.5 left",
+    "2 / A-202 @44.3,195.95 h2.5 left rot90",
+    "2 / A-301 @281.13,163.27 h2.4 left",
+    "2 / A-301 @303.23,163.27 h2.4 left",
+    "2 / A-301 @39.93,163.27 h2.4 left",
+    "2 / A-301 @544.23,163.27 h2.4 left",
+    "2 @316.85,260.1 h2.8 center",
     "2026-10-21 @406,408 h3.5",
-    "A @176.1,263.3 h3 left",
-    "A @176.1,97.7 h3 left",
-    "A @429.3,263.3 h3 left",
-    "A @429.3,97.8 h3 left",
+    "A @171.1,263.3 h3 left",
+    "A @171.1,97.7 h3 left",
+    "A @434.3,263.3 h3 left",
+    "A @434.3,97.8 h3 left",
     "A-101 @536,389.5 h9",
     "Address @471,363.2 h2",
-    "B @290,157.75 h3 left",
-    "B @302.1,157.75 h3 left",
-    "B @48.8,157.75 h3 left",
-    "B @543.1,157.75 h3 left",
+    "B @285,157.75 h3 left",
+    "B @307.1,157.75 h3 left",
+    "B @43.8,157.75 h3 left",
+    "B @548.1,157.75 h3 left",
     "Bloc P+4 @406,368 h3.5",
     "Checked by @471,393.2 h2",
     "Client @406,373.2 h2",
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
-    "Etaj 1  1:100 @316.1,260.3 h3.5",
+    "Etaj 1  1:100 @321.1,260.3 h3.5",
     "Floor plans 1 @406,388 h3.5",
     "Organisation @471,373.2 h2",
-    "Parter  1:100 @62.8,260.3 h3.5",
+    "Parter  1:100 @57.8,260.3 h3.5",
     "Project @406,363.2 h2",
     "Revision @471,403.2 h2",
     "Scale @536,397.2 h2",
@@ -225,12 +225,12 @@
    "cut": {
     "paths": 404,
     "points": 4873,
-    "hash": "3ec41bbf1aaa0c7a"
+    "hash": "41352996b144477d"
    },
    "lines": {
     "paths": 4581,
     "points": 9162,
-    "hash": "4c2c063a7eb9185e"
+    "hash": "9ab6023cdf89ab4d"
    },
    "marks": {
     "paths": 0,
@@ -244,7 +244,7 @@
      "paths": 1150,
      "regions": 0,
      "points": 2300,
-     "hash": "cc8f1946352deefc"
+     "hash": "b74be1de6aba26fd"
     },
     "CUT stroke=#000000 fill=- #2": {
      "width": 0.5,
@@ -252,7 +252,7 @@
      "paths": 1145,
      "regions": 0,
      "points": 2290,
-     "hash": "9536e63fa3bf2c8b"
+     "hash": "f80fccbc333701a9"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -260,7 +260,7 @@
      "paths": 0,
      "regions": 202,
      "points": 2440,
-     "hash": "97238c53a60cbf19"
+     "hash": "96eb73e233d17335"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
@@ -268,7 +268,7 @@
      "paths": 0,
      "regions": 202,
      "points": 2433,
-     "hash": "a8862e2e3f5fecf4"
+     "hash": "831dc1c11a292c94"
     },
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
@@ -276,7 +276,7 @@
      "paths": 98,
      "regions": 0,
      "points": 196,
-     "hash": "0f192e791113c0e0"
+     "hash": "0417bb7a54ecdb16"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -284,7 +284,7 @@
      "paths": 107,
      "regions": 0,
      "points": 214,
-     "hash": "3682c0c5ae5e7cce"
+     "hash": "bedcd0f5e1c44630"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
@@ -292,7 +292,7 @@
      "paths": 265,
      "regions": 0,
      "points": 530,
-     "hash": "4cd97ff83a21add7"
+     "hash": "db868b82475602cc"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -300,7 +300,7 @@
      "paths": 265,
      "regions": 0,
      "points": 530,
-     "hash": "b18177965c0adb77"
+     "hash": "fc404045262fdae0"
     },
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
@@ -308,7 +308,7 @@
      "paths": 53,
      "regions": 0,
      "points": 279,
-     "hash": "62a61121f2ac0e20"
+     "hash": "7ee05965d944f88d"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
@@ -316,7 +316,7 @@
      "paths": 53,
      "regions": 0,
      "points": 279,
-     "hash": "a703f1baf1939e87"
+     "hash": "7e8a62725b682066"
     },
     "SYMBOLS stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -324,7 +324,7 @@
      "paths": 17,
      "regions": 0,
      "points": 85,
-     "hash": "bf906f7edef69e2c"
+     "hash": "d5ab951c146f2ec1"
     },
     "SYMBOLS stroke=#000000 fill=- #4": {
      "width": 0.5,
@@ -332,39 +332,39 @@
      "paths": 17,
      "regions": 0,
      "points": 85,
-     "hash": "cc3d259c747afd51"
+     "hash": "05d3e28743ec9285"
     }
    },
    "texts": [
-    "1 / A-301 @181.22,263 h2.4 left",
-    "1 / A-301 @181.22,97.5 h2.4 left",
-    "1 / A-301 @434.42,263 h2.4 left",
-    "1 / A-301 @434.42,97.5 h2.4 left",
-    "1 @58.65,260.1 h2.8 center",
+    "1 / A-301 @176.22,263 h2.4 left",
+    "1 / A-301 @176.22,97.5 h2.4 left",
+    "1 / A-301 @439.42,263 h2.4 left",
+    "1 / A-301 @439.42,97.5 h2.4 left",
+    "1 @53.65,260.1 h2.8 center",
     "1:100 @536,405.5 h4.5",
-    "2 / A-301 @286.03,163.27 h2.4 left",
-    "2 / A-301 @298.23,163.27 h2.4 left",
-    "2 / A-301 @45.03,163.27 h2.4 left",
-    "2 / A-301 @539.23,163.27 h2.4 left",
-    "2 @311.85,260.1 h2.8 center",
+    "2 / A-301 @281.03,163.27 h2.4 left",
+    "2 / A-301 @303.23,163.27 h2.4 left",
+    "2 / A-301 @40.03,163.27 h2.4 left",
+    "2 / A-301 @544.23,163.27 h2.4 left",
+    "2 @316.85,260.1 h2.8 center",
     "2026-10-21 @406,408 h3.5",
-    "A @176.1,263.3 h3 left",
-    "A @176.1,97.8 h3 left",
-    "A @429.3,263.3 h3 left",
-    "A @429.3,97.8 h3 left",
+    "A @171.1,263.3 h3 left",
+    "A @171.1,97.8 h3 left",
+    "A @434.3,263.3 h3 left",
+    "A @434.3,97.8 h3 left",
     "A-102 @536,389.5 h9",
     "Address @471,363.2 h2",
-    "B @289.9,157.75 h3 left",
-    "B @302.1,157.75 h3 left",
-    "B @48.9,157.75 h3 left",
-    "B @543.1,157.75 h3 left",
+    "B @284.9,157.75 h3 left",
+    "B @307.1,157.75 h3 left",
+    "B @43.9,157.75 h3 left",
+    "B @548.1,157.75 h3 left",
     "Bloc P+4 @406,368 h3.5",
     "Checked by @471,393.2 h2",
     "Client @406,373.2 h2",
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
-    "Etaj 2  1:100 @62.9,260.3 h3.5",
-    "Etaj 3  1:100 @316.1,260.3 h3.5",
+    "Etaj 2  1:100 @57.9,260.3 h3.5",
+    "Etaj 3  1:100 @321.1,260.3 h3.5",
     "Floor plans 2 @406,388 h3.5",
     "Organisation @471,373.2 h2",
     "Project @406,363.2 h2",

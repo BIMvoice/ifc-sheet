@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildDrawingSet, drawingArea, rowGap, type ModelExtent } from './drawing-set.js';
+import { PLAN_MARK_ROOM_MM } from './row-fit.js';
 import type { ProjectView } from './document.js';
 
 const plan = (id: string, elevationM: number): ProjectView => ({ id, name: id, createdAt: 0, kind: 'plan', level: { name: id, elevation: elevationM, storeyGlobalIds: [] }, cutHeight: 1.2 } as ProjectView);
@@ -36,7 +37,8 @@ describe('a pair of plans that misses the smaller paper by a little (#557)', () 
 
   it('keeps 25 mm where it fits, and takes the larger paper when even 15 mm does not', () => {
     const [a, b] = plansSheet(20).viewports ?? [];
-    expect(b.x - a.x).toBeCloseTo(200 + 25, 6);
+    // 25 mm between them, and each plan's room for its marks (`PLAN_MARK_ROOM_MM`) where the paper has it.
+    expect(b.x - a.x).toBeCloseTo(200 + 25 + 2 * PLAN_MARK_ROOM_MM, 6);
     // Two 27.5 m plans need 550 mm and three gaps: 8 mm each on A2, below the least gap.
     expect(rowGap([{ w: 27.5, h: 16 }, { w: 27.5, h: 16 }], drawingArea('A2'), 100)).toBeNull();
     expect(plansSheet(27.5).paper).toBe('A1');
