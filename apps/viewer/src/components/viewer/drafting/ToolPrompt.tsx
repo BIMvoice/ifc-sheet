@@ -29,7 +29,8 @@ export function ToolPrompt() {
   const text = prompt ? plain(prompt.key, prompt.params) : '';
   return (
     <div data-tool-prompt="" className="flex shrink-0 min-w-0 flex-wrap items-center gap-2 overflow-hidden border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-sm text-zinc-800 dark:text-zinc-200">
-      <output aria-live="polite" className="min-w-0 flex-1 truncate" title={text}>{text}</output>
+      {/* With choices to click, the sentence takes its own line: squeezed beside nine buttons it was cut to its first words. */}
+      <output aria-live="polite" className={`min-w-0 truncate ${prompt?.choices?.length ? 'basis-full' : 'flex-1'}`} title={text}>{text}</output>
       {prompt?.choices?.map((c) => (
         <button key={c.value} type="button" aria-pressed={c.chosen} className={c.chosen ? `${BUTTON} ${CHOSEN}` : BUTTON} onClick={() => submitCommandLine(c.value, null)}>
           {c.value}{c.count !== undefined && <> <span className="text-zinc-500 dark:text-zinc-400">{c.count}</span></>}
