@@ -150,6 +150,7 @@ likeCutKey: value
 lineHidden: value
 lineKey: value
 lineOverride: value
+linesDrawnOnce: value
 makeDraft: value
 mappingsFor: value
 maskingFill: value

@@ -77,10 +77,12 @@ function uncovered(lo: number, hi: number, covered: readonly Span[]): Span[] {
   return left;
 }
 
+/** `lines` with what lies on a line before them in rank taken away; a line the view does not draw is passed on as it is. */
 export function withoutOverlaps<L extends StyleItem>(lines: readonly StyledLine<L>[]): StyledLine<L>[] {
-  const geo: (Line | null)[] = lines.map(({ item }) => {
+  const geo: (Line | null)[] = lines.map(({ item, style }) => {
     const e = item.line;
-    if (!e) return null;
+    // A line the view does not draw is passed on as it is and covers nothing.
+    if (!e || !style.visible) return null;
     const len = Math.hypot(e.end.x - e.start.x, e.end.y - e.start.y);
     return len < EPS ? null : { sx: e.start.x, sy: e.start.y, ex: e.end.x, ey: e.end.y, ux: (e.end.x - e.start.x) / len, uy: (e.end.y - e.start.y) / len, len };
   });

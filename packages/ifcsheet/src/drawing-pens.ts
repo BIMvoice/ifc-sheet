@@ -9,7 +9,7 @@
  * differently. A segment that several lines lie on is drawn once (`line-overlap.ts`).
  */
 
-import type { ItemStyle, StyleItem, ViewStyler } from './view-style.js';
+import type { StyleItem, ViewStyler } from './view-style.js';
 import { withoutOverlaps } from './line-overlap.js';
 
 /** The layer a pen goes on: a colour scheme's fill, a cut face's fill, the hidden, seen and cut lines, a plan's door and window symbols, a material's hatch and its membrane lines (#645). */
@@ -50,13 +50,9 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
     // A cut fill is kept apart by subject as its lines are, so a DXF by element puts each element's poché on its own layer; a scheme's colour is the room's.
     at(s.scheme ? `scheme:${fill}` : `fill:${fill}${split ? split(face) : ''}`, () => ({ layer: s.scheme ? 'COLOUR' : 'FILL', stroke: null, width: 0, fill })).faces.push(face);
   }
-  const shown: { item: L; style: ItemStyle }[] = [];
-  for (const line of lines) {
-    const style = styler.line(line);
-    if (style.visible) shown.push({ item: line, style });
-  }
   // A segment several items lie on is drawn once, in the heaviest pen (`line-overlap.ts`).
-  for (const { item: line, style: s } of withoutOverlaps(shown)) {
+  for (const { item: line, style: s } of withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) })))) {
+    if (!s.visible) continue;
     const who = split ? split(line) : '';
     const dash = s.dash.length ? s.dash.join(' ') : undefined;
     const key = s.kind === 'hidden' ? `hidden:${s.stroke}:${s.weight}:${dash ?? ''}${who}` : `${s.kind === 'cut' ? 'cut' : 'seen'}:${s.stroke}:${s.weight}:${dash ?? ''}${who}`;
@@ -64,6 +60,14 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
     at(key, () => ({ layer, stroke: s.stroke, width: s.weight, fill: null, ...(dash ? { dash } : {}) })).lines.push(line);
   }
   return [...groups.values()];
+}
+
+/**
+ * The lines a view draws, each segment once (`line-overlap.ts`): what the sheets' pens are grouped from, for the drafting view's
+ * canvas to draw the same lines. A line the view does not draw is passed on as it is.
+ */
+export function linesDrawnOnce<L extends StyleItem>(lines: Iterable<L>, styler: ViewStyler): L[] {
+  return withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) }))).map((l) => l.item);
 }
 
 /** Paint order of a sheet's pens: fills, then hidden lines, then lines thinner than the cut pen, then the rest. */
