@@ -27,6 +27,7 @@ ContainerNode: type (type-only)
 ContourLabel: type (type-only)
 ContourLine: type (type-only)
 ContourText: type (type-only)
+CoverLine: type (type-only)
 CustomPaper: type (type-only)
 DASH_MM: value
 DEFAULT_FACE_FILL: value
@@ -91,6 +92,7 @@ SheetViewport: type (type-only)
 StyleItem: type (type-only)
 StyleRule: type (type-only)
 StyleRuleStyle: type (type-only)
+SymbolShapes: type (type-only)
 TemplateGraphics: type (type-only)
 TemplateSeries: type (type-only)
 ThreeDProjectView: type (type-only)
@@ -123,6 +125,7 @@ contourIntervalOf: value
 contourLabelsOf: value
 contourLevels: value
 contourLines: value
+coverLinesOf: value
 defaultDetailLevel: value
 defaultViewTemplates: value
 drawingWithGround: value
@@ -178,6 +181,7 @@ resolveViewport: value
 ruleStyleFor: value
 rulesReadProperties: value
 setContainerShown: value
+shapesOffLines: value
 systemLabel: value
 templateGraphicsOf: value
 templateKindOf: value
@@ -191,3 +195,4 @@ withContours: value
 withCoveringsMark: value
 withRule: value
 withoutElements: value
+withoutHiddenOnShapes: value

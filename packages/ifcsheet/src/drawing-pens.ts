@@ -10,7 +10,7 @@
  */
 
 import type { StyleItem, ViewStyler } from './view-style.js';
-import { withoutOverlaps } from './line-overlap.js';
+import { withoutOverlaps, type CoverLine } from './line-overlap.js';
 
 /** The layer a pen goes on: a colour scheme's fill, a cut face's fill, the hidden, seen and cut lines, a plan's door and window symbols, a material's hatch and its membrane lines (#645). */
 export type PenLayer = 'COLOUR' | 'FILL' | 'HIDDEN' | 'SEEN' | 'CUT' | 'SYMBOLS' | 'HATCH' | 'MEMBRANE';
@@ -68,6 +68,19 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
  */
 export function linesDrawnOnce<L extends StyleItem>(lines: Iterable<L>, styler: ViewStyler): L[] {
   return withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) }))).map((l) => l.item);
+}
+
+/**
+ * The lines a view draws that its door and window symbols give way to (`shapesOffLines`): its cut and seen lines, each once,
+ * that the view draws. The engine's sheets and the app's give the same lines.
+ */
+export function coverLinesOf(lines: Iterable<StyleItem>, styler: ViewStyler): CoverLine[] {
+  const out: CoverLine[] = [];
+  for (const { item, style } of withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) })))) {
+    if (!style.visible || style.kind === 'hidden' || !item.line) continue;
+    out.push({ start: item.line.start, end: item.line.end, cut: style.kind === 'cut' });
+  }
+  return out;
 }
 
 /** Paint order of a sheet's pens: fills, then hidden lines, then lines thinner than the cut pen, then the rest. */
