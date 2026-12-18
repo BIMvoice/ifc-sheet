@@ -104,6 +104,10 @@ export function symbolOverlays(
   }))];
 }
 
+/** The solid lines of the overlays' door and window symbols: what a hidden line under them gives way to (`withoutHiddenOnShapes`). */
+export const solidSymbolShapes = (overlays: readonly PlanOverlay[]): DraftShape[] =>
+  overlays.filter((o) => o.layer === 'SYMBOLS' && !o.dashed && o.fill === undefined).flatMap((o) => o.shapes);
+
 /**
  * The overlays with the door and window symbols' solid lines given way to the view's cut and seen lines (`coverLinesOf`), as the
  * engine's sheets draw them (`openingSheetPens`): a jamb on the wall's cut line is drawn once, in the wall's pen.

@@ -44,7 +44,7 @@ import { partHostType } from '@/project/part-host';
 import { viewOmits } from '@/project/discipline-facts';
 import { cutMaterialName, viewMaterials } from '@/project/material-resolver';
 import { membraneOverlays } from '@/project/membrane-overlays';
-import { planOverlays, type PlanOverlay } from '@/project/plan-overlays';
+import { planOverlays, solidSymbolShapes, type PlanOverlay } from '@/project/plan-overlays';
 import { contourOverlays } from '@/project/contour-overlay';
 import { useSheetLocale } from '@/project/units-and-numbers';
 import { withViewPlanSymbols } from '@/project/plan-symbols';
@@ -146,8 +146,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         // No hidden line is drawn through a plan's window (#557): cut at the frames its symbols draw, as the engine's sheets do (`window-hidden.ts`).
         const windows = view?.kind === 'plan' && view.discipline !== 'roof' ? symbols.filter((o) => o.ifcType === 'IfcWindow').flatMap((o) => closedOutlines(o.shapes)) : [];
         // Nor under a symbol's solid line (`withoutHiddenOnShapes`): the symbol draws that edge as seen.
-        const solid = symbols.filter((o) => o.layer === 'SYMBOLS' && !o.dashed && o.fill === undefined).flatMap((o) => o.shapes);
-        const plain = kept ? withoutHiddenOnShapes(withoutHiddenInWindows(kept, windows), solid) : null;
+        const plain = kept ? withoutHiddenOnShapes(withoutHiddenInWindows(kept, windows), solidSymbolShapes(symbols)) : null;
         const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
