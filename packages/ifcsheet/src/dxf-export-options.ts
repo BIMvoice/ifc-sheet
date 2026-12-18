@@ -73,25 +73,32 @@ const WALLS = ['IfcWall', 'IfcWallStandardCase', 'IfcWallElementedCase'];
 
 /** The element layer standard: a table of CAD layer rules (`cad-layers.ts`), the first match winning. A new array on every call. */
 export function elementLayerRules(): CadLayerRule[] {
-  const rule = (id: string, layer: string, more: Partial<CadLayerRule>): CadLayerRule => ({ id: `aia-${id}`, layer, ...more });
+  const one = (id: string, layer: string, more: Partial<CadLayerRule>): CadLayerRule => ({ id: `aia-${id}`, layer, ...more });
+  // An element's hidden lines go on its layer's `-HIDD` twin (the standard's minor code for hidden lines), just above its own rule: on
+  // one layer with the cut and seen lines, the layer took the pen of whichever came first, the dashed hidden pen (hidden lines are
+  // written first), and every cut and seen line then carried its own line type and weight (28 to 77% of a set's entities, 2026-12-18).
+  const rule = (id: string, layer: string, more: Partial<CadLayerRule>): CadLayerRule[] => [
+    one(`${id}-hidd`, `${layer}-HIDD`, { ...more, source: 'HIDDEN' }),
+    one(id, layer, more),
+  ];
   return [
-    rule('wall-extr', 'A-WALL-EXTR', { ifcClasses: WALLS, external: true }),
-    rule('wall-intr', 'A-WALL-INTR', { ifcClasses: WALLS, external: false }),
-    rule('wall', 'A-WALL', { ifcClasses: WALLS }),
+    ...rule('wall-extr', 'A-WALL-EXTR', { ifcClasses: WALLS, external: true }),
+    ...rule('wall-intr', 'A-WALL-INTR', { ifcClasses: WALLS, external: false }),
+    ...rule('wall', 'A-WALL', { ifcClasses: WALLS }),
     // The plan's door and window symbols, each kind on its own layer (#831); before the class layers, which they would otherwise match.
-    rule('door-symb', 'A-DOOR-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcDoor', 'IfcDoorStandardCase'] }),
-    rule('glaz-symb', 'A-GLAZ-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcWindow', 'IfcWindowStandardCase'] }),
+    one('door-symb', 'A-DOOR-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcDoor', 'IfcDoorStandardCase'] }),
+    one('glaz-symb', 'A-GLAZ-SYMB', { source: 'SYMBOLS', ifcClasses: ['IfcWindow', 'IfcWindowStandardCase'] }),
     // A plate that is a curtain panel goes with its curtain wall; any other plate is on the generic layer.
-    rule('glaz-curt-panel', 'A-GLAZ-CURT', { ifcClasses: PLATES, curtainPanel: true }),
-    ...ELEMENT_LAYERS.map(([layer, classes]) => rule(layer.toLowerCase(), layer, { ifcClasses: classes })),
-    rule('generic', GENERIC_LAYER, { ifcClasses: GENERIC_CLASSES }),
+    ...rule('glaz-curt-panel', 'A-GLAZ-CURT', { ifcClasses: PLATES, curtainPanel: true }),
+    ...ELEMENT_LAYERS.flatMap(([layer, classes]) => rule(layer.toLowerCase(), layer, { ifcClasses: classes })),
+    ...rule('generic', GENERIC_LAYER, { ifcClasses: GENERIC_CLASSES }),
     // A symbol no class names, the section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their
     // letters would otherwise match), and the drafted annotations.
-    rule('symbols', 'A-DOOR-SYMB', { source: 'SYMBOLS' }),
-    rule('anno-symb', 'A-ANNO-SYMB', { source: REFERENCE_LAYER.name }),
-    rule('dims', 'A-ANNO-DIMS', { kind: 'dimension' }),
-    rule('text', 'A-ANNO-TEXT', { kind: 'text' }),
-    rule('patt', 'A-ANNO-PATT', { kind: 'hatch' }),
+    one('symbols', 'A-DOOR-SYMB', { source: 'SYMBOLS' }),
+    one('anno-symb', 'A-ANNO-SYMB', { source: REFERENCE_LAYER.name }),
+    one('dims', 'A-ANNO-DIMS', { kind: 'dimension' }),
+    one('text', 'A-ANNO-TEXT', { kind: 'text' }),
+    one('patt', 'A-ANNO-PATT', { kind: 'hatch' }),
   ];
 }
 

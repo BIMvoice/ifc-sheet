@@ -33,6 +33,41 @@ async function build(...extra: string[]): Promise<Map<string, string>> {
   return new Map(readdirSync(join(dir, 'dxf')).map((f) => [f, readFileSync(join(dir, 'dxf', f), 'latin1')]));
 }
 
+/** Each layer of the LAYER table with its line type (group code 6). */
+function layerTypes(dxf: string): [string, string][] {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const out: [string, string][] = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    if (lines[i] !== '0' || lines[i + 1] !== 'LAYER') continue;
+    let name = '', type = '';
+    for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
+      if (lines[j] === '2') name = lines[j + 1];
+      if (lines[j] === '6') type = lines[j + 1];
+    }
+    if (name) out.push([name, type]);
+  }
+  return out;
+}
+
+/** How many entities on an element's layer set their own line type (group code 6) instead of their layer's (an annotation's mark, a
+ * section's dash-dot cutting line on A-ANNO-SYMB, may). */
+function ownLineTypes(dxf: string): number {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const start = lines.findIndex((l, i) => l === 'ENTITIES' && lines[i - 1] === '2');
+  let n = 0;
+  for (let i = start + 1; i + 1 < lines.length; i += 2) {
+    if (lines[i] !== '0') continue;
+    if (lines[i + 1] === 'ENDSEC') break;
+    let layer = '', own = false;
+    for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
+      if (lines[j] === '8') layer = lines[j + 1];
+      if (lines[j] === '6') own = true;
+    }
+    if (own && !layer.startsWith('A-ANNO-')) n++;
+  }
+  return n;
+}
+
 describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on AC20-FZK-Haus', () => {
   let paper: Map<string, string>;
   let element: Map<string, string>;
@@ -173,5 +208,17 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
   it('a model-unit file leaves out the sheet\'s frame and title block', () => {
     const layers = layersOf(model);
     for (const name of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS']) expect(layers.has(name), name).toBe(false);
+  });
+
+  // The DXF audit of 2026-12-18: an element layer took the pen of the first line written on it, the dashed hidden one, and every cut
+  // and seen line on it then carried its own line type. Hidden lines now have their layer's -HIDD twin, and the rest draw BYLAYER.
+  it('by element, hidden lines are on their layer\'s -HIDD twin and no element\'s line sets its own line type', () => {
+    for (const files of [element, modelMm]) {
+      const text = [...files.values()];
+      const layers = new Map(text.flatMap((t) => layerTypes(t)));
+      expect([...layers.keys()].some((l) => l.endsWith('-HIDD')), 'a -HIDD layer').toBe(true);
+      for (const [name, type] of layers) expect(type === 'DASHED', name).toBe(name.endsWith('-HIDD'));
+      expect(text.reduce((n, t) => n + ownLineTypes(t), 0)).toBe(0);
+    }
   });
 });
