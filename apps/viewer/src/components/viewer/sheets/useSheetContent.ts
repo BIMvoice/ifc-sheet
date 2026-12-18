@@ -108,9 +108,10 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   // shown where it will not stay. The sizing is written before the browser paints (`useLayoutEffect`), so nothing moves on screen.
   const statuses = useViewDrawings(useShallow((s) => placedViewIds.map((id) => s.byView[id]?.status ?? 'idle')));
   const slotExtent = useSetExtent((s) => s.extent);
+  // Done: failed, or made and in hand here (the Wall takes a drawing one render late, `deferDrawings`, and the sheet waits for that render too).
   const holding = slotExtent !== null && awaitsPlanSlots(sheet, views, slotExtent, (id) => {
-    const status = statuses[placedViewIds.indexOf(id)];
-    return status === 'ready' || status === 'error';
+    const i = placedViewIds.indexOf(id);
+    return statuses[i] === 'error' || (statuses[i] === 'ready' && sheetDrawings[i] != null);
   });
   const drawingOf = useMemo(() => new Map(placedViewIds.map((id, i) => [id, holding ? null : sheetDrawings[i]])), [placedViewIds, sheetDrawings, holding]);
   useLayoutEffect(() => {
