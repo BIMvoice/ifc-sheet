@@ -40,7 +40,7 @@ import { dxfIgnore, SchemeHatchDxf } from './SchemeHatchDxf';
 import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
 import { memoOn, sharedMemo } from './shared-memo';
-import { AXIS_NAME, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, withReferenceLayer, type ViewTitleLayout } from '@bimvoice/ifcsheet';
+import { AXIS_NAME, coverLinesOf, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, withReferenceLayer, type ViewTitleLayout } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
 import { dxfCadRules } from '@bimvoice/ifcsheet/dxf';
@@ -50,7 +50,7 @@ import { ChangeHighlightOf } from '../whatchanged/useChangeHighlight';
 import { matrixText, printedUnderlays, underlayMatrix } from '@/underlay/underlay';
 import { DxfUnderlayTexts } from '@/underlay/DxfUnderlayTexts';
 import { DXF_UNDERLAY_PEN_MM, dxfUnderlayRuns, printedDxfUnderlays } from '@bimvoice/ifcsheet/underlay';
-import type { PlanOverlay } from '@/project/plan-overlays';
+import { symbolsOffLines, type PlanOverlay } from '@/project/plan-overlays';
 import type { ScheduleLayout } from '@/joinery/schedule-layout';
 import { ScheduleGraphic } from '../joinery/ScheduleGraphic';
 import { CellMarks } from './CellMarks';
@@ -210,7 +210,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
   // that opens out of the building keeps its leaf and swing. The rest of the overlays stay clipped.
-  const overlays = keyPlan ? [] : content.overlays ?? [];
+  const overlays = useMemo(() => (keyPlan ? [] : symbolsOffLines(content.overlays ?? [], drawing ? coverLinesOf(drawing.lines, styler) : [])), [keyPlan, content.overlays, drawing, styler]); // symbols off the wall lines, as the engine's sheets
   // A window's painted panes (#980) go over the surfaces and cut fills and under every line.
   const panes = overlays.filter((o) => o.fill !== undefined);
   const isFill = (p: (typeof pens)[number]) => p.surface || p.fill !== null;

@@ -37,7 +37,7 @@ import { titleBlock } from './sheet-title-block.js';
 import { DEFAULT_SHEET_TYPE } from './title-block-standard.js';
 import { resolveViewGraphics } from './view-templates.js';
 import { elementPens, type DxfPenTags, type DxfSheetOptions } from './dxf-export-options.js';
-import { penGroups, penOrder, type PenLayer } from './drawing-pens.js';
+import { coverLinesOf, penGroups, penOrder, type PenLayer } from './drawing-pens.js';
 import { atDetailLevel, resolveDetailLevel } from './detail-level.js';
 import { PEN_TABLE, viewStyler, type PenTable, type ViewStyleInputs } from './view-style.js';
 import { paperOf } from './viewport-fit.js';
@@ -49,7 +49,8 @@ import type { SheetRef } from './sheet-stroke.js';
 import { placedListSchedule, scheduleGraphics, type SheetSchedules } from './sheet-schedules.js';
 import { panesOnSheet } from './pane-sheet.js';
 import { panePaintOf } from './pane-paint.js';
-import { openingSheetPens, symbolOverhangs, symbolsClipped, withoutOpeningBodies } from './plan-openings.js';
+import { withoutHiddenOnShapes } from './line-overlap.js';
+import { openingSheetPens, solidSymbolShapes, symbolOverhangs, symbolsClipped, withoutOpeningBodies } from './plan-openings.js';
 import type { OpeningSymbol } from './opening-symbols.js';
 import { materialDrawing, materialFaces, type MaterialResolver } from './material-drawing.js';
 import { joinLikeCuts, likeCutKey } from './cut-join-drawing.js';
@@ -250,7 +251,7 @@ export function sheetGraphic(
     const detail = resolveDetailLevel(graphics, vp.scale);
     const symbols = openings.get(vp.viewId), overhangs: PaperBox[] = [], symbolRuns: Polyline[] = [];
     // What lies below an elevation's ground line is drawn as the view says (#557): its outline by default, as the app's views draw it.
-    const detailed = made && atBelowGround(atDetailLevel(made, detail), resolveBelowGround(graphics));
+    const detailed = made && withoutHiddenOnShapes(atBelowGround(atDetailLevel(made, detail), resolveBelowGround(graphics)), symbols ? solidSymbolShapes(symbols, detail) : []); // no hidden line under a symbol's solid one
     // A plan draws its doors and windows from their symbols, not their cut (a roof plan keeps them: its skylights have no symbol).
     const plain = detailed && symbols && view?.kind === 'plan' && view.discipline !== 'roof' ? withoutHiddenInWindows(withoutOpeningBodies(detailed), windowFrames(symbols)) : detailed; // and no hidden line through a window (`window-hidden.ts`)
     // The major contours' height labels (#182): the contour lines are broken under each, and the figures printed below.
@@ -308,7 +309,7 @@ export function sheetGraphic(
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0] ?? g.faces[0]) });
       }
       out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
-      for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
+      for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (dxf.modelFrames) for (const p of out.pens.slice(firstPen)) p.frame = { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale };
       for (const label of contoured?.texts ?? []) {
         const p = at(label.at);

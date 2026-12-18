@@ -196,12 +196,11 @@ function notDrawnOf(r: Run, c: Case, ifcType: string, type: string): string[] {
 }
 /** The plan views of the project: only they carry a level. */
 const planViewsOf = (r: Run): PlanProjectView[] => r.set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan');
-/** The door and window symbols of a plan view, as the sheets and the app make them (the default project: no configured types). */
 /**
  * The segments a set's sheets draw more than once (FZK's DXF held 787 extra copies before `line-overlap.ts`): two segments of a
  * sheet whose ends meet within 0.005 mm on paper. A speck under 0.05 mm (a curve's facet, its direction all float noise) is left
- * out. `lines` counts the copies among the CUT, SEEN and HIDDEN pens; `symbols`, the line segments that lie on a door or window
- * symbol, which is drawn apart from them.
+ * out. `lines` counts the copies among the CUT, SEEN and HIDDEN pens; `symbols`, those where one is a door's or window's symbol
+ * (`shapesOffLines`): a jamb on the wall's cut line, a sill on its seen line, or two symbols on one line.
  */
 function stackedStrokes(sheets: Awaited<ReturnType<typeof sheetGraphics>>): { lines: number; symbols: number } {
   let lines = 0, symbols = 0;
@@ -365,10 +364,10 @@ describe.skipIf(missingWasm)('Milestone 1 acceptance set (#557)', () => {
         expect(notDrawnOf(r, c, 'IfcWindow', 'IFCWINDOW')).toEqual(c.notDrawn.filter((id) => typeOf(r, id) === 'IFCWINDOW').sort());
       });
 
-      it('draws no segment twice: a seen or hidden line on a cut line, or two copies of one line, is one stroke (stacked strokes)', async () => {
+      it('draws no segment twice: a seen or hidden line on a cut line, two copies of one line, or a symbol on a wall line, is one stroke (stacked strokes)', async () => {
         const { lines, symbols } = stackedStrokes(await sheetGraphics(r.set, r.model));
-        if (symbols) console.warn(`[ifcsheet] ${c.name}: ${symbols} line segments lie on a door or window symbol (drawn apart from the lines, not yet merged)`);
         expect(lines, 'segments drawn more than once on the CUT, SEEN and HIDDEN layers').toBe(0);
+        expect(symbols, 'door and window symbol segments drawn on a line of the drawing or on another symbol').toBe(0);
       }, 600_000);
 
       it('has sections with cut faces, through the classes that must be cut', () => {
