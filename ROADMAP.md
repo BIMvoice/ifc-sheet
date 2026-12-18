@@ -9,15 +9,17 @@ Issues are for users: bugs and requests that people report. Our own planned and 
   - A window whose IFC states no size: a measured size marked `≈` (#524), or `—` once its type is configured (#481)?
   - A schedule cell typed before sizes were measured: applies to every measured row of its kind (built), or reported as orphaned (#524)?
   - Decided 2026-11-26: door operations follow the IFC4.3 specification. REVOLVING_VERTICAL (#522) is drawn as one leaf pivoting about a vertical axis in its middle; REVOLVING keeps the four-leaf drum; SWING_FIXED_* and DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_* follow the enum's figures (see the pull request's audit table).
-  - BIMcollab on A0: two of its plans stacked need 583 mm of height and A1 has 524 (the plans are 46.3 × 23.7 m). Plans at 1:200 on A1 (small), one plan per A1 sheet at 1:100 (8 A1 sheets instead of 6 A0, reversing the rule that plans print in pairs), or A0 as now?
+  - Decided 2026-12-18: BIMcollab, whose two plans stacked need 583 mm of height where A1 has 524, goes on A1 with one plan per sheet at 1:100 (8 A1 sheets instead of 6 A0).
   - Printed captions and number formats: the project's language (engine today) or the interface language (app today) (#534)?
   - Door handedness in Bonsai models: a door or window carrying its own 2D plan symbol is now drawn from it (#903, #905), so Bonsai's own hand is kept; doors without one still get the generated symbol.
-- **Milestone 2: proposed, for Petru to decide.** Candidate goals, none started:
-  - *CAD-ready output an office can issue as its own*: users asking for DXF they can finish in their CAD (#831, #1055, #1078) were the most frequent requests of the autumn.
-  - *Heavy and federated models stay fast*: sheets that never finish with two models open (#863) and stutter after a large model (#913) block real projects before drawing quality matters.
-  - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031), so the set needs no hand-drawn marks.
-  - *A set that fits its paper*: the ten-model reprints still put BIMcollab on A0 and give a small plan a building-sized slot; sheets that use their paper are the next visible quality step.
-  - *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models, since the fixture tests skip there today.
+- **Milestone 2, decided 2026-12-18.** Two goals, worked in this order:
+  1. *Heavy and federated models stay fast*: sheets that never finish with two models open (#863) block real use, then the stutter after a large model (#913).
+  2. *CAD-ready DXF an office can issue as its own*: the most frequent request of the autumn (#831, #1055, #1078).
+  Also decided with it, from the ten-model reprints: BIMcollab's set goes on A1 with one plan per sheet at 1:100, and a floor much smaller than the building gets a slot sized to its plan (drawings stay aligned within a sheet, not across the set).
+- **Later, listed and not started:**
+  - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031).
+  - *A set that fits its paper*, beyond the two reprint fixes above.
+  - *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models.
 - **Every written rule enforced by a check, or rewritten** (#563). Done: the ruleset, the house-rules ratchet, the wired gates, one PR per area, the licence header, unique ids, fixture skips. Left: see the last comment on #563.
 
 ## Parked until a user asks
