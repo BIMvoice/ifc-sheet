@@ -41,5 +41,6 @@ export { boundsFromIndex, createEntityBoundsLookup, getEntityBounds, indexMeshes
 export { FRAMING_RULE, boxGap, farElementLabel, frameElements, frameEntities, type FarElement, type FramedElement, type Framing, type FramingOptions } from '../framing.js';
 export { storeyElementIds } from '../storey-elements.js';
 export { buildingElementIds } from '../building-ids.js';
+export { isOriginMarker } from '../origin-marker.js';
 export { relaySheet, sheetIsAsLaid, type SheetRelayout } from '../sheet-relayout.js';
 export { AXIS_CODE, createMeshOutlineProvider, type MeshOutline2dFn, type MeshOutlineHandle, type MeshOutlineInput, type MeshOutlineProvider } from '../mesh-outline-provider.js';

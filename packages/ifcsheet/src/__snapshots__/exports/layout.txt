@@ -117,6 +117,7 @@ groupsThatDoNotFit: value
 indexMeshesByEntity: value
 isCustom: value
 isElongated: value
+isOriginMarker: value
 isRescaledNote: value
 isSetSheet: value
 isValidCoord: value

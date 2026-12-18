@@ -18,6 +18,7 @@
 import { IfcTypeEnum, type SpatialNode } from '@ifc-lite/data';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { openingFillingsOf } from './opening-hosts.js';
+import { isOriginMarker } from './origin-marker.js';
 import { siteElementsInBuilding, type BuildingGeometry } from './site-in-building.js';
 import { storeyElementIds } from './storey-elements.js';
 import { predefinedTypeReader } from './terrain.js';
@@ -31,6 +32,7 @@ function storeysIn(node: SpatialNode, wanted: (id: number) => boolean, out: numb
 /**
  * The express ids of the building's elements on the storeys of `only` (every storey when absent), as `storeyElementIds` reads them.
  * With the model's `geometry`, also what its site or building contains on their footprint (`siteElementsInBuilding`, #557).
+ * Never an origin marker (`isOriginMarker`).
  */
 export function buildingElementIds(store: IfcDataStore, only?: ReadonlySet<string>, geometry?: BuildingGeometry): number[] {
   const hierarchy = store.spatialHierarchy;
@@ -39,5 +41,7 @@ export function buildingElementIds(store: IfcDataStore, only?: ReadonlySet<strin
   const typeOf = (id: number) => store.entities.getTypeEnum(id);
   const predefined = predefinedTypeReader(store);
   const ids = storeyElementIds(hierarchy, storeys, typeOf, predefined, openingFillingsOf(store));
-  return geometry ? [...ids, ...siteElementsInBuilding(hierarchy, ids, geometry, typeOf, predefined)] : ids;
+  const all = geometry ? [...ids, ...siteElementsInBuilding(hierarchy, ids, geometry, typeOf, predefined)] : ids;
+  // An origin marker is a modelling aid, not the building: it is neither framed nor drawn (`isOriginMarker`).
+  return all.filter((id) => !isOriginMarker(store.entities.getTypeName(id), store.entities.getName(id)));
 }
