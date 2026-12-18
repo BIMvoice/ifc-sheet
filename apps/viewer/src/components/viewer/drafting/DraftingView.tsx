@@ -339,7 +339,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         {/* A detail shows only its area of the drawing and of the symbols derived from the model. */}
         <div className="absolute inset-0" style={view.detail ? { clipPath: cropClipPath({ min: view.detail.min, max: view.detail.max }, viewTransform, axis) } : undefined}>
         {target?.underlay(viewTransform)}
-        {shown ? (
+        {drawn ? (
           <Drawing2DCanvas
             drawing={drawn}
             transform={viewTransform}
