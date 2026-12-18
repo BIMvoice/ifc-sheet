@@ -33,6 +33,18 @@ function patchSheet(id: string, patch: (sheet: ProjectSheet) => ProjectSheet): v
   useProjectStore.setState({ sheets: state.sheets.map((s) => (s.id === id ? patch(s) : s)), dirty: true });
 }
 
+/**
+ * A sheet's plans sized to what they draw (`withPlanSlots`), once their drawings are in. The layout finishing, not an edit:
+ * no undo step, and the project is not marked changed by looking at it (a file saved before keeps the old slots and is sized
+ * again when shown).
+ */
+export function setPlanSlots(sized: ProjectSheet, from: ProjectSheet): void {
+  const state = useProjectStore.getState();
+  // Only over the sheet it was measured on: one changed meanwhile is sized again from what it is now.
+  if (!state.sheets.some((s) => s.id === from.id && s.viewports === from.viewports)) return;
+  useProjectStore.setState({ sheets: state.sheets.map((s) => (s.id === from.id ? { ...s, viewports: sized.viewports } : s)) });
+}
+
 export function updateSheet(id: string, patch: Partial<Omit<ProjectSheet, 'id' | 'viewports'>>): void {
   runAsOneUndoStep(() => {
     patchSheet(id, (s) => ({ ...s, ...patch }));

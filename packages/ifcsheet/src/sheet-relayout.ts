@@ -10,8 +10,9 @@
  */
 
 import type { ProjectSheet, ProjectView, SheetViewport } from './document.js';
-import { placeViewports, scaleOn, viewExtent, type ModelExtent } from './drawing-set.js';
+import { placeViewports, scaleOn, type ModelExtent } from './drawing-set.js';
 import { isRescaledNote, rescaledNote } from './sheet-notes.js';
+import { slotOf } from './viewport-slot.js';
 
 /** Closer than this (mm on the paper) is the same place: a drag is never this small. */
 const SAME_PLACE_MM = 0.5;
@@ -42,10 +43,13 @@ export function sheetIsAsLaid(sheet: ProjectSheet, views: readonly ProjectView[]
   if (!members) return false;
   const scale = vps[0].scale;
   if (vps.some((vp) => vp.scale !== scale || vp.width > 0 || vp.height > 0)) return false;
-  const laid = placeViewports(members, members.map((v) => viewExtent(v, extent)), scale, sheet, extent);
+  const laid = placeViewports(members, members.map((v, i) => slotOf(vps[i], v, extent)), scale, sheet, extent);
+  // Plans sized to what they draw (`plan-slots.ts`) share one room and one centre, so they stay in line.
+  const shared = vps[0].room ? { room: vps[0].room, center: vps[0].center } : null;
   return vps.every((vp, i) => {
-    const want = laid[i];
+    const want = shared ? { ...laid[i], center: shared.center } : laid[i];
     if (!near(vp.x, want.x, SAME_PLACE_MM) || !near(vp.y, want.y, SAME_PLACE_MM)) return false;
+    if (shared && !(vp.room && near(vp.room.w, shared.room.w, SAME_CENTRE_M) && near(vp.room.h, shared.room.h, SAME_CENTRE_M))) return false;
     if (vp.center === null || want.center === null) return vp.center === want.center;
     return near(vp.center.x, want.center.x, SAME_CENTRE_M) && near(vp.center.y, want.center.y, SAME_CENTRE_M);
   });
@@ -67,12 +71,13 @@ export interface SheetRelayout {
 export function relaySheet(sheet: ProjectSheet, views: readonly ProjectView[], extent: ModelExtent, wanted: number, locale?: string): SheetRelayout | null {
   const members = membersOf(sheet, views);
   if (!members) return null;
-  const sizes = members.map((v) => viewExtent(v, extent));
+  const olds = sheet.viewports ?? [];
+  const sizes = members.map((v, i) => slotOf(olds[i], v, extent));
   const scale = scaleOn(sizes, sheet, wanted);
   const viewports = placeViewports(members, sizes, scale, sheet, extent).map((vp, i) => {
-    const old = (sheet.viewports ?? [])[i];
-    // The viewport keeps its identity, and what is about the drawing rather than its place (hidden layers, number).
-    return { ...old, x: vp.x, y: vp.y, scale, width: 0, height: 0, center: vp.center };
+    const old = olds[i];
+    // The viewport keeps its identity, and what is about the drawing rather than its place (hidden layers, number); a plan sized to what it draws keeps its room and centre.
+    return { ...old, x: vp.x, y: vp.y, scale, width: 0, height: 0, center: old.room ? old.center : vp.center };
   });
   const notes = (sheet.notes ?? []).filter((n) => !isRescaledNote(n));
   if (scale !== wanted && typeof sheet.paper === 'string') notes.push(rescaledNote(locale, sheet.paper, wanted, scale));

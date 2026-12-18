@@ -11,7 +11,7 @@
  * brought back. Each paper is read as the SVG the export buttons use.
  */
 
-import { createElement } from 'react';
+import { createElement, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WallSheet } from '@/components/viewer/wall/WallSheet';
 import { sheetDxf } from '@/components/viewer/sheets/sheet-dxf';
@@ -26,7 +26,15 @@ import type { TranslationKey } from '@/i18n';
 /** How long one sheet's drawings may take before the sheet is given up on. */
 export const WAIT_MS = 120_000;
 const SETTLE_MS = 700;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** How long a sheet's paper may take to come out once its drawings are in: a heavy sheet is worked out in slices (a transition). */
+const PAPER_WAIT_MS = 60_000;
+/** Waits `ms`, or less when `signal` is aborted: a Cancel does not wait out a sheet's settle. */
+const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((r) => {
+  if (signal?.aborted) return r();
+  const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); r(); };
+  const timer = setTimeout(done, ms);
+  signal?.addEventListener('abort', done, { once: true });
+});
 
 async function until(done: () => boolean, ms: number, signal?: AbortSignal): Promise<boolean> {
   const end = Date.now() + ms;
@@ -109,9 +117,12 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
         failed.push({ sheet, reason: status(stuck) === 'error' ? 'error' : 'timeout', view: view?.name ?? stuck, message: useViewDrawings.getState().byView[stuck]?.error ?? undefined });
         continue;
       }
-      root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate }));
-      const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, 10_000);
-      await sleep(SETTLE_MS);
+      // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
+      // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
+      startTransition(() => root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate })));
+      const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, PAPER_WAIT_MS, options.signal);
+      await sleep(SETTLE_MS, options.signal);
+      if (options.signal?.aborted) break;
       const svg = found ? host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) : null;
       if (!svg) failed.push({ sheet, reason: 'blank' });
       else {

@@ -242,6 +242,11 @@ export interface SheetViewport {
   height: number;
   /** Drawing point (metres) shown at the viewport centre; `null` centres the drawing. */
   center: { x: number; y: number } | null;
+  /**
+   * The room the layout made for the drawing (metres on the drawing, around `center`) when it is not the one the model's extent gives
+   * (`viewExtent`): a plan sized to what it draws (`plan-slots.ts`). Absent: `viewExtent`.
+   */
+  room?: { w: number; h: number };
   /** Drafting layers this viewport hides, on top of its view's. */
   hiddenLayers?: string[];
   /** The page of a document split over several sheets (the drawing register's continuation sheets), from 0; absent is 0. */

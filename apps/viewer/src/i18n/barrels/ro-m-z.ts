@@ -5,6 +5,7 @@
 import { viewContainersRo } from '../catalogues/view-containers.ro';
 import { polylineCardRo } from '../catalogues/polyline-card.ro';
 import { penRo } from '../catalogues/pen.ro';
+import { planSlotsRo } from '../catalogues/plan-slots.ro';
 import { repeatToolRo } from '../catalogues/repeat-tool.ro';
 import { manualValidationRo } from '../catalogues/manual-validation.ro';
 import { measuredQuantitiesRo } from '../catalogues/measured-quantities.ro';
@@ -223,4 +224,5 @@ export const roMZ = {
   ...penRo,
   ...selectMatchRo,
   ...wallDxfCardRo,
+  ...planSlotsRo,
 } as const;

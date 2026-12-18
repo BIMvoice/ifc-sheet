@@ -43,4 +43,5 @@ export { storeyElementIds } from '../storey-elements.js';
 export { buildingElementIds } from '../building-ids.js';
 export { isOriginMarker } from '../origin-marker.js';
 export { relaySheet, sheetIsAsLaid, type SheetRelayout } from '../sheet-relayout.js';
+export { awaitsPlanSlots, drawnBoundsOf, withPlanSlots } from '../plan-slots.js';
 export { AXIS_CODE, createMeshOutlineProvider, type MeshOutline2dFn, type MeshOutlineHandle, type MeshOutlineInput, type MeshOutlineProvider } from '../mesh-outline-provider.js';
