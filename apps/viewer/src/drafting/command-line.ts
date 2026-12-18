@@ -25,7 +25,8 @@ export interface TypedFrame {
 export function applyTypedLine(command: DraftCommand, text: string, cursor: Pt | null, frame: TypedFrame): StepResult | 'invalid' | null {
   if (command.wantsText?.() && command.onText) return command.onText(text);
   const word = text.toUpperCase();
-  if (/^[A-Z][A-Z0-9_.-]*$/.test(word) && command.onKeyword) {
+  // A colour (`#rrggbb`, LINESTYLE's pen) is a keyword too: it starts with no letter, and was refused as a coordinate.
+  if ((/^[A-Z][A-Z0-9_.-]*$/.test(word) || /^#[0-9A-F]{6}$/.test(word)) && command.onKeyword) {
     const result = command.onKeyword(word);
     if (result) return result;
   }
