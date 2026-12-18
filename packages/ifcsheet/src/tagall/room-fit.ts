@@ -247,7 +247,6 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
     const besideModes = inRun[i] ? [...modes.slice(1), undefined] : modes;
     // On a section the whole tag keeps its name and area: whole inside clear of the lines, else whole outside with a leader the way the
     // first pass does it (`room-outside.ts`), and only then cut down.
-    if (process.env.DBG && tag.guid.startsWith('0e_hbk')) console.error('DBG', trouble(i, tag), scene.overCut(tag.draft), tag.w, tag.h, JSON.stringify(ringBounds(tag.shown)), !!tag.outside, tag.lines?.length, tag.tip);
     if (scene.wholeFirst && !inRun[i]) {
       if (attempt([undefined], [], true)) return;
       const whole = sizeOf(tag, undefined);
