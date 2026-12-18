@@ -12,6 +12,12 @@ Issues are for users: bugs and requests that people report. Our own planned and 
   - BIMcollab on A0: two of its plans stacked need 583 mm of height and A1 has 524 (the plans are 46.3 × 23.7 m). Plans at 1:200 on A1 (small), one plan per A1 sheet at 1:100 (8 A1 sheets instead of 6 A0, reversing the rule that plans print in pairs), or A0 as now?
   - Printed captions and number formats: the project's language (engine today) or the interface language (app today) (#534)?
   - Door handedness in Bonsai models: a door or window carrying its own 2D plan symbol is now drawn from it (#903, #905), so Bonsai's own hand is kept; doors without one still get the generated symbol.
+- **Milestone 2: proposed, for Petru to decide.** Candidate goals, none started:
+  - *CAD-ready output an office can issue as its own*: users asking for DXF they can finish in their CAD (#831, #1055, #1078) were the most frequent requests of the autumn.
+  - *Heavy and federated models stay fast*: sheets that never finish with two models open (#863) and stutter after a large model (#913) block real projects before drawing quality matters.
+  - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031), so the set needs no hand-drawn marks.
+  - *A set that fits its paper*: the ten-model reprints still put BIMcollab on A0 and give a small plan a building-sized slot; sheets that use their paper are the next visible quality step.
+  - *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models, since the fixture tests skip there today.
 - **Every written rule enforced by a check, or rewritten** (#563). Done: the ruleset, the house-rules ratchet, the wired gates, one PR per area, the licence header, unique ids, fixture skips. Left: see the last comment on #563.
 
 ## Parked until a user asks
