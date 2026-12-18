@@ -88,10 +88,10 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 138,
+     "paths": 137,
      "regions": 0,
-     "points": 276,
-     "hash": "31ba814dc234af90"
+     "points": 274,
+     "hash": "bf2f9070183a90f5"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -123,7 +123,7 @@
      "paths": 26,
      "regions": 0,
      "points": 109,
-     "hash": "7b4077df9ebead1d"
+     "hash": "a711bf8c5881252b"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
@@ -139,7 +139,7 @@
      "paths": 6,
      "regions": 0,
      "points": 30,
-     "hash": "42d7d6b49230165d"
+     "hash": "84185de809b05ffa"
     }
    },
    "texts": [
