@@ -3714,3 +3714,15 @@ bloc-p4 view has the same lines, coordinates and cut polygons to the bit. Lesson
 - Hundreds of thousands of `WeakMap` entries cost the collector more than the work they saved; the copied lines carry
   their source in a private field, which a spread and a structured clone drop.
 - Not shared: copies turned differently to the view, the silhouette path (a custom plane, a vector 3D view), the cut.
+
+## IfcSheet set builds: the overlap merge was a third of Holter's set (2026-12-18)
+
+Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the worker's profile summed by the file each sample is in. Layout is under 0.1 s on every model. On the large models the cost is drawing-2d's hidden lines and projection (16 to 42 s), parse and geometry (up to 19 s), and garbage collection. The one outlier was `line-overlap.ts`, the merge of lines drawn on one line (#1111): 34 s of Holter Tower's set, and about 56 s with the garbage it left (the set took 107 s with the merge switched off).
+
+- **Dead end:** numeric cell keys in place of strings. No change, because building the keys was not the cost.
+- **Win:**
+  - list a cell's lines by direction (16 bins over half a turn, lines under 1.2 cm apart), so a line meets only lines that can lie on it;
+  - merge the bins in registration order, so the result is byte-identical;
+  - stamp lines in place of a per-query set, and reuse the cell scratch.
+  Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
+- **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
