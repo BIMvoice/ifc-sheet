@@ -75,6 +75,7 @@ ViewProjection: type (type-only)
 WorldPoint: type (type-only)
 allTemplates: value
 automaticDepthOfSpan: value
+awaitsPlanSlots: value
 boundedProjectionBands: value
 boundsAbout: value
 boundsFromIndex: value
@@ -95,6 +96,7 @@ drawingAreaIn: value
 drawingWithOverheadRoof: value
 drawingWithoutFarOverhead: value
 drawingWithoutLowerFloor: value
+drawnBoundsOf: value
 elevationDepth: value
 elevationName: value
 elevationPlaneOffset: value
@@ -182,4 +184,5 @@ viewOverheadHeight: value
 viewProjection: value
 viewShowsHidden: value
 viewShowsLowerFloor: value
+withPlanSlots: value
 withViewHung: value

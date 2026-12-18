@@ -23,7 +23,7 @@ import type { HatchPattern } from '@/drafting/hatch/pattern';
 import { drawingAreaIn, frameOf, frameRect, titleBlockRect, type Rect as PaperRect } from '@/project/sheet-frame';
 import { mmPerMetre, paperOf, viewportBox } from '@/project/sheets';
 import { annotationAtFactor, annotationFactor, viewportPaperUnit } from '@/project/viewport-annotation';
-import type { ProjectSheet, ProjectView, SheetViewport, ViewRaster } from '@/project/types';
+import type { ProjectSheet, SheetViewport } from '@/project/types';
 import { hasTrueScale } from '@/project/axonometric';
 import { shapePath } from '../drafting/DraftOverlay';
 import { AnnotationGraphics } from '../drafting/AnnotationGraphics';
@@ -51,7 +51,7 @@ import { ChangeHighlightOf } from '../whatchanged/useChangeHighlight';
 import { matrixText, printedUnderlays, underlayMatrix } from '@/underlay/underlay';
 import { DxfUnderlayTexts } from '@/underlay/DxfUnderlayTexts';
 import { DXF_UNDERLAY_PEN_MM, dxfUnderlayRuns, printedDxfUnderlays } from '@bimvoice/ifcsheet/underlay';
-import { symbolsOffLines, type PlanOverlay } from '@/project/plan-overlays';
+import { symbolsOffLines } from '@/project/plan-overlays';
 import type { ScheduleLayout } from '@/joinery/schedule-layout';
 import { ScheduleGraphic } from '../joinery/ScheduleGraphic';
 import { CellMarks } from './CellMarks';
@@ -66,35 +66,13 @@ import { ViewportMarks, viewportMarkShapes, viewportTitleBox } from './ViewportM
 import { keyPlanHighlight, viewportExtent, type Rect } from '@/siteplan/key-plan';
 import { KeyPlanHighlight, SiteOverlay } from '../siteplan/SiteGraphics';
 import { SiteBalance } from '../siteplan/SiteBalance';
-import type { SiteContent } from '../siteplan/useSheetSite';
-import type { EntityStyleOf } from '@/project/model-styles';
+import type { ViewportContent } from './viewport-content';
+export type { ViewportContent } from './viewport-content';
+import { HeldPlans } from './HeldPlans';
 
 /** The cut axis a drawing is put on paper by (`viewportTransform`), from its plane's axis: the engine's one table. */
 export { AXIS_NAME };
 
-export interface ViewportContent {
-  view: ProjectView | undefined;
-  drawing: Drawing2D | null;
-  drafts: DraftEntity[];
-  /** The drawing's number on this sheet, printed in its title. */
-  drawingNumber?: string;
-  /** The boxes of the cross-reference marks round the plan, drawing metres: the title keeps clear of them (`viewTitleLayout`). */
-  markBoxes?: readonly { min: { x: number; y: number }; max: { x: number; y: number } }[];
-  /** A plan's symbols and roof lines by pen, drawing units. */
-  overlays?: PlanOverlay[];
-  /** A joinery schedule placed here instead of a view (paper millimetres). */
-  schedule?: ScheduleLayout;
-  /** A road drawing (profile / cross sections) placed here instead of a view (paper millimetres). */
-  civil?: CivilLayout;
-  /** A legend placed here instead of a view (paper millimetres). */
-  legend?: LegendLayout;
-  /** A site plan's plot, footprint, setbacks and areas (`siteplan/`). */
-  site?: SiteContent;
-  /** Each drawing entity's model style (`project/model-styles.ts`); absent: every model draws normally. */
-  styleOf?: EntityStyleOf;
-  /** A 3D view printed as a raster capture of the viewport, instead of drawn lines. */
-  raster?: ViewRaster;
-}
 
 interface SheetPaperProps {
   sheet: ProjectSheet;
@@ -384,6 +362,7 @@ export const SheetPaper = forwardRef<SVGSVGElement, SheetPaperProps>(function Sh
         const c = shows ? { ...c0, drafts: c0.drafts.filter(shows) } : c0;
         if (c.civil) return <CivilViewport key={vp.id} vp={vp} layout={c.civil} selected={vp.id === selectedViewportId} />;
         if (c.legend) return <LegendViewport key={vp.id} vp={vp} layout={c.legend} selected={vp.id === selectedViewportId} />;
+        if (c.held) return <HeldPlans key={vp.id} label={c.held === 'label'} area={drawingArea} />;
         return c.schedule
           ? <ScheduleViewport key={vp.id} vp={vp} layout={c.schedule} selected={vp.id === selectedViewportId} />
           : <ViewportGraphic key={vp.id} sheetId={sheet.id} lookup={lookup} vp={vp} content={c} layers={layers} extraPatterns={extraPatterns} selected={vp.id === selectedViewportId} drawingArea={drawingArea} highlight={keyedExtent(sheet, vp, content, c)} />;
