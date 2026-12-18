@@ -176,6 +176,25 @@ export function sheetDxf(svg: SVGSVGElement, sheet: ProjectSheet): Uint8Array {
   return svgToDxf(svg, paperOf(sheet).h, `units: millimetres (paper), sheet ${sheet.number} ${sheet.name}`, 1, cad);
 }
 
+/**
+ * In model units, the sheet's working file per view: each view is at its own model coordinates, so two storeys in one file lay one on
+ * the other (the DXF audit of 2026-12-18). Null on paper or for a sheet of one view, which keeps its one file (`sheetDxf`). The engine
+ * writes the same files (`sheetDxfFiles`).
+ */
+export function sheetDxfViews(svg: SVGSVGElement, sheet: ProjectSheet): { view: string; data: Uint8Array }[] | null {
+  const { layers, units } = useDxfExportOptions.getState();
+  if (!isModelUnits(units)) return null;
+  const frames = [...svg.querySelectorAll('[data-dxf-frame]')];
+  if (frames.length <= 1) return null;
+  const cad = dxfCadRules(useProjectStore.getState().cadLayers, layers);
+  const views = useProjectStore.getState().views;
+  return frames.map((frame) => {
+    const vp = sheet.viewports?.find((v) => v.id === frame.getAttribute('data-viewport-id'));
+    const view = views.find((v) => v.id === vp?.viewId)?.name ?? vp?.viewId ?? '';
+    return { view, data: svgToDxf(svg, paperOf(sheet).h, `units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}, ${view}`, 1, cad, units, frame) };
+  });
+}
+
 /** Where a viewport's drawing is on the sheet (`data-dxf-frame`: x y mm-per-metre), or null; in a working file's `units`, per drawing unit (`frameInUnits`). */
 function frameOf(el: Element, units: DxfUnits = 'model'): ModelFrame | null {
   const v = el.closest('[data-dxf-frame]')?.getAttribute('data-dxf-frame')?.split(' ').map(Number);
@@ -192,11 +211,11 @@ function frameOf(el: Element, units: DxfUnits = 'model'): ModelFrame | null {
  * the paper to the model in metres (`model-mm`: millimetres, #1078), as the sheet reads it and never mirrored
  * (`modelPoint`): a plan's x and y are the IFC's.
  */
-export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, patternScale = 1, cad: readonly CadLayerRule[] = useProjectStore.getState().cadLayers ?? [], units: DxfUnits = 'paper'): Uint8Array {
+export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, patternScale = 1, cad: readonly CadLayerRule[] = useProjectStore.getState().cadLayers ?? [], units: DxfUnits = 'paper', only?: Element): Uint8Array {
   const model = isModelUnits(units);
   const root = svg.getScreenCTM()?.inverse();
   const insunits = insunitsOf(units);
-  const writer = new DxfR2000(model ? 1 / (frameOf(svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s ?? 1000) : patternScale);
+  const writer = new DxfR2000(model ? 1 / (frameOf(only ?? svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s ?? 1000) : patternScale);
   for (const l of useProjectStore.getState().lineTypes ?? []) writer.defineLineType(l.id, l.name, l.dash);
   if (!root) return writer.bytes(comment, insunits);
   // Element-local → paper millimetres, Y up.
@@ -223,7 +242,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     return { x0: x, x1: x + w, y0: h - (y + hh), y1: h - y };
   };
   // In a working file the sheet's own parts (frame, title block, notes) and a viewport's title are left out: they are not the building.
-  const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS'));
+  const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS' || (only !== undefined && !only.contains(el))));
   // Paper millimetres of an element's size in the file's units: one in paper, 1/s of a metre in a model.
   const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
@@ -282,7 +301,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   };
 
   // The line types are defined at the first viewport's scale; a viewport at another scale draws its dashes at its own (group code 48).
-  const firstScale = model ? frameOf(svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s : undefined;
+  const firstScale = model ? frameOf(only ?? svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s : undefined;
   for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
     if (skip(el)) continue;
     if (firstScale) writer.setEntityLineTypeScale(firstScale / (frameOf(el, units)?.s ?? firstScale));
@@ -355,7 +374,9 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
 
 export function exportSheetDxf(svg: SVGSVGElement, sheet: ProjectSheet): void {
   const name = sanitizeFilename(`${sheet.number} ${sheet.name}`, { fallback: 'sheet' });
-  downloadFile(sheetDxf(svg, sheet), `${name}.dxf`, 'application/dxf');
+  const views = sheetDxfViews(svg, sheet);
+  if (views) for (const v of views) downloadFile(v.data, `${sanitizeFilename(`${sheet.number} ${sheet.name} ${v.view}`, { fallback: 'sheet' })}.dxf`, 'application/dxf');
+  else downloadFile(sheetDxf(svg, sheet), `${name}.dxf`, 'application/dxf');
   // A raster viewport comes out as an empty frame: say so, and where the image is.
   const rasters = rasterViewNames(sheet, useProjectStore.getState().views);
   if (rasters.length > 0) toast.error(resolve('sheets.dxf.rasterOmitted', { views: rasters.join(', ') }), `dxf-raster-${sheet.id}`);

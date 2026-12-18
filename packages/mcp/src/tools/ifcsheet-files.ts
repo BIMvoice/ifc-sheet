@@ -119,7 +119,7 @@ export const ifcsheetExportDxf: Tool = {
     const entry = book === undefined ? stored : bookedEntry(stored, book);
     const directory = await outputPath(input.directory, ctx);
     const one = optText(input, 'sheet');
-    const { sheetGraphicToDxf, DEFAULT_DXF_EXPORT } = await import('@bimvoice/ifcsheet/headless');
+    const { sheetDxfFiles, DEFAULT_DXF_EXPORT } = await import('@bimvoice/ifcsheet/headless');
     const layers = optChoice(input, 'layers', ['pen', 'element'] as const) ?? DEFAULT_DXF_EXPORT.layers;
     const units = optChoice(input, 'units', ['paper', 'model'] as const) ?? DEFAULT_DXF_EXPORT.units;
     const drawn = await drawSet(entry, entry.model, { byElement: layers === 'element', modelFrames: units === 'model' });
@@ -127,9 +127,13 @@ export const ifcsheetExportDxf: Tool = {
     const wanted = drawn.sheets.filter((g) => only === undefined || g.sheetId === only);
     const used = new Set<string>();
     const files = [];
+    // In model units a sheet of several views is one working file per view (`sheetDxfFiles`).
+    const viewName = (id: string) => entry.set.document.views.find((v) => v.id === id)?.name;
     for (const sheet of wanted) {
-      const written = await write(join(directory, dxfName(sheet.number, used)), ctx, sheetGraphicToDxf(sheet, { layers, units }));
-      files.push({ sheet: sheet.number, ...written });
+      for (const f of sheetDxfFiles(sheet, { layers, units }, used, viewName)) {
+        const written = await write(join(directory, f.fileName), ctx, f.data);
+        files.push({ sheet: sheet.number, ...written });
+      }
     }
     return okResult(`Wrote ${files.length} DXF file${files.length === 1 ? '' : 's'} to ${directory}.${notedIn(drawn.notes)}`, { document_id: entry.id, directory, files, notes: drawn.notes });
   },
