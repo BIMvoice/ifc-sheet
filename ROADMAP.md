@@ -13,8 +13,8 @@ Issues are for users: bugs and requests that people report. Our own planned and 
   - Printed captions and number formats: the project's language (engine today) or the interface language (app today) (#534)?
   - Door handedness in Bonsai models: a door or window carrying its own 2D plan symbol is now drawn from it (#903, #905), so Bonsai's own hand is kept; doors without one still get the generated symbol.
 - **Milestone 2, decided 2026-12-18.** Two goals, worked in this order:
-  1. *Heavy and federated models stay fast*: sheets that never finish with two models open (#863) block real use, then the stutter after a large model (#913).
-  2. *CAD-ready DXF an office can issue as its own*: the most frequent request of the autumn (#831, #1055, #1078).
+  1. *Heavy and federated models stay fast*. The reported cases are closed: sheets that never finished with two models open (#863, confirmed fixed by the reporter on 15 December) and the stutter after a large model (#913). What is left is the time a large set takes to draw: on the reporter's mapped model the whole set still took 3:17 (#913). The next step is to measure where that time goes on the large models we hold, and set a target from it.
+  2. *CAD-ready DXF an office can issue as its own*. The reported cases are closed: layers by pen or element, model units 1:1 and millimetres (#831, #1055, #1078). The next step is to issue a full set to DXF from each of the ten models, open it as an office would, and list what still needs hand work.
   Also decided with it, from the ten-model reprints: BIMcollab's set goes on A1 with one plan per sheet at 1:100, and a floor much smaller than the building gets a slot sized to its plan (drawings stay aligned within a sheet, not across the set).
 - **Later, listed and not started:**
   - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031).
