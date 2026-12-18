@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { axisChoicesRo } from '../catalogues/axis-choices.ro';
 import { dimensionLeadersRo } from '../catalogues/dimension-leaders.ro';
 import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
@@ -95,6 +96,7 @@ export const roAL = {
   ...annotateAllRo,
   ...annotatePaletteRo,
   ...annotateRunRo,
+  ...axisChoicesRo,
   ...annotateScopeRo,
   ...annotateSetRo,
   ...annotateWaitRo,
