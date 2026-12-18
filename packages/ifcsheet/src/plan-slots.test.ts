@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectSheet, ProjectView } from './document.js';
 import { buildDrawingSet, viewCentre, viewExtent, type ModelExtent } from './drawing-set.js';
-import { SLOT_MARGIN_M, drawnBoundsOf, withPlanSlots, type DrawnBounds } from './plan-slots.js';
+import { SLOT_MARGIN_M, awaitsPlanSlots, drawnBoundsOf, withPlanSlots, type DrawnBounds } from './plan-slots.js';
 import { readSheet } from './set-read.js';
 import { relaySheet, sheetIsAsLaid } from './sheet-relayout.js';
 import { viewportRoom } from './viewport-room.js';
@@ -93,5 +93,11 @@ describe('plan slots sized to what the plans draw', () => {
     const drawing = { bounds: box(0, 0, 1, 1), lines: [line(-3, 2, 5, 2)], cutPolygons: [{ polygon: { outer: [{ x: 0, y: -4 }, { x: 1, y: 6 }], holes: [] } }], projectionPolygons: [] };
     expect(drawnBoundsOf(drawing as never)).toEqual(box(-3, -4, 5, 6));
     expect(drawnBoundsOf({ lines: [], cutPolygons: [], projectionPolygons: [] } as never)).toBeNull();
+  });
+
+  it('holds an unsized sheet until every plan is drawn, then never again', () => {
+    expect(awaitsPlanSlots(sheet, views, extent, (id) => id === 'p0')).toBe(true);
+    expect(awaitsPlanSlots(sheet, views, extent, () => true)).toBe(false);
+    expect(awaitsPlanSlots(tight, views, extent, () => false)).toBe(false);
   });
 });

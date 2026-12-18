@@ -37,6 +37,22 @@ export const SLOT_MARGIN_M = 1;
 const isSetPlan = (v: ProjectView): boolean => v.kind === 'plan' && !v.detail && !v.site;
 const finite = (b: DrawnBounds): boolean => [b.min.x, b.min.y, b.max.x, b.max.y].every(Number.isFinite) && b.max.x >= b.min.x && b.max.y >= b.min.y;
 
+/** The plans of `sheet` when it holds plans of the set only and is not sized yet; else null. */
+function unsizedPlans(sheet: ProjectSheet, views: readonly ProjectView[]): ProjectView[] | null {
+  const members = membersOf(sheet, views);
+  return members && members.every(isSetPlan) && !(sheet.viewports ?? []).some((vp) => vp.room) ? members : null;
+}
+
+/**
+ * Whether `sheet` is to wait for its plans' drawings before it shows any of them: it may be sized (`withPlanSlots`) and a
+ * drawing is still to come (`done`: made, or failed), so no plan is shown where it will not stay (decided 2026-12-18: no
+ * sheet reflows in front of the person as its drawings land).
+ */
+export function awaitsPlanSlots(sheet: ProjectSheet, views: readonly ProjectView[], extent: ModelExtent, done: (viewId: string) => boolean): boolean {
+  const members = unsizedPlans(sheet, views);
+  return !!members && !members.every((v) => done(v.id)) && sheetIsAsLaid(sheet, views, extent);
+}
+
 /**
  * `sheet` with its plans' slots sized to the box their drawings fill (`boundsOf`, by view id), all sharing it and its
  * centre; the sheet unchanged when it holds anything but plans of the set, was arranged by hand, is already sized, a
@@ -44,8 +60,8 @@ const finite = (b: DrawnBounds): boolean => [b.min.x, b.min.y, b.max.x, b.max.y]
  */
 export function withPlanSlots(sheet: ProjectSheet, views: readonly ProjectView[], extent: ModelExtent, boundsOf: (viewId: string) => DrawnBounds | null | undefined): ProjectSheet {
   const vps = sheet.viewports ?? [];
-  const members = membersOf(sheet, views);
-  if (!members || !members.every(isSetPlan) || vps.some((vp) => vp.room)) return sheet;
+  const members = unsizedPlans(sheet, views);
+  if (!members) return sheet;
   const boxes = members.map((v) => boundsOf(v.id));
   if (!boxes.every((b): b is DrawnBounds => !!b && finite(b))) return sheet;
   if (!sheetIsAsLaid(sheet, views, extent)) return sheet;
