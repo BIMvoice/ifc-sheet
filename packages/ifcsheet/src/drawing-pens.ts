@@ -6,10 +6,11 @@
  * A view's faces and lines grouped by pen (#34): every item styled by the view's one styler (`view-style.ts`), the items that
  * share a pen in one group, so a sheet stays a handful of paths. The web app's sheets (`viewport-pens.ts`, hence their PDF and
  * DXF and the view's DXF) and the headless sheets (`sheet-graphic.ts`) both group through here, so they cannot pen an item
- * differently.
+ * differently. A segment that several lines lie on is drawn once (`line-overlap.ts`).
  */
 
 import type { ItemStyle, StyleItem, ViewStyler } from './view-style.js';
+import { withoutOverlaps } from './line-overlap.js';
 
 /** The layer a pen goes on: a colour scheme's fill, a cut face's fill, the hidden, seen and cut lines, a plan's door and window symbols, a material's hatch and its membrane lines (#645). */
 export type PenLayer = 'COLOUR' | 'FILL' | 'HIDDEN' | 'SEEN' | 'CUT' | 'SYMBOLS' | 'HATCH' | 'MEMBRANE';
@@ -49,9 +50,13 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
     // A cut fill is kept apart by subject as its lines are, so a DXF by element puts each element's poché on its own layer; a scheme's colour is the room's.
     at(s.scheme ? `scheme:${fill}` : `fill:${fill}${split ? split(face) : ''}`, () => ({ layer: s.scheme ? 'COLOUR' : 'FILL', stroke: null, width: 0, fill })).faces.push(face);
   }
+  const shown: { item: L; style: ItemStyle }[] = [];
   for (const line of lines) {
-    const s: ItemStyle = styler.line(line);
-    if (!s.visible) continue;
+    const style = styler.line(line);
+    if (style.visible) shown.push({ item: line, style });
+  }
+  // A segment several items lie on is drawn once, in the heaviest pen (`line-overlap.ts`).
+  for (const { item: line, style: s } of withoutOverlaps(shown)) {
     const who = split ? split(line) : '';
     const dash = s.dash.length ? s.dash.join(' ') : undefined;
     const key = s.kind === 'hidden' ? `hidden:${s.stroke}:${s.weight}:${dash ?? ''}${who}` : `${s.kind === 'cut' ? 'cut' : 'seen'}:${s.stroke}:${s.weight}:${dash ?? ''}${who}`;

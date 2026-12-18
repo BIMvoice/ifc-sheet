@@ -38,9 +38,12 @@ describe('line style override (#189)', () => {
   });
 
   it('groups the restyled line into a pen of its own for the sheet, the PDF and the DXF, hidden lines too', () => {
-    const s = viewStyler({ graphics: graphics({ [key]: { weight: 'heavy', type: 'hidden', color: '#00aa00' } }), globalIdOf });
+    // The wall's hidden line runs elsewhere (a seen and a hidden line on one segment are drawn once, `line-overlap.ts`).
+    const below = { start: { x: 0, y: -1 }, end: { x: 4, y: -1 } };
+    const pen = { weight: 'heavy', type: 'hidden', color: '#00aa00' } as const;
+    const s = viewStyler({ graphics: graphics({ [key]: pen, [hiddenLineEntry(WALL, below)]: pen }), globalIdOf });
     const hidden = (entityId: number, e = ends): StyleItem => ({ ...line(entityId, e), visibility: 'hidden', category: 'hidden' });
-    const groups = penGroups([], [line(1), line(2), hidden(1), hidden(2, { start: { x: 0, y: 2 }, end: { x: 4, y: 2 } })], s);
+    const groups = penGroups([], [line(1), line(2, { start: { x: 0, y: 1 }, end: { x: 4, y: 1 } }), hidden(1, below), hidden(2, { start: { x: 0, y: 2 }, end: { x: 4, y: 2 } })], s);
     const pens = groups.filter((p) => p.stroke === '#00aa00');
     expect(pens.map((p) => p.layer).sort()).toEqual(['HIDDEN', 'SEEN']);
     for (const pen of pens) {

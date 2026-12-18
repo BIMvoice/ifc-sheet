@@ -111,7 +111,8 @@ describe('penGroups', () => {
     const s = viewStyler({ graphics: { hiddenElements: [GID] }, globalIdOf: (id) => (id === 7 ? GID : `other-${id}`) });
     const other = (category: string) => ({ ...line(category), entityId: 9 });
     const groups = penGroups([{ ...wallFace, entityId: 9 }, { ...wallFace, entityId: 9, schemeColour: '#ff8800' }, wallFace], [other('cut'), other('cut'), other('projection'), line('cut')], s);
-    expect(groups.map((g) => [g.layer, g.faces.length + g.lines.length])).toEqual([['FILL', 1], ['COLOUR', 1], ['CUT', 2], ['SEEN', 1]]);
+    // The two cut lines and the seen line lie on one segment: drawn once, in the cut pen (`line-overlap.ts`).
+    expect(groups.map((g) => [g.layer, g.faces.length + g.lines.length])).toEqual([['FILL', 1], ['COLOUR', 1], ['CUT', 1]]);
   });
 });
 
