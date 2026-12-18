@@ -63,6 +63,8 @@ test('#541 a drawing\'s own detail level is set in its card, and put back', asyn
 test('#542 the pencil on a label Tag everything placed keeps the text, over three lines', async ({ page }) => {
   await openDrawing(page);
   await page.getByRole('button', { name: 'Tag everything' }).click();
+  // The tags show faintly first; Done places them.
+  await page.getByRole('button', { name: 'Done', exact: true }).first().click();
   const room = page.locator('svg text', { hasText: /m²/ }).first();
   await expect(room).toBeVisible({ timeout: 30000 });
   const before = (await room.textContent()) ?? '';

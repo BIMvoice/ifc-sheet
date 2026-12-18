@@ -8,7 +8,7 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { clearDraftHistory } from '@/drafting/draft-store.js';
-import { attachDraftingView, cancelCommand, runningCommand, setPlanPartsProvider, setWorkPlaneProvider, startDraftCommand, useDraftingSession } from '@/drafting/session.js';
+import { attachDraftingView, cancelCommand, pressEnter, runningCommand, setPlanPartsProvider, setWorkPlaneProvider, startDraftCommand, useDraftingSession } from '@/drafting/session.js';
 import { EMPTY_VIEW_DRAWING, patchViewDrawing, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectView } from '@/project/types';
 import { house } from '@bimvoice/ifcsheet/dimall-fixture';
@@ -41,7 +41,11 @@ describe('fixFinding', () => {
     assert.equal(startDraftCommand('line'), true);
     assert.ok(runningCommand(), 'LINE is running');
     assert.equal(await fixFinding(finding({}), nav), true);
-    assert.equal(runningCommand(), null, 'the running tool was cancelled');
+    // DIMALL shows its strings faintly first (`placeAllStep`); Enter places them.
+    assert.ok((runningCommand()?.ghosts?.().length ?? 0) > 20, 'LINE was cancelled and the dimensions show');
+    assert.equal(dims().length, 0, 'nothing is placed before Enter');
+    pressEnter();
+    assert.equal(runningCommand(), null);
     assert.ok(dims().length > 20, 'the dimensions were drawn');
     assert.ok(!useDraftingSession.getState().history.some((h) => h.key === 'drafting.msg.invalidInput'), 'no "invalid input"');
   });
@@ -53,6 +57,7 @@ describe('fixFinding', () => {
     await new Promise((r) => setTimeout(r, 800));
     assert.equal(dims().length, 0, 'it did not run on a drawing that was still being made');
     assert.equal(await done, true);
+    pressEnter();
     assert.ok(dims().length > 20);
   });
 

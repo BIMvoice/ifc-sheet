@@ -15,7 +15,7 @@ import { dimensionLayout, textBox, withAnnotationFrame } from '@/drafting/annota
 import { textBlock } from '@/drafting/text-block';
 import { newDraft } from '@/drafting/draft-store';
 import { clearDraftHistory, editDrafts } from '@/drafting/draft-store.js';
-import { attachDraftingView, cancelCommand, setPlanPartsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
+import { attachDraftingView, cancelCommand, pressEnter, runningCommand, setPlanPartsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import type { ProjectView } from '@/project/types';
 import type { Pt } from '@/drafting/types';
@@ -78,6 +78,7 @@ beforeEach(() => {
 describe('DIMALL on a plan cut with material layers (#632)', () => {
   it('draws at most three strings a side: openings, then walls, then overall, evenly spaced', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const sides = new Map<string, Set<string>>();
     for (const d of dims()) sides.set(facadeOfStamp(d), (sides.get(facadeOfStamp(d)) ?? new Set()).add(kindOfStamp(d)));
     assert.equal(sides.size, 4, 'four sides of the building');
@@ -92,6 +93,7 @@ describe('DIMALL on a plan cut with material layers (#632)', () => {
 
   it('draws no string per material layer: no 0.14, 0.12 or 0.04 span anywhere', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const lengths = dims().map((d) => Math.round(length(d) * 100) / 100);
     assert.ok(lengths.length > 10);
     for (const layer of [0.14, 0.12, 0.04, 0.26]) assert.ok(!lengths.includes(layer), `a ${layer} chain: ${lengths.join()}`);
@@ -99,6 +101,7 @@ describe('DIMALL on a plan cut with material layers (#632)', () => {
 
   it('measures the openings and the overall as the model has them', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const lengths = dims().map((d) => Math.round(length(d) * 100) / 100);
     // The door (0.90, not the 0.95 its stops reach), the windows (0.60, 0.50, 0.60, 0.80), the walls 0.30, the overall 8.00 and 6.00.
     for (const want of [0.9, 0.8, 0.6, 0.5, 0.3, 8, 6]) assert.ok(lengths.includes(want), `${want} in ${lengths.join()}`);
@@ -109,6 +112,7 @@ describe('DIMALL on a plan cut with material layers (#632)', () => {
 
   it('stands every line and figure outside the building', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const building: Box = { x0: 0, y0: 0, x1: 8, y1: 6 };
     for (const d of dims()) {
       const { lines, text } = drawn(d);
@@ -119,6 +123,7 @@ describe('DIMALL on a plan cut with material layers (#632)', () => {
 
   it('draws nothing over a room label or a tag', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const labels = labelBoxes();
     assert.ok(dims().length > 10);
     for (const d of dims()) {
@@ -132,6 +137,7 @@ describe('DIMALL on a plan cut with material layers (#632)', () => {
 
   it('stands the strings beyond a tag that is out on its leader: no dimension line, no figure over it', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const far = boxOf(textBox(FAR_TAG.at, FAR_TAG.text, HEIGHT, 0));
     for (const d of dims()) {
       if (d.shape.type !== 'dimension') continue;
@@ -145,6 +151,7 @@ describe('DIMALL on a plan cut with material layers (#632)', () => {
 
   it('leaves no figure over another dimension line or figure', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const all = dims().map(drawn);
     all.forEach((a, i) => {
       for (const l of all.flatMap((b, j) => (j === i ? [] : b.lines))) assert.ok(!crosses(l.a, l.b, a.text), `a figure ${JSON.stringify(a.text)} crossed by a line`);
@@ -170,6 +177,7 @@ describe('DIMALL on a plan with a notch (#632)', () => {
   it('says so on the command line', () => {
     setPlanPartsProvider(() => notched());
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.ok(dims().length > 0);
     const said = useDraftingSession.getState().history.find((h) => h.key === 'drafting.msg.dimAllDropped');
     assert.ok(said && Number(said.params?.count) > 0, 'the command reports the strings it left out');

@@ -8,7 +8,7 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { clearDraftHistory } from '@/drafting/draft-store.js';
-import { attachDraftingView, cancelCommand, setPlanPartsProvider, setRoomsProvider, setViewElementsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
+import { attachDraftingView, cancelCommand, pressEnter, setPlanPartsProvider, setRoomsProvider, setViewElementsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
 import type { ProjectView } from '@/project/types';
 import type { LabelElement } from '@bimvoice/ifcsheet';
 import { wall } from '@/labels/label-fixture.js';
@@ -85,6 +85,7 @@ describe('DIMALL on a detail', () => {
   it('still dimensions the plan itself', () => {
     attach(plan);
     submitCommandLine('DIMALL', null);
+    pressEnter();
     assert.ok(useProjectStore.getState().drafts.filter((d) => d.shape.type === 'dimension').length > 20);
   });
 });

@@ -11,7 +11,7 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearDraftHistory } from '@/drafting/draft-store.js';
 import { setRoomsProvider } from '@/drafting/session-providers';
-import { attachDraftingView, cancelCommand, setPlanPartsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
+import { attachDraftingView, cancelCommand, pressEnter, runningCommand, setPlanPartsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
 import { checkCatalogue } from '@/i18n/catalogue-problems';
 import ro from '@/i18n/locales/ro';
 import { registerLocale, resolve, setLocale } from '@/i18n/registry';
@@ -25,6 +25,7 @@ const view = { id: 'view-1', kind: 'plan', scale: 100 } as unknown as ProjectVie
 function run(parts: ReturnType<typeof notched>) {
   setPlanPartsProvider(() => parts);
   submitCommandLine('DIMALL', null);
+  if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
   return useDraftingSession.getState().history.flatMap((h) => (h.key.startsWith('drafting.msg.dimAll') ? [h] : []));
 }
 
