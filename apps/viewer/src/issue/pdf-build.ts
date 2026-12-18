@@ -167,6 +167,9 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
     doc.outline.add(null, options.opis.title, { pageNumber: doc.getNumberOfPages() });
   }
   for (const { sheet, row } of sheets) {
+    // A turn of the event loop before each sheet: the page answers between them (svg2pdf's awaits resolve as microtasks, so
+    // a set's pages ran back to back, 4 s on Holter's last ones, 2026-12-18).
+    await new Promise<void>((r) => setTimeout(r, 0));
     const { w, h } = paperOf(sheet);
     nextPage(w, h);
     doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
