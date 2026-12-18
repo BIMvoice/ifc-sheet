@@ -174,6 +174,8 @@ export interface DraftCommand {
   stroke?: { move(p: Pt): void; end(tolerance: number): StepResult };
   /** What the next click would make, dashed; `hover` is the entity under the cursor while the step picks one (TRIM shows the piece it would take away). */
   preview?(cursor: Pt, hover?: DraftEntity | null): DraftShape[];
+  /** What the step would add, drawn faintly until it is placed (DIMALL's strings before Enter, `placeAllStep`). */
+  ghosts?(): readonly DraftEntity[];
   /** The preview shows what a click does to the entity under the cursor: while it shows, that entity is not lit as well (the lit line would hide the dashed piece). */
   previewsHover?: boolean;
 }
@@ -186,6 +188,8 @@ export interface DraftCommandDef {
   /** Modify commands act on a selection, gathered first when empty. */
   needsSelection?: boolean;
   create(ctx: DraftContext): DraftCommand;
+  /** Started in the drafting view, used instead of `create`: the first step, or null when the command did its work, or said why it cannot, as it was named (DIMALL with nothing to add, `placeAllStep`). */
+  start?(ctx: DraftContext): DraftCommand | null;
   /** A command that needs no further input: it does its work when named, instead of `create`. `args` is what was typed after its name (only for a command that `takesArgs`). */
   run?(ctx: DraftContext, args: string): void;
   /** The command line may carry text after the name (`ISSUE svg P02`, `WHATCHANGED ACCEPT`). */

@@ -17,7 +17,8 @@ import { paperUnitOf, styleBook } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
-import { draftsOfView, editDrafts } from '../draft-store';
+import { draftsOfView } from '../draft-store';
+import { placeAllStep, type PlannedPlacement } from './place-all';
 import type { DraftEntity } from '../types';
 import type { DraftCommandDef, DraftContext } from './types';
 
@@ -53,27 +54,18 @@ export const dimAllCommand: DraftCommandDef = {
   id: 'dimall',
   aliases: ['DIMALL', 'DIMA'],
   labelKey: 'drafting.cmd.dimAll',
+  // The strings are drawn faintly first; Enter or a click places them (`placeAllStep`).
   create: () => ({ prompt: () => ({ key: 'drafting.cmd.dimAll' }), input: () => 'point', basePoint: () => null, onEnter: () => 'done' }),
-  run(ctx) {
-    const detail = ctx.view()?.detail;
-    // A detail at a detail scale (1:50 and finer) is dimensioned through what its cut passes through, a plan, a section or an elevation alike.
-    if (detail && ctx.viewKind() !== null && isDetailScale(ctx.view()?.scale)) {
-      const result = planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
-      if (result.add.length > 0) editDrafts({ add: result.add, update: result.update });
-      for (const m of result.messages) ctx.say(m.key, m.params);
-      return;
-    }
-    if (ctx.viewKind() !== 'plan') {
-      ctx.say('drafting.msg.dimAllPlanOnly');
-      return;
-    }
-    // At a larger scale a detail's outline is the crop's edge, not a facade: the strings round a building are not drawn on it.
-    if (detail) {
-      ctx.say('drafting.msg.dimAllNotOnDetail');
-      return;
-    }
-    const result = planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
-    if (result.add.length > 0) editDrafts({ add: result.add, update: result.update });
-    for (const m of result.messages) ctx.say(m.key, m.params);
-  },
+  start: (ctx) => placeAllStep(ctx, dimAllPlan(ctx)),
 };
+
+/** What DIMALL would do on the view `ctx` is on, or why it does nothing there. */
+export function dimAllPlan(ctx: DraftContext): PlannedPlacement {
+  const detail = ctx.view()?.detail;
+  // A detail at a detail scale (1:50 and finer) is dimensioned through what its cut passes through, a plan, a section or an elevation alike.
+  if (detail && ctx.viewKind() !== null && isDetailScale(ctx.view()?.scale)) return planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
+  if (ctx.viewKind() !== 'plan') return { add: [], messages: [{ key: 'drafting.msg.dimAllPlanOnly' }] };
+  // At a larger scale a detail's outline is the crop's edge, not a facade: the strings round a building are not drawn on it.
+  if (detail) return { add: [], messages: [{ key: 'drafting.msg.dimAllNotOnDetail' }] };
+  return planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
+}
