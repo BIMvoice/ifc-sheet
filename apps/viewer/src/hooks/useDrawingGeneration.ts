@@ -40,6 +40,7 @@ import { notifyDrawing2DSectionConfig, consumeRestoredSectionConfig } from './us
 import { buildModelViewIdFilter, selectModelMeshes } from '@/lib/type-view-visibility';
 import { isTypeVisible } from '@/store/typeVisibilityFilter';
 import { withoutTerrainMeshes } from '@/project/terrain-elements';
+import { withoutOriginMarkers } from '@/project/origin-markers';
 import { roofTester } from '@/project/roof-elements';
 import { roomDrawingSymbolic } from '@/lib/collab/room-drawing-symbolic';
 import { ifcToViewerAxes } from '@/lib/geo/coordinate-frame';
@@ -458,6 +459,9 @@ export function useDrawingGeneration({
           mesh => isolatedSet.has(mesh.expressId)
         );
       }
+
+      // No view draws an origin marker (a "nulpunt" cube), as the engine's do not.
+      meshesToProcess = withoutOriginMarkers(meshesToProcess, ifcDataStore);
 
       // A project plan does not cut or project a terrain, as the engine's does not (#683). A section or an elevation keeps it: the
       // ground drawing (`drawingWithGround` in `@bimvoice/ifcsheet`) turns it into the earth cut and the ground line. A model of a terrain alone keeps

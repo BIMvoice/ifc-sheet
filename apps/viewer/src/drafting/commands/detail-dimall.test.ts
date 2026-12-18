@@ -8,7 +8,7 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { clearDraftHistory } from '@/drafting/draft-store.js';
-import { attachDraftingView, cancelCommand, setPlanPartsProvider, setRoomsProvider, setViewElementsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
+import { attachDraftingView, cancelCommand, pressEnter, setPlanPartsProvider, setRoomsProvider, setViewElementsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
 import type { ProjectView } from '@/project/types';
 import { layeredHouse } from '@bimvoice/ifcsheet/dimall-fixture';
 
@@ -39,6 +39,7 @@ describe('DIMALL on a 1:20 detail', () => {
   it('chains a layered wall across its thickness, layer by layer, and measures only inside the crop', () => {
     attach(detail(20));
     submitCommandLine('DIMALL', null);
+    pressEnter();
     const lengths = dims().map(({ shape }) => +Math.hypot(shape.b.x - shape.a.x, shape.b.y - shape.a.y).toFixed(3));
     for (const layer of [0.14, 0.12, 0.04, 0.3]) assert.ok(lengths.includes(layer), `a dimension reads ${layer}`);
     // At 1:20 a chain with no room inside the crop stands past its edge (the crop stops the drawing, not its dimensions); what it measures is inside.
