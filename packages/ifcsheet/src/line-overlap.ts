@@ -21,11 +21,6 @@ import type { ItemStyle, StyleItem } from './view-style.js';
 const TOL = 1e-3;
 /** Along a line, any overlap longer than this counts: a curve's facets are shorter than `TOL`. */
 const EPS = 1e-7;
-/**
- * Lines whose directions differ by less (the sine of the angle) are one direction. A drawing's lines come in single and double
- * precision, so one facet drawn twice differs by 1e-7 m at its ends, which on a facet 2.6 mm long turns it by 8e-5 rad.
- */
-const ANGLE = 2e-3;
 /** Metres: the grid lines are found by. A line is listed in every cell it passes, at half-cell steps. */
 const CELL = 0.25;
 const RANK: Record<string, number> = { cut: 0, projection: 1, hidden: 2 };
@@ -38,7 +33,10 @@ export interface StyledLine<L> {
 type Span = readonly [number, number];
 interface Line { sx: number; sy: number; ex: number; ey: number; ux: number; uy: number; len: number }
 
-/** The cells `l` passes; with `near`, the cells around them too (a short line can sit in a cell a long one crosses at a corner). */
+/**
+ * The cells `l` passes; with `near`, the cells around them too: a drawing's lines sit on round coordinates, so one line drawn
+ * twice lies across a cell's edge (x = 0 and x = -7.5e-9), and a short line can sit in a cell a long one crosses at a corner.
+ */
 function cellsOf(l: Line, near: boolean): string[] {
   const n = Math.ceil(l.len / (CELL / 2)) + 1;
   const keys = new Set<string>();
@@ -52,9 +50,12 @@ function cellsOf(l: Line, near: boolean): string[] {
   return [...keys];
 }
 
-/** `a` and `b` are on one straight line: one direction, and the shorter's ends within `TOL` of the longer's line. */
+/**
+ * `a` and `b` are on one straight line: the shorter's ends lie within `TOL` of the longer's line. Their directions are not
+ * compared: a drawing's lines come in single and double precision, so one curve facet drawn twice differs by 1e-7 m at its
+ * ends, which turns a facet 2.6 mm long by 8e-5 rad, while its ends are the same place.
+ */
 function onOneLine(a: Line, b: Line): boolean {
-  if (Math.abs(a.ux * b.uy - a.uy * b.ux) > ANGLE) return false;
   const [long, short] = a.len >= b.len ? [a, b] : [b, a];
   const off = (x: number, y: number) => Math.abs(long.ux * (y - long.sy) - long.uy * (x - long.sx));
   return off(short.sx, short.sy) < TOL && off(short.ex, short.ey) < TOL;
@@ -96,7 +97,7 @@ export function withoutOverlaps<L extends StyleItem>(lines: readonly StyledLine<
     // What the lines kept so far cover of this one, measured along it from its start.
     const spans: Span[] = [];
     const met = new Set<Line>();
-    for (const cell of cellsOf(g, g.len < CELL)) {
+    for (const cell of cellsOf(g, true)) {
       for (const k of grid.get(cell) ?? []) {
         if (met.has(k)) continue;
         met.add(k);
