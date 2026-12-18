@@ -39,8 +39,9 @@ import { viewportPens } from './viewport-pens';
 import { dxfIgnore, SchemeHatchDxf } from './SchemeHatchDxf';
 import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
-import { memoOn, sharedMemo } from './shared-memo';
-import { AXIS_NAME, coverLinesOf, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, withReferenceLayer, type ViewTitleLayout } from '@bimvoice/ifcsheet';
+import { memoOn } from './shared-memo';
+import { pensMemo, sharedCoverLines } from './sheet-memos';
+import { AXIS_NAME, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, withReferenceLayer, type ViewTitleLayout } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
 import { dxfCadRules } from '@bimvoice/ifcsheet/dxf';
@@ -136,8 +137,6 @@ function TitleNumber({ number, size }: { number: NonNullable<ViewTitleLayout['nu
   );
 }
 
-const pensMemo = sharedMemo<ReturnType<typeof viewportPens>>();
-
 const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, content, layers, extraPatterns, selected, drawingArea, highlight = null }: {
   sheetId: string; /** What `{Name}` means on this sheet: a note on the view names the project's text values (#832). */ lookup: (name: string) => string | undefined; vp: SheetViewport; content: ViewportContent; layers: readonly DraftLayer[]; extraPatterns: readonly HatchPattern[]; selected: boolean;
   /** The frame above the title block, paper mm: the marks stay inside it (`drawingAreaIn`). */
@@ -210,7 +209,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
   // that opens out of the building keeps its leaf and swing. The rest of the overlays stay clipped.
-  const overlays = useMemo(() => (keyPlan ? [] : symbolsOffLines(content.overlays ?? [], drawing ? coverLinesOf(drawing.lines, styler) : [])), [keyPlan, content.overlays, drawing, styler]); // symbols off the wall lines, as the engine's sheets
+  const overlays = useMemo(() => (keyPlan ? [] : symbolsOffLines(content.overlays ?? [], drawing ? sharedCoverLines(drawing, styler) : [])), [keyPlan, content.overlays, drawing, styler]); // symbols off the wall lines, as the engine's sheets
   // A window's painted panes (#980) go over the surfaces and cut fills and under every line.
   const panes = overlays.filter((o) => o.fill !== undefined);
   const isFill = (p: (typeof pens)[number]) => p.surface || p.fill !== null;
