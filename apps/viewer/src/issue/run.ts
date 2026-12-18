@@ -51,9 +51,16 @@ export interface IssueOptions {
   archival?: boolean;
   /** The model as it is now, for the sheets it changed and for the record (`model-state.ts`); the viewer's models when absent. */
   readModel?: () => Promise<ModelSnapshot | null>;
+  /** Told what is being done, for the person to follow a long issue: each sheet as it is drawn, then the files being written. */
+  onProgress?: (progress: IssueProgress) => void;
+  /** Stops the issue before its files are built: nothing is issued and nothing is recorded. */
+  signal?: AbortSignal;
   /** Handover: the schedules as workbooks, read once the sheets are drawn (`handover-collect.ts`). Without it the package holds none. */
   handoverSchedules?: () => Promise<HandoverWorkbook[]>;
 }
+
+/** Where a running issue is: drawing sheet `place` of `total` (its number), or writing the files. */
+export type IssueProgress = { stage: 'sheet'; place: number; total: number; number: string } | { stage: 'files' };
 
 export interface IssueResult {
   plan: IssuePlan;
@@ -125,12 +132,15 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   useBookPrint.setState({ sheetIds: options.book ? plan.sheets.map((s) => s.sheet.id) : null });
   let captured: Awaited<ReturnType<typeof captureSheets>>;
   try {
-    captured = await captureSheets(plan.sheets.map((s) => s.sheet), { dxf: options.format === 'dxf' || options.format === 'handover', currentCloudsOnly: options.currentCloudsOnly, issueDate: plan.date });
+    captured = await captureSheets(plan.sheets.map((s) => s.sheet), { dxf: options.format === 'dxf' || options.format === 'handover', currentCloudsOnly: options.currentCloudsOnly, issueDate: plan.date,
+      signal: options.signal, onSheet: (place, total, sheet) => options.onProgress?.({ stage: 'sheet', place, total, number: sheet.number }) });
   } finally {
     useBookPrint.setState({ sheetIds: null });
   }
   const { svgs, dxfs, failed } = captured;
+  if (captured.cancelled) return { plan, pdf: null, csv, zip: null, lines: [...lines, { key: 'issue.msg.cancelled', params: {} }] };
   if (failed.length > 0) return { plan, pdf: null, csv, zip: null, lines: [...lines, ...failed.map((f) => failureLine(f)), { key: 'issue.msg.notIssued', params: {} }] };
+  options.onProgress?.({ stage: 'files' });
   const project = useProjectStore.getState();
   let pdf: Uint8Array | null = null;
   let zip: Uint8Array | null = null;

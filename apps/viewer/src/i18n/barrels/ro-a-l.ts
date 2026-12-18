@@ -69,6 +69,7 @@ import { hierarchyRo } from '../catalogues/hierarchy.ro';
 import { idsPanelRo } from '../catalogues/ids-panel.ro';
 import { ionUploadRo } from '../catalogues/ion-upload.ro';
 import { issueChangesRo } from '../catalogues/issue-changes.ro';
+import { issueProgressRo } from '../catalogues/issue-progress.ro';
 import { issueRo } from '../catalogues/issue.ro';
 import { joineryRo } from '../catalogues/joinery.ro';
 import { keyboardShortcutsRo } from '../catalogues/keyboard-shortcuts.ro';
@@ -151,6 +152,7 @@ export const roAL = {
   ...ifcsheetTourInviteRo,
   ...ionUploadRo,
   ...issueChangesRo,
+  ...issueProgressRo,
   ...issueRo,
   ...joineryRo,
   ...keyboardShortcutsRo,
