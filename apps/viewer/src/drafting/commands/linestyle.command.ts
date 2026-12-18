@@ -62,6 +62,12 @@ export const lineStyleCommand: DraftCommandDef = {
         }
         return 'continue';
       },
+      // A cut outline is drawn from the element's cut face, not as lines, so no line is picked there and a click changed nothing
+      // without a word (the Wall audit, 2026-12-17). It says so, and where an element's cut pen is set instead.
+      onNoModelLine(at) {
+        if (ctx.elementAt(at) !== null) ctx.say('lineStylePlain.cutOutline');
+        return 'continue';
+      },
       onEnter: () => 'done',
     };
   },

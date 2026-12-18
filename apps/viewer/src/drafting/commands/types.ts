@@ -147,6 +147,8 @@ export interface DraftCommand {
   onRegion?(entities: DraftEntity[]): StepResult;
   /** A pick step that found no drafted entity under the click: the model's drawing line there, if the command works on those (TRIM, EXTEND). */
   onPickModelLine?(line: ModelLinePick, at: Pt): StepResult;
+  /** A pick that found neither a drafted entity nor a line of the model's drawing: a command that takes model lines says why nothing happened. */
+  onNoModelLine?(at: Pt): StepResult;
   /** A bare typed number when the step wants a value (radius, angle, distance) rather than a point. */
   wantsValue?(): boolean;
   onValue?(value: number): StepResult;
