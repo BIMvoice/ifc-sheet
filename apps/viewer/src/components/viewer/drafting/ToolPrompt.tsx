@@ -13,7 +13,7 @@ import { forwardRef } from 'react';
 import { useTranslation } from '@/i18n';
 import { usePlainT } from '@/lib/commands/plain-texts';
 import { useAutocadMode } from '@/lib/commands/autocad-mode';
-import { CommandLine, TEXT_PROMPTS, type CommandLineProps } from './CommandLine';
+import { ANSWER_PROMPTS, CommandLine, TEXT_PROMPTS, type CommandLineProps } from './CommandLine';
 import { useToolNotes } from './useToolNotes';
 import { cancelByUser, endCommand, submitCommandLine, useDraftingSession } from '@/drafting/session';
 
@@ -56,7 +56,7 @@ export function ToolPrompt() {
  */
 export const DraftingPrompt = forwardRef<HTMLTextAreaElement, CommandLineProps>(function DraftingPrompt(props, ref) {
   const autocad = useAutocadMode((s) => s.on);
-  const typingText = useDraftingSession((s) => s.prompt !== null && TEXT_PROMPTS.includes(s.prompt.key));
+  const typingText = useDraftingSession((s) => s.prompt !== null && (TEXT_PROMPTS.includes(s.prompt.key) || ANSWER_PROMPTS.includes(s.prompt.key)));
   const commandLine = autocad || typingText;
   // Without the command line, what a command says shows as a toast (useToolNotes).
   useToolNotes(!commandLine);
