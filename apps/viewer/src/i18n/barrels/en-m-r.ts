@@ -33,6 +33,7 @@ import { namesEn } from '../catalogues/names.en';
 import { newProjectEn } from '../catalogues/new-project.en';
 import { panelNoModelEn } from '../catalogues/panel-no-model.en';
 import { phasesEn } from '../catalogues/phases.en';
+import { placeAllEn } from '../catalogues/place-all.en';
 import { placedElsewhereEn } from '../catalogues/placed-elsewhere.en';
 import { placementPanelEn } from '../catalogues/placement-panel.en';
 import { planDepthEn } from '../catalogues/plan-depth.en';
@@ -100,6 +101,7 @@ export const enMR = {
   ...newProjectEn,
   ...panelNoModelEn,
   ...phasesEn,
+  ...placeAllEn,
   ...placedElsewhereEn,
   ...placementPanelEn,
   ...planDepthEn,

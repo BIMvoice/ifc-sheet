@@ -363,7 +363,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           layers={layers}
           selection={selection}
           hoverId={command?.previewsHover && preview.length > 0 ? null : state.hoverId}
-          preview={preview}
+          preview={preview} ghosts={command?.ghosts?.()}
           snap={state.snap}
           tracking={state.tracking}
           cursor={state.cursor}

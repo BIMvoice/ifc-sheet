@@ -8,7 +8,7 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { clearDraftHistory, undoDrafts } from '@/drafting/draft-store.js';
-import { attachDraftingView, cancelCommand, setPlanPartsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
+import { attachDraftingView, cancelCommand, pressEnter, runningCommand, setPlanPartsProvider, setWorkPlaneProvider, submitCommandLine, useDraftingSession } from '@/drafting/session.js';
 import type { ProjectView } from '@/project/types';
 import { DEFAULT_DIM_STYLE } from '@/drafting/styles';
 import { paperUnitOf } from '@/project/drafting-standards';
@@ -31,23 +31,28 @@ beforeEach(() => {
 describe('DIMALL', () => {
   it('adds ordinary dimensions, each stamped, and a second run adds nothing', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const first = dims().length;
     assert.ok(first > 20, String(first));
     assert.ok(dims().every((d) => typeof d.params.dimAll === 'string' && d.shape.type === 'dimension' && d.shape.variant === 'aligned'));
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.equal(dims().length, first);
   });
 
   it('adds again only what was deleted', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     const all = dims().length;
     useProjectStore.setState({ drafts: useProjectStore.getState().drafts.slice(1) });
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.equal(dims().length, all);
   });
 
   it('is one undo step', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.ok(dims().length > 0);
     assert.ok(undoDrafts());
     assert.equal(dims().length, 0);
@@ -56,6 +61,7 @@ describe('DIMALL', () => {
   it('refuses a view that is not a plan', () => {
     setWorkPlaneProvider(() => null, () => ({ ...view, kind: 'section' }) as unknown as ProjectView);
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.equal(dims().length, 0);
   });
 });
@@ -73,12 +79,14 @@ function nearestStringMm(): number {
 describe('DIMALL offset', () => {
   it('stands the first string 20 mm (paper) from the walls by default, leaving a row for tags', () => {
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.ok(Math.abs(nearestStringMm() - 20) < 1e-6, String(nearestStringMm()));
   });
 
   it('follows the dimension style setting', () => {
     useProjectStore.setState({ dimStyles: [{ ...DEFAULT_DIM_STYLE, allOffset: 30 }] });
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.ok(Math.abs(nearestStringMm() - 30) < 1e-6, String(nearestStringMm()));
   });
 
@@ -86,6 +94,7 @@ describe('DIMALL offset', () => {
     const { allOffset: _, ...old } = DEFAULT_DIM_STYLE;
     useProjectStore.setState({ dimStyles: [old] });
     submitCommandLine('DIMALL', null);
+    if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.ok(Math.abs(nearestStringMm() - 20) < 1e-6, String(nearestStringMm()));
   });
 });

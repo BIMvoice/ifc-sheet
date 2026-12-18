@@ -18,7 +18,7 @@ import { useProjectStore } from '@/project/project-store';
 import { tagAllInputsOf } from '@/tagall/plan';
 import { getLocale } from '@/i18n';
 import { MARK_TYPE_ID, ROOM_TYPE_ID, TAGALL_TYPES, planTagAll, type TagAllInputs, type TagParts } from '@bimvoice/ifcsheet';
-import { editDrafts } from '../draft-store';
+import { placeAllStep, placePlanned, type PlannedPlacement } from './place-all';
 import type { DraftCommandDef, DraftContext } from './types';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 
@@ -56,24 +56,23 @@ export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: Tag
 
 /** TAGALL on the plan `ctx` is on, labels read through `read`; `parts` limits it to some kinds (an annotation preset, #497). */
 export function tagAll(ctx: DraftContext, read: ElementReader, parts?: TagParts): void {
-  if (ctx.viewKind() === null) {
-    ctx.say('drafting.msg.tagAllPlanOnly');
-    return;
-  }
+  placePlanned(ctx, tagAllPlan(ctx, read, parts));
+}
+
+/** What TAGALL would add on the view `ctx` is on, or why it adds nothing there. */
+export function tagAllPlan(ctx: DraftContext, read: ElementReader, parts?: TagParts): PlannedPlacement {
+  if (ctx.viewKind() === null) return { add: [], messages: [{ key: 'drafting.msg.tagAllPlanOnly' }] };
   const inputs = tagAllInputs(ctx, read, parts);
-  if (!inputs) {
-    ctx.say('drafting.msg.tagAllNeedsTypes');
-    return;
-  }
-  const result = planTagAll(inputs);
-  if (result.add.length) editDrafts({ add: result.add });
-  for (const m of result.messages) ctx.say(m.key, m.params);
+  if (!inputs) return { add: [], messages: [{ key: 'drafting.msg.tagAllNeedsTypes' }] };
+  const { add, messages } = planTagAll(inputs);
+  return { add, messages };
 }
 
 export const tagAllCommand: DraftCommandDef = {
   id: 'tagall',
   aliases: ['TAGALL', 'TGA'],
   labelKey: 'drafting.cmd.tagAll',
+  // The labels are drawn faintly first; Enter or a click places them (`placeAllStep`).
   create: () => ({ prompt: () => ({ key: 'drafting.cmd.tagAll' }), input: () => 'point', basePoint: () => null, onEnter: () => 'done' }),
-  run: (ctx) => tagAll(ctx, labelElementByGlobalId),
+  start: (ctx) => placeAllStep(ctx, tagAllPlan(ctx, labelElementByGlobalId)),
 };

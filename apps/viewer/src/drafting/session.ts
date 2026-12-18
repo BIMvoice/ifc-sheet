@@ -225,8 +225,8 @@ export function startDraftCommand(id: string, args = ''): boolean {
 
 function begin(def: DraftCommandDef, viewId: string): void {
   pending = null;
-  command = def.create(context(viewId));
-  set({ commandId: def.id, selecting: false });
+  command = def.start ? def.start(context(viewId)) : def.create(context(viewId));
+  set({ commandId: command ? def.id : null, selecting: false });
   refresh();
 }
 
