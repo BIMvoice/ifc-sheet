@@ -28,10 +28,10 @@ export const WAIT_MS = 120_000;
 const SETTLE_MS = 700;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function until(done: () => boolean, ms: number): Promise<boolean> {
+async function until(done: () => boolean, ms: number, signal?: AbortSignal): Promise<boolean> {
   const end = Date.now() + ms;
   while (!done()) {
-    if (Date.now() > end) return false;
+    if (Date.now() > end || signal?.aborted) return false;
     await sleep(100);
   }
   return true;
@@ -44,6 +44,19 @@ export interface Captured {
   dxfs: Map<string, Uint8Array>;
   /** The sheets that could not be drawn, each with what stopped it. */
   failed: CaptureFailure[];
+  /** The person stopped it: the sheets after the one being drawn were not drawn. */
+  cancelled: boolean;
+}
+
+export interface CaptureOptions {
+  dxf?: boolean;
+  waitMs?: number;
+  currentCloudsOnly?: boolean;
+  issueDate?: string;
+  /** Called as each sheet is started: its place in the set (from 1), how many there are, and the sheet. */
+  onSheet?: (place: number, total: number, sheet: ProjectSheet) => void;
+  /** Stops the drawing between two sheets, or while a sheet waits for its drawings. */
+  signal?: AbortSignal;
 }
 
 export interface CaptureFailure {
@@ -64,7 +77,7 @@ export function failureLine(f: CaptureFailure, waitMs = WAIT_MS): { key: Transla
 }
 
 /** Draws each sheet; a sheet whose drawings fail or do not come is reported with why, and the others are still drawn. */
-export async function captureSheets(sheets: readonly ProjectSheet[], options: { dxf?: boolean; waitMs?: number; currentCloudsOnly?: boolean; issueDate?: string } = {}): Promise<Captured> {
+export async function captureSheets(sheets: readonly ProjectSheet[], options: CaptureOptions = {}): Promise<Captured> {
   const waitMs = options.waitMs ?? WAIT_MS;
   const before = useDocumentTabs.getState();
   const svgs = new Map<string, string>();
@@ -76,7 +89,9 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: { 
   document.body.appendChild(host);
   const root = createRoot(host);
   try {
-    for (const sheet of sheets) {
+    for (const [i, sheet] of sheets.entries()) {
+      if (options.signal?.aborted) break;
+      options.onSheet?.(i + 1, sheets.length, sheet);
       const drawn = new Set<string>();
       for (const vp of sheet.viewports ?? []) {
         const view = useProjectStore.getState().views.find((v) => v.id === vp.viewId);
@@ -86,7 +101,8 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: { 
       }
       // A view that failed will not become ready: stop waiting for it as soon as it says so.
       const status = (id: string) => useViewDrawings.getState().byView[id]?.status;
-      await until(() => [...drawn].every((id) => status(id) === 'ready' || status(id) === 'error'), waitMs);
+      await until(() => [...drawn].every((id) => status(id) === 'ready' || status(id) === 'error'), waitMs, options.signal);
+      if (options.signal?.aborted) break;
       const stuck = [...drawn].find((id) => status(id) !== 'ready');
       if (stuck) {
         const view = useProjectStore.getState().views.find((v) => v.id === stuck);
@@ -109,5 +125,5 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: { 
     activateDocumentTab(before.activeId);
     for (const id of useDocumentTabs.getState().openIds) if (!before.openIds.includes(id)) closeDocumentTab(id);
   }
-  return { svgs, dxfs, failed };
+  return { svgs, dxfs, failed, cancelled: options.signal?.aborted === true };
 }

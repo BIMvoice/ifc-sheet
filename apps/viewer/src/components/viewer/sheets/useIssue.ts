@@ -4,15 +4,19 @@
 
 /** Issuing the set from a panel: run it in the chosen format, say what happened, hand the result over. */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { scheduleWorkbooks } from '@/issue/handover-collect';
 import { useScheduleExportLabels } from '../wall/ScheduleExportButtons';
 import { takeStarReminder } from '@/lib/star';
-import { deliver, runIssue, type IssueFormat } from '@/issue/run';
+import { deliver, runIssue, type IssueFormat, type IssueProgress } from '@/issue/run';
 
 export interface IssueState {
   busy: boolean;
+  /** Where the running issue is; null when none runs. */
+  progress: IssueProgress | null;
+  /** Stops the running issue before its files are built. */
+  cancel: () => void;
   /** What was said, in words. */
   lines: string[];
   /** The one star reminder is due under the result: a first successful issue in this browser (#655). */
@@ -27,12 +31,16 @@ export function useIssue(): IssueState {
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
   const [star, setStar] = useState(false);
+  const [progress, setProgress] = useState<IssueProgress | null>(null);
+  const running = useRef<AbortController | null>(null);
   const issue: IssueState['issue'] = async (format, options) => {
+    const control = new AbortController();
+    running.current = control;
     setBusy(true);
     setLines([]);
     setStar(false);
     try {
-      const result = await runIssue({ format, ...options, handoverSchedules: () => scheduleWorkbooks(labels) });
+      const result = await runIssue({ format, ...options, handoverSchedules: () => scheduleWorkbooks(labels), onProgress: setProgress, signal: control.signal });
       setLines([...result.lines.map((l) => t(l.key, l.params)), ...(result.files ? [t('handover.msg.done', { count: result.files.length, name: result.plan.name })] : [])]);
       if (result.lines.at(-1)?.key === 'issue.msg.done') {
         deliver(result, format);
@@ -41,8 +49,10 @@ export function useIssue(): IssueState {
     } catch (err) {
       setLines([err instanceof Error ? err.message : String(err)]);
     } finally {
+      running.current = null;
+      setProgress(null);
       setBusy(false);
     }
   };
-  return { busy, lines, issue, star, closeStar: () => setStar(false) };
+  return { busy, progress, cancel: () => running.current?.abort(), lines, issue, star, closeStar: () => setStar(false) };
 }
