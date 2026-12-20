@@ -209,6 +209,9 @@ describe('a sheet exported as DXF in model units with viewports at two scales', 
       assert.deepEqual(spans.map((v) => [Math.min(...v.x), Math.max(...v.x)]), [[0, 2], [0, 4]]);
       // Each file is its view's own: no line-type scale, as the first view of a file sets it.
       assert.deepEqual(files.map((f) => scales(new TextDecoder('latin1').decode(f.data))), [[1], [1]]);
+      // A view placed twice is one file holding both; with no second view the sheet keeps its one file.
+      const twice = { ...sheet, viewports: [{ id: 'vp0', viewId: 'ground' }, { id: 'vp1', viewId: 'ground' }] } as unknown as ProjectSheet;
+      assert.equal(sheetDxfViews(svg, twice), null);
     } finally {
       useDxfExportOptions.setState(before.options);
       useProjectStore.setState({ views: before.views });
