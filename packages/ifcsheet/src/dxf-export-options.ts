@@ -133,7 +133,7 @@ export function isExternalOf(properties: Record<string, Record<string, unknown>>
 export interface ModelFrame { x: number; y: number; s: number }
 
 /** On a sheet pen, with the DXF options (`DxfSheetOptions`): the class and `IsExternal` of what the pen draws, and where its viewport's drawing is on the paper. */
-export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame }
+export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame; /** The view of the viewport the pen draws in, with `frame`: what a working file per view is cut by. */ viewId?: string }
 
 /**
  * A paper point (millimetres, y down as drawn) in the model, metres, y up, as a CAD file reads it: the viewport as it reads on the sheet,

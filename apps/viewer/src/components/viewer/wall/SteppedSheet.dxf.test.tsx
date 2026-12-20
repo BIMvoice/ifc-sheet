@@ -8,6 +8,7 @@ installLayout();
 import { act } from 'react';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { unzipSync } from 'fflate';
 import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
 import { cleanup, click, render } from '@/test/render.js';
 import { cancelCommand } from '@/drafting/session';
@@ -100,10 +101,13 @@ describe('the DXF button of a stepped-into sheet (#1055)', () => {
     choose(layers, 'element');
     choose(units, 'model');
     act(() => click(named(ui, 'Export DXF')!));
+    // The sheet draws more than one view, so its working files (one per view) are one ZIP: one click, one download.
     assert.equal(saved.length, 1);
-    const file = new TextDecoder('latin1').decode(await saved[0].arrayBuffer());
-    assert.match(file, /\$INSUNITS\s+70\s+6\b/);
-    assert.match(file, /A-WALL-EXTR/);
+    const files = Object.entries(unzipSync(new Uint8Array(await saved[0].arrayBuffer())));
+    assert.ok(files.length > 1 && files.every(([name]) => name.endsWith('.dxf')), files.map(([name]) => name).join(', '));
+    const texts = files.map(([, data]) => new TextDecoder('latin1').decode(data));
+    for (const text of texts) assert.match(text, /\$INSUNITS\s+70\s+6\b/);
+    assert.equal(texts.filter((text) => /A-WALL-EXTR/.test(text)).length, 1, 'the wall is in its own view\'s file only');
     assert.equal(ui.querySelector('aside[aria-label="DXF export"]'), null);
   });
 
