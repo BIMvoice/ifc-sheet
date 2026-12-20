@@ -310,7 +310,7 @@ export function sheetGraphic(
       }
       out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
-      if (dxf.modelFrames) for (const p of out.pens.slice(firstPen)) p.frame = { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale };
+      if (dxf.modelFrames) for (const p of out.pens.slice(firstPen)) { p.frame = { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale }; p.viewId = vp.viewId; }
       for (const label of contoured?.texts ?? []) {
         const p = at(label.at);
         if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) out.texts.push(contourSheetText(label, p));

@@ -276,9 +276,11 @@ describe.skipIf(missing !== null)('ifcsheet set tools over stdio on AC20-FZK-Hau
     await cli('build', FZK, '--out', join(cliWork, 'set.pdf'), '--dxf', join(cliWork, 'dxf'), '--dxf-layers', 'element', '--dxf-units', 'model');
     const toolWork = join(tmp, 'tool-working');
     await ok('ifcsheet_export_dxf', { document_id, directory: toolWork, layers: 'element', units: 'model' });
-    const working = await readFile(join(toolWork, 'A-101.dxf'), 'utf8');
+    const working = await readFile(join(toolWork, 'A-101_Erdgeschoss.dxf'), 'utf8');
     expect(working).toContain('A-WALL-EXTR');
-    expect(working).toBe(await readFile(join(cliWork, 'dxf', 'A-101.dxf'), 'utf8'));
+    // A sheet of two plans is a file per view in model units, the same files from both.
+    expect((await readdir(toolWork)).sort()).toEqual((await readdir(join(cliWork, 'dxf'))).sort());
+    for (const f of await readdir(toolWork)) expect(await readFile(join(toolWork, f), 'utf8')).toBe(await readFile(join(cliWork, 'dxf', f), 'utf8'));
     // At the IFC's own x and y, not mirrored about X (#831): FZK's outer walls stand at y 0..10, where the mirrored file had -10..0.
     const wallYs = working.split(/\r?\n/).reduce<{ on: boolean; ys: number[] }>((s, line, i, all) => {
       if (i % 2) return s;
