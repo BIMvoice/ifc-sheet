@@ -75,6 +75,8 @@ interface Case {
 
 const models = (path: string): string => here(`../../../../tests/models/${path}`);
 const SHEETS_3 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
+// One plan per A1 sheet (#1127): five storeys, five plan sheets.
+const SHEETS_5 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-104', 'Floor plans 4'], ['A-105', 'Floor plans 5'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
 const SHEETS_2 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
 const WIDENED: Record<string, Case> = {
   duplex: {
@@ -89,7 +91,7 @@ const WIDENED: Record<string, Case> = {
   },
   '01_BIMcollab_Example_ARC': {
     name: '01_BIMcollab_Example_ARC (Bonsai, five storeys, terrain site)', file: models('various/01_BIMcollab_Example_ARC.ifc'),
-    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_3,
+    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_5,
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], // 'Skylight' is a window with no representation that aggregates 45 window parts (a curtain wall panel set): the parts are drawn, it has no geometry of its own.
     notDrawn: ['112KHbjkLLJf$JsfJJCoBc'],
   },

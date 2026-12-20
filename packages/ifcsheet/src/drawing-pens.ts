@@ -10,7 +10,26 @@
  */
 
 import type { StyleItem, ViewStyler } from './view-style.js';
-import { withoutOverlaps, type CoverLine } from './line-overlap.js';
+import { withoutOverlaps, type CoverLine, type StyledLine } from './line-overlap.js';
+
+const merged = new WeakMap<readonly StyleItem[], WeakMap<ViewStyler, StyledLine<StyleItem>[]>>();
+
+/**
+ * `lines` each segment once, styled by `styler` (`withoutOverlaps`). A view's pens, the lines its drafting canvas draws and the
+ * lines its symbols give way to are all made from the same merge, so a drawing's lines given as one array are merged once per
+ * styler and the result shared: on a heavy elevation the merge takes over a second, and a sheet asked for it twice
+ * (Holter Tower, 2026-12-18). A drawing's lines are not changed once made; a new drawing is a new array.
+ */
+function mergedLines<L extends StyleItem>(lines: Iterable<L>, styler: ViewStyler): readonly StyledLine<L>[] {
+  const merge = (list: readonly L[]) => withoutOverlaps(list.map((item) => ({ item, style: styler.line(item) })));
+  if (!Array.isArray(lines)) return merge([...lines]);
+  const list = lines as readonly L[];
+  let byStyler = merged.get(list);
+  if (!byStyler) merged.set(list, (byStyler = new WeakMap()));
+  let out = byStyler.get(styler) as StyledLine<L>[] | undefined;
+  if (!out) byStyler.set(styler, (out = merge(list)));
+  return out;
+}
 
 /** The layer a pen goes on: a colour scheme's fill, a cut face's fill, the hidden, seen and cut lines, a plan's door and window symbols, a material's hatch and its membrane lines (#645). */
 export type PenLayer = 'COLOUR' | 'FILL' | 'HIDDEN' | 'SEEN' | 'CUT' | 'SYMBOLS' | 'HATCH' | 'MEMBRANE';
@@ -51,7 +70,7 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
     at(s.scheme ? `scheme:${fill}` : `fill:${fill}${split ? split(face) : ''}`, () => ({ layer: s.scheme ? 'COLOUR' : 'FILL', stroke: null, width: 0, fill })).faces.push(face);
   }
   // A segment several items lie on is drawn once, in the heaviest pen (`line-overlap.ts`).
-  for (const { item: line, style: s } of withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) })))) {
+  for (const { item: line, style: s } of mergedLines(lines, styler)) {
     if (!s.visible) continue;
     const who = split ? split(line) : '';
     const dash = s.dash.length ? s.dash.join(' ') : undefined;
@@ -67,7 +86,7 @@ export function penGroups<F extends StyleItem, L extends StyleItem>(
  * canvas to draw the same lines. A line the view does not draw is passed on as it is.
  */
 export function linesDrawnOnce<L extends StyleItem>(lines: Iterable<L>, styler: ViewStyler): L[] {
-  return withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) }))).map((l) => l.item);
+  return mergedLines(lines, styler).map((l) => l.item);
 }
 
 /**
@@ -76,7 +95,7 @@ export function linesDrawnOnce<L extends StyleItem>(lines: Iterable<L>, styler: 
  */
 export function coverLinesOf(lines: Iterable<StyleItem>, styler: ViewStyler): CoverLine[] {
   const out: CoverLine[] = [];
-  for (const { item, style } of withoutOverlaps([...lines].map((item) => ({ item, style: styler.line(item) })))) {
+  for (const { item, style } of mergedLines(lines, styler)) {
     if (!style.visible || style.kind === 'hidden' || !item.line) continue;
     out.push({ start: item.line.start, end: item.line.end, cut: style.kind === 'cut' });
   }
