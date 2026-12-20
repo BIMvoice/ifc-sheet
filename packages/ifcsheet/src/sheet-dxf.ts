@@ -21,7 +21,7 @@ import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type D
 import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
-import type { Polyline, SheetGraphic } from './sheet-graphic.js';
+import type { Polyline, SheetGraphic, SheetPen } from './sheet-graphic.js';
 import { DEFAULT_SHEET_WEIGHTS } from './title-block-standard.js';
 
 /** What the writer reads besides the sheet: the project's CAD layer standard and its own line types; absent: the layers the sheet's roles name. */
@@ -74,6 +74,11 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       writer.polyline((closed ? run.slice(0, -1) : run).map(to), layer, own, closed);
     }
   };
+  /** A drawing pen's runs, joined end to end (`DxfR2000.strokes`): a wall's outline is one polyline, not an entity per edge. */
+  const penRuns = (p: SheetPen, subject: DxfSubject, to: (q: Point2D) => Point2D = flip) => {
+    const { layer, own } = pen(p.layer, p.width, p.stroke ?? '#000000', !!p.dash, subject);
+    writer.strokes(p.runs.map((run) => ({ pts: (closes(run) ? run.slice(0, -1) : run).map(to), closed: closes(run) })), layer, own);
+  };
   const solid = (loops: readonly Polyline[], role: string, width: number, colour: string, drafted?: DxfTags, to: (p: Point2D) => Point2D = flip, subject: DxfSubject = {}) => {
     if (loops.length === 0) return;
     const { layer, own } = pen(role, width, colour, false, subject, drafted);
@@ -88,7 +93,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       writer.setEntityLineTypeScale((firstFrame?.s ?? p.frame.s) / p.frame.s);
       const to = (q: Point2D) => modelPoint(frame, q);
       const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
-      if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject, to);
+      if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject, to);
       else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
     return writer.bytes(`units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, insunitsOf(units));
@@ -105,7 +110,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL by pen, the element's layer by element (`penGroups` splits fills by subject).
   for (const p of sheet.pens) {
     const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
-    if (p.stroke !== null && p.runs.length > 0) runs(p.runs, p.layer, p.width, p.stroke, !!p.dash, undefined, subject);
+    if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject);
     else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }
   runs(sheet.marks, 'LEGEND', LEGEND_PEN);

@@ -45,6 +45,9 @@ function layerOf(el: Element): string {
   return el.closest('[data-dxf-layer]')?.getAttribute('data-dxf-layer') ?? 'SHEET';
 }
 
+/** The layers of a drawing's own pens (the engine's `PenLayer`). */
+const PEN_LAYERS: ReadonlySet<string> = new Set(['HIDDEN', 'SEEN', 'CUT', 'SYMBOLS', 'HATCH', 'MEMBRANE']);
+
 /** The face a table's text is set in (`data-dxf-font`, #500); absent on every other text, which stays in Standard. */
 function tablesFaceOf(el: Element): TablesFace | undefined {
   const face = el.getAttribute('data-dxf-font');
@@ -237,6 +240,15 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     const inside = (p: P) => !clip || (p.x >= clip.x0 && p.x <= clip.x1 && p.y >= clip.y0 && p.y <= clip.y1);
     // A dimension's arc leader (`data-dxf-arc`, #1018): one ARC while nothing clips it.
     const arc = el.getAttribute('data-dxf-arc') === 'true';
+    // A drawing pen's lines are joined end to end, as the engine writes them; what a person drafted stays as it was drawn.
+    if (PEN_LAYERS.has(layerOf(el)) && el.closest('[data-dxf-frame]')) {
+      writer.strokes(subpaths.flatMap((sub) => {
+        const pts = sub.pts.map(map);
+        if (sub.closed && pts.length > 2 && pts.every(inside)) return [{ pts, closed: true }];
+        return clipPolyline(sub.closed && pts.length > 2 ? [...pts, pts[0]] : pts, clip).map((piece) => ({ pts: piece, closed: false }));
+      }), layer, pens.own);
+      return;
+    }
     for (const sub of subpaths) {
       const pts = sub.pts.map(map);
       if (arc && !sub.closed && pts.every(inside)) {
