@@ -37,6 +37,41 @@ async function build(...extra: string[]): Promise<Map<string, string>> {
   return new Map(order.map((f) => [f, readFileSync(join(dir, 'dxf', f), 'latin1')]));
 }
 
+/** Each layer of the LAYER table with its line type (group code 6). */
+function layerTypes(dxf: string): [string, string][] {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const out: [string, string][] = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    if (lines[i] !== '0' || lines[i + 1] !== 'LAYER') continue;
+    let name = '', type = '';
+    for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
+      if (lines[j] === '2') name = lines[j + 1];
+      if (lines[j] === '6') type = lines[j + 1];
+    }
+    if (name) out.push([name, type]);
+  }
+  return out;
+}
+
+/** How many entities on an element's layer set their own line type (group code 6) instead of their layer's (an annotation's mark, a
+ * section's dash-dot cutting line on A-ANNO-SYMB, may). */
+function ownLineTypes(dxf: string): number {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const start = lines.findIndex((l, i) => l === 'ENTITIES' && lines[i - 1] === '2');
+  let n = 0;
+  for (let i = start + 1; i + 1 < lines.length; i += 2) {
+    if (lines[i] !== '0') continue;
+    if (lines[i + 1] === 'ENDSEC') break;
+    let layer = '', own = false;
+    for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
+      if (lines[j] === '8') layer = lines[j + 1];
+      if (lines[j] === '6') own = true;
+    }
+    if (own && !layer.startsWith('A-ANNO-')) n++;
+  }
+  return n;
+}
+
 /** A sheet's working files (one per view, `sheetDxfFiles`), in the order they were written. */
 const viewFiles = (files: Map<string, string>, sheet: string): string[] => [...files].filter(([name]) => name.startsWith(`${sheet}_`)).map(([, text]) => text);
 
@@ -200,10 +235,11 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
     expect([...model.keys()].filter((n) => n.startsWith('A-101'))).toEqual(['A-101_Erdgeschoss.dxf', 'A-101_Dachgeschoss.dxf']);
     expect([...element.keys()].filter((n) => n.startsWith('A-101'))).toEqual(['A-101.dxf']);
     const [ground, attic] = viewFiles(model, 'A-101');
-    const g = dxfLayerExtent(ground, 'A-WALL-EXTR')!, a = dxfLayerExtent(attic, 'A-WALL-EXTR')!;
-    for (const e of [g, a]) {
-      expect(e.x0).toBeCloseTo(0, 2);
-      expect(e.y0).toBeCloseTo(0, 2);
+    for (const text of [ground, attic]) {
+      // The walls' hidden lines, the floor below's under the attic, are on the layer's `-HIDD` twin.
+      const walls = ['A-WALL-EXTR', 'A-WALL-EXTR-HIDD'].flatMap((layer) => dxfLayerExtent(text, layer) ?? []);
+      expect(Math.min(...walls.map((e) => e.x0))).toBeCloseTo(0, 2);
+      expect(Math.min(...walls.map((e) => e.y0))).toBeCloseTo(0, 2);
     }
     // Two storeys, two drawings: the plans differ, and together they hold what the sheet's one file held on paper.
     expect(ground).not.toEqual(attic);
@@ -214,5 +250,17 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
   it('a model-unit file leaves out the sheet\'s frame and title block', () => {
     const layers = layersOf(model);
     for (const name of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS']) expect(layers.has(name), name).toBe(false);
+  });
+
+  // The DXF audit of 2026-12-18: an element layer took the pen of the first line written on it, the dashed hidden one, and every cut
+  // and seen line on it then carried its own line type. Hidden lines now have their layer's -HIDD twin, and the rest draw BYLAYER.
+  it('by element, hidden lines are on their layer\'s -HIDD twin and no element\'s line sets its own line type', () => {
+    for (const files of [element, modelMm]) {
+      const text = [...files.values()];
+      const layers = new Map(text.flatMap((t) => layerTypes(t)));
+      expect([...layers.keys()].some((l) => l.endsWith('-HIDD')), 'a -HIDD layer').toBe(true);
+      for (const [name, type] of layers) expect(type === 'DASHED', name).toBe(name.endsWith('-HIDD'));
+      expect(text.reduce((n, t) => n + ownLineTypes(t), 0)).toBe(0);
+    }
   });
 });
