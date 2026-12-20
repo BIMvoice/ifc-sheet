@@ -17,7 +17,7 @@ Issues are for users: bugs and requests that people report. Our own planned and 
   2. *CAD-ready DXF an office can issue as its own*. The reported cases are closed: layers by pen or element, model units 1:1 and millimetres (#831, #1055, #1078). A full set from each of the ten models was issued to DXF on 18 December 2026 (element layers, on paper and in model units) and read back entity by entity. In this order, one pull request each:
      - in model units, plans of one sheet lay one on the other: one file per view (done);
      - hidden lines set each layer's pen, so lines did not follow their layer: a `-HIDD` layer for them (done);
-     - almost every polyline has two points (Holter Tower: 212 MB for 28 sheets): join the runs;
+     - almost every polyline has two points (Holter Tower: 214 MB for 28 sheets, 85 MB joined): join the runs (done);
      - model units leave out dimensions, tags, room names and levels;
      - dimensions are loose lines and text, not DIMENSION entities;
      - doors, windows, level marks and the title block are not blocks;
