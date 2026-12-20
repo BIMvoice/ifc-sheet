@@ -9,9 +9,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { describeTemplateNote, generateDefaultSet, parseSetTemplate, type SetTemplate, type TemplateNoteKey } from '../index.js';
 import { localeProblem, resolveLanguage } from '../cli-language.js';
-import { dxfName } from '../sheet-file-name.js';
+import { sheetDxfFiles } from '../sheet-dxf-files.js';
 import { buildHandoverZip, type HandoverPart } from '../handover.js';
-import { annotateSetHeadless, annotationsOf, exportPdf, openModel, paperStepNote, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, sheetGraphicToDxf, type ProjectFacts } from '../headless.js';
+import { annotateSetHeadless, annotationsOf, exportPdf, openModel, paperStepNote, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, type ProjectFacts } from '../headless.js';
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from '../exports/annotate.js';
 import { annotateWithLabelPreset, labelPresetOfProject, presetLabelsAdded } from '../cli-label-preset.js';
 import type { LabelPresetChoice } from '../annotate/views.js';
@@ -191,6 +191,8 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const dxfWanted = args.dxfOptions ?? DEFAULT_DXF_EXPORT;
   const sheets = await sheetGraphics({ ...set, document: { ...document, sheets: annotatedSheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units) }, onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
   // The DXF is written through the project's CAD layer standard and line types, as the app's is (#619).
+  // A working file per view (`sheetDxfFiles`) is named by its view.
+  const viewName = (id: string) => set.document.views.find((v) => v.id === id)?.name;
   const dxfOptions = { ...(project?.set.cadLayers ? { cadLayers: project.set.cadLayers } : {}), lineTypes: project?.set.lineTypes ?? [], ...(args.dxfOptions ?? {}) };
   const pdf = await exportPdf(args.pac ? pacPages(sheets, set, language, args.intervention, pacMode) : sheets, { title: set.document.name });
   // What the template's rules met in this model (the other notes are the app's to show).
@@ -205,7 +207,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     const tokens = { project: set.document.name, date: new Date().toISOString().slice(0, 10) };
     const parts: HandoverPart[] = [
       { kind: 'pdf', extension: 'pdf', tokens: { ...tokens, sheet: set.document.name }, data: pdf },
-      ...sheets.map((sheet) => ({ kind: 'dxf' as const, extension: 'dxf', tokens: { ...tokens, number: sheet.number, sheet: sheet.name }, data: sheetGraphicToDxf(sheet, dxfOptions) })),
+      ...sheets.flatMap((sheet) => sheetDxfFiles(sheet, dxfOptions, new Set(), viewName).map((f) => ({ kind: 'dxf' as const, extension: 'dxf', tokens: { ...tokens, number: sheet.number, sheet: f.viewId ? `${sheet.name} ${viewName(f.viewId) ?? f.viewId}` : sheet.name }, data: f.data }))),
       { kind: 'ifc', extension: 'ifc', tokens: { ...tokens, sheet: basename(args.model).replace(/\.ifc$/i, '') }, data: bytes },
     ];
     const built = buildHandoverZip(args.pattern, parts);
@@ -218,9 +220,11 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     await mkdir(args.dxf, { recursive: true });
     const used = new Set<string>();
     for (const sheet of sheets) {
-      const file = join(args.dxf, dxfName(sheet.number, used));
-      await writeFile(file, sheetGraphicToDxf(sheet, dxfOptions));
-      io.stdout(`${file}\n`);
+      for (const f of sheetDxfFiles(sheet, dxfOptions, used, viewName)) {
+        const file = join(args.dxf, f.fileName);
+        await writeFile(file, f.data);
+        io.stdout(`${file}\n`);
+      }
     }
   }
   if (project) {
@@ -245,7 +249,8 @@ export const buildCommand: CliCommand = {
           sheet. With --dxf, also write one DXF per sheet into that directory: --dxf-layers element
           puts each element class on its own AIA-style layer (A-WALL-EXTR, A-DOOR, A-GLAZ, A-ANNO-DIMS...), --dxf-units model writes
           each view at its model size in metres (a CAD working file) instead of paper millimetres, and
-          --dxf-units model-mm the same in millimetres.
+          --dxf-units model-mm the same in millimetres. In model units a sheet of several views is one file per view,
+          named by the sheet and the view (A-101_Ground_floor.dxf).
           With --template, the sheets are made by the rules of a set template (a .bvset file
           saved from a project) instead: the same plan-per-storey, elevation and section
           rules the app applies, a rule the model cannot meet skipped and said.

@@ -14,7 +14,7 @@
 import { createElement, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WallSheet } from '@/components/viewer/wall/WallSheet';
-import { sheetDxf } from '@/components/viewer/sheets/sheet-dxf';
+import { sheetDxf, sheetDxfViews } from '@/components/viewer/sheets/sheet-dxf';
 import { sheetSvgText } from '@/components/viewer/sheets/sheet-export';
 import { activateDocumentTab, openProjectView } from '@/project/open-view';
 import { closeDocumentTab, useDocumentTabs } from '@/project/document-tabs';
@@ -50,6 +50,8 @@ export interface Captured {
   svgs: Map<string, string>;
   /** Sheet id → its DXF, when asked for (it is read from the sheet on screen). */
   dxfs: Map<string, Uint8Array>;
+  /** Sheet id → its working file per view, in model units for a sheet of several views (`sheetDxfViews`); such a sheet has no `dxfs` entry. */
+  dxfViews: Map<string, { view: string; data: Uint8Array }[]>;
   /** The sheets that could not be drawn, each with what stopped it. */
   failed: CaptureFailure[];
   /** The person stopped it: the sheets after the one being drawn were not drawn. */
@@ -90,6 +92,7 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
   const before = useDocumentTabs.getState();
   const svgs = new Map<string, string>();
   const dxfs = new Map<string, Uint8Array>();
+  const dxfViews = new Map<string, { view: string; data: Uint8Array }[]>();
   const failed: CaptureFailure[] = [];
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
@@ -127,7 +130,9 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       if (!svg) failed.push({ sheet, reason: 'blank' });
       else {
         svgs.set(sheet.id, sheetSvgText(svg, sheet));
-        if (options.dxf) dxfs.set(sheet.id, sheetDxf(svg, sheet));
+        const views = options.dxf ? sheetDxfViews(svg, sheet) : null;
+        if (views) dxfViews.set(sheet.id, views);
+        else if (options.dxf) dxfs.set(sheet.id, sheetDxf(svg, sheet));
       }
     }
   } finally {
@@ -136,5 +141,5 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
     activateDocumentTab(before.activeId);
     for (const id of useDocumentTabs.getState().openIds) if (!before.openIds.includes(id)) closeDocumentTab(id);
   }
-  return { svgs, dxfs, failed, cancelled: options.signal?.aborted === true };
+  return { svgs, dxfs, dxfViews, failed, cancelled: options.signal?.aborted === true };
 }

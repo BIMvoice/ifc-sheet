@@ -14,7 +14,10 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { dxfCadRules, type DxfUnits } from '@bimvoice/ifcsheet/dxf';
 import { cleanup } from '@/test/render.js';
-import { svgToDxf } from './sheet-dxf';
+import { useProjectStore } from '@/project/project-store';
+import type { ProjectSheet, ProjectView } from '@/project/types';
+import { useDxfExportOptions } from './dxf-export-options';
+import { sheetDxfViews, svgToDxf } from './sheet-dxf';
 
 const NS = 'http://www.w3.org/2000/svg';
 const text = (svg: SVGSVGElement, units: DxfUnits, cad: Parameters<typeof svgToDxf>[4] = []) => new TextDecoder('latin1').decode(svgToDxf(svg, 297, 'm', 1, cad, units));
@@ -182,5 +185,36 @@ describe('a sheet exported as DXF in model units with viewports at two scales', 
 
   it('writes no line-type scale in paper units', () => {
     assert.deepEqual(scales(text(twoViews(), 'paper')), [1, 1]);
+  });
+
+  // The DXF audit of 2026-12-18: each view at its own model coordinates put two storeys one on the other in one file. In model units a
+  // sheet of several views is a working file per view, as the engine writes it (`sheetDxfFiles`).
+  it('in model units writes a file per view, each with that view only, named by the view', () => {
+    const svg = twoViews();
+    const frames = [...svg.querySelectorAll('[data-dxf-frame]')];
+    frames.forEach((g, i) => g.setAttribute('data-viewport-id', `vp${i}`));
+    const sheet = { id: 's', number: 'A-101', name: 'Plans', viewports: [{ id: 'vp0', viewId: 'ground' }, { id: 'vp1', viewId: 'attic' }] } as unknown as ProjectSheet;
+    const views = [{ id: 'ground', name: 'Ground floor', kind: 'plan' }, { id: 'attic', name: 'Attic', kind: 'plan' }] as unknown as ProjectView[];
+    const before = { options: useDxfExportOptions.getState(), views: useProjectStore.getState().views };
+    try {
+      useProjectStore.setState({ views });
+      useDxfExportOptions.setState({ layers: 'pen', units: 'paper' });
+      assert.equal(sheetDxfViews(svg, sheet), null, 'on paper the sheet is one file');
+      useDxfExportOptions.setState({ layers: 'pen', units: 'model' });
+      const files = sheetDxfViews(svg, sheet)!;
+      assert.deepEqual(files.map((f) => f.view), ['Ground floor', 'Attic']);
+      // 40 paper mm at 20 mm per metre is 2 m; at 10 mm per metre, 4 m: each file holds its own view's one line, from its own origin.
+      const spans = files.map((f) => { const d = new TextDecoder('latin1').decode(f.data); return { n: layers(d).filter((l) => l === 'CUT').length, x: xs(d) }; });
+      assert.deepEqual(spans.map((v) => v.n), [1, 1]);
+      assert.deepEqual(spans.map((v) => [Math.min(...v.x), Math.max(...v.x)]), [[0, 2], [0, 4]]);
+      // Each file is its view's own: no line-type scale, as the first view of a file sets it.
+      assert.deepEqual(files.map((f) => scales(new TextDecoder('latin1').decode(f.data))), [[1], [1]]);
+      // A view placed twice is one file holding both; with no second view the sheet keeps its one file.
+      const twice = { ...sheet, viewports: [{ id: 'vp0', viewId: 'ground' }, { id: 'vp1', viewId: 'ground' }] } as unknown as ProjectSheet;
+      assert.equal(sheetDxfViews(svg, twice), null);
+    } finally {
+      useDxfExportOptions.setState(before.options);
+      useProjectStore.setState({ views: before.views });
+    }
   });
 });

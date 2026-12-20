@@ -32,6 +32,8 @@ export interface SheetDxfOptions {
   layers?: DxfLayerScheme;
   /** `paper` (default): the sheet in millimetres. `model` / `model-mm`: each viewport's pens at their model coordinates in metres / millimetres (the sheet must be made with `modelFrames`); the frame, title block, notes and drafts are left out. */
   units?: DxfUnits;
+  /** In model units, only this viewport's view (`sheetDxfFiles` writes one file per view); absent: every viewport. */
+  viewId?: string;
 }
 
 const SYMBOL_PEN = 0.25;
@@ -50,7 +52,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   const units = options.units ?? 'paper';
   // A working file's line-type patterns are defined at the first view's scale in its units, as the app writes them (`svgToDxf`);
   // a view at another scale gives its entities their own line-type scale (group code 48).
-  const firstFrame = sheet.pens.find((p) => p.frame)?.frame;
+  const firstFrame = sheet.pens.find((p) => p.frame && (options.viewId === undefined || p.viewId === options.viewId))?.frame;
   const writer = new DxfR2000(model && firstFrame ? 1 / frameInUnits(firstFrame, units).s : 1);
   for (const l of options.lineTypes ?? []) writer.defineLineType(l.id, l.name, l.dash);
   const flip = (p: Point2D): Point2D => ({ x: p.x, y: sheet.paper.h - p.y });
@@ -88,7 +90,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   if (model) {
     // A CAD working file: the viewports' drawings only, each at its model coordinates in metres or millimetres.
     for (const p of sheet.pens) {
-      if (!p.frame) continue;
+      if (!p.frame || (options.viewId !== undefined && p.viewId !== options.viewId)) continue;
       const frame = frameInUnits(p.frame, units);
       writer.setEntityLineTypeScale((firstFrame?.s ?? p.frame.s) / p.frame.s);
       const to = (q: Point2D) => modelPoint(frame, q);
