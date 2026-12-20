@@ -166,60 +166,47 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
   // The ground floor plan, the north and south elevations, the east and west elevations (mirrored too before #831: their first axis runs
   // backwards on the paper) and the section.
   it.each(['A-101.dxf', 'A-201.dxf', 'A-202.dxf', 'A-301.dxf'])('in model units %s reads as it does on the paper, only scaled, not mirrored (#831)', (name) => {
-    // The same element linework in both files, in the same order: on the paper (mm, y up) and in the model (m). Each run's every step
-    // is the paper's step divided by the viewport's mm per metre, x and y alike: a mirror turns one of them round.
-    // Metres print shorter numbers than paper millimetres, so the model file can leave out a sliver the paper keeps (the writer drops a
-    // polyline shorter than its printed precision), never the reverse. The pairing walks both in order and lets a paper entity under
-    // 0.01 mm go unmatched when the next model entity is not its size at the scale the last paired run showed (within the 4 decimals
-    // printed); every other one must pair, point for point.
-    const pick = (text: string) => dxfEntities(text).filter((s) => (s.type === 'LWPOLYLINE' || s.type === 'LINE') && s.layer.startsWith('A-') && !s.layer.startsWith('A-ANNO'));
-    const span = (e: { points: { x: number; y: number }[] }) => {
-      const xs = e.points.map((q) => q.x), ys = e.points.map((q) => q.y);
-      return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    };
-    // Each view has its own working file now; on the paper its viewport has its own place. The paper's entities are split at the widest
-    // gap between them (the viewports do not overlap), and each part is paired in order with one view's file.
-    const onPaper = pick(element.get(name) ?? ''), views = viewFiles(model, name.replace(/\.dxf$/, '')).map(pick);
+    // The same element linework in both files: on the paper (mm, y up), each view in its own place, and in the view's file (m). The lines are
+    // joined as each file prints them, so entities do not pair one for one; what they draw does. The paper's view is laid on the model's by its
+    // lower left corner and one scale for x and y alike: a mirror, or a line missing on either side, leaves lines that meet nothing.
+    type Segment = { layer: string; ax: number; ay: number; bx: number; by: number };
+    const segments = (text: string): Segment[] => dxfEntities(text).filter((e) => (e.type === 'LWPOLYLINE' || e.type === 'LINE') && e.layer.startsWith('A-') && !e.layer.startsWith('A-ANNO')).flatMap((e) => {
+      const pts = e.closed ? [...e.points, e.points[0]] : e.points;
+      return pts.slice(1).map((b, i) => ({ layer: e.layer, ax: pts[i].x, ay: pts[i].y, bx: b.x, by: b.y }));
+    });
+    const extent = (list: readonly Segment[]) => ({
+      x0: Math.min(...list.map((q) => Math.min(q.ax, q.bx))), x1: Math.max(...list.map((q) => Math.max(q.ax, q.bx))),
+      y0: Math.min(...list.map((q) => Math.min(q.ay, q.by))), y1: Math.max(...list.map((q) => Math.max(q.ay, q.by))),
+    });
+    const onPaper = segments(element.get(name) ?? ''), views = viewFiles(model, name.replace(/\.dxf$/, '')).map(segments);
     expect(views.length).toBe(2);
-    const centre = (e: { points: { x: number; y: number }[] }) => ({ x: e.points.reduce((n, q) => n + q.x, 0) / e.points.length, y: e.points.reduce((n, q) => n + q.y, 0) / e.points.length });
+    // The viewports do not overlap: the paper's lines are split at the widest gap between their middles.
     const split = (axis: 'x' | 'y') => {
-      const at = onPaper.map((e) => centre(e)[axis]).sort((a, b) => a - b);
+      const mid = (q: Segment) => (axis === 'x' ? q.ax + q.bx : q.ay + q.by) / 2;
+      const at = onPaper.map(mid).sort((a, b) => a - b);
       let gap = 0, cut = 0;
       for (let k = 1; k < at.length; k++) if (at[k] - at[k - 1] > gap) { gap = at[k] - at[k - 1]; cut = (at[k] + at[k - 1]) / 2; }
-      return { axis, gap, cut };
+      return { gap, parts: [onPaper.filter((q) => mid(q) < cut), onPaper.filter((q) => mid(q) >= cut)] };
     };
-    const by = [split('x'), split('y')].sort((a, b) => b.gap - a.gap)[0];
-    const parts = [onPaper.filter((e) => centre(e)[by.axis] < by.cut), onPaper.filter((e) => centre(e)[by.axis] >= by.cut)];
-    /** Pair a paper part with a view's file in order; the number of steps compared, or why not. */
-    const pair = (paperPart: typeof onPaper, inModel: typeof onPaper): number | string => {
-      let compared = 0, skipped = 0, m = 0, scale = 0;
-      for (const [i, p] of paperPart.entries()) {
-        const tiny = span(p) < 0.01;
-        const next = inModel[m];
-        const partner = next && next.points.length === p.points.length && (scale ? Math.abs(span(next) - span(p) * scale) <= 0.00015 : span(next) < 0.002);
-        if (tiny && !partner) { skipped++; continue; }
-        if (!next || next.points.length !== p.points.length) return `paper #${i} has no partner`;
-        m++;
-        let k = 0;
-        for (let j = 1; j < next.points.length; j++) {
-          const pd = { x: p.points[j].x - p.points[j - 1].x, y: p.points[j].y - p.points[j - 1].y };
-          const md = { x: next.points[j].x - next.points[j - 1].x, y: next.points[j].y - next.points[j - 1].y };
-          if (Math.hypot(pd.x, pd.y) < 1) continue;
-          k ||= Math.hypot(md.x, md.y) / Math.hypot(pd.x, pd.y);
-          scale = k;
-          if (Math.abs(md.x - pd.x * k) > 0.0005 || Math.abs(md.y - pd.y * k) > 0.0005) return `#${i} step ${j} is not the paper's, scaled`;
-          compared++;
-        }
-      }
-      if (m !== inModel.length) return `${inModel.length - m} model entities unpaired`;
-      if (skipped !== paperPart.length - inModel.length) return 'slivers do not add up';
-      return compared;
+    const { parts } = [split('x'), split('y')].sort((a, b) => b.gap - a.gap)[0];
+    /** How many of `list`'s lines have a middle on none of `others` of the same layer, 1 mm in the model allowed. */
+    const unmet = (list: readonly Segment[], others: readonly Segment[]) => list.filter((q) => {
+      const x = (q.ax + q.bx) / 2, y = (q.ay + q.by) / 2;
+      return !others.some((o) => {
+        if (o.layer !== q.layer) return false;
+        const dx = o.bx - o.ax, dy = o.by - o.ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - o.ax) * dx + (y - o.ay) * dy) / l2)) : 0;
+        return Math.hypot(o.ax + t * dx - x, o.ay + t * dy - y) < 0.001;
+      });
+    }).length;
+    const apart = (part: readonly Segment[], view: readonly Segment[]): number => {
+      const p = extent(part), v = extent(view), k = (v.x1 - v.x0) / (p.x1 - p.x0);
+      if (Math.abs((v.y1 - v.y0) - (p.y1 - p.y0) * k) > 0.001) return Infinity;
+      const laid = part.map((q) => ({ layer: q.layer, ax: v.x0 + (q.ax - p.x0) * k, ay: v.y0 + (q.ay - p.y0) * k, bx: v.x0 + (q.bx - p.x0) * k, by: v.y0 + (q.by - p.y0) * k }));
+      return unmet(laid, view) + unmet(view, laid);
     };
-    const straight = [pair(parts[0], views[0]), pair(parts[1], views[1])];
-    const results = straight.every((r) => typeof r === 'number') ? straight : [pair(parts[0], views[1]), pair(parts[1], views[0])];
-    for (const r of results) expect(typeof r === 'number' ? 'paired' : r).toBe('paired');
-    const compared = (results as number[]).reduce((n, c) => n + c, 0);
-    expect(compared).toBeGreaterThan(20);
+    for (const v of views) expect(v.length).toBeGreaterThan(20);
+    expect(Math.min(apart(parts[0], views[0]) + apart(parts[1], views[1]), apart(parts[0], views[1]) + apart(parts[1], views[0]))).toBe(0);
   });
 
   it('in model units an elevation stands on its real heights: the ground at 0, the walls up to their tops (#831)', () => {

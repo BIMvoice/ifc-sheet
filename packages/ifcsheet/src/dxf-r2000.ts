@@ -15,6 +15,7 @@
  * `\U+XXXX` escape that R2000 readers decode (#617), where a plain encode would have made it `?`.
  */
 
+import { joinRuns, type PrintedVertex } from './dxf-join.js';
 import { encodeDxfCp1252 } from '@ifc-lite/drawing-2d';
 import { dashOf, type LineType } from './draft-look.js';
 import { arcThrough } from './figure-leader.js';
@@ -187,7 +188,11 @@ export class DxfR2000 {
   }
 
   line(a: P, b: P, layer: string, pen?: PenSpec): void {
-    this.out.push(...this.head('LINE', layer, pen), '100', 'AcDbLine', '10', fmt(a.x), '20', fmt(a.y), '30', '0', '11', fmt(b.x), '21', fmt(b.y), '31', '0');
+    this.printedLine([fmt(a.x), fmt(a.y)], [fmt(b.x), fmt(b.y)], layer, pen);
+  }
+
+  private printedLine(a: PrintedVertex, b: PrintedVertex, layer: string, pen?: PenSpec): void {
+    this.out.push(...this.head('LINE', layer, pen), '100', 'AcDbLine', '10', a[0], '20', a[1], '30', '0', '11', b[0], '21', b[1], '31', '0');
   }
 
   /**
@@ -196,7 +201,19 @@ export class DxfR2000 {
    * aborts the whole file on a zero-length segment, which a segment shorter than the printed precision becomes.
    */
   polyline(pts: readonly P[], layer: string, pen?: PenSpec, closed = false): void {
-    const printed = printedVertices(pts, closed);
+    this.printedPolyline(printedVertices(pts, closed), layer, pen, closed);
+  }
+
+  /** One pen's lines, joined where they meet (`joinRuns`): a chain is one LWPOLYLINE, a segment that meets nothing a LINE. */
+  strokes(runs: readonly { pts: readonly P[]; closed: boolean }[], layer: string, pen?: PenSpec): void {
+    const printed = runs.map((r) => ({ pts: printedVertices(r.pts, r.closed), closed: r.closed })).filter((r) => r.pts.length > 1);
+    for (const { pts, closed } of joinRuns(printed)) {
+      if (pts.length === 2) this.printedLine(pts[0], pts[1], layer, pen);
+      else this.printedPolyline(pts, layer, pen, closed);
+    }
+  }
+
+  private printedPolyline(printed: readonly PrintedVertex[], layer: string, pen: PenSpec | undefined, closed: boolean): void {
     if (printed.length < 2) return;
     this.out.push(...this.head('LWPOLYLINE', layer, pen), '100', 'AcDbPolyline', '90', String(printed.length), '70', closed ? '1' : '0');
     for (const [x, y] of printed) this.out.push('10', x, '20', y);
