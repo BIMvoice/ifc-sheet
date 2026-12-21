@@ -135,6 +135,12 @@ export interface ModelFrame { x: number; y: number; s: number }
 /** On a sheet pen, with the DXF options (`DxfSheetOptions`): the class and `IsExternal` of what the pen draws, and where its viewport's drawing is on the paper. */
 export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame; /** The view of the viewport the pen draws in, with `frame`: what a working file per view is cut by. */ viewId?: string }
 
+/** Where a viewport's annotation stands in the model, for a working file per view (`sheetGraphicToDxf`): its frame and view, as its pens carry them. */
+export type ModelTags = Pick<DxfPenTags, 'frame' | 'viewId'>;
+
+/** A viewport's annotation (`SheetText`, `SheetStroke`) tagged with where it stands in the model; untagged when no frame is kept (`modelFrames`). */
+export const inModel = <T extends object>(tags: ModelTags | null, list: readonly T[]): T[] => (tags ? list.map((x) => ({ ...x, ...tags })) : [...list]);
+
 /**
  * A paper point (millimetres, y down as drawn) in the model, metres, y up, as a CAD file reads it: the viewport as it reads on the sheet,
  * at true size, about the drawing's origin. Only scaled and moved, never mirrored (#831): a plan's x and y are the IFC's east and north
