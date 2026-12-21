@@ -6,7 +6,7 @@
 /** The title block: layout, parameters, sources, revisions, the standard and the Romanian block, and text measuring. Add new exports of this area here, not in `../index.ts`. */
 
 // The title block's layout, parameters and printing
-export { printTitleBlock, sheetFields, sheetLookup, titleBlockMisfits, type TitleBlockMisfit } from '../title-block-print.js';
+export { printTitleBlock, sheetFields, sheetLookup, titleBlockField, titleBlockMisfits, type TitleBlockMisfit } from '../title-block-print.js';
 export { formatTitleBlockDate } from '../title-block-date.js';
 export { sheetScaleLine, sheetScaleText } from '../sheet-scale.js';
 export { LOGO_FIELD, LOGO_MAX_BYTES, TITLE_BLOCK_FIELDS, titleBlockOf, withTypedProjectName, type TitleBlockField } from '../title-block-fields.js';

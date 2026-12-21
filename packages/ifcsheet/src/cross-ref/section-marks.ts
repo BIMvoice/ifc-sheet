@@ -16,7 +16,7 @@ import type { DraftEntity, Pt } from '../draft-types.js';
 import type { ProjectSheet, ProjectView } from '../document.js';
 import { anchorFor, boxesOverlap, boxOfPoints, centreOf, halfAlong, type CrossRefBox } from './boxes.js';
 import { referenceLabel, viewReference } from './reference.js';
-import { markHeadReach, placementOf, sectionLink, sectionNormal, symbolParts, withoutSectionLink } from './section-geometry.js';
+import { markHeadReach, placementOf, SECTION_REFERENCE, sectionLink, sectionNormal, symbolParts, withoutSectionLink } from './section-geometry.js';
 
 type SheetLike = Pick<ProjectSheet, 'number' | 'viewports'>;
 
@@ -117,7 +117,7 @@ export function sectionReferenceDrafts(
     });
     const p = best?.p ?? home;
     taken.push(boxAt(p));
-    out.push({ ...d, id: `${d.id}${XREF}`, params: withoutSectionLink(d.params), shape: { type: 'text', p, text: label, height, rotation: 0 } });
+    out.push({ ...d, id: `${d.id}${XREF}`, params: { ...withoutSectionLink(d.params), [SECTION_REFERENCE]: id }, shape: { type: 'text', p, text: label, height, rotation: 0 } });
   }
   return out;
 }

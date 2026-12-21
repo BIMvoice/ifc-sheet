@@ -56,7 +56,10 @@ function entitiesOf(dxf: string): { version: string; entities: Entity[] } {
   return { version: lines[at + 2]?.trim() ?? '', entities };
 }
 const layersOf = (entities: readonly Entity[]) => [...new Set(entities.map((e) => e.layer))].sort();
-const textsOf = (entities: readonly Entity[]) => entities.filter((e) => e.type === 'TEXT').map((e) => e.value).sort();
+/** The texts a file shows: each TEXT, and each ATTRIB (a mark's letter or figure, a title block field) where its INSERT stands. */
+const textsOf = (entities: readonly Entity[]) => entities.filter((e) => e.type === 'TEXT' || e.type === 'ATTRIB').map((e) => e.value).sort();
+/** What draws a mark on REFERENCES now: its block's INSERT with the values that follow it (DXF audit, marks), or a loose line or text. */
+const MARK_ENTITIES = new Set(['LINE', 'TEXT', 'INSERT', 'ATTRIB', 'SEQEND']);
 
 const WASM = new URL('../../../../../../packages/wasm/pkg/ifc-lite_bg.wasm', import.meta.url);
 const skip = planModelMissing(FZK_HAUS) || (existsSync(WASM) ? false : 'the wasm bundle is not built: run `pnpm build:wasm:fetch`');
@@ -92,7 +95,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   });
 
   /** The app's A-101, as the DXF button writes it. */
-  async function appDxf(draft?: { layer: string; dimension?: true }): Promise<string> {
+  async function appDxf(draft?: { layer: string; dimension?: true; level?: true }): Promise<string> {
     resetProject();
     clearDraftHistory();
     useViewDrawings.setState({ byView: {} });
@@ -115,7 +118,8 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       const layerId = addLayer(draft.layer);
       commitDrafts([...useProjectStore.getState().drafts, newDraft(vp.viewId, layerId, { type: 'line', a: { x: vp.center.x - 3, y: vp.center.y }, b: { x: vp.center.x + 3, y: vp.center.y } }), newDraft(vp.viewId, layerId, { type: 'text', p: { x: vp.center.x - 3, y: vp.center.y + 1 }, text: 'Hand note', height: 0.25, rotation: 0 }),
         // A 2.40 m dimension, 1 m off what it measures, well inside the plan's box.
-        ...(draft.dimension ? [newDraft(vp.viewId, layerId, { type: 'dimension', variant: 'aligned', a: { x: vp.center.x - 1.2, y: vp.center.y - 2 }, b: { x: vp.center.x + 1.2, y: vp.center.y - 2 }, at: { x: vp.center.x, y: vp.center.y - 1 }, height: 0.25 })] : [])]);
+        ...(draft.dimension ? [newDraft(vp.viewId, layerId, { type: 'dimension', variant: 'aligned', a: { x: vp.center.x - 1.2, y: vp.center.y - 2 }, b: { x: vp.center.x + 1.2, y: vp.center.y - 2 }, at: { x: vp.center.x, y: vp.center.y - 1 }, height: 0.25 })] : []),
+        ...(draft.level ? [newDraft(vp.viewId, layerId, { type: 'level', p: { x: vp.center.x + 2, y: vp.center.y + 2 }, value: 2.7, height: 0.25 })] : [])]);
     }
     const captured = await captureSheets([sheet], { dxf: true });
     assert.deepEqual(captured.failed, []);
@@ -142,7 +146,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     // Both sides draw the plan's elevation marks ("1 / A-201", ...) and its sections' marks now (the engine's `cross-ref/`, #619), as drafts on
     // their own layer REFERENCES (`REFERENCE_LAYER`), so the layers are compared whole. Nothing is left on layer 0 (milestone 1 outcome check).
     const marks = app.entities.filter((e) => e.layer === 'REFERENCES');
-    assert.ok(marks.length > 0 && marks.every((e) => e.type === 'LINE' || e.type === 'TEXT'), 'the reference layer holds only the reference marks (lines and their labels)');
+    assert.ok(marks.length > 0 && marks.every((e) => MARK_ENTITIES.has(e.type)), `the reference layer holds only the reference marks (${[...new Set(marks.map((e) => e.type))].join(', ')})`);
     assert.ok(cli.entities.some((e) => e.layer === 'REFERENCES'), 'the CLI draws the reference marks on REFERENCES too');
     assert.ok(!app.entities.some((e) => e.layer === '0') && !cli.entities.some((e) => e.layer === '0'), 'nothing on layer 0');
     assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
@@ -167,7 +171,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     const app = entitiesOf(await appDxf({ layer: 'A-WALL-DRAFT' }));
     const cli = entitiesOf(await cliDxf(true));
     const marks = app.entities.filter((e) => e.layer === 'REFERENCES');
-    assert.ok(marks.some((e) => e.type === 'LINE') && marks.some((e) => e.type === 'TEXT'), 'the app draws the reference marks on REFERENCES');
+    assert.ok(marks.some((e) => e.type === 'INSERT') && marks.some((e) => e.type === 'ATTRIB'), 'the app draws the reference marks on REFERENCES, as blocks with their letters');
     // The same layers: the stored section symbols on REFERENCES (the layer the app lays a set's sections out on), the hand-drawn line and text on
     // the layer of their own, none on SHEET and none on 0.
     assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
@@ -176,7 +180,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     // The app writes a line as a LINE and a polyline as a polyline, the engine's writer a run as a polyline: strokes are counted together. What the app
     // also writes on REFERENCES and the engine does not is the derived reference marks ("1 / A-301", the elevation marks: `cross-ref-marks.ts`, made fresh when a
     // sheet is drawn, not stored) and some stored marks the sheet leaves out of the viewport (not looked into here).
-    const strokes = (list: readonly Entity[], layer: string) => list.filter((e) => e.layer === layer && e.type !== 'TEXT').length;
+    const strokes = (list: readonly Entity[], layer: string) => list.filter((e) => e.layer === layer && !['TEXT', 'ATTRIB', 'SEQEND'].includes(e.type)).length;
     assert.equal(strokes(cli.entities, 'A-WALL-DRAFT'), strokes(app.entities, 'A-WALL-DRAFT'), 'the drafted line');
     assert.equal(strokes(cli.entities, 'A-WALL-DRAFT'), 1);
     assert.deepEqual(textsOf(cli.entities.filter((e) => e.layer === 'A-WALL-DRAFT')), ['Hand note']);
@@ -209,7 +213,51 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       assert.equal(loose.length, 0, `${side}: no symbol line is left loose`);
     }
   });
+
+  it('write each section and elevation mark as one block, its letters and sheet references editable attributes, the same on both sides (DXF audit, marks)', async () => {
+    const app = await appDxf();
+    const cli = await cliDxf();
+    // Sorted: the app's sheet draws the elevation marks before the sections' and CAD does not read the order; the names say which is which.
+    const marks = (dxf: string) => insertsOf(dxf).filter((i) => /^(SECTION|ELEVATION)-\d+$/.test(i.block)).map((i) => `${i.layer} ${i.block}`).sort();
+    assert.ok(marks(cli).some((m) => m.endsWith('SECTION-1')) && marks(cli).some((m) => m.endsWith('ELEVATION-1')), `the CLI writes the marks as INSERTs (${marks(cli).join(', ')})`);
+    assert.deepEqual(marks(app), marks(cli));
+    const fields = (dxf: string) => attribsOf(dxf).filter((a) => /^(SECTION|ELEVATION)-/.test(a.block)).map((a) => `${a.block} ${a.tag}=${a.value}`).sort();
+    assert.ok(fields(cli).some((f) => /SECTION-\d+ SECTION=A$/.test(f)), `a section's letter is its attribute (${fields(cli).join(', ')})`);
+    assert.deepEqual(fields(app), fields(cli));
+  });
+
+  it('write a drafted level mark as a block whose figure is an editable attribute, the same on both sides (DXF audit, marks)', async () => {
+    const app = await appDxf({ layer: 'A-ANNO-LEVL', level: true });
+    const cli = await cliDxf(true);
+    const levels = (dxf: string) => insertsOf(dxf).filter((i) => i.block.startsWith('LEVEL-')).map((i) => `${i.layer} ${i.block}`);
+    assert.equal(levels(cli).length, 1, 'the CLI writes the mark as one INSERT');
+    assert.deepEqual(levels(app), levels(cli));
+    const figures = (dxf: string) => attribsOf(dxf).filter((a) => a.block.startsWith('LEVEL-')).map((a) => `${a.tag}=${a.value}`);
+    assert.deepEqual(figures(cli), ['LEVEL=+2.70']);
+    assert.deepEqual(figures(app), figures(cli));
+    for (const [side, dxf] of [['app', app], ['cli', cli]] as const) {
+      // Beside the INSERT (with its ATTRIB and SEQEND) the layer keeps only the hand-drawn line and note, none of the mark's lines or its figure.
+      const loose = entitiesOf(dxf).entities.filter((e) => e.layer === 'A-ANNO-LEVL' && !['INSERT', 'ATTRIB', 'SEQEND'].includes(e.type));
+      assert.deepEqual(textsOf(loose), ['Hand note'], `${side}: the figure is in the block only`);
+      assert.equal(loose.filter((e) => e.type !== 'TEXT').length, 1, `${side}: one loose line, the hand-drawn one (${loose.map((e) => e.type).join(", ")})`);
+    }
+  });
 });
+
+/** Each ATTRIB of a DXF: the block its INSERT places (the one before it), its tag and its value. */
+function attribsOf(dxf: string): { block: string; tag: string; value: string }[] {
+  const l = dxf.split(/\r?\n/);
+  const out: { block: string; tag: string; value: string }[] = [];
+  let block = '';
+  for (let i = 0; i + 1 < l.length; i += 2) {
+    if (l[i].trim() !== '0' || !['INSERT', 'ATTRIB'].includes(l[i + 1].trim())) continue;
+    const codes = new Map<string, string>();
+    for (let j = i + 2; j + 1 < l.length && l[j].trim() !== '0'; j += 2) codes.set(l[j].trim(), l[j + 1]);
+    if (l[i + 1].trim() === 'INSERT') block = codes.get('2') ?? '';
+    else out.push({ block, tag: codes.get('2') ?? '', value: codes.get('1') ?? '' });
+  }
+  return out;
+}
 
 /** Each INSERT of a DXF's entities: its layer and the block it places. */
 function insertsOf(dxf: string): { layer: string; block: string }[] {

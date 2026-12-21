@@ -85,11 +85,15 @@ export function dxfEntities(dxf: string): DxfEntity[] {
     blocks.set(name, entitiesFrom(lines, j));
   }
   const start = lines.findIndex((l, i) => l.trim() === 'ENTITIES' && lines[i - 1]?.trim() === '2');
-  return entitiesFrom(lines, start + 1).flatMap(({ block, ...e }) => {
+  // What is drawn: a block's parts in place of its INSERT, its fields' definitions (ATTDEF) left out for the values the INSERT carries
+  // (ATTRIB, a text where it stands), and the SEQEND that closes them dropped.
+  return entitiesFrom(lines, start + 1).flatMap(({ block, ...e }): DxfEntity[] => {
+    if (e.type === 'SEQEND') return [];
+    if (e.type === 'ATTRIB') return [{ ...e, type: 'TEXT' }];
     const parts = e.type === 'INSERT' && block !== undefined ? blocks.get(block) : undefined;
     if (!parts) return [e];
     const at = e.points[0] ?? { x: 0, y: 0 };
-    return parts.map((p) => ({ type: p.type, layer: p.layer, closed: p.closed, points: p.points.map((q) => ({ x: q.x + at.x, y: q.y + at.y })) }));
+    return parts.filter((p) => p.type !== 'ATTDEF').map((p) => ({ type: p.type, layer: p.layer, closed: p.closed, points: p.points.map((q) => ({ x: q.x + at.x, y: q.y + at.y })) }));
   });
 }
 

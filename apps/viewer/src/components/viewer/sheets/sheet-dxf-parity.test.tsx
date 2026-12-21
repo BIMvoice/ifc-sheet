@@ -25,19 +25,22 @@ import { svgToDxf } from './sheet-dxf';
 const appFile = (svg: SVGSVGElement) => new TextDecoder('latin1').decode(svgToDxf(svg, 297, 'parity', 1));
 const cliFile = (dxf: Uint8Array) => new TextDecoder('latin1').decode(dxf);
 
-/** The (layer, value) of every TEXT entity of a DXF text, from its group codes. */
+/** The (layer, value) of every text a DXF shows, from its group codes: each TEXT, and each ATTRIB as `TAG=value` (a title block field, DXF audit). */
 function textsOf(dxf: string): { layer: string; value: string }[] {
   const lines = dxf.split(/\r?\n/);
   const out: { layer: string; value: string }[] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
-    if (lines[i].trim() !== '0' || lines[i + 1].trim() !== 'TEXT') continue;
+    const kind = lines[i + 1].trim();
+    if (lines[i].trim() !== '0' || (kind !== 'TEXT' && kind !== 'ATTRIB')) continue;
     let layer = '';
     let value = '';
+    let tag = '';
     for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) {
       if (lines[j].trim() === '8') layer = lines[j + 1];
       if (lines[j].trim() === '1') value = lines[j + 1];
+      if (lines[j].trim() === '2') tag = lines[j + 1];
     }
-    out.push({ layer, value });
+    out.push({ layer, value: kind === 'ATTRIB' ? `${tag}=${value}` : value });
   }
   return out;
 }
@@ -65,6 +68,8 @@ describe('the sheet DXF: app and CLI write the same text', () => {
       assert.ok(app.length > 3, `the app writes the title block's text (${app.length})`);
       assert.ok(cli.length > 3, `the CLI writes the title block's text (${cli.length})`);
       assert.deepEqual(cli, app);
+      // The title block's fields are editable attributes on both sides, the same tags with the same values.
+      assert.ok(app.includes('SHEETNUMBER=A-101') && app.includes(`SHEETNAME=${row.sheetName}`), `the app's fields (${app.filter((v) => v.includes('=')).join(', ')})`);
     });
   }
 

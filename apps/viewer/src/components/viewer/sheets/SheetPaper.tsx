@@ -41,7 +41,7 @@ import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
 import { memoOn } from './shared-memo';
 import { pensMemo, sharedCoverLines } from './sheet-memos';
-import { AXIS_NAME, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, withReferenceLayer, type ViewTitleLayout } from '@bimvoice/ifcsheet';
+import { AXIS_NAME, dxfMarkTag, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout, withReferenceLayer } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
 import { dxfCadRules } from '@bimvoice/ifcsheet/dxf';
@@ -203,8 +203,8 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const draftNode = (e: DraftEntity) => {
     const color = layerColor.get(e.layerId);
     return color === null ? null : isGeometry(e.shape)
-      ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} />
-      : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
+      ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} mark={dxfMarkTag(e)} />
+      : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))} {...dxfMarkTag(e)}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
   };
   const titleBox = viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }); const title = viewTitleLayout(titleBox, standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h, slot: { x: left, w: box.width } });
   const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : { title: { box: titleBox, layout: title, text: titleText, size: standard.type.viewTitle, marks: markBoxes } }) });
@@ -305,12 +305,13 @@ function useDraftingStandards() {
 }
 
 /** A drafted line on paper with its layer's pen (weight and line type, millimetres). */
-function PenPath({ layer, params, d, color }: { layer: DraftLayer | undefined; params: DraftEntity['params']; d: string; color: string }) {
+function PenPath({ layer, params, d, color, mark }: { layer: DraftLayer | undefined; params: DraftEntity['params']; d: string; color: string; mark?: { 'data-dxf-mark'?: string } }) {
   const lineTypes = useProjectStore((s) => s.lineTypes);
   // The layer's pen, and over it what the element sets itself; a colour the layer gives is the layer's (it is `color`), the element's own wins.
   const pen = entityPen(layer, params, lineTypes ?? []);
   const own = typeof params[overrideKey('color')] === 'string' && params[overrideKey('color')] !== '' ? pen.color : color;
-  return <path {...lineTags(layer, pen.own)} {...printOnly(layer)} d={d} stroke={own} strokeWidth={pen.width} strokeDasharray={pen.dash.length ? pen.dash.join(' ') : undefined} fill="none" />;
+  // A part of a mark carries the mark (`dxfMarkTag`): the DXF puts the mark's parts in one block, as the engine's does.
+  return <path {...lineTags(layer, pen.own)} {...printOnly(layer)} {...mark} d={d} stroke={own} strokeWidth={pen.width} strokeDasharray={pen.dash.length ? pen.dash.join(' ') : undefined} fill="none" />;
 }
 
 /** What marks an element of a layer that does not print: the print and PDF export leave it out (`sheetSvgText`), the screen and the DXF keep it. */

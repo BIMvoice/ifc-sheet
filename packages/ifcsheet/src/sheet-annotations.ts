@@ -44,6 +44,7 @@ import type { SheetLocale } from './units-and-numbers.js';
 import { annotationAtFactor, annotationFactor, viewportPaperUnit } from './viewport-annotation.js';
 import { viewportHiddenLayers } from './view-templates.js';
 import { withReferenceLayer } from './cross-ref/reference-layer.js';
+import { dxfMarkTag } from './dxf-mark.js';
 
 /** What the viewports' drafts are drawn with: the project's drafts, layers, layer groups and styles, and the language of the figures. */
 export interface SheetAnnotations {
@@ -121,7 +122,7 @@ export function viewportAnnotations(
     if (isGeometry(shape)) {
       const pen = entityPen(layer, e.params, a.lineTypes);
       drawCurve(shape, pen, { at, clip, out });
-      tagged(lineTags(layer, pen.own));
+      tagged({ ...lineTags(layer, pen.own), ...dxfMarkTag(e) });
       continue;
     }
     const mark = context(colour, lookOf(a.book, e.params));
@@ -173,7 +174,7 @@ export function viewportAnnotations(
       // A grid line crosses a crop without its bubble, and a symbol is a drawing; any other mark goes with its figure.
       if (shown.length === 0 && sized.type !== 'axis' && sized.type !== 'symbol') out.strokes.length = s0;
     }
-    tagged(layerTags(layer, cadKindOf(shape)));
+    tagged({ ...layerTags(layer, cadKindOf(shape)), ...dxfMarkTag(e) });
     for (let i = s0; i < out.strokes.length; i++) if (!out.strokes[i].ref) out.strokes[i] = { ...out.strokes[i], ref: ref() };
     for (let i = t0; i < out.texts.length; i++) if (!out.texts[i].ref) out.texts[i] = { ...out.texts[i], ref: ref() };
   }

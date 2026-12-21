@@ -15,9 +15,10 @@
  * `\U+XXXX` escape that R2000 readers decode (#617), where a plain encode would have made it `?`.
  */
 
+import { uniqueTag, type DxfTextOptions } from './dxf-attribute.js';
 import { joinRuns, type PrintedVertex } from './dxf-join.js';
 import { encodeDxfCp1252 } from '@ifc-lite/drawing-2d';
-import { dashOf, type LineType } from './draft-look.js';
+import { LINE_TYPE_NAME, lineTypeRecords } from './dxf-line-types.js';
 import { arcThrough } from './figure-leader.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
@@ -28,7 +29,6 @@ import { aciOf, dxfLineWeight, trueColor } from './dxf-colour.js';
 type P = { x: number; y: number };
 
 /** Skeleton handles: the LTYPE and LAYER tables, model space's block record, the plot-style placeholder. */
-const LTYPE_TABLE = '2';
 const LAYER_TABLE = '1';
 const STYLE_TABLE = '5';
 const MODEL_SPACE = '17';
@@ -66,7 +66,6 @@ function printedVertices(pts: readonly P[], closed: boolean): [string, string][]
   return out;
 }
 const safeName = (s: string) => s.replace(/[<>/\\":;?*|=`]/g, '_').trim().slice(0, 255) || '0';
-const LINE_TYPE_NAME: Record<LineType, string> = { continuous: 'Continuous', dashed: 'DASHED', dotted: 'DOT', dashdot: 'DASHDOT' };
 
 /**
  * A project line type's name as a DXF table name: ASCII only (a letter outside windows-1252, such as ș, ț or ă, would be written as `?`,
@@ -95,6 +94,7 @@ export class DxfR2000 {
   private owner = MODEL_SPACE;
   /** The blocks, by the key their writer gave: a dimension's anonymous `*D` block, a door's or window's symbol (`symbol`). */
   private readonly blocks = new Map<string, { name: string; record: string; begin: string; end: string; anonymous: boolean; entities: string[] }>();
+  private readonly attributes = new Map<string, { body: string[]; tag: string; layer: string; pen?: PenSpec }[]>();
   private readonly dimStyles = new Map<string, { name: string; spec: DimStyleSpec }>();
   private handle = FIRST_HANDLE;
   /** The text styles in use, by name: one per face (`dxf-text-style`), each with the handle its STYLE record has. */
@@ -252,14 +252,51 @@ export class DxfR2000 {
   }
 
   /** A TEXT in `face`'s style; absent: the sheet's Inter. */
-  text(at: P, value: string, height: number, layer: string, options: { rotationDeg?: number; align?: 'left' | 'center' | 'right'; pen?: PenSpec; face?: DxfTextFace } = {}): void {
+  text(at: P, value: string, height: number, layer: string, options: DxfTextOptions = {}): void {
+    const body = this.textBody(at, value, height, options);
+    if (body) this.out.push(...this.head('TEXT', layer, options.pen), ...body, '100', 'AcDbText');
+  }
+
+  /** A text's AcDbText codes, shared by TEXT, ATTDEF and ATTRIB; null when there is nothing to set. */
+  private textBody(at: P, value: string, height: number, options: DxfTextOptions): string[] | null {
     const clean = value.replace(/[\r\n]+/g, ' ').trim();
-    if (!clean || !(height > 0)) return;
+    if (!clean || !(height > 0)) return null;
     const h = options.align === 'center' ? 1 : options.align === 'right' ? 2 : 0;
-    this.out.push(...this.head('TEXT', layer, options.pen), '100', 'AcDbText', '10', fmt(at.x), '20', fmt(at.y), '30', '0', '40', fmt(height), '1', escapeDxfText(clean),
-      '50', fmt(options.rotationDeg ?? 0), '7', this.textStyle(options.face ?? INTER).name);
-    if (h) this.out.push('72', String(h), '11', fmt(at.x), '21', fmt(at.y), '31', '0');
-    this.out.push('100', 'AcDbText');
+    return ['100', 'AcDbText', '10', fmt(at.x), '20', fmt(at.y), '30', '0', '40', fmt(height), '1', escapeDxfText(clean), '50', fmt(options.rotationDeg ?? 0),
+      '7', this.textStyle(options.face ?? INTER).name, ...(h ? ['72', String(h), '11', fmt(at.x), '21', fmt(at.y), '31', '0'] : [])];
+  }
+
+  /** `draw`'s entities into block `key` (named `name`), its base the drawing's origin; `insertBlock` places it. */
+  inBlock(key: string, name: string, draw: () => void): void {
+    this.into(key, safeName(name), false, draw);
+  }
+
+  /**
+   * An editable field of block `key`: an ATTDEF in the block set out as `text` writes it, and its value as an ATTRIB of the block's INSERT,
+   * so a CAD user edits the value in place (the title block's sheet number, title, scale, date). `tag` is made unique in the block.
+   */
+  attribute(key: string, tag: string, at: P, value: string, height: number, layer: string, options: DxfTextOptions = {}): void {
+    const body = this.textBody(at, value, height, options);
+    if (!body) return;
+    const list = this.attributes.get(key) ?? [];
+    this.attributes.set(key, list);
+    const own = uniqueTag(tag, list.map((a) => a.tag));
+    list.push({ body, tag: own, layer, ...(options.pen ? { pen: options.pen } : {}) });
+    this.into(key, key, false, () => this.out.push(...this.head('ATTDEF', layer, options.pen), ...body, '100', 'AcDbAttributeDefinition', '3', own, '2', own, '70', '0'));
+  }
+
+  /** Block `key`'s INSERT at the origin, followed by its fields' values (ATTRIB) and their SEQEND when it has any. */
+  insertBlock(key: string, layer: string, pen?: PenSpec): void {
+    const block = this.blocks.get(key);
+    if (!block) return;
+    const head = this.head('INSERT', layer, pen), handle = head[3], fields = this.attributes.get(key) ?? [];
+    this.out.push(...head, '100', 'AcDbBlockReference', ...(fields.length ? ['66', '1'] : []), '2', block.name, '10', '0', '20', '0', '30', '0');
+    if (!fields.length) return;
+    const owner = this.owner;
+    this.owner = handle;
+    for (const f of fields) this.out.push(...this.head('ATTRIB', f.layer, f.pen), ...f.body, '100', 'AcDbAttribute', '2', f.tag, '70', '0');
+    this.owner = owner;
+    this.out.push('0', 'SEQEND', '5', this.next(), '330', handle, '100', 'AcDbEntity', '8', layer);
   }
 
   /**
@@ -312,21 +349,7 @@ export class DxfR2000 {
   }
 
   private lineTypes(): string[] {
-    const out: string[] = [];
-    for (const type of ['dashed', 'dotted', 'dashdot'] as const) {
-      // Dashes positive, gaps negative, in drawing units.
-      const dashes = dashOf(type).map((d, i) => (i % 2 === 0 ? d : -d) * this.patternScale);
-      out.push('0', 'LTYPE', '5', this.next(), '330', LTYPE_TABLE, '100', 'AcDbSymbolTableRecord', '100', 'AcDbLinetypeTableRecord',
-        '2', LINE_TYPE_NAME[type], '70', '0', '3', type, '72', '65', '73', String(dashes.length), '40', fmt(dashes.reduce((s, d) => s + Math.abs(d), 0)));
-      for (const d of dashes) out.push('49', fmt(d), '74', '0');
-    }
-    for (const { name, display, dash } of this.custom.values()) {
-      const dashes = dash.map((d, i) => (i % 2 === 0 ? d : -d) * this.patternScale);
-      out.push('0', 'LTYPE', '5', this.next(), '330', LTYPE_TABLE, '100', 'AcDbSymbolTableRecord', '100', 'AcDbLinetypeTableRecord',
-        '2', name, '70', '0', '3', display, '72', '65', '73', String(dashes.length), '40', fmt(dashes.reduce((s, d) => s + Math.abs(d), 0)));
-      for (const d of dashes) out.push('49', fmt(d), '74', '0');
-    }
-    return out;
+    return lineTypeRecords(() => this.next(), this.patternScale, this.custom.values());
   }
 
   private layerTable(): string[] {
@@ -348,7 +371,7 @@ export class DxfR2000 {
     // A dimension's figure is the sheet's Inter: its style's text style (DIMTXSTY) says so, so a CAD redraw sets it in the same face.
     const inter = this.textStyles.get(textStyleName(INTER))?.handle;
     const dimStyles = [...this.dimStyles.values()].flatMap((d) => dimStyleRecord(d.name, this.next(), d.spec, inter));
-    const blocks = [...this.blocks.values()];
+    const blocks = [...this.blocks].map(([key, b]) => ({ ...b, fields: this.attributes.has(key) }));
     const pairs = (list: string[]) => list.map((v, i) => (i % 2 === 0 ? v.padStart(3) : v)).join('\n');
     const text = skeleton
       .replace(/^999\n[^\n]*\n/, () => `999\n${escapeDxfText(comment.replace(/\n/g, ' '))}\n`)
@@ -359,7 +382,7 @@ export class DxfR2000 {
       // The writer's own dimension styles, block records and blocks, each after the last record the skeleton has of its kind.
       .replace(DIMSTYLES_END, (end) => (dimStyles.length ? `${pairs(dimStyles)}\n${end}` : end))
       .replace(BLOCK_RECORDS_END, (end) => (blocks.length ? end.replace(/  0\nENDTAB$/, `${pairs(blocks.flatMap((b) => blockRecord(b.name, b.record)))}\n  0\nENDTAB`) : end))
-      .replace(BLOCKS_END, (end) => (blocks.length ? end.replace(/  0\nENDSEC$/, `${pairs(blocks.flatMap((b) => blockBody(b.name, b.record, b.begin, b.end, b.entities, b.anonymous)))}\n  0\nENDSEC`) : end))
+      .replace(BLOCKS_END, (end) => (blocks.length ? end.replace(/  0\nENDSEC$/, `${pairs(blocks.flatMap((b) => blockBody(b.name, b.record, b.begin, b.end, b.entities, b.anonymous, b.fields)))}\n  0\nENDSEC`) : end))
       .replace('{{ENTITIES}}\n', this.out.length ? `${pairs(this.out)}\n` : '')
       .replace('{{HANDSEED}}', this.handle.toString(16).toUpperCase());
     return encodeDxfCp1252(text).bytes;

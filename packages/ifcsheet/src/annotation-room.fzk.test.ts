@@ -76,7 +76,10 @@ describe.skipIf(missing !== null)('annotation beside the building on AC20-FZK-Ha
       expect(over.map((v) => v.viewId), `${t.text} over a drawing`).toEqual([]);
     }
     const dxf = readFileSync(join(dir, 'dxf', `${number}.dxf`), 'latin1');
-    for (const f of new Set(figures)) expect(dxf.split(f).length - 1, `${f} in the DXF`).toBe(figures.filter((x) => x === f).length);
+    // Counted where the drawing stands, ENTITIES: each figure is its mark's LEVEL attribute there; its block holds the definition.
+    const lines = dxf.split(/\r?\n/);
+    const entities = lines.slice(lines.findIndex((v, i) => v.trim() === 'ENTITIES' && lines[i - 1]?.trim() === '2')).join('\n');
+    for (const f of new Set(figures)) expect(entities.split(f).length - 1, `${f} in the DXF`).toBe(figures.filter((x) => x === f).length);
   });
 
   it('a tick of a dimension stands on its line, and every dimension has its figure', () => {

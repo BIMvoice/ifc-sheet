@@ -21,3 +21,4 @@ export {
 export { sectionSymbolShapes, type TextBoxOf } from '../cross-ref/section-symbol.js';
 export { viewTitleLayout, type TitleClear, type ViewTitleLayout } from '../view-title.js';
 export { drawnPaperBox } from '../view-drawn-box.js';
+export { dxfMarkField, dxfMarkNames, dxfMarkOf, dxfMarkTag } from '../dxf-mark.js';

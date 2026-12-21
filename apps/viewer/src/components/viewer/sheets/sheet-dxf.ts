@@ -37,6 +37,10 @@ import { clipLoop } from './dxf-hatch';
 import { clipPolyline, SAMPLE_MM, sampledSubpaths, STRAIGHT, straightSubpaths, type P, type Rect } from './sheet-dxf-paths';
 import { findPattern } from '@/drafting/hatch/library';
 import { parsePat } from '@/drafting/hatch/pattern';
+import { dxfMarkField, dxfMarkNames } from '@bimvoice/ifcsheet';
+
+/** The title block's block name, and its key in the writer (the engine's `sheet-dxf.ts` names it alike). */
+const TITLE_BLOCK = 'TITLEBLOCK';
 
 function layerOf(el: Element): string {
   return el.closest('[data-dxf-layer]')?.getAttribute('data-dxf-layer') ?? 'SHEET';
@@ -144,6 +148,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
   const symbolBase = new Map<string, P>();
+  const markName = dxfMarkNames();
   const emit = (el: SVGGraphicsElement, subpaths: { pts: P[]; closed: boolean }[]) => {
     const stroke = strokeOf(el);
     if (!stroke) return;
@@ -246,12 +251,12 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
       const anchor = getComputedStyle(el).textAnchor;
       const fill = getComputedStyle(el).fill || '#000';
       const pens = layerAndPens(cad, (n) => tag(el, n), layerOf(el), fill);
-      writer.text(at, text, size * scale * unitOf(el) * 0.72, writer.layer(pens.name, pens.layer), {
-        rotationDeg: (-Math.atan2(m.b, m.a) * 180) / Math.PI,
-        align: anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left',
-        pen: pens.own,
-        face: faceOf(el),
-      });
+      const options = { rotationDeg: (-Math.atan2(m.b, m.a) * 180) / Math.PI, align: anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left', pen: pens.own, face: faceOf(el) } as const;
+      // A title block field's value, or a level mark's figure, is an editable attribute of its block, as the engine writes it.
+      const marked = el.closest('[data-dxf-mark]'), mark = marked?.getAttribute('data-dxf-mark');
+      const field = mark ? dxfMarkField(mark, marked?.getAttribute('data-dxf-field')) : el.closest('[data-title-block]') ? el.getAttribute('data-dxf-field') : null;
+      if (field) writer.inBlock(mark ?? TITLE_BLOCK, mark ? markName(mark) : TITLE_BLOCK, () => writer.attribute(mark ?? TITLE_BLOCK, field, at, text, size * scale * unitOf(el) * 0.72, writer.layer(pens.name, pens.layer), options));
+      else writer.text(at, text, size * scale * unitOf(el) * 0.72, writer.layer(pens.name, pens.layer), options);
       return;
     }
     if (el instanceof SVGLineElement) {
@@ -311,14 +316,30 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   };
 
   const dimensions = new Set<Element>();
+  const met = new Map<string, Element>();
   for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
     if (skip(el)) continue;
     const group = el.closest<SVGGraphicsElement>('[data-dxf-dimension]');
-    if (!group) draw(el);
+    // The title block is one block at the sheet's origin (its fields' values attributes), and so is each level mark, as the engine writes them.
+    const mark = el.closest('[data-dxf-mark]')?.getAttribute('data-dxf-mark');
+    if (mark && !met.has(mark)) met.set(mark, el);
+    if (!group && mark) writer.inBlock(mark, markName(mark), () => draw(el));
+    else if (!group && el.closest('[data-title-block]')) writer.inBlock(TITLE_BLOCK, TITLE_BLOCK, () => draw(el));
+    else if (!group) draw(el);
     else if (!dimensions.has(group)) {
       dimensions.add(group);
       dimension(group);
     }
+  }
+  // Each mark's INSERT once, in the order the marks were met and on the layer of its first part, as the engine places them.
+  for (const [mark, part] of met) {
+    const pens = layerAndPens(cad, (n) => tag(part, n), layerOf(part), part.getAttribute('data-dxf-color') ?? '#000000');
+    writer.insertBlock(mark, writer.layer(pens.name, pens.layer));
+  }
+  const titleBlock = svg.querySelector('[data-title-block]');
+  if (titleBlock) {
+    const pens = layerAndPens(cad, (n) => tag(titleBlock, n), 'TITLEBLOCK', '#000000');
+    writer.insertBlock(TITLE_BLOCK, writer.layer(pens.name, pens.layer));
   }
   return writer.bytes(comment, insunits);
 }
