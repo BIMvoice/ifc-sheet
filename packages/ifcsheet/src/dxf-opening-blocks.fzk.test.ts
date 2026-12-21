@@ -67,6 +67,8 @@ function expectSymbolsAsBlocks(dxf: string, label: string) {
   // One INSERT per block, each naming a block that holds lines; a door's on the door layer, a window's on the window layer.
   const names = inserts.map((r) => value(r, '2') ?? '');
   expect(new Set(names).size, label).toBe(names.length);
+  // Named by the element's GlobalId, so a re-export after a model update keeps each block's name.
+  expect(names.filter((n) => !/^Ifc(Door|Window)-[0-9A-Za-z_$]{22}$/.test(n)), label).toEqual([]);
   // Each door and window of these plans is in one view, so it is one block: its thin, heavy and dashed lines together, not one block per pen.
   expect(names.filter((n) => /_\d+$/.test(n)), label).toEqual([]);
   for (const r of inserts) {

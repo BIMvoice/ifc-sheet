@@ -130,7 +130,7 @@ export function viewOpeningSymbols(
 /** One pen of the symbols: its weight, whether it is dashed, the shapes drawn with it, and with `byKind` the kind of opening they are of. */
 export interface OpeningPen {
   weight: 'thin' | 'heavy'; dashed: boolean; shapes: DraftShape[]; kind?: 'door' | 'window';
-  /** The symbol each shape belongs to, as its block's name (`IfcDoor-12`), parallel to `shapes`: a DXF writes each as a block (DXF audit item 7). */
+  /** The symbol each shape belongs to, as its block's name (`IfcDoor-<GlobalId>`, else the id), parallel to `shapes`: a DXF writes each as a block (DXF audit item 7). */
   owners: string[];
 }
 
@@ -144,7 +144,7 @@ export function openingPens(symbols: readonly OpeningSymbol[], byKind = false): 
   for (const s of symbols) {
     for (const [pen, shapes] of [[pens[0], s.shapes], [pens[1], s.heavy ?? []], [pens[2], s.dashed ?? []]] as const) {
       pen.shapes.push(...shapes);
-      for (const _ of shapes) pen.owners.push(`${OPENING_CLASS[s.kind]}-${s.id}`);
+      for (const _ of shapes) pen.owners.push(`${OPENING_CLASS[s.kind]}-${s.globalId ?? s.id}`);
     }
   }
   return pens.filter((p) => p.shapes.length > 0);
