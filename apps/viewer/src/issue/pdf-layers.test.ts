@@ -60,7 +60,8 @@ describe('layerRuns, told which elements are line work', () => {
     + '<g data-dxf-layer="SYMBOLS" id="door"><path id="leaf"/><text id="mark">D1</text><g id="inner"><path data-dxf-layer="Walls" id="sill"/></g></g>'
     + '<g data-dxf-layer="LEGEND" id="legend"><text id="key">k</text></g></g>',
   );
-  const runs = layerRuns(svg, (el) => el.localName === 'path');
+  // Any line work at all is enough to take a group apart here (`splitAt` 1), so the cut itself is what is read.
+  const runs = layerRuns(svg, (el) => el.localName === 'path', 1);
   const shape = runs.map((r) => ('lines' in r ? `${r.layer.key} lines ${r.lines.map((e) => e.id).join(' ')}` : `${r.layer.key} svg ${Array.from(r.svg.querySelectorAll('path, text, rect')).map((e) => e.id).join(' ')}`));
 
   it('cuts a run where line work starts and ends, and takes a tagged group apart on the group\'s own layer', () => {
@@ -74,6 +75,16 @@ describe('layerRuns, told which elements are line work', () => {
     assert.ok(rest.every((r) => r !== svg && !svg.contains(r)));
     assert.ok(rest[2].querySelector('g#vp > g#door > text#mark'), 'what stays keeps its ancestors');
     assert.ok(rest[3].querySelector('g#vp > g#legend > text#key'), 'a tagged group with no line work is carried whole');
+  });
+
+  // Review of the direct PDF lines (2026-12-21): with every tagged group taken apart, an annotated set's PDF step took
+  // twice as long, one svg2pdf run per tag's text. A group whose line work is small stays whole.
+  it('carries a tagged group with little line work whole, and takes one with a pen\'s worth apart', () => {
+    const small = layerRuns(svg, (el) => el.localName === 'path');
+    assert.ok(small.every((r) => !('lines' in r) || r.layer.key !== 'SYMBOLS'), 'the door symbol, a few short lines, stays one run');
+    assert.ok(small.some((r) => !('lines' in r) && r.svg.querySelector('g#door > path')), 'its lines go to svg2pdf with its mark');
+    const big = layerRuns(svg, (el) => el.localName === 'path', 2);
+    assert.ok(big.some((r) => 'lines' in r && r.layer.key === 'SYMBOLS'), 'past the threshold it is taken apart');
   });
 });
 
