@@ -124,8 +124,9 @@ describe.skipIf(missing !== null)('dimensions as DIMENSION entities in a model-u
         const figure = blocks.get(value(d, '2') ?? '')?.[0] ?? '';
         expect(value(d, '1') ?? '', figure).toBe('');
         expect(styled(dxf, value(d, '3') ?? '', Number(value(d, '42'))), figure).toBe(figure);
-        // In metres the measurement is the figure itself: a factor of 1.
-        expect(Number(value(d, '42')), figure).toBeCloseTo(Number(figure), 2);
+        // In metres the measurement is the figure itself, a factor of 1: the figure is the length rounded to its last digit.
+        const half = 0.5 * 10 ** -(figure.split(/[.,]/)[1]?.length ?? 0);
+        expect(Math.abs(Number(value(d, '42')) - Number(figure.replace(',', '.'))), figure).toBeLessThanOrEqual(half + 1e-9);
       }
     }
   });
