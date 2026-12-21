@@ -22,8 +22,18 @@ export interface RepeatedBody {
   readonly mesh: MeshData;
   /** What a vertex of a copy can be off the body's by: four roundings of its f32 coordinates. */
   readonly tolerance: number;
-  /** Per axis copies must round alike along, the vertices in order of their world coordinate (`roundsAlike`). */
-  order?: Map<Axis, Int32Array>;
+  /** Per axis copies must round alike along, how the body's own vertices round along it (`roundsAlike`). */
+  order?: Map<Axis, AxisOrder | null>;
+}
+
+/**
+ * The body's vertices in order of their f32 world coordinate along one axis, and for each one after the first whether it
+ * is apart from the one before (1) or at its coordinate (0). Null when two of them are nearer than `MIN_APART` and not at
+ * one coordinate: no copy rounds alike along that axis. Worked out once per body, not once per copy held against it.
+ */
+interface AxisOrder {
+  readonly vertices: Int32Array;
+  readonly apart: Uint8Array;
 }
 
 type Axis = 'x' | 'y' | 'z';
@@ -123,13 +133,34 @@ function moveTo({ mesh: first, tolerance }: RepeatedBody, mesh: MeshData, level?
  */
 function roundsAlike(body: RepeatedBody, mesh: MeshData, axis: Axis): boolean {
   const k = AXIS[axis];
-  const at = ({ positions, origin }: MeshData, i: number): number => Math.fround(positions[i * 3 + k] + (origin?.[k] ?? 0));
   body.order ??= new Map();
   let order = body.order.get(axis);
-  if (!order) body.order.set(axis, (order = Int32Array.from({ length: Math.floor(mesh.positions.length / 3) }, (_, i) => i).sort((p, q) => at(body.mesh, p) - at(body.mesh, q))));
-  for (let i = 1; i < order.length; i++) {
-    const was = at(body.mesh, order[i]) - at(body.mesh, order[i - 1]), is = at(mesh, order[i]) - at(mesh, order[i - 1]);
-    if (was === 0 ? is !== 0 : !(was > MIN_APART && is > MIN_APART)) return false;
+  if (order === undefined) body.order.set(axis, (order = axisOrder(body.mesh, k)));
+  if (order === null) return false;
+  const { vertices, apart } = order;
+  const positions = mesh.positions, o = mesh.origin?.[k] ?? 0;
+  let before = Math.fround(positions[vertices[0] * 3 + k] + o);
+  for (let i = 1; i < vertices.length; i++) {
+    const at = Math.fround(positions[vertices[i] * 3 + k] + o), is = at - before;
+    if (apart[i] === 0 ? is !== 0 : !(is > MIN_APART)) return false;
+    before = at;
   }
   return true;
+}
+
+/** The body's own rounding along axis `k` (`AxisOrder`), or null when no copy can round as it does. */
+function axisOrder({ positions, origin }: MeshData, k: number): AxisOrder | null {
+  const n = Math.floor(positions.length / 3), o = origin?.[k] ?? 0;
+  const at = new Float64Array(n);
+  for (let i = 0; i < n; i++) at[i] = Math.fround(positions[i * 3 + k] + o);
+  const vertices = Int32Array.from({ length: n }, (_, i) => i).sort((p, q) => at[p] - at[q]);
+  const apart = new Uint8Array(n);
+  for (let i = 1; i < n; i++) {
+    const was = at[vertices[i]] - at[vertices[i - 1]];
+    if (was === 0) continue;
+    // Written so that a NaN is never apart.
+    if (!(was > MIN_APART)) return null;
+    apart[i] = 1;
+  }
+  return { vertices, apart };
 }
