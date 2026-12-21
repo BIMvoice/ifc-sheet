@@ -17,11 +17,11 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import type { CustomLineType } from './draft-look.js';
 import { layerAndPens } from './dxf-cad-layers.js';
-import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
+import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits, type ModelFrame, type ModelTags } from './dxf-export-options.js';
 import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
-import type { Polyline, SheetGraphic, SheetPen } from './sheet-graphic.js';
+import type { Polyline, SheetGraphic, SheetPen, SheetText } from './sheet-graphic.js';
 import { DEFAULT_SHEET_WEIGHTS } from './title-block-standard.js';
 
 /** What the writer reads besides the sheet: the project's CAD layer standard and its own line types; absent: the layers the sheet's roles name. */
@@ -30,7 +30,7 @@ export interface SheetDxfOptions {
   lineTypes?: readonly CustomLineType[];
   /** Layers by pen (default) or by element, AIA-style (#831): the project's own CAD layer rules win over the element names. */
   layers?: DxfLayerScheme;
-  /** `paper` (default): the sheet in millimetres. `model` / `model-mm`: each viewport's pens at their model coordinates in metres / millimetres (the sheet must be made with `modelFrames`); the frame, title block, notes and drafts are left out. */
+  /** `paper` (default): the sheet in millimetres. `model` / `model-mm`: each viewport's pens and annotation at their model coordinates in metres / millimetres (the sheet must be made with `modelFrames`); the frame, title block, notes and view titles are left out. */
   units?: DxfUnits;
   /** In model units, only this viewport's view (`sheetDxfFiles` writes one file per view); absent: every viewport. */
   viewId?: string;
@@ -87,8 +87,16 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     writer.hatch(loops.map((l) => (closes(l) ? l.slice(0, -1) : l).map(to)), layer, own);
   };
 
+  /** A text on the paper, or, with a viewport's `frame`, at its place in the model and as high as it reads there at the sheet's scale. */
+  const text = (t: SheetText, frame?: ModelFrame) => {
+    const role = t.layer ?? 'SHEET';
+    const { layer, own } = pen(role, role === 'VIEWPORT-LABELS' ? LABEL_PEN : LEGEND_PEN, t.colour ?? '#000000', false, {}, t.dxf);
+    const at = frame ? modelPoint(frame, t.at) : flip(t.at);
+    writer.text(at, t.text, (t.size * TEXT_HEIGHT) / (frame?.s ?? 1), layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { tablesFace: t.face.font } : {}) });
+  };
+
   if (model) {
-    // A CAD working file: the viewports' drawings only, each at its model coordinates in metres or millimetres.
+    // A CAD working file: the viewports' drawings and their annotation, each at its model coordinates in metres or millimetres.
     for (const p of sheet.pens) {
       if (!p.frame || (options.viewId !== undefined && p.viewId !== options.viewId)) continue;
       const frame = frameInUnits(p.frame, units);
@@ -98,6 +106,17 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject, to);
       else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
+    // The view's annotation (its drafts, dimensions, tags, room labels, a DXF underlay's lines and texts), each at the place it marks and sized
+    // to read at the sheet's scale: a 2.5 mm text on a 1:100 sheet is 0.25 m high. The view's title, scale bar and north arrow are the sheet's.
+    const mine = <T extends ModelTags>(list: readonly T[]) => list.filter((x): x is T & { frame: ModelFrame } => x.frame !== undefined && (options.viewId === undefined || x.viewId === options.viewId));
+    for (const s of mine(sheet.strokes ?? [])) {
+      const frame = frameInUnits(s.frame, units);
+      writer.setEntityLineTypeScale((firstFrame?.s ?? s.frame.s) / s.frame.s);
+      const to = (q: Point2D) => modelPoint(frame, q);
+      if (s.fill) solid(s.runs, 'SHEET', s.width, s.colour, s.dxf, to);
+      else runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, to, !!s.arc);
+    }
+    for (const t of mine(sheet.texts)) text(t, frameInUnits(t.frame, units));
     return writer.bytes(`units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, insunitsOf(units));
   }
 
@@ -124,11 +143,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   solid(sheet.symbols.solids, 'SITE-SYMBOLS', SYMBOL_PEN, '#000000');
   runs(sheet.symbols.solids, 'SITE-SYMBOLS', SYMBOL_PEN);
 
-  for (const t of sheet.texts) {
-    const role = t.layer ?? 'SHEET';
-    const { layer, own } = pen(role, role === 'VIEWPORT-LABELS' ? LABEL_PEN : LEGEND_PEN, t.colour ?? '#000000', false, {}, t.dxf);
-    writer.text(flip(t.at), t.text, t.size * TEXT_HEIGHT, layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { tablesFace: t.face.font } : {}) });
-  }
+  for (const t of sheet.texts) text(t);
   return writer.bytes(`units: millimetres (paper), sheet ${sheet.number} ${sheet.name}`);
 }
 
