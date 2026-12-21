@@ -16,17 +16,16 @@ import type {
   MeshCutResult,
   SectionCutResult,
 } from './types.js';
-import { makeEntityKey } from './types.js';
 import {
   vec3,
   EPSILON,
   getAxisNormal,
-  signedDistanceToPlane,
   projectTo2D,
   projectTo2DBasis,
 } from './math.js';
 import { PolygonBuilder } from './polygon-builder.js';
-import { entityPlaneEpsilons, intersectTrianglePlane, meshPlaneEpsilon, viewedSide } from './plane-side.js';
+import { intersectTrianglePlane, meshPlaneEpsilon, viewedSide } from './plane-side.js';
+import { prepareCuts, type PreparedCuts } from './prepared-cuts.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SECTION CUTTER CLASS
@@ -41,12 +40,15 @@ export class SectionCutter {
   private viewed: 1 | -1;
   /** Set when `config.customPlane` is supplied — disables cardinal projection. */
   private customPlane: SectionPlaneConfig['customPlane'];
+  /** The coordinate the plane's normal points along (0, 1, 2) for a cardinal plane; -1 for a custom one. */
+  private axisIndex: number;
 
   constructor(config: SectionPlaneConfig) {
     this.axis = config.axis;
     this.flipped = config.flipped;
     this.viewed = viewedSide(config);
     this.customPlane = config.customPlane;
+    this.axisIndex = config.customPlane ? -1 : config.axis === 'x' ? 0 : config.axis === 'y' ? 1 : 2;
 
     if (this.customPlane) {
       // Arbitrary-normal mode (issue #243). Use the explicit plane equation
@@ -104,12 +106,12 @@ export class SectionCutter {
     const segmentArrays: CutSegment[][] = [];
     let totalTriangles = 0;
     let intersectedTriangles = 0;
-    const epsilons = entityPlaneEpsilons(meshes);
+    const prepared = this.prepare(meshes);
 
     // Process each mesh - collect segment arrays for efficient flattening
-    for (const mesh of meshes) {
+    for (let m = 0; m < meshes.length; m++) {
       tick?.();
-      const result = this.cutSingleMesh(mesh, epsilons.get(makeEntityKey(mesh.modelIndex ?? 0, mesh.expressId)));
+      const result = this.cutPrepared(meshes[m], prepared, m);
       segmentArrays.push(result.segments);
       totalTriangles += result.trianglesProcessed;
       intersectedTriangles += result.trianglesIntersected;
@@ -119,9 +121,61 @@ export class SectionCutter {
     return { segments: segmentArrays.flat(), totalTriangles, intersectedTriangles };
   }
 
+  /** `prepareCuts` for this cutter's plane. */
+  prepare(meshes: readonly MeshData[]): PreparedCuts {
+    return prepareCuts(meshes, this.axisIndex);
+  }
+
+  /**
+   * Cut mesh `m` of the meshes `prepared` was made from (`prepare`). A mesh wholly on
+   * one side of a cardinal plane is passed by without visiting a triangle (`wholeOnOneSide`); every other mesh is cut by
+   * `cutSingleMesh`, with its element's tolerance.
+   */
+  cutPrepared(mesh: MeshData, prepared: PreparedCuts, m: number): MeshCutResult {
+    const planeEps = prepared.epsilons[m];
+    if (this.axisIndex >= 0 && this.wholeOnOneSide(mesh, planeEps, prepared.lo[m], prepared.hi[m], prepared.finite[m] === 1)) {
+      return { segments: [], trianglesProcessed: mesh.indices.length / 3, trianglesIntersected: 0 };
+    }
+    return this.cutSingleMesh(mesh, planeEps);
+  }
+
+  /**
+   * True when `cutSingleMesh` would find no triangle crossing a cardinal plane: every vertex it reads is on the same
+   * side (`intersectTrianglePlane`'s `d * viewed > eps`).
+   *
+   * Along a cardinal plane a vertex's signed distance is `(p + origin) - distance` (the other coordinates times 0 add
+   * nothing while they are finite), rounded the same way as the cut rounds it, and each rounding is monotone in `p`. So
+   * its side is monotone in the vertex's local coordinate `p` along the axis, and the mesh's least and greatest decide it:
+   * - No vertex on the viewed side: the extreme toward the viewed side is not on it. A NaN or an index past the
+   *   positions gives a NaN distance, which is not on the viewed side either, so nothing else needs checking.
+   * - Every vertex on the viewed side: the extreme away from it is, and nothing reads a NaN: every position and the
+   *   origin are finite, and every index names a whole vertex of the positions.
+   */
+  private wholeOnOneSide(mesh: MeshData, eps: number, lo: number, hi: number, finite: boolean): boolean {
+    const origin = mesh.origin;
+    const toward = this.viewed === 1 ? hi : lo;
+    const away = this.viewed === 1 ? lo : hi;
+    if (!this.viewedAt(toward, origin, eps)) return true;
+    if (!finite || !this.viewedAt(away, origin, eps)) return false;
+    if (origin && !(Number.isFinite(origin[0]) && Number.isFinite(origin[1]) && Number.isFinite(origin[2]))) return false;
+    const indices = mesh.indices;
+    if (indices.length % 3 !== 0) return false;
+    const vertexCount = Math.floor(mesh.positions.length / 3);
+    for (let i = 0; i < indices.length; i++) {
+      const index = indices[i];
+      if (!(index >= 0 && index < vertexCount)) return false;
+    }
+    return true;
+  }
+
+  /** Whether a vertex at local coordinate `p` along the plane's axis is on the viewed side, rounded as `cutSingleMesh` rounds it. */
+  private viewedAt(p: number, origin: MeshData['origin'], eps: number): boolean {
+    return ((origin ? p + origin[this.axisIndex] : p) - this.planeDistance) * this.viewed > eps;
+  }
+
   /**
    * Cut a single mesh with the section plane. `planeEps` is the plane tolerance of its element
-   * (`entityPlaneEpsilons`, so the layers of a wall agree); a mesh cut alone takes its own (`meshPlaneEpsilon`).
+   * (`prepareCuts`, so the layers of a wall agree); a mesh cut alone takes its own (`meshPlaneEpsilon`).
    */
   cutSingleMesh(mesh: MeshData, planeEps: number = meshPlaneEpsilon(mesh)): MeshCutResult {
     const segments: CutSegment[] = [];
@@ -129,36 +183,54 @@ export class SectionCutter {
 
     const triangleCount = indices.length / 3;
     let intersectedCount = 0;
+    const { x: nx, y: ny, z: nz } = this.planeNormal;
+    const planeDistance = this.planeDistance;
+    const viewed = this.viewed;
 
     for (let t = 0; t < triangleCount; t++) {
       const i0 = indices[t * 3];
       const i1 = indices[t * 3 + 1];
       const i2 = indices[t * 3 + 2];
 
-      // Get triangle vertices in WORLD space (positions are stored in the
+      // Triangle vertices in WORLD space (positions are stored in the
       // element's local frame; world = origin + local). The section plane is
       // world-space, so we must lift each vertex by the per-mesh origin.
-      const v0 = this.getVertex(positions, i0, origin);
-      const v1 = this.getVertex(positions, i1, origin);
-      const v2 = this.getVertex(positions, i2, origin);
+      const b0 = i0 * 3, b1 = i1 * 3, b2 = i2 * 3;
+      const x0 = origin ? positions[b0] + origin[0] : positions[b0];
+      const y0 = origin ? positions[b0 + 1] + origin[1] : positions[b0 + 1];
+      const z0 = origin ? positions[b0 + 2] + origin[2] : positions[b0 + 2];
+      const x1 = origin ? positions[b1] + origin[0] : positions[b1];
+      const y1 = origin ? positions[b1 + 1] + origin[1] : positions[b1 + 1];
+      const z1 = origin ? positions[b1 + 2] + origin[2] : positions[b1 + 2];
+      const x2 = origin ? positions[b2] + origin[0] : positions[b2];
+      const y2 = origin ? positions[b2 + 1] + origin[1] : positions[b2 + 1];
+      const z2 = origin ? positions[b2 + 2] + origin[2] : positions[b2 + 2];
 
-      // Compute signed distances from plane
-      const d0 = signedDistanceToPlane(v0, this.planeNormal, this.planeDistance);
-      const d1 = signedDistanceToPlane(v1, this.planeNormal, this.planeDistance);
-      const d2 = signedDistanceToPlane(v2, this.planeNormal, this.planeDistance);
+      // Signed distances from the plane, as `signedDistanceToPlane` computes them
+      // (`dot(v, n) - distance`, the same operations in the same order), without
+      // a vertex object for the triangles the plane misses.
+      const d0 = x0 * nx + y0 * ny + z0 * nz - planeDistance;
+      const d1 = x1 * nx + y1 * ny + z1 * nz - planeDistance;
+      const d2 = x2 * nx + y2 * ny + z2 * nz - planeDistance;
 
-      // `planeEps` is sized off the LOCAL (pre-origin) coordinates, the float32
-      // noise floor of the values as stored, never the world-lifted ones: a small
-      // element far from the model origin must keep a tight tolerance (#2622).
-      // It is one value per element, so every triangle and every layer of a wall
-      // puts a vertex on the same side of the plane (#749).
-      const localMaxCoord = this.localMaxCoord(positions, i0, i1, i2);
+      // A triangle wholly on one side is not cut (`intersectTrianglePlane`'s first test).
+      const s0 = d0 * viewed > planeEps;
+      if (s0 === (d1 * viewed > planeEps) && s0 === (d2 * viewed > planeEps)) continue;
 
       // Intersect triangle with plane
-      const intersection = intersectTrianglePlane(v0, v1, v2, d0, d1, d2, planeEps, this.viewed);
+      const intersection = intersectTrianglePlane(
+        vec3(x0, y0, z0), vec3(x1, y1, z1), vec3(x2, y2, z2), d0, d1, d2, planeEps, viewed,
+      );
 
       if (intersection) {
         intersectedCount++;
+
+        // `planeEps` is sized off the LOCAL (pre-origin) coordinates, the float32
+        // noise floor of the values as stored, never the world-lifted ones: a small
+        // element far from the model origin must keep a tight tolerance (#2622).
+        // It is one value per element, so every triangle and every layer of a wall
+        // puts a vertex on the same side of the plane (#749).
+        const localMaxCoord = this.localMaxCoord(positions, i0, i1, i2);
 
         // Project 3D points to 2D. For face-picked custom planes use the
         // explicit basis so the polygon coordinates match the lift the
@@ -205,24 +277,6 @@ export class SectionCutter {
   }
 
   /**
-   * Get vertex from positions array
-   */
-  private getVertex(
-    positions: Float32Array,
-    index: number,
-    origin?: [number, number, number],
-  ): Vec3 {
-    const base = index * 3;
-    return origin
-      ? vec3(
-          positions[base] + origin[0],
-          positions[base + 1] + origin[1],
-          positions[base + 2] + origin[2],
-        )
-      : vec3(positions[base], positions[base + 1], positions[base + 2]);
-  }
-
-  /**
    * Max |coordinate| of a triangle's LOCAL (pre-origin) vertex positions —
    * the `Float32Array` values exactly as stored, before the per-mesh RTC
    * `origin` translation. This is the quantity float32 rounding noise
@@ -231,8 +285,8 @@ export class SectionCutter {
    */
   private localMaxCoord(positions: Float32Array, i0: number, i1: number, i2: number): number {
     let m = 0;
-    for (const i of [i0, i1, i2]) {
-      const base = i * 3;
+    for (let c = 0; c < 3; c++) {
+      const base = (c === 0 ? i0 : c === 1 ? i1 : i2) * 3;
       const ax = Math.abs(positions[base]);
       const ay = Math.abs(positions[base + 1]);
       const az = Math.abs(positions[base + 2]);
@@ -275,14 +329,14 @@ export async function cutMeshesStreaming(
   let totalTriangles = 0;
   let intersectedTriangles = 0;
   let lastYield = performance.now();
-  const epsilons = entityPlaneEpsilons(meshes);
+  const prepared = cutter.prepare(meshes);
 
   for (let i = 0; i < meshes.length; i += batchSize) {
     const batch = meshes.slice(i, Math.min(i + batchSize, meshes.length));
     const batchSegmentArrays: CutSegment[][] = [];
 
-    for (const mesh of batch) {
-      const result = cutter.cutSingleMesh(mesh, epsilons.get(makeEntityKey(mesh.modelIndex ?? 0, mesh.expressId)));
+    for (let b = 0; b < batch.length; b++) {
+      const result = cutter.cutPrepared(batch[b], prepared, i + b);
       batchSegmentArrays.push(result.segments);
       totalTriangles += result.trianglesProcessed;
       intersectedTriangles += result.trianglesIntersected;

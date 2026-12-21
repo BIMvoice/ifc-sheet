@@ -23,8 +23,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import type { EntityKey, SectionPlaneConfig, Vec3 } from './types.js';
-import { makeEntityKey } from './types.js';
+import type { SectionPlaneConfig, Vec3 } from './types.js';
 import { vec3Lerp } from './math.js';
 import { looksUp } from './projection-bands.js';
 
@@ -52,24 +51,14 @@ function localMaxCoord(positions: Float32Array): number {
  */
 const PLANE_EPSILON = 1e-5;
 
-/** The plane tolerance of a mesh: `PLANE_EPSILON`, floored to the float32 noise of its local coordinates. */
-export function meshPlaneEpsilon(mesh: Pick<MeshData, 'positions'>): number {
-  return Math.max(PLANE_EPSILON, localMaxCoord(mesh.positions) * 2 ** -22);
+/** The plane tolerance of a mesh whose largest |local coordinate| is `localMax`: `PLANE_EPSILON`, floored to its float32 noise. */
+export function planeEpsilonOf(localMax: number): number {
+  return Math.max(PLANE_EPSILON, localMax * 2 ** -22);
 }
 
-/**
- * One plane tolerance per element: the largest of its meshes'. The layers of a wall are separate meshes, and with a
- * tolerance of their own a vertex they share could fall on one side of the plane for one layer and on the other side for
- * the next.
- */
-export function entityPlaneEpsilons(meshes: readonly MeshData[]): Map<EntityKey, number> {
-  const out = new Map<EntityKey, number>();
-  for (const mesh of meshes) {
-    const key = makeEntityKey(mesh.modelIndex ?? 0, mesh.expressId);
-    const eps = meshPlaneEpsilon(mesh);
-    if (eps > (out.get(key) ?? 0)) out.set(key, eps);
-  }
-  return out;
+/** The plane tolerance of a mesh: `PLANE_EPSILON`, floored to the float32 noise of its local coordinates. */
+export function meshPlaneEpsilon(mesh: Pick<MeshData, 'positions'>): number {
+  return planeEpsilonOf(localMaxCoord(mesh.positions));
 }
 
 /**
