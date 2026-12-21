@@ -275,6 +275,8 @@ ifcsheet check-drawings AC20-FZK-Haus.ifc --annotate
 - `--fix` (with `--project`, not with `--annotate`) applies the safe fixes to the project's drafts and saves the project file: a dimension figure further than 15 mm from its line goes back to its place on the line, and a plain text printed over another text moves to the nearest free place on the paper. The sheets are drawn and checked again, a fix that leaves a fault the first check did not have is taken back, and the faults left are listed; with `--json` the result has `fix: { applied, reverted, before }`. Every other kind of fault needs a decision and is left alone.
 - `--fail-on error` (or `warning`) exits 1 when a fault of that severity is found. Without it the exit code is 0 whatever is found.
 
+The app runs the same check on the project it has open: under "What is missing", "Check the drawings" lists these faults by sheet, and "Fix the safe ones" applies the same safe fixes as one undo step. It lists what `check-drawings <model> --project <file>` lists for the saved project.
+
 ## Exit codes
 
 | Code | Meaning |

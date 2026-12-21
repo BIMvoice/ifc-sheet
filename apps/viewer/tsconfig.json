@@ -20,6 +20,7 @@
       "@bimvoice/ifcsheet/cli": ["../../packages/ifcsheet/src/cli"],
       "@bimvoice/ifcsheet/dxf": ["../../packages/ifcsheet/src/dxf"],
       "@bimvoice/ifcsheet/headless": ["../../packages/ifcsheet/src/headless"],
+      "@bimvoice/ifcsheet/drawing-check-run": ["../../packages/ifcsheet/src/drawing-check-run"],
       "@bimvoice/ifcsheet/list-projection": ["../../packages/ifcsheet/src/list-projection"],
       "@bimvoice/ifcsheet/list-words": ["../../packages/ifcsheet/src/list-words"],
       "@bimvoice/ifcsheet": ["../../packages/ifcsheet/src"],

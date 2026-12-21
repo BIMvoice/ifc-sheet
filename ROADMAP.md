@@ -29,7 +29,7 @@ Issues are for users: bugs and requests that people report. Our own planned and 
   1. *DXF material patterns as HATCH patterns*: only solid fills are HATCH today, so a cut face's brick, concrete or insulation arrives as loose lines or not at all. One HATCH per patterned region, its pattern defined in the file, alike from the command line and the app.
   2. *Tags on elevations and sections* (#1028): door and window tags where the element is seen, as plans have them, and the leader a moved elevation tag kept whatever its style said.
   3. *Foundations shown on the plans that need them* (#1031). Neither public model (FZK-Haus, bloc-p4) has footings, so it needs a committed model with them to be proved on.
-  4. *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models.
+  4. *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994; the app runs it now, under "What is missing", with the safe fixes as one undo step, on one model at a time), and an acceptance set that runs in CI on committed models. Left: the acceptance set in CI, and the check with several models open.
   5. *A set that fits its paper*, beyond the two reprint fixes above.
   6. *The rest of CAD-ready DXF*: proxies split by type or name, and the lines with no element on the plain pen layers.
 - **Every written rule enforced by a check, or rewritten** (#563). Done: the ruleset, the house-rules ratchet, the wired gates, one PR per area, the licence header, unique ids, fixture skips. Left: see the last comment on #563.
