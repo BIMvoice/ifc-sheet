@@ -53,7 +53,11 @@ const misfits = (report: Report): string[] =>
 describe.skipIf(missing !== null)('the starting set of a model in the repository fits its paper', () => {
   for (const { name, file, annotated } of MODELS) {
     it(`${name}: nothing past the frame, over the title block or over the drawing beside it`, async () => {
+      const t = performance.now();
       const report = await check(file, []);
+      // The time and the worker's peak memory go to the log: bloc-p4 once took 911 s here, when the machine slept in the
+      // middle of the run (2026-12-21, see two-models-one-process.models.test.ts); a slow run then comes with its numbers.
+      console.log(`[ifcsheet] ${name} drawn and checked in ${Math.round(performance.now() - t)} ms, peak memory ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`);
       expect(report.sheets).toBeGreaterThan(0);
       expect(misfits(report), name).toEqual([]);
     }, 300_000);
