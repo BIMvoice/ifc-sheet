@@ -19,8 +19,8 @@
  * area.
  *
  * `decideQueue` is pure and tested over fixtures. `main` runs it against the
- * live list. It runs from a pull_request_target workflow that checks out the
- * base branch only, never the PR, and calls the API with env values.
+ * live list. It runs from a pull_request workflow (and hourly) that checks out
+ * the base branch only, never the PR, and calls the API with env values.
  *
  * Env: GH_TOKEN, GH_REPO, EVENT_NAME, PR (the event's PR number, if any).
  */
@@ -108,7 +108,7 @@ async function main() {
     return 2;
   }
   const map = JSON.parse(readFileSync(join(HERE, '..', '.github', 'queue-areas.json'), 'utf8'));
-  const subject = EVENT_NAME === 'pull_request_target' && PR ? Number(PR) : undefined;
+  const subject = (EVENT_NAME === 'pull_request' || EVENT_NAME === 'pull_request_target') && PR ? Number(PR) : undefined;
   const open = await getAll(GH_TOKEN, `/repos/${GH_REPO}/pulls?state=open`);
   const prs = [];
   for (const p of open) {
