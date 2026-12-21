@@ -29,6 +29,7 @@ import type { UseDrawingGenerationParams } from './drawingGenerationParams.js';
 import { createDrawingRequestQueue } from './drawingRequestQueue.js';
 import type { MeshOutline2dFn } from './meshOutlineProvider.js';
 import { generateDrawing as generateDrawingOffThread } from '@/lib/drawing/generation/client';
+import { inModelOrder } from '@/lib/drawing/generation/model-order';
 import { type GeometryResult } from '@ifc-lite/geometry';
 import { getWholeSourceForWorker, parseProfilesFlat } from '@/lib/overlay-parse/index.js';
 import { placedConstructionProfiles } from '@/lib/model-placement/construction-profiles';
@@ -40,6 +41,7 @@ import { notifyDrawing2DSectionConfig, consumeRestoredSectionConfig } from './us
 import { buildModelViewIdFilter, selectModelMeshes } from '@/lib/type-view-visibility';
 import { isTypeVisible } from '@/store/typeVisibilityFilter';
 import { withoutTerrainMeshes } from '@/project/terrain-elements';
+import { withoutOriginMarkers } from '@/project/origin-markers';
 import { roofTester } from '@/project/roof-elements';
 import { roomDrawingSymbolic } from '@/lib/collab/room-drawing-symbolic';
 import { ifcToViewerAxes } from '@/lib/geo/coordinate-frame';
@@ -459,6 +461,9 @@ export function useDrawingGeneration({
         );
       }
 
+      // No view draws an origin marker (a "nulpunt" cube), as the engine's do not.
+      meshesToProcess = withoutOriginMarkers(meshesToProcess, ifcDataStore);
+
       // A project plan does not cut or project a terrain, as the engine's does not (#683). A section or an elevation keeps it: the
       // ground drawing (`drawingWithGround` in `@bimvoice/ifcsheet`) turns it into the earth cut and the ground line. A model of a terrain alone keeps
       // it too, so its plan still draws, and the contours go on it.
@@ -516,6 +521,9 @@ export function useDrawingGeneration({
       // generator then falls back to the TS mesh silhouette.
       // The cut runs in the generation worker (#154): `generateDrawingOffThread` sends
       // the model's meshes there once and this view's mesh selection each time.
+      // In the model's order, not the order the meshes came in from the geometry workers: the same model gives the same drawing.
+      meshesToProcess = inModelOrder(meshesToProcess);
+      projectionProfiles = inModelOrder(projectionProfiles);
       const generated = await generateDrawingOffThread({
         allMeshes: geometryResult.meshes,
         meshes: meshesToProcess,

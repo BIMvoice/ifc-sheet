@@ -47,12 +47,18 @@ export function shapePath(shape: DraftShape, t: ViewTransform, axis: SectionAxis
   }
 }
 
+const NO_GHOSTS: readonly DraftEntity[] = [];
+/** The preview's blue, for what a command would add. */
+const GHOST = '#2563eb';
+
 interface DraftOverlayProps {
   entities: readonly DraftEntity[];
   layers: readonly DraftLayer[];
   selection: ReadonlySet<string>;
   hoverId: string | null;
   preview: readonly DraftShape[];
+  /** What the running command would add, drawn faintly in the preview's blue until it is placed (DIMALL, TAGALL, LEVELALL). */
+  ghosts?: readonly DraftEntity[];
   snap: SnapHit | null;
   /** The acquired points and the tracking lines near the cursor (#667); absent shows none. */
   tracking?: TrackingView;
@@ -135,7 +141,7 @@ function GripPreview({ gripDrag, entities, t, axis, look, paperUnit, extraPatter
 }
 
 export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps) {
-  const { tracking, orthoLabel = null, entities, layers, selection, hoverId, preview, snap, cursor, window, lasso, highlight, changes = NO_SHAPES, extraPatterns, transform: t, axis, paperUnit = 0.1, hiddenLayers, grips = NO_GRIPS, gripDrag = null, sectionBand = null, crop, symbols, levelNames } = props;
+  const { tracking, orthoLabel = null, ghosts = NO_GHOSTS, entities, layers, selection, hoverId, preview, snap, cursor, window, lasso, highlight, changes = NO_SHAPES, extraPatterns, transform: t, axis, paperUnit = 0.1, hiddenLayers, grips = NO_GRIPS, gripDrag = null, sectionBand = null, crop, symbols, levelNames } = props;
   const clipId = useId().replace(/:/g, '');
   const clipPoints = crop ? [crop.min, { x: crop.max.x, y: crop.min.y }, crop.max, { x: crop.min.x, y: crop.max.y }].map((p) => drawingToScreen(p, t, axis)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') : null;
   const layerById = new Map(layers.map((l) => [l.id, l]));
@@ -195,6 +201,13 @@ export const DraftOverlay = memo(function DraftOverlay(props: DraftOverlayProps)
         const active = gripDrag?.grip.id === g.id && gripDrag.grip.key === g.key;
         return <rect key={`${g.id}:${g.key}`} data-grip={g.key} x={p.x - 4} y={p.y - 4} width={8} height={8} fill={active ? '#2563eb' : '#fff'} stroke="#2563eb" strokeWidth={1.5} />;
       })}
+      {ghosts.length > 0 ? (
+        <g data-ghosts="" opacity={0.55}>
+          {ghosts.map((e) => (isGeometry(e.shape)
+            ? <path key={e.id} d={shapePath(e.shape, t, axis)} fill="none" stroke={GHOST} strokeWidth={1.25} />
+            : <AnnotationGraphics key={e.id} shape={e.shape} color={GHOST} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={symbols} levelNames={levelNames} />))}
+        </g>
+      ) : null}
       {preview.map((shape, i) => (
         <path key={`p${i}`} d={shapePath(shape, t, axis)} fill="none" stroke="#2563eb" strokeWidth={1.25} strokeDasharray="4 3" />
       ))}

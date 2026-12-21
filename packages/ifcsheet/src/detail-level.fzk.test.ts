@@ -11,13 +11,14 @@
  * the one change it makes to the file, and checks the unchanged sample draws the same at every level.
  */
 
-import { dxfText } from './__fixtures__/dxf-text.js';
+import { dxfEntities as entitiesOf, dxfText } from './__fixtures__/dxf-text.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { atDetailLevel, generateDefaultSet, type DefaultSet, type ProjectDocument, type ProjectSheet, type ProjectView } from './index.js';
 import { generateViewDrawings, openModel, sheetGraphic, type OpenedModel, type SheetGraphic } from './headless.js';
+import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
@@ -53,20 +54,16 @@ function sheetAt({ model, set, ground, drawing }: Loaded, scale: number, graphic
   return sheetGraphic(sheet, doc, new Map([[ground.id, drawing]]), model.extent);
 }
 /**
- * The drawing's line entities in the sheet's DXF. The section marks (#1060) are left out: they are paper-sized symbols on layer "0" whose
+ * The drawing's line entities in the sheet's DXF. The section marks (#1060) are left out: they are paper-sized symbols on their own layer (`REFERENCE_LAYER`) whose
  * line runs round the plan, so how much of them the viewport shows depends on the scale, not on the detail level this file is about.
+ * So are the slivers under 1 mm in the building (`scale` mm on the paper is one metre): the writer leaves out a polyline shorter than its printed
+ * precision, and the same sliver is shorter than that at 1:100 than at 1:50.
  */
-const dxfEntities = (sheet: SheetGraphic) => {
-  const lines = dxfText(sheet).split(/\r?\n/).map((l) => l.trim());
-  let n = 0;
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i - 1] !== '0' || !['LINE', 'LWPOLYLINE', 'POLYLINE'].includes(lines[i])) continue;
-    let j = i + 1;
-    while (j < lines.length && lines[j] !== '8') j += 2;
-    if (lines[j + 1] !== '0') n += 1;
-  }
-  return n;
-};
+const dxfEntities = (sheet: SheetGraphic, scale: number) => entitiesOf(dxfText(sheet)).filter((e) => {
+  if ((e.type !== 'LINE' && e.type !== 'LWPOLYLINE') || e.layer === REFERENCE_LAYER.name) return false;
+  const xs = e.points.map((q) => q.x), ys = e.points.map((q) => q.y);
+  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) >= 1 / scale;
+}).length;
 
 describe.skipIf(missing !== null)('detail level of a 1:100 plan of AC20-FZK-Haus (#444)', () => {
   let one: Loaded;
@@ -127,8 +124,8 @@ describe.skipIf(missing !== null)('detail level of a 1:100 plan of AC20-FZK-Haus
   });
 
   it('the DXF is written from the same shapes: it has fewer entities at 1:100 than the view set to fine', () => {
-    expect(dxfEntities(sheetAt(three, 100))).toBeGreaterThan(0);
-    expect(dxfEntities(sheetAt(three, 100))).toBeLessThan(dxfEntities(sheetAt(three, 100, { detailLevel: 'fine' })));
-    expect(dxfEntities(sheetAt(three, 100, { detailLevel: 'fine' }))).toBe(dxfEntities(sheetAt(three, 50)));
+    expect(dxfEntities(sheetAt(three, 100), 100)).toBeGreaterThan(0);
+    expect(dxfEntities(sheetAt(three, 100), 100)).toBeLessThan(dxfEntities(sheetAt(three, 100, { detailLevel: 'fine' }), 100));
+    expect(dxfEntities(sheetAt(three, 100, { detailLevel: 'fine' }), 100)).toBe(dxfEntities(sheetAt(three, 50), 50));
   });
 });

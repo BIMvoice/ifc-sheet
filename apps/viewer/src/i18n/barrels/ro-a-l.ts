@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { axisChoicesRo } from '../catalogues/axis-choices.ro';
 import { dimensionLeadersRo } from '../catalogues/dimension-leaders.ro';
 import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
@@ -13,7 +14,9 @@ import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
 import { afterReloadRo } from '../catalogues/after-reload.ro';
 import { autosaveFullRo } from '../catalogues/autosave-full.ro';
+import { belowGroundRo } from '../catalogues/below-ground.ro';
 import { annotateAllRo } from '../catalogues/annotate-all.ro';
+import { annotatePaletteRo } from '../catalogues/annotate-palette.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
 import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
 import { annotateSetRo } from '../catalogues/annotate-set.ro';
@@ -39,6 +42,7 @@ import { cutawayAxoRo } from '../catalogues/cutaway-axo.ro';
 import { documentRo } from '../catalogues/document.ro';
 import { draftingRo } from '../catalogues/drafting.ro';
 import { drawOrderRo } from '../catalogues/draw-order.ro';
+import { drawChoicesRo } from '../catalogues/draw-choices.ro';
 import { drawingMainThreadRo } from '../catalogues/drawing-main-thread.ro';
 import { draftingStandardsRo } from '../catalogues/drafting-standards.ro';
 import { dxfViewRo } from '../catalogues/dxf-view.ro';
@@ -65,6 +69,7 @@ import { hierarchyRo } from '../catalogues/hierarchy.ro';
 import { idsPanelRo } from '../catalogues/ids-panel.ro';
 import { ionUploadRo } from '../catalogues/ion-upload.ro';
 import { issueChangesRo } from '../catalogues/issue-changes.ro';
+import { issueProgressRo } from '../catalogues/issue-progress.ro';
 import { issueRo } from '../catalogues/issue.ro';
 import { joineryRo } from '../catalogues/joinery.ro';
 import { keyboardShortcutsRo } from '../catalogues/keyboard-shortcuts.ro';
@@ -76,8 +81,10 @@ import { joineryReachRo } from '../catalogues/joinery-reach.ro';
 import { joinLinesRo } from '../catalogues/join-lines.ro';
 import { landxmlRo } from '../catalogues/landxml.ro';
 import { lineStyleRo } from '../catalogues/line-style.ro';
+import { lineStylePlainRo } from '../catalogues/line-style-plain.ro';
 import { layerDuplicateRo } from '../catalogues/layer-duplicate.ro';
 import { labelPresetsRo } from '../catalogues/labelpresets.ro';
+import { labelPresetsMatchRo } from '../catalogues/labelpresets-match.ro';
 import { labelAllTypeRo } from '../catalogues/label-all-type.ro';
 import { levelNamesRo } from '../catalogues/level-names.ro';
 import { listScheduleRo } from '../catalogues/list-schedule.ro';
@@ -88,7 +95,9 @@ export const roAL = {
   ...addDrawingKindsRo,
   ...contoursRo,
   ...annotateAllRo,
+  ...annotatePaletteRo,
   ...annotateRunRo,
+  ...axisChoicesRo,
   ...annotateScopeRo,
   ...annotateSetRo,
   ...annotateWaitRo,
@@ -113,6 +122,7 @@ export const roAL = {
   ...documentRo,
   ...draftingRo,
   ...drawOrderRo,
+  ...drawChoicesRo,
   ...drawingMenuRo,
   ...drawingMainThreadRo,
   ...draftingStandardsRo,
@@ -142,6 +152,7 @@ export const roAL = {
   ...ifcsheetTourInviteRo,
   ...ionUploadRo,
   ...issueChangesRo,
+  ...issueProgressRo,
   ...issueRo,
   ...joineryRo,
   ...keyboardShortcutsRo,
@@ -152,9 +163,11 @@ export const roAL = {
   ...joinLinesRo,
   ...landxmlRo,
   ...lineStyleRo,
+  ...lineStylePlainRo,
   ...layerDuplicateRo,
   ...listScheduleRo,
   ...labelPresetsRo,
+  ...labelPresetsMatchRo,
   ...labelAllTypeRo,
   ...levelNamesRo,
   ...dimensionChainCardRo,
@@ -163,4 +176,5 @@ export const roAL = {
   ...dimensionLeadersRo,
   ...afterReloadRo,
   ...autosaveFullRo,
+  ...belowGroundRo,
 } as const;

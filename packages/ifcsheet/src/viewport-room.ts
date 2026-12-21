@@ -11,12 +11,13 @@
 
 import type { Drawing2D, Point2D } from '@ifc-lite/drawing-2d';
 import type { ProjectSheet, ProjectView, SheetViewport } from './document.js';
-import { viewExtent, type ModelExtent } from './drawing-set.js';
+import type { ModelExtent } from './drawing-set.js';
 import { viewportAnnotations, type SheetAnnotations, type SheetStroke } from './sheet-annotations.js';
 import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
 import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { viewCentre } from './view-centre.js';
+import { slotOf } from './viewport-slot.js';
 
 /**
  * Which way each drawing axis runs on the paper, by the axis the drawing is cut
@@ -79,7 +80,7 @@ export function viewportRoom(
   vp: SheetViewport, view: ProjectView | undefined, drawing: Drawing2D | null | undefined, extent: ModelExtent | null | undefined, annotations: SheetAnnotations | undefined,
 ): ViewportRoom {
   const k = 1000 / vp.scale;
-  const size = view && extent ? viewExtent(view, extent)
+  const size = view && extent ? slotOf(vp, view, extent)
     : drawing ? { w: drawing.bounds.max.x - drawing.bounds.min.x, h: drawing.bounds.max.y - drawing.bounds.min.y } : null;
   const box: Rect | null = size && Number.isFinite(size.w + size.h) ? { x: vp.x - (size.w * k) / 2, y: vp.y - (size.h * k) / 2, w: size.w * k, h: size.h * k } : null;
   if (!drawing || !Number.isFinite(drawing.bounds.min.x)) return { box, at: null, noted: null, notedBox: null };

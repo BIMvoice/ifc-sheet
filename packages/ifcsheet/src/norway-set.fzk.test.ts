@@ -90,8 +90,8 @@ describe.skipIf(missing !== null)('the Norway set of AC20-FZK-Haus', () => {
       expect(new Set(scales), name).toEqual(new Set([100]));
     }
     expect(set.notes.filter((n) => n.key === 'setTemplate.note.rescaled')).toEqual([]);
-    // The four facades side by side do not fit A2 at 1:100: that sheet steps up to A1 and keeps the scale.
-    expect(set.document.sheets.map((s) => [s.name, s.paper])).toEqual([['Floor plans', 'A2'], ['Sections', 'A2'], ['Facades', 'A1'], [NAMES.site, 'A2']]);
+    // The four facades side by side fit A2 at 1:100 with their gaps tightened to 15 mm (#557); they used to step up to A1.
+    expect(set.document.sheets.map((s) => [s.name, s.paper])).toEqual([['Floor plans', 'A2'], ['Sections', 'A2'], ['Facades', 'A2'], [NAMES.site, 'A2']]);
   });
 
   it('puts a plan of every storey, the four facades and the sections on their sheets', () => {

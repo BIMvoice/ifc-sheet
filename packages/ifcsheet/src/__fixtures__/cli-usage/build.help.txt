@@ -2,7 +2,9 @@
           elevations, the proposed sections) and write it as one PDF, a page per
           sheet. With --dxf, also write one DXF per sheet into that directory: --dxf-layers element
           puts each element class on its own AIA-style layer (A-WALL-EXTR, A-DOOR, A-GLAZ, A-ANNO-DIMS...), --dxf-units model writes
-          each view at its model size in metres (a CAD working file) instead of paper millimetres.
+          each view at its model size in metres (a CAD working file) instead of paper millimetres, and
+          --dxf-units model-mm the same in millimetres. In model units a sheet of several views is one file per view,
+          named by the sheet and the view (A-101_Ground_floor.dxf).
           With --template, the sheets are made by the rules of a set template (a .bvset file
           saved from a project) instead: the same plan-per-storey, elevation and section
           rules the app applies, a rule the model cannot meet skipped and said.
@@ -17,3 +19,5 @@
           quantities, drawing register);
           a project with no sheet gets the starting set. Which one is printed is said on stderr.
           With --annotate, the dimension strings, tags and level marks of "Annotate the set" are drafted on the views first (see Options).
+          With --label-preset, a label preset of the --project labels the elements its groups match on every plan, as
+          LABELALL does in the app (a condition's value may hold * and ?: GE* takes every value that starts with GE).

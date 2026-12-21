@@ -17,7 +17,7 @@ import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { DraftShape, Pt } from '@/drafting/types';
 import { PEN } from '@/components/viewer/sheets/viewport-pens';
 import type { GraphicStandard } from '@/drafting/graphic-standard';
-import { elevationSymbolOptions, OPENING_CLASS, openingPens, type DetailLevel, type ProjectLevel, type ViewGraphics } from '@bimvoice/ifcsheet';
+import { elevationSymbolOptions, OPENING_CLASS, openingPens, shapesOffLines, type CoverLine, type DetailLevel, type ProjectLevel, type ViewGraphics } from '@bimvoice/ifcsheet';
 import type { ProjectView } from './types';
 import { planRoofs } from './roof-plan';
 import { viewElevationSymbols, viewOpeningSymbols, visibleEntities } from './view-symbols';
@@ -42,6 +42,8 @@ export interface PlanOverlay {
   shapes: DraftShape[];
   /** A solid fill of the shapes (each a closed loop), in this colour: a window's panes (#980). Drawn under the linework. */
   fill?: string;
+  /** A door or window symbol's cut parts, in the cut pen: they give way to a cut line only (`symbolsOffLines`). */
+  heavy?: true;
   /** Labels, drawing coordinates, drawn in a small paper size: level, or turned `angle` degrees clockwise on the screen (a contour's height). */
   texts?: { at: Pt; text: string; angle?: number }[];
 }
@@ -98,8 +100,24 @@ export function symbolOverlays(
   const symbols = plane.axis === 'y' ? viewOpeningSymbols(meshes, plane, flips, hidden, detail, level, planSymbols) : viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail, elevationSymbolOptions(graphics));
   return [...(plane.axis === 'y' ? [] : paneOverlays(symbols, graphics, patterns, pens.hatch)), ...openingPens(symbols, true).map((pen) => ({
     layer: 'SYMBOLS', width: pen.weight === 'heavy' ? pens.cut : pens.hatch, ...(pen.dashed ? { dashed: true } : {}), shapes: pen.shapes,
-    ...(pen.kind ? { ifcType: OPENING_CLASS[pen.kind] } : {}),
+    ...(pen.kind ? { ifcType: OPENING_CLASS[pen.kind] } : {}), ...(pen.weight === 'heavy' ? { heavy: true as const } : {}),
   }))];
+}
+
+/** The solid lines of the overlays' door and window symbols: what a hidden line under them gives way to (`withoutHiddenOnShapes`). */
+export const solidSymbolShapes = (overlays: readonly PlanOverlay[]): DraftShape[] =>
+  overlays.filter((o) => o.layer === 'SYMBOLS' && !o.dashed && o.fill === undefined).flatMap((o) => o.shapes);
+
+/**
+ * The overlays with the door and window symbols' solid lines given way to the view's cut and seen lines (`coverLinesOf`), as the
+ * engine's sheets draw them (`openingSheetPens`): a jamb on the wall's cut line is drawn once, in the wall's pen.
+ */
+export function symbolsOffLines(overlays: readonly PlanOverlay[], cover: readonly CoverLine[]): PlanOverlay[] {
+  const solid = overlays.filter((o) => o.layer === 'SYMBOLS' && !o.dashed && o.fill === undefined);
+  if (!solid.length || !cover.length) return [...overlays];
+  const off = shapesOffLines(solid.map((o) => (o.heavy ? { heavy: o.shapes, thin: [] } : { heavy: [], thin: o.shapes })), cover);
+  const trimmed = new Map(solid.map((o, i) => [o, { ...o, shapes: o.heavy ? off[i].heavy : off[i].thin }]));
+  return overlays.map((o) => trimmed.get(o) ?? o);
 }
 
 /** Everything a plan view overlays: its symbols, roofs and grid; an elevation or section, its door and window symbols and the grid axes it cuts. */

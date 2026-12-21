@@ -38,6 +38,8 @@ export interface HandoverSource {
   pdf: Uint8Array;
   /** Sheet id → its DXF. */
   dxfs: ReadonlyMap<string, Uint8Array>;
+  /** A sheet's working files, one per view (`Captured.dxfViews`); absent: none. */
+  dxfViews?: ReadonlyMap<string, readonly { view: string; data: Uint8Array }[]>;
   models: readonly HandoverModel[];
   schedules: readonly HandoverWorkbook[];
   /** The drawing register of this issue as a workbook, and its title (`Issue 1 drawing list`). */
@@ -52,6 +54,7 @@ export function handoverParts(src: HandoverSource): HandoverPart[] {
   const set: HandoverTokens = { project: src.project, date: plan.date, issue: plan.name };
   const parts: HandoverPart[] = [{ kind: 'pdf', extension: 'pdf', tokens: { ...set, sheet: plan.name }, data: src.pdf }];
   for (const { sheet, row } of plan.sheets) {
+    for (const v of src.dxfViews?.get(sheet.id) ?? []) parts.push({ kind: 'dxf', extension: 'dxf', tokens: { ...set, number: row.number, sheet: `${row.title} ${v.view}`, revision: row.revision }, data: v.data });
     const data = src.dxfs.get(sheet.id);
     if (data) parts.push({ kind: 'dxf', extension: 'dxf', tokens: { ...set, number: row.number, sheet: row.title, revision: row.revision }, data });
   }

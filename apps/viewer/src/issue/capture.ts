@@ -11,10 +11,10 @@
  * brought back. Each paper is read as the SVG the export buttons use.
  */
 
-import { createElement } from 'react';
+import { createElement, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WallSheet } from '@/components/viewer/wall/WallSheet';
-import { sheetDxf } from '@/components/viewer/sheets/sheet-dxf';
+import { sheetDxf, sheetDxfViews } from '@/components/viewer/sheets/sheet-dxf';
 import { sheetSvgText } from '@/components/viewer/sheets/sheet-export';
 import { activateDocumentTab, openProjectView } from '@/project/open-view';
 import { closeDocumentTab, useDocumentTabs } from '@/project/document-tabs';
@@ -26,12 +26,20 @@ import type { TranslationKey } from '@/i18n';
 /** How long one sheet's drawings may take before the sheet is given up on. */
 export const WAIT_MS = 120_000;
 const SETTLE_MS = 700;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** How long a sheet's paper may take to come out once its drawings are in: a heavy sheet is worked out in slices (a transition). */
+const PAPER_WAIT_MS = 60_000;
+/** Waits `ms`, or less when `signal` is aborted: a Cancel does not wait out a sheet's settle. */
+const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((r) => {
+  if (signal?.aborted) return r();
+  const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); r(); };
+  const timer = setTimeout(done, ms);
+  signal?.addEventListener('abort', done, { once: true });
+});
 
-async function until(done: () => boolean, ms: number): Promise<boolean> {
+async function until(done: () => boolean, ms: number, signal?: AbortSignal): Promise<boolean> {
   const end = Date.now() + ms;
   while (!done()) {
-    if (Date.now() > end) return false;
+    if (Date.now() > end || signal?.aborted) return false;
     await sleep(100);
   }
   return true;
@@ -42,8 +50,23 @@ export interface Captured {
   svgs: Map<string, string>;
   /** Sheet id → its DXF, when asked for (it is read from the sheet on screen). */
   dxfs: Map<string, Uint8Array>;
+  /** Sheet id → its working file per view, in model units for a sheet of several views (`sheetDxfViews`); such a sheet has no `dxfs` entry. */
+  dxfViews: Map<string, { view: string; data: Uint8Array }[]>;
   /** The sheets that could not be drawn, each with what stopped it. */
   failed: CaptureFailure[];
+  /** The person stopped it: the sheets after the one being drawn were not drawn. */
+  cancelled: boolean;
+}
+
+export interface CaptureOptions {
+  dxf?: boolean;
+  waitMs?: number;
+  currentCloudsOnly?: boolean;
+  issueDate?: string;
+  /** Called as each sheet is started: its place in the set (from 1), how many there are, and the sheet. */
+  onSheet?: (place: number, total: number, sheet: ProjectSheet) => void;
+  /** Stops the drawing between two sheets, or while a sheet waits for its drawings. */
+  signal?: AbortSignal;
 }
 
 export interface CaptureFailure {
@@ -64,11 +87,12 @@ export function failureLine(f: CaptureFailure, waitMs = WAIT_MS): { key: Transla
 }
 
 /** Draws each sheet; a sheet whose drawings fail or do not come is reported with why, and the others are still drawn. */
-export async function captureSheets(sheets: readonly ProjectSheet[], options: { dxf?: boolean; waitMs?: number; currentCloudsOnly?: boolean; issueDate?: string } = {}): Promise<Captured> {
+export async function captureSheets(sheets: readonly ProjectSheet[], options: CaptureOptions = {}): Promise<Captured> {
   const waitMs = options.waitMs ?? WAIT_MS;
   const before = useDocumentTabs.getState();
   const svgs = new Map<string, string>();
   const dxfs = new Map<string, Uint8Array>();
+  const dxfViews = new Map<string, { view: string; data: Uint8Array }[]>();
   const failed: CaptureFailure[] = [];
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
@@ -76,7 +100,9 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: { 
   document.body.appendChild(host);
   const root = createRoot(host);
   try {
-    for (const sheet of sheets) {
+    for (const [i, sheet] of sheets.entries()) {
+      if (options.signal?.aborted) break;
+      options.onSheet?.(i + 1, sheets.length, sheet);
       const drawn = new Set<string>();
       for (const vp of sheet.viewports ?? []) {
         const view = useProjectStore.getState().views.find((v) => v.id === vp.viewId);
@@ -86,21 +112,27 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: { 
       }
       // A view that failed will not become ready: stop waiting for it as soon as it says so.
       const status = (id: string) => useViewDrawings.getState().byView[id]?.status;
-      await until(() => [...drawn].every((id) => status(id) === 'ready' || status(id) === 'error'), waitMs);
+      await until(() => [...drawn].every((id) => status(id) === 'ready' || status(id) === 'error'), waitMs, options.signal);
+      if (options.signal?.aborted) break;
       const stuck = [...drawn].find((id) => status(id) !== 'ready');
       if (stuck) {
         const view = useProjectStore.getState().views.find((v) => v.id === stuck);
         failed.push({ sheet, reason: status(stuck) === 'error' ? 'error' : 'timeout', view: view?.name ?? stuck, message: useViewDrawings.getState().byView[stuck]?.error ?? undefined });
         continue;
       }
-      root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate }));
-      const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, 10_000);
-      await sleep(SETTLE_MS);
+      // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
+      // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
+      startTransition(() => root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate })));
+      const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, PAPER_WAIT_MS, options.signal);
+      await sleep(SETTLE_MS, options.signal);
+      if (options.signal?.aborted) break;
       const svg = found ? host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) : null;
       if (!svg) failed.push({ sheet, reason: 'blank' });
       else {
         svgs.set(sheet.id, sheetSvgText(svg, sheet));
-        if (options.dxf) dxfs.set(sheet.id, sheetDxf(svg, sheet));
+        const views = options.dxf ? sheetDxfViews(svg, sheet) : null;
+        if (views) dxfViews.set(sheet.id, views);
+        else if (options.dxf) dxfs.set(sheet.id, sheetDxf(svg, sheet));
       }
     }
   } finally {
@@ -109,5 +141,5 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: { 
     activateDocumentTab(before.activeId);
     for (const id of useDocumentTabs.getState().openIds) if (!before.openIds.includes(id)) closeDocumentTab(id);
   }
-  return { svgs, dxfs, failed };
+  return { svgs, dxfs, dxfViews, failed, cancelled: options.signal?.aborted === true };
 }

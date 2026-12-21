@@ -22,7 +22,9 @@ LabelFilterKind: type (type-only)
 LabelGroupPlan: type (type-only)
 LabelPlacement: type (type-only)
 LabelPreset: type (type-only)
+LabelPresetChoice: type (type-only)
 LabelPresetGroup: type (type-only)
+LabelPresetOfProject: type (type-only)
 LabelSpec: type (type-only)
 LabelTarget: type (type-only)
 LeaderEnd: type (type-only)
@@ -53,6 +55,7 @@ TagFieldName: type (type-only)
 TagParts: type (type-only)
 TextShape: type (type-only)
 WidthOf: type (type-only)
+annotateWithLabelPreset: value
 asLeaderEnd: value
 asLeaderMode: value
 centredAnchor: value
@@ -61,6 +64,7 @@ clipLoop: value
 describeFilter: value
 extrasOf: value
 labelDraft: value
+labelPresetOfProject: value
 labelSize: value
 labelTypeNamed: value
 leaderCrossesOutsideEntry: value
@@ -72,6 +76,7 @@ matchesFilters: value
 modelArea: value
 planLabelPreset: value
 planTagAll: value
+presetLabelsAdded: value
 presetNamed: value
 readField: value
 readFieldValue: value
@@ -86,6 +91,7 @@ roomLabelPoint: value
 roomLabelPointLeast: value
 roomsOfCut: value
 roomsOfPlan: value
+runLabelPreset: value
 spaceFloorArea: value
 textRectOf: value
 unlabelledTargets: value

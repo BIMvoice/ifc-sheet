@@ -26,6 +26,7 @@ import { squareAcross, viewTurn, type SquareFrame } from './plan-orientation.js'
 import { facadeLength } from './square-elevation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
+import { GAP_MM, PLAN_MARK_ROOM_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
 import { DEFAULT_SCHEME, nextNumber, numberGroupOf, numberSheets } from './numbering.js';
 import type { ElevationDirection, NumberingScheme, Paper, PaperSize, ProjectSheet, ProjectView, SheetTemplate, SheetViewport, TemplateSeries } from './document.js';
 
@@ -43,10 +44,7 @@ export const SET_PAPER: PaperSize = 'A2';
 export const SET_PAPERS: readonly PaperSize[] = ['A3', 'A2', 'A1', 'A0'];
 /** A paper is accepted when its drawings reach at least this scale (1:100). */
 export const TARGET_SCALE = 100;
-/** Space between two drawings on a sheet, paper mm. */
-export const GAP_MM = 25;
-/** Room under a drawing for its title, paper mm. */
-export const TITLE_ROOM_MM = 12;
+export { GAP_MM, TIGHT_GAP_MM, TITLE_ROOM_MM, fitsScale, rowFit, rowGap, type Arrangement, type RowFit } from './row-fit.js';
 
 /** The model's extent in the viewer frame, metres (X east, Y up, Z south). */
 export interface ModelExtent {
@@ -118,23 +116,6 @@ export function drawingArea(layout: SheetLayout = SET_PAPER): Rect {
   return drawingAreaIn(paperMm(l.paper, 'orientation' in l ? l.orientation : undefined), frameOf(l));
 }
 
-/** Drawings sit side by side on a landscape area and one above the other on a portrait one. */
-export type Arrangement = 'row' | 'column';
-const arrangementOf = (area: { w: number; h: number }): Arrangement => (area.h > area.w ? 'column' : 'row');
-
-/** Whether `sizes` (metres) fit in `area` at 1:`scale`, side by side or stacked as the area's shape asks. */
-export function fitsScale(sizes: readonly { w: number; h: number }[], area: { w: number; h: number }, scale: number): boolean {
-  const k = 1000 / scale;
-  if (arrangementOf(area) === 'column') {
-    const width = Math.max(0, ...sizes.map((s) => s.w * k)) + GAP_MM * 2;
-    const height = sizes.reduce((sum, s) => sum + s.h * k + TITLE_ROOM_MM, 0) + GAP_MM * (sizes.length + 1);
-    return width <= area.w && height <= area.h;
-  }
-  const width = sizes.reduce((sum, s) => sum + s.w * k, 0) + GAP_MM * (sizes.length + 1);
-  const height = Math.max(0, ...sizes.map((s) => s.h * k)) + TITLE_ROOM_MM + GAP_MM * 2;
-  return width <= area.w && height <= area.h;
-}
-
 type Bounds = { min: { x: number; y: number }; max: { x: number; y: number } };
 
 /** The drawing area of `layout` (mm) when a viewport box is larger than it; null when the box fits. */
@@ -177,35 +158,40 @@ export function choosePaper(rows: readonly (readonly { w: number; h: number }[])
 
 /**
  * Viewports for `views` across the drawing area of `layout` at `scale`: in one
- * row on a landscape area, one above the other on a portrait one, centred,
+ * row on a landscape area (stacked when only that fits, `rowFit`), one above the other on a portrait one, centred,
  * each centred on its drawing. With the model's `extent`, a view that has a
  * centre (`viewCentre`) is centred on that instead, the point its `sizes` were
  * measured around.
  */
-export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | ProjectView)[], sizes: readonly { w: number; h: number }[], scale: number, layout: SheetLayout = SET_PAPER, extent?: ModelExtent | null): SheetViewport[] {
+export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | ProjectView)[], sizes: readonly { w: number; h: number; titleRoom?: number }[], scale: number, layout: SheetLayout = SET_PAPER, extent?: ModelExtent | null): SheetViewport[] {
   const area = drawingArea(layout);
   const k = 1000 / scale;
+  const fit = rowFit(sizes, area, scale);
+  const gap = fit?.gap ?? GAP_MM;
   const make = (view: Pick<ProjectView, 'id'> | ProjectView, x: number, y: number): SheetViewport => ({
     id: freshProjectId('viewport'), viewId: view.id, x, y, scale, width: 0, height: 0, center: extent && 'kind' in view ? viewCentre(view, extent) : null,
   });
-  if (arrangementOf(area) === 'column') {
-    const heights = sizes.map((s) => s.h * k + TITLE_ROOM_MM);
-    const total = heights.reduce((a, b) => a + b, 0) + GAP_MM * Math.max(0, views.length - 1);
+  if ((fit?.arrangement ?? arrangementOf(area)) === 'column') {
+    const heights = sizes.map((s) => s.h * k + titleRoomOf(s));
+    const total = heights.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
     let top = area.y + (area.h - total) / 2;
     return views.map((view, i) => {
       const vp = make(view, area.x + area.w / 2, top + (sizes[i].h * k) / 2);
-      top += heights[i] + GAP_MM;
+      top += heights[i] + gap;
       return vp;
     });
   }
   const widths = sizes.map((s) => s.w * k);
-  const total = widths.reduce((a, b) => a + b, 0) + GAP_MM * Math.max(0, views.length - 1);
+  // A plan keeps room for its marks either side when the row has it (`PLAN_MARK_ROOM_MM`), so two plans' facing marks do not meet.
+  const roomy = widths.map((w, i) => { const v = views[i]; return w + ('kind' in v && v.kind === 'plan' ? 2 * PLAN_MARK_ROOM_MM : 0); });
+  const slots = roomy.reduce((a, b) => a + b, 0) + gap * (views.length + 1) <= area.w ? roomy : widths;
+  const total = slots.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
   let x = area.x + (area.w - total) / 2;
   // The block is the drawings and their titles: centred as that, so the titles are as far from the title block as the drawings are from the top.
-  const y = area.y + (area.h - TITLE_ROOM_MM) / 2;
+  const y = area.y + (area.h - Math.max(TITLE_ROOM_MM, ...sizes.map(titleRoomOf))) / 2;
   return views.map((view, i) => {
-    const vp = make(view, x + widths[i] / 2, y);
-    x += widths[i] + GAP_MM;
+    const vp = make(view, x + slots[i] / 2, y);
+    x += slots[i] + gap;
     return vp;
   });
 }

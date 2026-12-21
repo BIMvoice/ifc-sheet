@@ -7,6 +7,7 @@
  * `exportPdf` and `sheetGraphicToDxf`.
  */
 
+import { curtainPanelTest } from './curtain-panel.js';
 import type { DefaultSet } from './default-set.js';
 import type { ProjectView } from './document.js';
 import type { OpenedModel } from './model.js';
@@ -18,6 +19,7 @@ import { projectTitleFields } from './title-block-sources.js';
 import { northOfStore } from './true-north.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
 import { containerIndexOf, meshesOfView } from './container-index.js';
+import { drawnBoundsOf, withPlanSlots } from './plan-slots.js';
 import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
@@ -144,5 +146,8 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
   // The storeys name the level marks (#979): the set's own, unless the caller says otherwise.
   const annotations = options.annotations && !options.annotations.levels ? { ...options.annotations, levels: set.levels } : options.annotations;
   const project = annotations || options.schedules ? { annotations, schedules: options.schedules } : undefined;
-  return doc.sheets.map((sheet) => sheetGraphic(sheet, doc, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}) }));
+  // A sheet of plans keeps room for what its plans draw, not the whole building (`plan-slots.ts`): measured now they are drawn.
+  const extent = model.extent;
+  const sized = extent ? { ...doc, sheets: doc.sheets.map((s) => withPlanSlots(s, doc.views, extent, (id) => drawnBoundsOf(drawings.get(id)))) } : doc;
+  return sized.sheets.map((sheet) => sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}), ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore) } : {}) }));
 }

@@ -24,7 +24,15 @@ export const lineStyleCommand: DraftCommandDef = {
     let pen: LineStyleOverride = {};
     let reset = false;
     return {
-      prompt: () => ({ key: reset ? 'drafting.prompt.linestyleReset' : 'drafting.prompt.linestyle' }),
+      // The pen's words are offered to click too: with AutoCAD mode off there is no field to type them in (the Wall audit, 2026-12-17).
+      prompt: () => ({
+        key: reset ? 'drafting.prompt.linestyleReset' : 'drafting.prompt.linestyle',
+        choices: [
+          ...[...WEIGHTS, ...TYPES].map((value) => ({ value, chosen: !reset && (pen.weight === value || pen.type === value) })),
+          { value: 'RESET', chosen: reset },
+        ],
+        colour: { value: reset ? null : pen.color ?? null, labelKey: 'lineStylePlain.colour' },
+      }),
       input: () => 'pick',
       basePoint: () => null,
       onKeyword(word) {
@@ -53,6 +61,12 @@ export const lineStyleCommand: DraftCommandDef = {
           setLineStyle(ctx.viewId, line.globalId, ends, pen);
           ctx.say('drafting.msg.linestyleSet');
         }
+        return 'continue';
+      },
+      // A cut outline is drawn from the element's cut face, not as lines, so no line is picked there and a click changed nothing
+      // without a word (the Wall audit, 2026-12-17). It says so, and where an element's cut pen is set instead.
+      onNoModelLine(at) {
+        if (ctx.elementAt(at) !== null) ctx.say('lineStylePlain.cutOutline');
         return 'continue';
       },
       onEnter: () => 'done',

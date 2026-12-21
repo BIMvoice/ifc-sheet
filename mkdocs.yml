@@ -281,5 +281,6 @@ nav:
   - Contributing:
     - Development Setup: contributing/setup.md
     - Testing: contributing/testing.md
+    - UX Principles: contributing/ux-principles.md
     - Collaboration Testing: contributing/collaboration-testing.md
     - Release Process: contributing/release.md

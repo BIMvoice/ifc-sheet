@@ -145,7 +145,7 @@
     "@playwright/test": "^1.66.0",
     "@posthog/cli": "0.20.2",
     "@types/node": "^26.6.12",
-    "@vercel/functions": "3.12.1",
+    "@vercel/functions": "4.0.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "knip": "^6.55.0",
     "oxlint": "^1.97.0",

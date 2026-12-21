@@ -17,7 +17,7 @@ import { createRoot } from 'react-dom/client';
 import type { Drawing2D, DrawingLine } from '@ifc-lite/drawing-2d';
 import { hiddenLineEntry } from '@bimvoice/ifcsheet';
 import { cleanup, render } from '@/test/render.js';
-import { useViewCanvasStyler } from '@/components/viewer/drafting/useViewCanvasStyler';
+import { useLinesDrawnOnce, useViewCanvasStyler } from '@/components/viewer/drafting/useViewCanvasStyler';
 import type { CanvasStyler } from '@/components/viewer/drawing/canvas-item-style';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 import { renderIdGlobalId } from '@/project/element-guid';
@@ -27,18 +27,20 @@ import type { StyledDrawing } from '@/project/view-graphics';
 import type { ProjectSheet, ProjectView, SheetViewport, ViewGraphics } from '@/project/types';
 import { SheetPaper } from './SheetPaper';
 
-/** The open plan's canvas styler, built through the hook the drafting view uses. */
-function canvasStylerOf(graphics: ViewGraphics, drawing: Drawing2D): CanvasStyler {
+/** The open plan's canvas styler and the lines its canvas draws (each segment once), built through the hooks the drafting view uses. */
+function canvasOf(graphics: ViewGraphics, drawing: Drawing2D): { styler: CanvasStyler; lines: readonly DrawingLine[] } {
   let styler: CanvasStyler | null = null;
+  let drawn: Drawing2D | null = null;
   function Probe() {
     styler = useViewCanvasStyler(graphics, drawing);
+    drawn = useLinesDrawnOnce(graphics, drawing);
     return null;
   }
   const root = createRoot(document.createElement('div'));
   act(() => root.render(<Probe />));
   act(() => root.unmount());
-  assert.ok(styler);
-  return styler;
+  assert.ok(styler && drawn);
+  return { styler, lines: (drawn as Drawing2D).lines };
 }
 
 type Counts = Map<string, number>;
@@ -84,10 +86,10 @@ describe('a plan on a sheet draws the same lines as the open plan (#189)', { ski
 
   it('every pen has the same number of lines on the open plan and on the sheet', async () => {
     const shown = (await model.planOf(view, { omits: 'none' })) as StyledDrawing;
-    const canvas = canvasStylerOf(view.graphics!, shown);
+    const canvas = canvasOf(view.graphics!, shown);
     const open: Counts = new Map();
-    for (const l of shown.lines as DrawingLine[]) {
-      const s = canvas.line(l);
+    for (const l of canvas.lines) {
+      const s = canvas.styler.line(l);
       if (s) bump(open, key(s.stroke, s.dash.join(' '), s.weight));
     }
     const vp: SheetViewport = { id: 'a', viewId: view.id, x: 600, y: 400, scale: 100, width: 1100, height: 700, center: null };

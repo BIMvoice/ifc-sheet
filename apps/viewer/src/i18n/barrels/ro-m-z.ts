@@ -5,6 +5,7 @@
 import { viewContainersRo } from '../catalogues/view-containers.ro';
 import { polylineCardRo } from '../catalogues/polyline-card.ro';
 import { penRo } from '../catalogues/pen.ro';
+import { planSlotsRo } from '../catalogues/plan-slots.ro';
 import { repeatToolRo } from '../catalogues/repeat-tool.ro';
 import { manualValidationRo } from '../catalogues/manual-validation.ro';
 import { measuredQuantitiesRo } from '../catalogues/measured-quantities.ro';
@@ -15,6 +16,7 @@ import { miscReachableRo } from '../catalogues/misc-reachable.ro';
 import { mutationPermissionRo } from '../catalogues/mutation-permission.ro';
 import { namesRo } from '../catalogues/names.ro';
 import { planDepthRo } from '../catalogues/plan-depth.ro';
+import { placeAllRo } from '../catalogues/place-all.ro';
 import { placedElsewhereRo } from '../catalogues/placed-elsewhere.ro';
 import { planOverheadRo } from '../catalogues/plan-overhead.ro';
 import { norwayRo } from '../catalogues/norway.ro';
@@ -60,6 +62,7 @@ import { tagCardRo } from '../catalogues/tag-card.ro';
 import { tagCustomRo } from '../catalogues/tag-custom.ro';
 import { symbolToolFieldsRo } from '../catalogues/symbol-tool-fields.ro';
 import { titleBlockParamsRo } from '../catalogues/title-block-params.ro';
+import { toolCancelRo } from '../catalogues/tool-cancel.ro';
 import { titleBlockRoRo } from '../catalogues/title-block-ro.ro';
 import { titleBlockIso7200Ro } from '../catalogues/title-block-iso7200.ro';
 import { titleBlockSourcesRo } from '../catalogues/title-block-sources.ro';
@@ -127,6 +130,7 @@ export const roMZ = {
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,
+  ...placeAllRo,
   ...placedElsewhereRo,
   ...planOverheadRo,
   ...panelTitlesRo,
@@ -168,6 +172,7 @@ export const roMZ = {
   ...tagCardRo,
   ...tagCustomRo,
   ...titleBlockParamsRo,
+  ...toolCancelRo,
   ...titleBlockRoRo,
   ...titleBlockIso7200Ro,
   ...titleBlockSourcesRo,
@@ -219,4 +224,5 @@ export const roMZ = {
   ...penRo,
   ...selectMatchRo,
   ...wallDxfCardRo,
+  ...planSlotsRo,
 } as const;

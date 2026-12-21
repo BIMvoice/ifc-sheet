@@ -9,6 +9,7 @@ FLAG_PAD: value
 FLAG_POINT: value
 FLAG_POLE: value
 PlanCrossRefs: type (type-only)
+REFERENCE_LAYER: value
 SECTION_LINK: value
 SectionReferenceOptions: type (type-only)
 SymbolPlacement: type (type-only)
@@ -39,4 +40,5 @@ symbolParts: value
 viewReference: value
 viewTitleLayout: value
 viewsNamedOnPlan: value
+withReferenceLayer: value
 withoutSectionLink: value

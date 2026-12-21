@@ -11,7 +11,7 @@
 
 import { memo, useMemo } from 'react';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { atDetailLevel, type DetailLevel, type resolveViewGraphics } from '@bimvoice/ifcsheet';
+import { atBelowGround, atDetailLevel, resolveBelowGround, windowFrames, withoutHiddenInWindows, type DetailLevel, type OpeningSymbol, type resolveViewGraphics } from '@bimvoice/ifcsheet';
 import type { SectionAxisName, ViewTransform } from '@/drafting/frame';
 import { withViewPlanSymbols } from '@/project/plan-symbols';
 import { withViewContours, type TerrainSource } from '@/project/view-contours';
@@ -24,17 +24,21 @@ import type { ProjectView } from '@/project/types';
 import type { GeometryResult } from '@ifc-lite/geometry';
 import { OverlayPaths } from '../sheets/OverlayPaths';
 
+const NO_SYMBOLS: readonly OpeningSymbol[] = [];
 const scaleOf = (view: ProjectView): number => (view.scale && view.scale > 0 ? view.scale : DEFAULT_VIEW_SCALE);
 
 /** `drawing` as the tab shows it. */
 export function useViewDrawing(
   drawing: Drawing2D | null, view: ProjectView, models: ReadonlyMap<string, TerrainSource>, geometry: Pick<GeometryResult, 'meshes'> | null | undefined,
   graphics: ReturnType<typeof resolveViewGraphics>, detail: DetailLevel,
+  /** A plan's door and window symbols: no hidden line is drawn through a window's frame (#557), but on a roof plan (as the engine's sheets). */
+  symbols: readonly OpeningSymbol[] = NO_SYMBOLS,
 ): Drawing2D | null {
   const locale = useSheetLocale();
+  const windows = useMemo(() => (view.kind === 'plan' && view.discipline !== 'roof' ? windowFrames(symbols) : []), [symbols, view]);
   return useMemo(
-    () => (drawing ? atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(drawing, view, models, geometry, { scale: scaleOf(view), locale }), graphics, renderIdGlobalId), view, graphics), detail) : null),
-    [drawing, graphics, models, view, geometry, detail, locale],
+    () => (drawing ? withoutHiddenInWindows(atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(drawing, view, models, geometry, { scale: scaleOf(view), locale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)), windows) : null),
+    [drawing, graphics, models, view, geometry, detail, locale, windows],
   );
 }
 

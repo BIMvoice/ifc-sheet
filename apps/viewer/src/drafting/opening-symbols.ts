@@ -5,6 +5,6 @@
 /** Plan symbols for doors and windows. Lives in the engine (`@bimvoice/ifcsheet`, `opening-symbols.ts`), one copy for the app and the engine; re-exported for the app's imports. */
 
 export {
-  DOUBLE_LEAF_WIDTH, doorSymbol, hullCandidates, minAreaRect, openingSymbols, symbolShapes, windowSymbol,
+  DOUBLE_LEAF_WIDTH, doorSymbol, hullCandidates, minAreaRect, openingSymbols, symbolShapes, windowGlass, windowSymbol,
   type OpeningRect, type OpeningSymbol,
 } from '@bimvoice/ifcsheet';

@@ -95,7 +95,7 @@ import { selectedSectionBand } from '@/drafting/section-depth';
 
 import { useModelCommandBridge } from './ModelCommandLayer';
 
-import { OpeningSymbolsLayer } from './OpeningSymbolsLayer';
+import { OpeningSymbolsLayer, useOpeningSymbols } from './OpeningSymbolsLayer';
 import { CutHatchLayer } from './CutHatchLayer';
 import { MembraneLayer } from './MembraneLayer';
 import { OnDrawingText } from './OnDrawingText';
@@ -129,7 +129,7 @@ import { phaseMeshes, phaseViewOf } from '@/project/phase-view';
 import { isFreeText, resolveDetailLevel, resolveViewGraphics } from '@bimvoice/ifcsheet';
 import { cutHatches, hiddenClasses, styledDrawing } from '@/project/view-graphics';
 import { materialOf } from '@/project/view-styler';
-import { useViewCanvasStyler } from './useViewCanvasStyler';
+import { useLinesDrawnOnce, useViewCanvasStyler } from './useViewCanvasStyler';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { withoutHiddenElementMeshes } from '@/project/view-element-filter';
 import { useHiddenElementsUi } from './useHiddenElementsUi';
@@ -210,8 +210,6 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   // The detail level (#444): the view's own, its template's, else the one its scale gives; the sheets resolve it the same way (at the viewport's scale).
   const detail = useMemo(() => resolveDetailLevel(graphics, view.scale), [graphics, view.scale]);
   const runtimeGeometry = useDrawingRuntime().geometryResult;
-  const viewDrawing = useViewDrawing(drawing, view, models, runtimeGeometry, graphics, detail); const contourLabels = useContourOverlays(viewDrawing, view);
-  const references = useSnapReferences(viewDrawing, view.id);
   const materialsTable = useProjectStore((st) => st.materials);
   const mutationVersionForMaterials = useViewerStore((st) => st.mutationVersion);
   const phaseSource = useProjectStore((st) => st.phaseSource);
@@ -220,14 +218,17 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
     void mutationVersionForMaterials;
     return phaseViewOf(graphics, phaseSource);
   }, [graphics, phaseSource, mutationVersionForMaterials]);
+  const hidden = useMemo(() => hiddenClasses(graphics), [graphics]);
+  const planSymbols = useOpeningSymbols({ plane: view.kind === 'plan' ? plane ?? null : null, drawing: null, hidden, phases, graphics, detail, level: view.kind === 'plan' ? view.level : undefined }); // made once: its layer draws them, and no hidden line is drawn through a window (#557)
+  const viewDrawing = useViewDrawing(drawing, view, models, runtimeGeometry, graphics, detail, planSymbols); const contourLabels = useContourOverlays(viewDrawing, view);
+  const references = useSnapReferences(viewDrawing, view.id);
   const discipline = view.kind === 'plan' ? view.discipline : undefined;
   const shown = useMemo(() => {
     void materialsTable; void mutationVersionForMaterials;
     return viewDrawing ? styledDrawing(viewDrawing, graphics, partHostType, viewOmits(view), viewMaterials(viewDrawing), phases, schemeResultOf(view, viewDrawing, runtimeGeometry?.meshes), renderIdGlobalId, cutMaterialName) : null;
   }, [viewDrawing, graphics, detail, view.kind, discipline, materialsTable, mutationVersionForMaterials, phases, runtimeGeometry]);
   // Each face's and line's style: the view's one styler, its sheets' too (#34).
-  const canvasStyler = useViewCanvasStyler(graphics, shown);
-  const hidden = useMemo(() => hiddenClasses(graphics), [graphics]);
+  const canvasStyler = useViewCanvasStyler(graphics, shown); const drawn = useLinesDrawnOnce(graphics, shown); // each segment once, as its sheets draw it
   const hatches = useMemo(() => (shown ? cutHatches(shown, graphics, undefined, materialOf) : []), [shown, graphics]);
 
   useDraftingProviders({ view, drawing: viewDrawing, references, entities, plane, levels, scale: viewTransform.scale });
@@ -288,7 +289,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   });
 
   const command = runningCommand();
-  const preview = state.selectionDrag?.preview ?? (command && state.cursor && command.preview ? command.preview(state.cursor) : []);
+  const preview = state.selectionDrag?.preview ?? (command && state.cursor && command.preview ? command.preview(state.cursor, entities.find((e) => e.id === state.hoverId) ?? null) : []);
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -338,9 +339,9 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         {/* A detail shows only its area of the drawing and of the symbols derived from the model. */}
         <div className="absolute inset-0" style={view.detail ? { clipPath: cropClipPath({ min: view.detail.min, max: view.detail.max }, viewTransform, axis) } : undefined}>
         {target?.underlay(viewTransform)}
-        {shown ? (
+        {drawn ? (
           <Drawing2DCanvas
-            drawing={shown}
+            drawing={drawn}
             transform={viewTransform}
             showHiddenLines={showHiddenLines}
             styler={canvasStyler}
@@ -352,7 +353,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         <MembraneLayer shapes={shown?.membranes} transform={viewTransform} axis={axis} />
         {ghosts ? <HiddenGhostLayer ghosts={ghosts} transform={viewTransform} axis={axis} onShowElement={showElement} onShowLine={showLineEntry} /> : null}
         <ViewportState state={viewportState(entry, view.kind)} />
-        <OpeningSymbolsLayer plane={view.kind === 'plan' || view.kind === 'elevation' || view.kind === 'section' ? plane ?? null : null} drawing={view.kind === 'plan' ? null : shown} hidden={hidden} phases={phases} graphics={graphics} detail={detail} level={view.kind === 'plan' ? view.level : undefined} transform={viewTransform} axis={axis} />
+        <OpeningSymbolsLayer plane={view.kind === 'plan' || view.kind === 'elevation' || view.kind === 'section' ? plane ?? null : null} drawing={view.kind === 'plan' ? null : shown} hidden={hidden} phases={phases} graphics={graphics} detail={detail} level={view.kind === 'plan' ? view.level : undefined} transform={viewTransform} axis={axis} symbols={view.kind === 'plan' ? planSymbols : undefined} />
         <RoofPlanLayer view={view} plane={view.kind === 'plan' ? plane ?? null : null} transform={viewTransform} axis={axis} />
         <GridLayer view={view} plane={plane ?? null} drawing={shown} transform={viewTransform} axis={axis} />
         <ContourLabelsLayer overlays={contourLabels} view={view} transform={viewTransform} axis={axis} />
@@ -361,8 +362,8 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
           entities={entities}
           layers={layers}
           selection={selection}
-          hoverId={state.hoverId}
-          preview={preview}
+          hoverId={command?.previewsHover && preview.length > 0 ? null : state.hoverId}
+          preview={preview} ghosts={command?.ghosts?.()}
           snap={state.snap}
           tracking={state.tracking}
           cursor={state.cursor}

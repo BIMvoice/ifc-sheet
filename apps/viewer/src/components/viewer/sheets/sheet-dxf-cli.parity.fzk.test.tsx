@@ -138,10 +138,11 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.equal(cli.version, 'AC1015');
     assert.ok(cli.entities.length > 100, `the CLI file holds the drawing (${cli.entities.length} entities)`);
     // Both sides draw the plan's elevation marks ("1 / A-201", ...) and its sections' marks now (the engine's `cross-ref/`, #619), as drafts on
-    // the drafting layer "0", so the layers are compared whole.
-    const marks = app.entities.filter((e) => e.layer === '0');
-    assert.ok(marks.every((e) => e.type === 'LINE' || e.type === 'TEXT'), 'the drafting layer holds only the reference marks (lines and their labels)');
-    assert.ok(cli.entities.some((e) => e.layer === '0'), 'the CLI draws the reference marks on the drafting layer "0" too');
+    // their own layer REFERENCES (`REFERENCE_LAYER`), so the layers are compared whole. Nothing is left on layer 0 (milestone 1 outcome check).
+    const marks = app.entities.filter((e) => e.layer === 'REFERENCES');
+    assert.ok(marks.length > 0 && marks.every((e) => e.type === 'LINE' || e.type === 'TEXT'), 'the reference layer holds only the reference marks (lines and their labels)');
+    assert.ok(cli.entities.some((e) => e.layer === 'REFERENCES'), 'the CLI draws the reference marks on REFERENCES too');
+    assert.ok(!app.entities.some((e) => e.layer === '0') && !cli.entities.some((e) => e.layer === '0'), 'nothing on layer 0');
     assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
     const drawn = app.entities;
     const appTexts = textsOf(drawn);
@@ -163,20 +164,22 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   it('write the section marks and a drafted line on the layers the app gives them, from a saved project (#619)', async () => {
     const app = entitiesOf(await appDxf({ layer: 'A-WALL-DRAFT' }));
     const cli = entitiesOf(await cliDxf(true));
-    const marks = app.entities.filter((e) => e.layer === '0');
-    assert.ok(marks.some((e) => e.type === 'LINE') && marks.some((e) => e.type === 'TEXT'), 'the app draws the reference marks on the drafting layer "0"');
-    // The same layers: the stored section symbols on the drafting layer "0", the hand-drawn line and text on the layer of their own, none on SHEET.
+    const marks = app.entities.filter((e) => e.layer === 'REFERENCES');
+    assert.ok(marks.some((e) => e.type === 'LINE') && marks.some((e) => e.type === 'TEXT'), 'the app draws the reference marks on REFERENCES');
+    // The same layers: the stored section symbols on REFERENCES (the layer the app lays a set's sections out on), the hand-drawn line and text on
+    // the layer of their own, none on SHEET and none on 0.
     assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
+    assert.ok(!layersOf(cli.entities).includes('0') && !layersOf(app.entities).includes('0'), 'nothing on layer 0');
     assert.ok(!layersOf(cli.entities).includes('SHEET'), `nothing is left on the generic SHEET layer (${layersOf(cli.entities).join(', ')})`);
     // The app writes a line as a LINE and a polyline as a polyline, the engine's writer a run as a polyline: strokes are counted together. What the app
-    // also writes on "0" and the engine does not is the derived reference marks ("1 / A-301", the elevation marks: `cross-ref-marks.ts`, made fresh when a
+    // also writes on REFERENCES and the engine does not is the derived reference marks ("1 / A-301", the elevation marks: `cross-ref-marks.ts`, made fresh when a
     // sheet is drawn, not stored) and some stored marks the sheet leaves out of the viewport (not looked into here).
     const strokes = (list: readonly Entity[], layer: string) => list.filter((e) => e.layer === layer && e.type !== 'TEXT').length;
     assert.equal(strokes(cli.entities, 'A-WALL-DRAFT'), strokes(app.entities, 'A-WALL-DRAFT'), 'the drafted line');
     assert.equal(strokes(cli.entities, 'A-WALL-DRAFT'), 1);
     assert.deepEqual(textsOf(cli.entities.filter((e) => e.layer === 'A-WALL-DRAFT')), ['Hand note']);
     assert.deepEqual(textsOf(app.entities.filter((e) => e.layer === 'A-WALL-DRAFT')), ['Hand note']);
-    assert.ok(strokes(cli.entities, '0') > 0 && strokes(cli.entities, '0') <= strokes(app.entities, '0'), 'the stored marks the sheet draws are on "0"');
-    assert.ok(textsOf(cli.entities.filter((e) => e.layer === '0')).every((t) => textsOf(marks).includes(t)), 'the marks\' labels are the app\'s');
+    assert.ok(strokes(cli.entities, 'REFERENCES') > 0 && strokes(cli.entities, 'REFERENCES') <= strokes(app.entities, 'REFERENCES'), 'the stored marks the sheet draws are on REFERENCES');
+    assert.ok(textsOf(cli.entities.filter((e) => e.layer === 'REFERENCES')).every((t) => textsOf(marks).includes(t)), 'the marks\' labels are the app\'s');
   });
 });

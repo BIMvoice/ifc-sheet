@@ -23,6 +23,7 @@ import { drawingProjector, worldToDrawing } from './drawing-frame.js';
 import { fitToHostWall } from './opening-in-wall.js';
 import { doorPieces, type DoorStated } from './door-pieces.js';
 import { fitWindowToHostWall } from './window-in-wall.js';
+import { doorAxis, rectAlong } from './door-axis.js';
 import type { DraftShape, Pt } from './draft-types.js';
 
 export interface OpeningRect {
@@ -165,6 +166,12 @@ export function windowSymbol(r: OpeningRect): DraftShape[] {
   ];
 }
 
+/** A plan window's glass as one line along the middle of its frame: what a coarse or medium plan keeps of the double glazing line (#557). */
+export function windowGlass(r: OpeningRect): DraftShape {
+  const w = r.width / 2;
+  return { type: 'line', a: at(r, -w, 0), b: at(r, w, 0) };
+}
+
 export interface OpeningSymbol {
   /** The element's mesh id (the renderer's global id). */
   id: number;
@@ -174,6 +181,8 @@ export interface OpeningSymbol {
   /** A configured type's cut parts (frame, sashes), drawn heavy. */
   heavy?: DraftShape[];
   dashed?: DraftShape[];
+  /** A plan window's glass as one line, which a coarse or medium plan draws in place of the symbol's lines (`simplifyOpeningSymbol`); absent: it draws none. */
+  glass?: DraftShape;
   /** The glass of a window in an elevation or section, as closed shapes, when the view paints its panes (#980). Not drawn as lines. */
   panes?: DraftShape[];
 }
@@ -233,6 +242,12 @@ function worldPoints(meshes: readonly MeshData[]): number[] {
 
 /** The opening `meshes` cut by the plan `plane` (horizontal, not custom) make: the minimum-area rectangle round their footprint. */
 function footprintRect(meshes: readonly MeshData[], plane: SectionPlaneConfig): OpeningRect | null {
+  const { xy, n } = footprintXY(meshes, plane);
+  return rectOfHull(hull(hullCandidates(xy, n)));
+}
+
+/** The plan points of `meshes`, (x0, y0, x1, y1, ...). */
+function footprintXY(meshes: readonly MeshData[], plane: SectionPlaneConfig): { xy: Float64Array; n: number } {
   let n = 0;
   for (const mesh of meshes) n += Math.floor(mesh.positions.length / 3);
   const xy = new Float64Array(2 * n);
@@ -247,7 +262,16 @@ function footprintRect(meshes: readonly MeshData[], plane: SectionPlaneConfig): 
       xy[k++] = q.y;
     }
   }
-  return rectOfHull(hull(hullCandidates(xy, n)));
+  return { xy, n };
+}
+
+/** A door's footprint read along its own axis (`door-axis.ts`): the host wall's, else its placement's X; else `read`. */
+function doorRect(read: OpeningRect, meshes: readonly MeshData[], host: readonly MeshData[], l2w: readonly number[] | undefined, plane: SectionPlaneConfig): OpeningRect {
+  const x = l2w ? (() => { const a = worldToDrawing(plane, { x: 0, y: 0, z: 0 }), b = worldToDrawing(plane, { x: l2w[0], y: l2w[4], z: l2w[8] }); return { x: b.x - a.x, y: b.y - a.y }; })() : null;
+  const axis = doorAxis(read, host.length ? footprintRect(host, plane) : null, x);
+  if (!axis) return read;
+  const { xy, n } = footprintXY(meshes, plane);
+  return rectAlong(hullCandidates(xy, n), axis) ?? read;
 }
 
 /**
@@ -290,7 +314,9 @@ export function openingSymbols(
     if (!read) continue;
     // A door's or window's symbol stands in the wall's opening, not on its frame's footprint (`opening-in-wall.ts` #678, `window-in-wall.ts` #651).
     const hostMeshes = hostWallOf(id, entry.kind === 'door' ? read : undefined, plane);
-    const rect = hostMeshes.length === 0 ? read : entry.kind === 'door' ? fitToHostWall(read, hostMeshes, plane) : fitWindowToHostWall(read, footprintRect(hostMeshes, plane), hostMeshes, plane);
+    // A door runs along its wall, or its placement's X, not along its footprint's tightest rectangle (`door-axis.ts`: a sliding door's staggered panels turn that).
+    const along = entry.kind === 'door' ? doorRect(read, entry.meshes, hostMeshes, entry.l2w, plane) : read;
+    const rect = hostMeshes.length === 0 ? along : entry.kind === 'door' ? fitToHostWall(along, hostMeshes, plane) : fitWindowToHostWall(read, footprintRect(hostMeshes, plane), hostMeshes, plane);
     if (entry.kind === 'door') {
       const stated = operationOf(id);
       // A door that states no operation is read as Bonsai and IfcOpenShell make one (`UNSTATED_DOOR_OPERATION`), against its own placement, not the footprint's arbitrary axes (#679); the manual flips toggle that hand.
@@ -298,7 +324,7 @@ export function openingSymbols(
       // A placement whose X does not run along the opening leaves the hand unknown, but a sliding, folding or revolving door is still not a swinging one.
       const door = doorSymbol(rect, (own ?? 0) ^ flipsOf(id), stated && (own !== null || stated.motion !== 'swing') ? stated : undefined);
       out.push({ id, kind: 'door', shapes: door.thin, heavy: door.heavy, dashed: door.dashed });
-    } else out.push({ id, kind: 'window', shapes: windowSymbol(rect) });
+    } else out.push({ id, kind: 'window', shapes: windowSymbol(rect), glass: windowGlass(rect) });
   }
   return out;
 }

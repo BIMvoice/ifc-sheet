@@ -152,6 +152,8 @@ export interface ItemStyle {
   fill: string | null;
   /** The fill is a colour scheme's (#92): the DXF writes it as a solid hatch. */
   scheme: boolean;
+  /** The line was restyled on its own (#189): a line lying on it gives way to it, not it to the line (`line-overlap.ts`). */
+  restyled?: true;
 }
 
 export interface ViewStyleInputs {
@@ -276,7 +278,7 @@ export function viewStyler(inputs: ViewStyleInputs): ViewStyler {
       const material = item.materialFill === undefined ? undefined : item.materialFill ?? '#ffffff';
       fill = colour(item.schemeColour ?? own.fillColor ?? phase?.fillColor ?? viewCategory?.fillColor ?? materialStyle.fillColor ?? classStyle.fillColor ?? category?.fillColor ?? material ?? rule.fill ?? DEFAULT_FACE_FILL);
     }
-    return { visible, kind, stroke, weight, dash, fill, scheme: isFace && !!item.schemeColour };
+    return { visible, kind, stroke, weight, dash, fill, scheme: isFace && !!item.schemeColour, ...(over ? { restyled: true as const } : {}) };
   };
 
   const style = (item: StyleItem, isFace: boolean): ItemStyle => {

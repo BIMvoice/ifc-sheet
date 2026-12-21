@@ -18,7 +18,7 @@ import type { DraftShape } from '@/drafting/types';
 import { phaseMeshes } from '@/project/phase-view';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { withoutHiddenElementMeshes } from '@/project/view-element-filter';
-import type { DetailLevel, ProjectLevel } from '@bimvoice/ifcsheet';
+import type { DetailLevel, OpeningSymbol, ProjectLevel } from '@bimvoice/ifcsheet';
 import type { ViewGraphics } from '@/project/types';
 import type { PhaseView } from '@/project/view-graphics';
 import { shapePath } from './DraftOverlay';
@@ -46,9 +46,12 @@ interface Props {
   level?: ProjectLevel;
   transform: ViewTransform;
   axis: SectionAxisName;
+  /** The symbols, when the view has made them already (a plan's); absent: made here. */
+  symbols?: OpeningSymbol[];
 }
 
-export const OpeningSymbolsLayer = memo(function OpeningSymbolsLayer({ plane, drawing, hidden, phases, graphics, detail = 'fine', level, transform, axis }: Props) {
+/** What the drafting view draws of a view's doors and windows: a plan's symbols, or an elevation's / section's on what its `drawing` shows; none without a plane. */
+export function useOpeningSymbols({ plane, drawing, hidden, phases, graphics, detail = 'fine', level }: Omit<Props, 'transform' | 'axis' | 'symbols'>): OpeningSymbol[] {
   const { geometryResult } = useDrawingRuntime();
   const flips = useProjectStore((s) => s.symbolFlips) ?? NO_FLIPS;
   // Symbols follow the catalogue and the symbol mapping too.
@@ -56,7 +59,7 @@ export const OpeningSymbolsLayer = memo(function OpeningSymbolsLayer({ plane, dr
   const mapping = useProjectStore((s) => s.joineryMapping);
   // And the direction of the opening lines (#870).
   const convention = useProjectStore((s) => s.openingLines);
-  const symbols = useMemo(
+  return useMemo(
     () => {
       if (!plane || !geometryResult?.meshes) return [];
       const meshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult.meshes, phases ?? null), graphics, renderIdGlobalId) ?? geometryResult.meshes;
@@ -66,6 +69,13 @@ export const OpeningSymbolsLayer = memo(function OpeningSymbolsLayer({ plane, dr
     // eslint-disable-next-line react-hooks/exhaustive-deps -- catalogue / mapping / convention are read through the project store
     [plane, drawing, geometryResult, flips, hidden, phases, graphics, detail, level, catalogue, mapping, convention],
   );
+}
+
+export const OpeningSymbolsLayer = memo(function OpeningSymbolsLayer({ plane, drawing, hidden, phases, graphics, detail = 'fine', level, transform, axis, symbols: given }: Props) {
+  // A plan's symbols come from the view, which also cuts its hidden lines at the windows' frames (`window-hidden.ts`); made here otherwise.
+  const made = useOpeningSymbols({ plane: given ? null : plane, drawing, hidden, phases, graphics, detail, level });
+  const symbols = given ?? made;
+  const flips = useProjectStore((s) => s.symbolFlips) ?? NO_FLIPS;
   // The panes of the windows, painted as the view says (#980): drawn under the symbols, the colour a little see-through so the drawing's own lines show.
   const patternText = useProjectStore((s) => s.hatchPatterns ?? '');
   const panes = useMemo(() => (plane && plane.axis !== 'y' ? paneGeometry(symbols, panePaintOf(graphics), parsePat(patternText).patterns) : null), [plane, symbols, graphics, patternText]);

@@ -45,15 +45,21 @@ export function groundReachOf(terrain: readonly MeshData[]): GroundReach | undef
 }
 
 /**
+ * How far a section's frame reaches below the building for its earth, metres: one depth for every section of the model,
+ * `DEPTH_SHARE` of its largest side, so the sections of a sheet are framed alike and share a ground line. The earth a
+ * section draws (`earthBelowBuilding`) goes a share of its own drawing, which is never more.
+ */
+export function sectionEarthDrop(extent: ModelExtent): number {
+  return DEPTH_SHARE * Math.max(extent.max.x - extent.min.x, extent.max.z - extent.min.z, extent.max.y - extent.min.y);
+}
+
+/**
  * The width and height of a facade elevation or section frame that holds the ground as well as the building, or null when
  * the view draws no ground in it (a plan, a detail, an interior elevation, an extent without ground).
  */
 export function groundedViewExtent(view: ProjectView, extent: ModelExtent): { w: number; h: number } | null {
   const g = extent.ground;
   if (!g || view.detail) return null;
-  const dx = extent.max.x - extent.min.x;
-  const dz = extent.max.z - extent.min.z;
-  const dy = extent.max.y - extent.min.y;
   if (view.kind === 'elevation' && !view.interior) {
     const across = facadeLength(view, extent);
     const low = Math.min(extent.min.y, g.topMin);
@@ -64,9 +70,7 @@ export function groundedViewExtent(view: ProjectView, extent: ModelExtent): { w:
     const uz = Math.max(extent.max.z, g.max.z) - Math.min(extent.min.z, g.min.z);
     const n = view.plane.custom?.normal;
     const across = n ? Math.abs(n[0]) * uz + Math.abs(n[2]) * ux : Math.max(ux, uz);
-    // The earth goes down a share of the building's own drawing, which is at most as large as the building's extent.
-    const drop = DEPTH_SHARE * Math.max(n ? Math.abs(n[0]) * dz + Math.abs(n[2]) * dx : Math.max(dx, dz), dy);
-    return { w: across, h: Math.max(extent.max.y, g.topMax) - (extent.min.y - drop) };
+    return { w: across, h: Math.max(extent.max.y, g.topMax) - (extent.min.y - sectionEarthDrop(extent)) };
   }
   return null;
 }

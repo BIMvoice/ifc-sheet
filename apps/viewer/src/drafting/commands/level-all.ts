@@ -18,7 +18,7 @@ import { paperUnitOf, styledParams } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
-import { editDrafts } from '../draft-store';
+import { placeAllStep } from './place-all';
 import type { DraftCommandDef, DraftContext } from './types';
 
 /** LEVELALL's complete inputs on the view `ctx` is on. */
@@ -44,10 +44,10 @@ export const levelAllCommand: DraftCommandDef = {
   id: 'levelall',
   aliases: ['LEVELALL', 'LVL'],
   labelKey: 'drafting.cmd.levelAll',
+  // The marks are drawn faintly first; Enter or a click places them (`placeAllStep`).
   create: () => ({ prompt: () => ({ key: 'drafting.cmd.levelAll' }), input: () => 'point', basePoint: () => null, onEnter: () => 'done' }),
-  run(ctx) {
-    const result = planLevelAll(levelAllInputs(ctx, () => freshProjectId('draft')));
-    if (result.add.length) editDrafts({ add: result.add });
-    for (const m of result.messages) ctx.say(m.key, m.params);
+  start: (ctx) => {
+    const { add, messages } = planLevelAll(levelAllInputs(ctx, () => freshProjectId('draft')));
+    return placeAllStep(ctx, { add, messages });
   },
 };

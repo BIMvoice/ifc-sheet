@@ -48,3 +48,16 @@ export function projectTagAllTypes(annotationTypes: unknown): { mark: Annotation
   const [mark, room] = types;
   return { mark, room };
 }
+
+/**
+ * The project's label types (`annotationTypes` with `tool: 'label'` and a label that reads): what a label preset's groups
+ * name (#1076). A layer and text style a type names are kept; anything else of the type is not read.
+ */
+export function projectLabelTypes(annotationTypes: unknown): AnnotationType[] {
+  const stored = Array.isArray(annotationTypes) ? annotationTypes.filter(isObject) : [];
+  return stored.flatMap((s): AnnotationType[] => {
+    const label = s.tool === 'label' ? readLabelSpec(s.label) : undefined;
+    if (!label || typeof s.id !== 'string' || typeof s.name !== 'string' || !s.name.trim()) return [];
+    return [{ id: s.id, name: s.name, tool: 'label', label, ...(typeof s.layer === 'string' ? { layer: s.layer } : {}), ...(typeof s.textStyle === 'string' ? { textStyle: s.textStyle } : {}) }];
+  });
+}

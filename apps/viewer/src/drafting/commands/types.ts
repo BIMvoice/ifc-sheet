@@ -32,8 +32,14 @@ export type StepResult = 'continue' | 'done';
 export interface Prompt {
   key: TranslationKey;
   params?: Record<string, string | number>;
-  /** Answers the step offers to click, besides typing: each is submitted as typed, with a count shown beside it. */
-  choices?: readonly { value: string; count: number }[];
+  /**
+   * Answers the step offers to click, besides typing: each is submitted as typed. A count, when there is one, shows beside it;
+   * `chosen` marks a choice already in effect (a pen's weight), shown pressed. `labelKey` names it in plain words on the tool
+   * prompt ("Erase the original" for MIRROR's `E`); the AutoCAD command line shows the word that is typed.
+   */
+  choices?: readonly { value: string; count?: number; chosen?: boolean; labelKey?: TranslationKey }[];
+  /** A colour the step takes as a typed `#rrggbb`, offered as a colour field on the tool prompt: `value` is the one in effect, if any. */
+  colour?: { value: string | null; labelKey: TranslationKey };
 }
 
 /** What a click on the drawing means at the current step. */
@@ -143,6 +149,8 @@ export interface DraftCommand {
   onRegion?(entities: DraftEntity[]): StepResult;
   /** A pick step that found no drafted entity under the click: the model's drawing line there, if the command works on those (TRIM, EXTEND). */
   onPickModelLine?(line: ModelLinePick, at: Pt): StepResult;
+  /** A pick that found neither a drafted entity nor a line of the model's drawing: a command that takes model lines says why nothing happened. */
+  onNoModelLine?(at: Pt): StepResult;
   /** A bare typed number when the step wants a value (radius, angle, distance) rather than a point. */
   wantsValue?(): boolean;
   onValue?(value: number): StepResult;
@@ -164,7 +172,12 @@ export interface DraftCommand {
   onCorner?(p: Pt): StepResult;
   /** A freehand step (`input()` is 'stroke'): points of the pointer's path while it is down, then its end; `tolerance` is how far the saved line may stray, drawing units. */
   stroke?: { move(p: Pt): void; end(tolerance: number): StepResult };
-  preview?(cursor: Pt): DraftShape[];
+  /** What the next click would make, dashed; `hover` is the entity under the cursor while the step picks one (TRIM shows the piece it would take away). */
+  preview?(cursor: Pt, hover?: DraftEntity | null): DraftShape[];
+  /** What the step would add, drawn faintly until it is placed (DIMALL's strings before Enter, `placeAllStep`). */
+  ghosts?(): readonly DraftEntity[];
+  /** The preview shows what a click does to the entity under the cursor: while it shows, that entity is not lit as well (the lit line would hide the dashed piece). */
+  previewsHover?: boolean;
 }
 
 export interface DraftCommandDef {
@@ -175,6 +188,8 @@ export interface DraftCommandDef {
   /** Modify commands act on a selection, gathered first when empty. */
   needsSelection?: boolean;
   create(ctx: DraftContext): DraftCommand;
+  /** Started in the drafting view, used instead of `create`: the first step, or null when the command did its work, or said why it cannot, as it was named (DIMALL with nothing to add, `placeAllStep`). */
+  start?(ctx: DraftContext): DraftCommand | null;
   /** A command that needs no further input: it does its work when named, instead of `create`. `args` is what was typed after its name (only for a command that `takesArgs`). */
   run?(ctx: DraftContext, args: string): void;
   /** The command line may carry text after the name (`ISSUE svg P02`, `WHATCHANGED ACCEPT`). */

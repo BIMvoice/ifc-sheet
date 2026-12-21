@@ -75,13 +75,13 @@ interface Case {
 
 const models = (path: string): string => here(`../../../../tests/models/${path}`);
 const SHEETS_3 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
+// One plan per A1 sheet (#1127): five storeys, five plan sheets.
+const SHEETS_5 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-104', 'Floor plans 4'], ['A-105', 'Floor plans 5'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
 const SHEETS_2 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
-/** A pair too wide for the set's paper goes one to a sheet (set-split.ts): the sets that came out so. */
-const SHEETS_DUPLEX = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'East Elevation'], ['A-203', 'West Elevation'], ['A-301', 'Sections']] as [string, string][];
 const WIDENED: Record<string, Case> = {
   duplex: {
     name: 'duplex (Revit 2011, two-family house)', file: models('ara3d/duplex.ifc'),
-    storeys: ['Level 1', 'Level 2', 'T/FDN', 'Roof'], doors: 14, windows: 24, rooms: 21, sheets: SHEETS_DUPLEX,
+    storeys: ['Level 1', 'Level 2', 'T/FDN', 'Roof'], doors: 14, windows: 24, rooms: 21, sheets: SHEETS_2, // east and west were a sheet each until a pair could be stacked (row-fit.ts)
     emptyPlans: ['Roof'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWallStandardCase'], notDrawn: [],
   },
   'C20-Institute-Var-2': {
@@ -91,7 +91,7 @@ const WIDENED: Record<string, Case> = {
   },
   '01_BIMcollab_Example_ARC': {
     name: '01_BIMcollab_Example_ARC (Bonsai, five storeys, terrain site)', file: models('various/01_BIMcollab_Example_ARC.ifc'),
-    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_3,
+    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_5,
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], // 'Skylight' is a window with no representation that aggregates 45 window parts (a curtain wall panel set): the parts are drawn, it has no geometry of its own.
     notDrawn: ['112KHbjkLLJf$JsfJJCoBc'],
   },
@@ -198,7 +198,35 @@ function notDrawnOf(r: Run, c: Case, ifcType: string, type: string): string[] {
 }
 /** The plan views of the project: only they carry a level. */
 const planViewsOf = (r: Run): PlanProjectView[] => r.set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan');
-/** The door and window symbols of a plan view, as the sheets and the app make them (the default project: no configured types). */
+/**
+ * The segments a set's sheets draw more than once (FZK's DXF held 787 extra copies before `line-overlap.ts`): two segments of a
+ * sheet whose ends meet within 0.005 mm on paper. A speck under 0.05 mm (a curve's facet, its direction all float noise) is left
+ * out. `lines` counts the copies among the CUT, SEEN and HIDDEN pens; `symbols`, those where one is a door's or window's symbol
+ * (`shapesOffLines`): a leaf on the wall's cut line, two symbols on one line; `frames`, those where one is a side of a symbol's closed
+ * frame, which is kept whole (one object on its layer in a DXF).
+ */
+function stackedStrokes(sheets: Awaited<ReturnType<typeof sheetGraphics>>): { lines: number; symbols: number; frames: number } {
+  let lines = 0, symbols = 0, frames = 0;
+  const q = (v: number) => Math.round(v / 0.005);
+  for (const sheet of sheets) {
+    const at = new Map<string, string>();
+    for (const pen of sheet.pens) {
+      if (!['CUT', 'SEEN', 'HIDDEN', 'SYMBOLS'].includes(pen.layer)) continue;
+      for (const run of pen.runs) for (let i = 1, frame = pen.layer === 'SYMBOLS' && run.length >= 4 && run[0].x === run[run.length - 1].x && run[0].y === run[run.length - 1].y; i < run.length; i++) {
+        const a = run[i - 1], b = run[i];
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 0.05) continue;
+        const [p, o] = [[q(a.x), q(a.y)], [q(b.x), q(b.y)]].sort((u, v) => u[0] - v[0] || u[1] - v[1]);
+        const key = `${p}|${o}`;
+        const before = at.get(key);
+        const mine = frame ? 'FRAME' : pen.layer;
+        if (before === undefined) { at.set(key, mine); continue; }
+        if (before === 'FRAME' || mine === 'FRAME') frames++; else if (before === 'SYMBOLS' || mine === 'SYMBOLS') symbols++; else lines++;
+      }
+    }
+  }
+  return { lines, symbols, frames };
+}
+
 function planSymbolsOf(r: Run, view: PlanProjectView) {
   const drawing = r.plans.find((p) => p.name === view.name)!.drawing;
   const project = { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING };
@@ -339,6 +367,13 @@ describe.skipIf(missingWasm)('Milestone 1 acceptance set (#557)', () => {
         expect(r.plans.reduce((n, p) => n + cutOf(p.drawing, 'IfcWindow'), 0)).toBeGreaterThan(0);
         expect(notDrawnOf(r, c, 'IfcWindow', 'IFCWINDOW')).toEqual(c.notDrawn.filter((id) => typeOf(r, id) === 'IFCWINDOW').sort());
       });
+
+      it('draws no segment twice: a seen or hidden line on a cut line, two copies of one line, or a symbol on a wall line, is one stroke (stacked strokes)', async () => {
+        const { lines, symbols, frames } = stackedStrokes(await sheetGraphics(r.set, r.model));
+        if (frames) console.warn(`[ifcsheet] ${c.name}: ${frames} segments of a closed door or window frame lie on a line of the drawing (kept whole, one object on its layer)`);
+        expect(lines, 'segments drawn more than once on the CUT, SEEN and HIDDEN layers').toBe(0);
+        expect(symbols, 'door and window symbol segments drawn on a line of the drawing or on another symbol').toBe(0);
+      }, 600_000);
 
       it('has sections with cut faces, through the classes that must be cut', () => {
         expect(r.sections).toHaveLength(c.sections);

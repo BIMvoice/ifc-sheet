@@ -7,6 +7,7 @@
  * drawn. What was read, how many sheets and views, and the way onto the Wall.
  */
 
+import { IssueProgressLine } from '../sheets/IssueProgressLine';
 import { ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { formatLocaleFixed, useTranslation } from '@/i18n';
@@ -39,7 +40,7 @@ function IntroActions() {
   const running = useAnnotatePanel((s) => s.running);
   const summary = useAnnotatePanel((s) => s.summary);
   const problem = useAnnotatePanel((s) => s.problem);
-  const { busy, lines, issue } = useIssue();
+  const { busy, progress, cancel, lines, issue } = useIssue();
   const added = summary?.views.reduce((n, v) => n + v.results.reduce((m, r) => m + r.added, 0), 0) ?? 0;
   const views = summary?.views.filter((v) => v.results.some((r) => r.added > 0)).length ?? 0;
   const quiet = 'rounded-md border border-sky-300/40 px-4 py-2 text-sm text-sky-50 hover:border-sky-300/80 disabled:opacity-50';
@@ -50,6 +51,7 @@ function IntroActions() {
         <button type="button" className={quiet} disabled={running !== null} onClick={() => void runAnnotateSet('set')}>{t('wall.introActions.annotate')}</button>
         <button type="button" className={quiet} disabled={busy || running !== null} onClick={() => void issue('pdf', { name: '', listFirst: true, archival: false })}>{t('issue.pdf')}</button>
       </div>
+      <div className="mt-2"><IssueProgressLine progress={progress} onCancel={cancel} className="text-xs text-sky-200" buttonClassName={quiet} /></div>
       <output className="mt-2 block text-xs leading-relaxed text-sky-200">
         {running ? t('wall.annotate.progress', { done: Math.min(running.done + 1, running.total), total: running.total, name: running.viewName }) : problem ? <AnnotateProblem problem={problem} /> : summary ? (added > 0 ? t('wall.introActions.annotated', { count: added, views }) : t('wall.introActions.nothing')) : null}
         {lines.map((l, i) => <span key={i} className="block">{l}</span>)}

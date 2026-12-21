@@ -26,10 +26,12 @@ import { ifcsheetTourInviteEn } from '../catalogues/ifcsheet-tour-invite.en';
 import { ionUploadEn } from '../catalogues/ion-upload.en';
 import { issueChangesEn } from '../catalogues/issue-changes.en';
 import { issueEn } from '../catalogues/issue.en';
+import { issueProgressEn } from '../catalogues/issue-progress.en';
 import { joineryEn } from '../catalogues/joinery.en';
 import { keyboardShortcutsEn } from '../catalogues/keyboard-shortcuts.en';
 import { landXmlEn } from '../catalogues/landxml.en';
 import { lineStyleEn } from '../catalogues/line-style.en';
+import { lineStylePlainEn } from '../catalogues/line-style-plain.en';
 import { lengthUnitsFootEn } from '../catalogues/length-units-foot.en';
 import { layerDuplicateEn } from '../catalogues/layer-duplicate.en';
 import { layersPanelEn } from '../catalogues/layers-panel.en';
@@ -40,6 +42,7 @@ import { joineryHeadEn } from '../catalogues/joinery-head.en';
 import { joineryReachEn } from '../catalogues/joinery-reach.en';
 import { joinLinesEn } from '../catalogues/join-lines.en';
 import { labelPresetsEn } from '../catalogues/labelpresets.en';
+import { labelPresetsMatchEn } from '../catalogues/labelpresets-match.en';
 import { labelAllTypeEn } from '../catalogues/label-all-type.en';
 import { listScheduleEn } from '../catalogues/list-schedule.en';
 import { listsEn } from '../catalogues/lists.en';
@@ -73,10 +76,12 @@ export const enFL = {
   ...ionUploadEn,
   ...issueChangesEn,
   ...issueEn,
+  ...issueProgressEn,
   ...joineryEn,
   ...keyboardShortcutsEn,
   ...landXmlEn,
   ...lineStyleEn,
+  ...lineStylePlainEn,
   ...layerDuplicateEn,
   ...layersPanelEn,
   ...lensPanelEn,
@@ -87,6 +92,7 @@ export const enFL = {
   ...joinLinesEn,
   ...listScheduleEn,
   ...labelPresetsEn,
+  ...labelPresetsMatchEn,
   ...labelAllTypeEn,
   ...listsEn,
 } as const;

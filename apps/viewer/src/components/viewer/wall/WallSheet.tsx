@@ -8,6 +8,7 @@
  */
 
 import { forwardRef, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { draftsOfView } from '@/drafting/draft-store';
 import { parsePat } from '@/drafting/hatch/pattern';
 import type { DraftEntity } from '@/drafting/types';
@@ -56,8 +57,6 @@ export const WallSheet = forwardRef<SVGSVGElement, WallSheetProps>(function Wall
   const extraPatterns = useMemo(() => patternsOf(patternText), [patternText]);
   const own = useSheetContent(sheet, { deferDrawings });
   const { content, boxOf } = sheetContent ?? own;
-  const byView = useViewDrawings((s) => s.byView);
-  const views = useProjectStore((s) => s.views);
   const pxPerMm = width / paperOf(sheet).w;
   return (
     <div className="relative">
@@ -75,9 +74,24 @@ export const WallSheet = forwardRef<SVGSVGElement, WallSheetProps>(function Wall
         currentCloudsOnly={currentCloudsOnly}
         issueDate={issueDate}
       />
-      {/* Screen only: laid over the paper's SVG, never inside it, so no export reads it. */}
-      {(sheet.viewports ?? []).map((vp) => {
-        const state = viewportState(byView[vp.viewId], views.find((v) => v.id === vp.viewId)?.kind);
+      <ViewportStates sheet={sheet} boxOf={boxOf} pxPerMm={pxPerMm} />
+    </div>
+  );
+});
+
+/**
+ * Each viewport's drawing state (generating, failed, empty) over the paper. Screen only: laid over the paper's SVG, never
+ * inside it, so no export reads it. Its own component, reading only this sheet's views: the sheet read every view's entry,
+ * so every progress tick of any view drew every sheet again (about 800 times each on Holter's Wall, 2026-12-18).
+ */
+function ViewportStates({ sheet, boxOf, pxPerMm }: { sheet: ProjectSheet; boxOf: SheetContent['boxOf']; pxPerMm: number }) {
+  const viewports = sheet.viewports ?? [];
+  const entries = useViewDrawings(useShallow((s) => viewports.map((vp) => s.byView[vp.viewId])));
+  const views = useProjectStore((s) => s.views);
+  return (
+    <>
+      {viewports.map((vp, i) => {
+        const state = viewportState(entries[i], views.find((v) => v.id === vp.viewId)?.kind);
         if (state.kind === 'idle' || state.kind === 'ready') return null;
         const box = boxOf(vp);
         return (
@@ -86,6 +100,6 @@ export const WallSheet = forwardRef<SVGSVGElement, WallSheetProps>(function Wall
           </div>
         );
       })}
-    </div>
+    </>
   );
-});
+}

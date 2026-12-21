@@ -19,6 +19,11 @@ import type { SheetPen } from './sheet-graphic.js';
 import { flattenShape } from './symbols.js';
 import { DASH_MM, type PenTable } from './view-style.js';
 import type { DraftShape } from './draft-types.js';
+import { shapesOffLines, type CoverLine } from './line-overlap.js';
+
+/** The solid lines a view's symbols draw at its detail level: what a hidden line under them gives way to (`withoutHiddenOnShapes`). */
+export const solidSymbolShapes = (symbols: readonly OpeningSymbol[], detail: DetailLevel): DraftShape[] =>
+  symbols.flatMap((s) => { const d = simplifyOpeningSymbol(s, detail); return [...d.shapes, ...(d.heavy ?? [])]; });
 import type { DetailLevel } from './detail-level.js';
 import { elementShown } from './element-graphics.js';
 import { doorOperationOf, type DoorOperation } from './door-operation.js';
@@ -41,13 +46,13 @@ export const drawnBySymbol = (ifcType: string | undefined): boolean => /^IFC(DOO
 
 /**
  * A symbol at a detail level (#444). Fine is the symbol as it is. Coarse and medium simplify the opening: a window keeps its frame
- * and loses the glazing lines across it (when a closed frame is left), and the dashed parts (what lies above the cut) go. A door
- * keeps its leaf and its swing.
+ * and draws its glass as one line along the middle instead of the glazing lines across it (when a closed frame is left; a plan at
+ * 1:100 must still read as having windows, #557), and the dashed parts (what lies above the cut) go. A door keeps its leaf and its swing.
  */
 export function simplifyOpeningSymbol(s: OpeningSymbol, detail: DetailLevel): OpeningSymbol {
   if (detail === 'fine') return s;
   const framed = [...s.shapes, ...(s.heavy ?? [])].some((x) => x.type === 'polyline' && x.closed);
-  const shapes = s.kind === 'window' && framed ? s.shapes.filter((x) => x.type !== 'line') : s.shapes;
+  const shapes = s.kind === 'window' && framed ? [...s.shapes.filter((x) => x.type !== 'line'), ...(s.glass ? [s.glass] : [])] : s.shapes;
   const { dashed: _dashed, ...rest } = s;
   return { ...rest, shapes };
 }
@@ -158,8 +163,15 @@ export function withoutOpeningBodies<D extends Drawing2D>(drawing: D): D {
  * type's cut parts the cut pen, the parts above the cut dashed. `at` puts a drawing point on the paper and the runs are clipped to `box`;
  * a `box` of null leaves them whole (a plan's: `symbolsClipped`). `byKind` tags each pen with its kind's class (`openingPens`).
  */
-export function openingSheetPens(symbols: readonly OpeningSymbol[], detail: DetailLevel, pens: PenTable, at: (p: Point2D) => Point2D, box: Rect | null, byKind = false): SheetPen[] {
-  return openingPens(symbols.map((s) => simplifyOpeningSymbol(s, detail)), byKind).map((pen) => ({
+export function openingSheetPens(
+  symbols: readonly OpeningSymbol[], detail: DetailLevel, pens: PenTable, at: (p: Point2D) => Point2D, box: Rect | null, byKind = false,
+  /** The view's cut and seen lines (`coverLinesOf`): what lies on one of them is not drawn again by a symbol (`shapesOffLines`). */
+  cover?: readonly CoverLine[],
+): SheetPen[] {
+  const simple = symbols.map((s) => simplifyOpeningSymbol(s, detail));
+  const off = cover ? shapesOffLines(simple.map((s) => ({ heavy: s.heavy ?? [], thin: s.shapes })), cover) : null;
+  const drawn = off ? simple.map((s, i) => ({ ...s, shapes: off[i].thin, ...(s.heavy ? { heavy: off[i].heavy } : {}) })) : simple;
+  return openingPens(drawn, byKind).map((pen) => ({
     layer: 'SYMBOLS' as const, stroke: '#000000', fill: null, regions: [], width: pen.weight === 'heavy' ? pens.pens.cut : pens.pens.hatch,
     ...(pen.dashed ? { dash: DASH_MM } : {}),
     ...(pen.kind ? { ifcType: OPENING_CLASS[pen.kind] } : {}),

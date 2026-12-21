@@ -37,6 +37,13 @@ export const PLAIN_TEXT: Readonly<Partial<Record<TranslationKey, TranslationKey>
   'drafting.prompt.polylineNext': 'plainHints.polylineNext',
   'drafting.prompt.dimNext': 'plainHints.dimNext',
   'drafting.prompt.extendPick': 'plainHints.extendPick',
+  'drafting.prompt.linestyle': 'lineStylePlain.prompt',
+  'drafting.prompt.axisStart': 'axisChoices.startPrompt',
+  'drafting.prompt.axisEnd': 'axisChoices.endPrompt',
+  'drafting.prompt.linestyleReset': 'lineStylePlain.reset',
+  'drafting.prompt.mirrorFirst': 'drawChoices.mirrorFirst',
+  'drafting.prompt.mirrorSecond': 'drawChoices.mirrorSecond',
+  'drafting.prompt.nextPointOrClose': 'drawChoices.lineNext',
 };
 
 /** `t`, with the plain text in place of the AutoCAD one while AutoCAD mode is off. */

@@ -51,6 +51,7 @@ export interface Pen {
   ifcType?: string;
   material?: string;
   external?: boolean;
+  curtainPanel?: boolean;
 }
 
 /** The CAD layer standard's view of a drawing: pens are split per element class and material only when it is given. */
@@ -59,6 +60,8 @@ export interface CadPenContext {
   materialOf(entityId: number, materialId?: number): string | null;
   /** Whether the element is external (`IsExternal`, #831): the element layer standard splits walls by it. */
   externalOf?(entityId: number): boolean | undefined;
+  /** Whether the element is a curtain wall panel (`curtainPanelIdsOf`): only those plates go on A-GLAZ-CURT. */
+  curtainPanelOf?(entityId: number): boolean;
 }
 
 /** The hairline a coloured surface is stroked with, in its own colour, paper millimetres: it closes the seams between its triangles. */
@@ -106,11 +109,12 @@ export function viewportPens(
   };
   const loop = (pts: readonly { x: number; y: number }[]) => `M${pts.map(pt).join('L')}Z`;
   // Under a CAD layer standard a pen also carries the class and material of what it draws, and is split by them.
-  const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external'> } => {
+  const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external' | 'curtainPanel'> } => {
     if (!cad) return { key: '', tags: {} };
     const material = entityId === undefined ? null : cad.materialOf(entityId, materialId);
     const external = entityId === undefined ? undefined : cad.externalOf?.(entityId);
-    return { key: `|${ifcType ?? ''}|${material ?? ''}|${external ?? ''}`, tags: { ...(ifcType ? { ifcType } : {}), ...(material ? { material } : {}), ...(external !== undefined ? { external } : {}) } };
+    const curtainPanel = entityId !== undefined && !!cad.curtainPanelOf?.(entityId);
+    return { key: `|${ifcType ?? ''}|${material ?? ''}|${external ?? ''}|${curtainPanel ? 'panel' : ''}`, tags: { ...(ifcType ? { ifcType } : {}), ...(material ? { material } : {}), ...(external !== undefined ? { external } : {}), ...(curtainPanel ? { curtainPanel } : {}) } };
   };
   const out: Pen[] = [];
   // The coloured surfaces come first, in their own order: pens grouped by colour would paint a far face over a near one.
@@ -125,7 +129,9 @@ export function viewportPens(
   }
   for (const g of penGroups(fillOrder(drawing), drawing.lines, styler, cad ? (l) => subject(l.ifcType, l.entityId).key : undefined)) {
     if (g.fill !== null) {
-      out.push({ d: g.faces.map((p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join('')).join(''), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' ? { solid: true } : {}) });
+      // A scheme's colour and the cut faces' poché go into the DXF as solid hatches, the poché on its element's layer when the DXF is by element.
+      const face = g.faces[0];
+      out.push({ d: g.faces.map((p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join('')).join(''), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' || g.layer === 'FILL' ? { solid: true } : {}), ...(g.layer === 'FILL' && face ? subject(face.ifcType, face.entityId).tags : {}) });
       continue;
     }
     const first = g.lines[0];

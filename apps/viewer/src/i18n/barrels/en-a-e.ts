@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { axisChoicesEn } from '../catalogues/axis-choices.en';
 import { dimensionLeadersEn } from '../catalogues/dimension-leaders.en';
 import { drawingMenuEn } from '../catalogues/drawing-menu.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
@@ -10,10 +11,12 @@ import { docsLinksEn } from '../catalogues/docs-links.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
 import { afterReloadEn } from '../catalogues/after-reload.en';
 import { autosaveFullEn } from '../catalogues/autosave-full.en';
+import { belowGroundEn } from '../catalogues/below-ground.en';
 import { aiReportsEn } from '../catalogues/ai-reports.en';
 import { alignmentSectionEn } from '../catalogues/alignment-section.en';
 import { analysisPanelEn } from '../catalogues/analysis-panel.en';
 import { annotateAllEn } from '../catalogues/annotate-all.en';
+import { annotatePaletteEn } from '../catalogues/annotate-palette.en';
 import { annotateRunEn } from '../catalogues/annotate-run.en';
 import { annotateScopeEn } from '../catalogues/annotate-scope.en';
 import { annotateSetEn } from '../catalogues/annotate-set.en';
@@ -84,6 +87,7 @@ import { draftSetEn } from '../catalogues/draft-set.en';
 import { draftingStandardsEn } from '../catalogues/drafting-standards.en';
 import { draftingEn } from '../catalogues/drafting.en';
 import { drawOrderEn } from '../catalogues/draw-order.en';
+import { drawChoicesEn } from '../catalogues/draw-choices.en';
 import { drawingMainThreadEn } from '../catalogues/drawing-main-thread.en';
 import { drawingUnderlayEn } from '../catalogues/drawing-underlay.en';
 import { dxfViewEn } from '../catalogues/dxf-view.en';
@@ -104,9 +108,11 @@ export const enAE = {
   ...aiReportsEn,
   ...alignmentSectionEn,
   ...analysisPanelEn,
+  ...axisChoicesEn,
   ...addDrawingKindsEn,
   ...contoursEn,
   ...annotateAllEn,
+  ...annotatePaletteEn,
   ...annotateRunEn,
   ...annotateScopeEn,
   ...annotateSetEn,
@@ -177,6 +183,7 @@ export const enAE = {
   ...draftingStandardsEn,
   ...draftingEn,
   ...drawOrderEn,
+  ...drawChoicesEn,
   ...drawingMainThreadEn,
   ...drawingUnderlayEn,
   ...dxfViewEn,
@@ -197,4 +204,5 @@ export const enAE = {
   ...dimensionLeadersEn,
   ...afterReloadEn,
   ...autosaveFullEn,
+  ...belowGroundEn,
 } as const;

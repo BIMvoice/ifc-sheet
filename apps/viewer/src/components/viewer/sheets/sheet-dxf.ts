@@ -18,7 +18,9 @@
  * the issue say which.
  */
 
+import { zipSync } from 'fflate';
 import { DxfR2000, type TablesFace } from './dxf-r2000';
+import { uniqueNames } from '@/issue/output';
 import { downloadFile, sanitizeFilename } from '@/lib/export/download';
 import { paperOf } from '@/project/sheets';
 import { useProjectStore } from '@/project/project-store';
@@ -29,21 +31,19 @@ import { resolve } from '@/i18n/registry';
 import type { ProjectSheet } from '@/project/types';
 import type { CadLayerRule } from '@/project/cad-layers';
 import { layerAndPens } from './dxf-cad-layers';
-import { dxfCadRules, insunitsOf, modelPoint, type ModelFrame } from '@bimvoice/ifcsheet/dxf';
+import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfUnits, type ModelFrame } from '@bimvoice/ifcsheet/dxf';
 import { useDxfExportOptions } from './dxf-export-options';
 import { clipLoop } from './dxf-hatch';
+import { clipPolyline, SAMPLE_MM, sampledSubpaths, STRAIGHT, straightSubpaths, type P, type Rect } from './sheet-dxf-paths';
 import { findPattern } from '@/drafting/hatch/library';
 import { parsePat } from '@/drafting/hatch/pattern';
-
-type P = { x: number; y: number };
-type Rect = { x0: number; y0: number; x1: number; y1: number };
-
-const SAMPLE_MM = 0.5;
-const STRAIGHT = /^[MLHVZmlhvz0-9eE.,\s+-]*$/;
 
 function layerOf(el: Element): string {
   return el.closest('[data-dxf-layer]')?.getAttribute('data-dxf-layer') ?? 'SHEET';
 }
+
+/** The layers of a drawing's own pens (the engine's `PenLayer`). */
+const PEN_LAYERS: ReadonlySet<string> = new Set(['HIDDEN', 'SEEN', 'CUT', 'SYMBOLS', 'HATCH', 'MEMBRANE']);
 
 /** The face a table's text is set in (`data-dxf-font`, #500); absent on every other text, which stays in Standard. */
 function tablesFaceOf(el: Element): TablesFace | undefined {
@@ -58,128 +58,44 @@ function strokeOf(el: Element): string | null {
   return !stroke || stroke === 'none' || stroke === 'transparent' || /rgba\(.*,\s*0\)$/.test(stroke) ? null : stroke;
 }
 
-/** Subpaths of a straight-only path `d` (absolute and relative M/L/H/V/Z), local units. */
-function straightSubpaths(d: string): { pts: P[]; closed: boolean }[] {
-  const out: { pts: P[]; closed: boolean }[] = [];
-  const tokens = d.match(/[MLHVZmlhvz]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
-  let cmd = 'M', cur: P = { x: 0, y: 0 }, start: P = cur, path: { pts: P[]; closed: boolean } | null = null;
-  for (let i = 0; i < tokens.length;) {
-    const tok = tokens[i];
-    if (/[A-Za-z]/.test(tok)) {
-      cmd = tok;
-      i++;
-      if (cmd === 'Z' || cmd === 'z') {
-        if (path) path.closed = true;
-        cur = start;
-        path = null;
-      }
-      continue;
-    }
-    const num = (k: number) => Number(tokens[i + k]);
-    const moved = cmd === 'M' || cmd === 'm';
-    switch (cmd) {
-      case 'M': case 'm':
-        cur = cmd === 'm' ? { x: cur.x + num(0), y: cur.y + num(1) } : { x: num(0), y: num(1) };
-        start = cur;
-        path = { pts: [cur], closed: false };
-        out.push(path);
-        cmd = cmd === 'm' ? 'l' : 'L';
-        i += 2;
-        break;
-      case 'L': case 'l':
-        cur = cmd === 'l' ? { x: cur.x + num(0), y: cur.y + num(1) } : { x: num(0), y: num(1) };
-        i += 2;
-        break;
-      case 'H': case 'h':
-        cur = { x: cmd === 'h' ? cur.x + num(0) : num(0), y: cur.y };
-        i += 1;
-        break;
-      default:
-        cur = { x: cur.x, y: cmd === 'v' ? cur.y + num(0) : num(0) };
-        i += 1;
-    }
-    if (!moved) {
-      if (!path) {
-        path = { pts: [start], closed: false };
-        out.push(path);
-      }
-      path.pts.push(cur);
-    }
-  }
-  return out;
-}
-
-/** Any path `d` as sampled subpaths: each `M…` run measured on a scratch path beside `el`. */
-function sampledSubpaths(el: SVGGraphicsElement, d: string): { pts: P[]; closed: boolean }[] {
-  const out: { pts: P[]; closed: boolean }[] = [];
-  const scratch = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  el.parentNode?.insertBefore(scratch, el);
-  try {
-    for (const sub of d.split(/(?=[Mm])/).filter((s) => s.trim())) {
-      scratch.setAttribute('d', sub);
-      const length = scratch.getTotalLength();
-      const n = Math.max(2, Math.ceil(length / SAMPLE_MM));
-      const pts = Array.from({ length: n + 1 }, (_, i) => {
-        const q = scratch.getPointAtLength((length * i) / n);
-        return { x: q.x, y: q.y };
-      });
-      out.push({ pts, closed: /[Zz]\s*$/.test(sub) });
-    }
-  } finally {
-    scratch.remove();
-  }
-  return out;
-}
-
-/** Cut a polyline to `clip`, segment by segment (Liang–Barsky); the pieces that stay. */
-function clipPolyline(pts: P[], clip: Rect | null): P[][] {
-  if (!clip) return [pts];
-  const pieces: P[][] = [];
-  let current: P[] = [];
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i];
-    const dx = b.x - a.x, dy = b.y - a.y;
-    let t0 = 0, t1 = 1;
-    const edges: [number, number][] = [[-dx, a.x - clip.x0], [dx, clip.x1 - a.x], [-dy, a.y - clip.y0], [dy, clip.y1 - a.y]];
-    let inside = true;
-    for (const [p, q] of edges) {
-      if (Math.abs(p) < 1e-12) { if (q < 0) { inside = false; break; } continue; }
-      const r = q / p;
-      if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
-      if (t0 > t1) { inside = false; break; }
-    }
-    if (!inside) {
-      if (current.length > 1) pieces.push(current);
-      current = [];
-      continue;
-    }
-    const s = { x: a.x + dx * t0, y: a.y + dy * t0 }, e = { x: a.x + dx * t1, y: a.y + dy * t1 };
-    if (current.length === 0 || t0 > 0) {
-      if (current.length > 1) pieces.push(current);
-      current = [s];
-    }
-    current.push(e);
-    if (t1 < 1) {
-      pieces.push(current);
-      current = [];
-    }
-  }
-  if (current.length > 1) pieces.push(current);
-  return pieces;
-}
-
-/** The sheet's DXF as the export options choose (#831): layers by pen or element, units of the paper or of the model (each viewport at its true size in metres). */
+/** The sheet's DXF as the export options choose (#831): layers by pen or element, units of the paper or of the model (each viewport at its true size in metres, or in millimetres, #1078). */
 export function sheetDxf(svg: SVGSVGElement, sheet: ProjectSheet): Uint8Array {
   const { layers, units } = useDxfExportOptions.getState();
   const cad = dxfCadRules(useProjectStore.getState().cadLayers, layers);
-  if (units === 'model') return svgToDxf(svg, paperOf(sheet).h, `units: metres (model 1:1), sheet ${sheet.number} ${sheet.name}`, 1, cad, true);
+  if (isModelUnits(units)) return svgToDxf(svg, paperOf(sheet).h, `units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, 1, cad, units);
   return svgToDxf(svg, paperOf(sheet).h, `units: millimetres (paper), sheet ${sheet.number} ${sheet.name}`, 1, cad);
 }
 
-/** Where a viewport's drawing is on the sheet (`data-dxf-frame`: x y mm-per-metre), or null. */
-function frameOf(el: Element): ModelFrame | null {
+/**
+ * In model units, the sheet's working file per view: each view is at its own model coordinates, so two storeys in one file lay one on
+ * the other (the DXF audit of 2026-12-18). Null on paper or for a sheet of one view, which keeps its one file (`sheetDxf`). The engine
+ * writes the same files (`sheetDxfFiles`).
+ */
+export function sheetDxfViews(svg: SVGSVGElement, sheet: ProjectSheet): { view: string; data: Uint8Array }[] | null {
+  const { layers, units } = useDxfExportOptions.getState();
+  if (!isModelUnits(units)) return null;
+  // By view, not by viewport: a view placed twice stands at one place in the model, so it is one file, as the engine writes it. A viewport
+  // with no lines (an image) has no file.
+  const byView = new Map<string, Element[]>();
+  for (const frame of svg.querySelectorAll('[data-dxf-frame]')) {
+    if (![...frame.querySelectorAll('path, line, polyline, polygon, rect, circle, ellipse')].some((el) => !el.closest('clipPath, defs'))) continue;
+    const id = frame.getAttribute('data-viewport-id') ?? '';
+    const viewId = sheet.viewports?.find((v) => v.id === id)?.viewId ?? id;
+    byView.set(viewId, [...(byView.get(viewId) ?? []), frame]);
+  }
+  if (byView.size <= 1) return null;
+  const { cadLayers, views } = useProjectStore.getState();
+  const cad = dxfCadRules(cadLayers, layers);
+  return [...byView].map(([viewId, frames]) => {
+    const view = views.find((v) => v.id === viewId)?.name ?? viewId;
+    return { view, data: svgToDxf(svg, paperOf(sheet).h, `units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}, ${view}`, 1, cad, units, frames) };
+  });
+}
+
+/** Where a viewport's drawing is on the sheet (`data-dxf-frame`: x y mm-per-metre), or null; in a working file's `units`, per drawing unit (`frameInUnits`). */
+function frameOf(el: Element, units: DxfUnits = 'model'): ModelFrame | null {
   const v = el.closest('[data-dxf-frame]')?.getAttribute('data-dxf-frame')?.split(' ').map(Number);
-  return v && v.length === 3 && v.every(Number.isFinite) && v[2] > 0 ? { x: v[0], y: v[1], s: v[2] } : null;
+  return v && v.length === 3 && v.every(Number.isFinite) && v[2] > 0 ? frameInUnits({ x: v[0], y: v[1], s: v[2] }, units) : null;
 }
 
 /**
@@ -187,21 +103,22 @@ function frameOf(el: Element): ModelFrame | null {
  * `h` (y_dxf = h − y_svg) so the drawing reads the same way up. `cad` is the
  * project's CAD layer standard (default: the open
  * project's): the layer, colour, pen and line type an element goes on
- * (`layerAndPens`); empty, the layers its tags name. `model` (#831): only what
+ * (`layerAndPens`); empty, the layers its tags name. `units` `model` (#831): only what
  * stands in a viewport (`data-dxf-frame`) is written, each point taken from
- * the paper to the model in metres, as the sheet reads it and never mirrored
+ * the paper to the model in metres (`model-mm`: millimetres, #1078), as the sheet reads it and never mirrored
  * (`modelPoint`): a plan's x and y are the IFC's.
  */
-export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, patternScale = 1, cad: readonly CadLayerRule[] = useProjectStore.getState().cadLayers ?? [], model = false): Uint8Array {
+export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, patternScale = 1, cad: readonly CadLayerRule[] = useProjectStore.getState().cadLayers ?? [], units: DxfUnits = 'paper', only?: readonly Element[]): Uint8Array {
+  const model = isModelUnits(units);
   const root = svg.getScreenCTM()?.inverse();
-  const insunits = insunitsOf(model ? 'model' : 'paper');
-  const writer = new DxfR2000(model ? 1 / (frameOf(svg.querySelector('[data-dxf-frame]') ?? svg)?.s ?? 1000) : patternScale);
+  const insunits = insunitsOf(units);
+  const writer = new DxfR2000(model ? 1 / (frameOf(only?.[0] ?? svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s ?? 1000) : patternScale);
   for (const l of useProjectStore.getState().lineTypes ?? []) writer.defineLineType(l.id, l.name, l.dash);
   if (!root) return writer.bytes(comment, insunits);
   // Element-local → paper millimetres, Y up.
   const mapper = (el: SVGGraphicsElement) => {
     const m = root.multiply(el.getScreenCTM() ?? new DOMMatrix());
-    const frame = model ? frameOf(el) : null;
+    const frame = model ? frameOf(el, units) : null;
     return (p: P): P => {
       const q = new DOMPoint(p.x, p.y).matrixTransform(m);
       return frame ? modelPoint(frame, q) : { x: q.x, y: h - q.y };
@@ -214,7 +131,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     const rect = id ? svg.querySelector(`clipPath[id="${CSS.escape(id)}"] rect`) as SVGRectElement | null : null;
     if (!rect) return null;
     const x = rect.x.baseVal.value, y = rect.y.baseVal.value, w = rect.width.baseVal.value, hh = rect.height.baseVal.value;
-    const frame = model ? frameOf(el) : null;
+    const frame = model ? frameOf(el, units) : null;
     if (frame) {
       const a = modelPoint(frame, { x, y }), b = modelPoint(frame, { x: x + w, y: y + hh });
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
@@ -222,9 +139,9 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     return { x0: x, x1: x + w, y0: h - (y + hh), y1: h - y };
   };
   // In a working file the sheet's own parts (frame, title block, notes) and a viewport's title are left out: they are not the building.
-  const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS'));
+  const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS' || (only !== undefined && !only.some((g) => g.contains(el)))));
   // Paper millimetres of an element's size in the file's units: one in paper, 1/s of a metre in a model.
-  const unitOf = (el: Element) => (model ? 1 / (frameOf(el)?.s ?? 1) : 1);
+  const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
   const emit = (el: SVGGraphicsElement, subpaths: { pts: P[]; closed: boolean }[]) => {
     const stroke = strokeOf(el);
@@ -236,6 +153,15 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     const inside = (p: P) => !clip || (p.x >= clip.x0 && p.x <= clip.x1 && p.y >= clip.y0 && p.y <= clip.y1);
     // A dimension's arc leader (`data-dxf-arc`, #1018): one ARC while nothing clips it.
     const arc = el.getAttribute('data-dxf-arc') === 'true';
+    // A drawing pen's lines are joined end to end, as the engine writes them; what a person drafted stays as it was drawn.
+    if (PEN_LAYERS.has(layerOf(el)) && el.closest('[data-dxf-frame]')) {
+      writer.strokes(subpaths.flatMap((sub): { pts: P[]; closed: boolean }[] => {
+        const pts = sub.pts.map(map);
+        if (sub.closed && pts.length > 2 && pts.every(inside)) return [{ pts, closed: true }];
+        return clipPolyline(sub.closed && pts.length > 2 ? [...pts, pts[0]] : pts, clip).map((piece) => ({ pts: piece, closed: false }));
+      }), layer, pens.own);
+      return;
+    }
     for (const sub of subpaths) {
       const pts = sub.pts.map(map);
       if (arc && !sub.closed && pts.every(inside)) {
@@ -280,8 +206,11 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     writer.patternHatch(subpaths.map((s) => (clip ? clipLoop(s.pts.map(map), clip) : s.pts.map(map))), pattern, unit * unitOf(el), writer.layer(pens.name, pens.layer), pens.own);
   };
 
+  // The line types are defined at the first viewport's scale; a viewport at another scale draws its dashes at its own (group code 48).
+  const firstScale = model ? frameOf(only?.[0] ?? svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s : undefined;
   for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
     if (skip(el)) continue;
+    if (firstScale) writer.setEntityLineTypeScale(firstScale / (frameOf(el, units)?.s ?? firstScale));
     if (el instanceof SVGPathElement && el.hasAttribute('data-dxf-pattern')) {
       patternHatch(el);
       continue;
@@ -351,7 +280,12 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
 
 export function exportSheetDxf(svg: SVGSVGElement, sheet: ProjectSheet): void {
   const name = sanitizeFilename(`${sheet.number} ${sheet.name}`, { fallback: 'sheet' });
-  downloadFile(sheetDxf(svg, sheet), `${name}.dxf`, 'application/dxf');
+  const views = sheetDxfViews(svg, sheet);
+  // Several files are one ZIP: a browser may stop all but the first of several downloads.
+  if (views) {
+    const names = uniqueNames(views.map((v) => `${sanitizeFilename(`${sheet.number} ${v.view}`, { fallback: 'sheet' })}.dxf`));
+    downloadFile(zipSync(Object.fromEntries(views.map((v, i) => [names[i], v.data]))), `${name}.zip`, 'application/zip');
+  } else downloadFile(sheetDxf(svg, sheet), `${name}.dxf`, 'application/dxf');
   // A raster viewport comes out as an empty frame: say so, and where the image is.
   const rasters = rasterViewNames(sheet, useProjectStore.getState().views);
   if (rasters.length > 0) toast.error(resolve('sheets.dxf.rasterOmitted', { views: rasters.join(', ') }), `dxf-raster-${sheet.id}`);

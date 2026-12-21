@@ -42,6 +42,8 @@ export interface LabelElement {
   lengthUnitScale(): number;
   /** Which property feeds the tag fields `Mark` and `TagName` (`tagfields/tag-fields.ts`); absent: the defaults. */
   tagFields?: TagFieldConfig;
+  /** The name of the model the element comes from (`ARK.ifc`), for a preset's model condition (#1076); absent: no model condition matches. */
+  modelName?(): string;
 }
 
 /** What shows where a field has no value: nothing, a question mark, or the field's own path. */

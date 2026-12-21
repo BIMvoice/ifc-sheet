@@ -18,11 +18,11 @@ import { createSectionConfig, Drawing2DGenerator, type Drawing2D, type SectionCo
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
 import type { ElevationDirection, PlanProjectView, ProjectLevel, ProjectView, SectionProjectPlane } from './document.js';
-import { customPlaneCenter } from './section-plane.js';
+import { CUT_AXIS as AXIS, customPlaneCenter } from './section-plane.js';
 import { drawAxonometricView, isVectorAxonometric } from './axonometric.js';
 import * as IfcWasm from '@ifc-lite/wasm';
 import { createMeshOutlineProvider, type MeshOutline2dFn } from './mesh-outline-provider.js';
-import { drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
+import { drawingWithoutFarOverhead, drawingWithoutLowerFloor, viewCutOptions, viewShowsHidden } from './view-cut-options.js';
 import { automaticDepthOfSpan, planLevelFloors, planProjectionBands, viewOverheadHeight, viewProjection } from './plan-projection.js';
 import { levelFloorY, resolvePlanLevel } from './view-defaults.js';
 import { drawingWithGround, groundLevelY, leftOutWithoutHidden } from './ground.js';
@@ -44,7 +44,6 @@ const ELEVATION_PLANES: Record<ElevationDirection, { axis: 'x' | 'z'; atMax: boo
 /** The Rust outline the app projects non-extruded geometry with; the runtime is initialised once a model is opened. */
 const meshOutline2dFn = (IfcWasm as unknown as { meshOutline2d?: MeshOutline2dFn }).meshOutline2d;
 
-const AXIS = { down: 'y', front: 'z', side: 'x' } as const;
 
 /**
  * A vertical cut at `position` along `axis`, with the bands the app gives it (`planProjectionBands`, the automatic depth
@@ -197,7 +196,8 @@ export async function generateViewDrawings(
         // below its ground line is drawn hidden in every case, `leftOutWithoutHidden`), and a
         // plan that leaves the floor below out drops its dashed lines (as the app).
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => !leftOutWithoutHidden(l)) };
-        const drawing = view.kind === 'plan' ? drawingWithoutLowerFloor(kept, view) : kept;
+        // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
+        const drawing = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);
       } catch (err) {

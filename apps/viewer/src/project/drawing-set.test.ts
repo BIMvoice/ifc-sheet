@@ -63,8 +63,9 @@ describe('buildDrawingSet', () => {
     assert.deepEqual(choosePaper([[{ w: 4, h: 3 }, { w: 4, h: 3 }]]), { paper: 'A3', fits: true });
     const small = buildDrawingSet({ views, extent: { min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 3, z: 3 } } });
     assert.deepEqual(small[0].viewports?.map((v) => v.scale), [50, 50]);
-    // 30 x 12 m: two plans side by side need A1 at 1:100; the rest of the set is chosen apart.
-    assert.equal(choosePaper([[{ w: 30, h: 12 }, { w: 30, h: 12 }]]).paper, 'A1');
+    // 30 x 12 m: two plans side by side need A1 at 1:100, stacked they fit A2 (row-fit.ts); 16 m deep, not stacked either.
+    assert.equal(choosePaper([[{ w: 30, h: 12 }, { w: 30, h: 12 }]]).paper, 'A2');
+    assert.equal(choosePaper([[{ w: 30, h: 16 }, { w: 30, h: 16 }]]).paper, 'A1');
     assert.equal(choosePaper([[{ w: 12, h: 10 }, { w: 12, h: 10 }]]).paper, 'A3');
   });
 
@@ -107,8 +108,9 @@ describe('fittingScale', () => {
     assert.equal(fittingScale([{ w: 10, h: 7 }, { w: 10, h: 7 }], area), 50);
     assert.equal(fittingScale([{ w: 22, h: 15 }, { w: 22, h: 15 }], area), 100);
     assert.equal(fittingScale([{ w: 45, h: 30 }, { w: 45, h: 30 }], area), 200);
-    // Two 50 m plans are 575 mm at 1:200, wider than the A2 area: the set goes on to 1:250, it does not stop at 1:200 and overrun.
-    assert.equal(fittingScale([{ w: 50, h: 30 }, { w: 50, h: 30 }], area), 250);
+    // Two 54 m plans are 585 mm at 1:200 even with the gaps tightened to 15 mm (#557), wider than the A2 area: the set goes on
+    // to 1:250, it does not stop at 1:200 and overrun.
+    assert.equal(fittingScale([{ w: 54, h: 30 }, { w: 54, h: 30 }], area), 250);
     assert.ok(area.w < PAPER_MM.A2.w);
   });
 });

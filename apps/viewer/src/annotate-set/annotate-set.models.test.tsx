@@ -24,7 +24,7 @@ import { useDraftingProviders } from '@/components/viewer/drafting/useDraftingPr
 import { setExtent } from '@/draft-set/body';
 import { clearDraftHistory, draftsOfView, lastDraftStepAt, redoDrafts, undoDrafts } from '@/drafting/draft-store';
 import { AXIS_NAME } from '@/drafting/frame';
-import { attachDraftingView, cancelCommand, submitCommandLine } from '@/drafting/session';
+import { attachDraftingView, cancelCommand, pressEnter, runningCommand, submitCommandLine } from '@/drafting/session';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
@@ -109,7 +109,11 @@ for (const [name, path] of [['the demo block (bloc-p4)', BLOC], ['AC20-FZK-Haus'
     for (const view of views) {
       const drawing = useViewDrawings.getState().byView[view.id].drawing!;
       render(<OpenView view={view} drawing={drawing} />);
-      for (const line of COMMAND_LINE[view.kind]) act(() => submitCommandLine(line, null));
+      for (const line of COMMAND_LINE[view.kind]) {
+        act(() => submitCommandLine(line, null));
+        // TAGALL, DIMALL and LEVELALL show what they would add first (`placeAllStep`); Enter places it.
+        act(() => { if (runningCommand()) pressEnter(); });
+      }
       out.set(view.id, addedSince(view.id, there));
       cancelCommand();
       cleanup();

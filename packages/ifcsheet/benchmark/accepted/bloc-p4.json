@@ -46,12 +46,12 @@
    "cut": {
     "paths": 404,
     "points": 4885,
-    "hash": "07632e55a8c391b9"
+    "hash": "e29d8bce00726ef5"
    },
    "lines": {
     "paths": 5139,
     "points": 10278,
-    "hash": "37c3e71419bdcf00"
+    "hash": "d49f707f94a83b5f"
    },
    "marks": {
     "paths": 0,
@@ -62,18 +62,18 @@
     "CUT stroke=#000000 fill=- #1": {
      "width": 0.5,
      "dash": "",
-     "paths": 1454,
+     "paths": 1156,
      "regions": 0,
-     "points": 2908,
-     "hash": "e0b152a3364128b6"
+     "points": 2312,
+     "hash": "b087a410d50a4e57"
     },
     "CUT stroke=#000000 fill=- #2": {
      "width": 0.5,
      "dash": "",
-     "paths": 1449,
+     "paths": 1150,
      "regions": 0,
-     "points": 2898,
-     "hash": "19906062f1dd7367"
+     "points": 2300,
+     "hash": "6a7d6cb7851031d3"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -81,7 +81,7 @@
      "paths": 0,
      "regions": 202,
      "points": 2445,
-     "hash": "0732de94f991b16f"
+     "hash": "19ec29521bfdce19"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
@@ -89,55 +89,55 @@
      "paths": 0,
      "regions": 202,
      "points": 2440,
-     "hash": "ee93bcfb884c09cb"
+     "hash": "f5d6872b5b587fae"
     },
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 417,
+     "paths": 140,
      "regions": 0,
-     "points": 834,
-     "hash": "322594037a1c31f7"
+     "points": 280,
+     "hash": "1248b1adc46ca54f"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 477,
+     "paths": 112,
      "regions": 0,
-     "points": 954,
-     "hash": "fff73c1610ac272a"
+     "points": 224,
+     "hash": "ce9e334fafe5023e"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 1135,
+     "paths": 292,
      "regions": 0,
-     "points": 2270,
-     "hash": "fc942e4c429c2569"
+     "points": 584,
+     "hash": "20f69326f38960a7"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 1101,
+     "paths": 292,
      "regions": 0,
-     "points": 2202,
-     "hash": "444327f5320207a3"
+     "points": 584,
+     "hash": "50ede39c29f61830"
     },
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
      "dash": "",
-     "paths": 35,
+     "paths": 52,
      "regions": 0,
-     "points": 247,
-     "hash": "298eda10328c3d40"
+     "points": 281,
+     "hash": "cfea029ae0f1fe40"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
      "dash": "",
-     "paths": 35,
+     "paths": 53,
      "regions": 0,
-     "points": 243,
-     "hash": "2f8e27364ab1d664"
+     "points": 279,
+     "hash": "7e8a62725b682066"
     },
     "SYMBOLS stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -145,7 +145,7 @@
      "paths": 18,
      "regions": 0,
      "points": 90,
-     "hash": "6c523d50e20f81da"
+     "hash": "d3883a1efad18e2a"
     },
     "SYMBOLS stroke=#000000 fill=- #4": {
      "width": 0.5,
@@ -153,45 +153,45 @@
      "paths": 17,
      "regions": 0,
      "points": 85,
-     "hash": "cc3d259c747afd51"
+     "hash": "05d3e28743ec9285"
     }
    },
    "texts": [
-    "1 / A-201 @149.75,264.8 h2.5 left",
-    "1 / A-202 @294,195.95 h2.5 left rot90",
-    "1 / A-301 @181.22,263 h2.4 left",
-    "1 / A-301 @181.22,97.4 h2.4 left",
-    "1 / A-301 @434.42,263 h2.4 left",
-    "1 / A-301 @434.42,97.5 h2.4 left",
-    "1 @58.55,252.45 h2.8 center",
+    "1 / A-201 @144.75,264.8 h2.5 left",
+    "1 / A-202 @289,195.95 h2.5 left rot90",
+    "1 / A-301 @176.22,263 h2.4 left",
+    "1 / A-301 @176.22,97.4 h2.4 left",
+    "1 / A-301 @439.42,263 h2.4 left",
+    "1 / A-301 @439.42,97.5 h2.4 left",
+    "1 @53.55,260.1 h2.8 center",
     "1:100 @536,405.5 h4.5",
-    "2 / A-201 @149.75,92.7 h2.5 left",
-    "2 / A-202 @49.3,195.95 h2.5 left rot90",
-    "2 / A-301 @286.13,163.27 h2.4 left",
-    "2 / A-301 @298.23,163.27 h2.4 left",
-    "2 / A-301 @44.93,163.27 h2.4 left",
-    "2 / A-301 @539.23,163.27 h2.4 left",
-    "2 @311.85,260.1 h2.8 center",
+    "2 / A-201 @144.75,92.7 h2.5 left",
+    "2 / A-202 @44.3,195.95 h2.5 left rot90",
+    "2 / A-301 @281.13,163.27 h2.4 left",
+    "2 / A-301 @303.23,163.27 h2.4 left",
+    "2 / A-301 @39.93,163.27 h2.4 left",
+    "2 / A-301 @544.23,163.27 h2.4 left",
+    "2 @316.85,260.1 h2.8 center",
     "2026-10-21 @406,408 h3.5",
-    "A @176.1,263.3 h3 left",
-    "A @176.1,97.7 h3 left",
-    "A @429.3,263.3 h3 left",
-    "A @429.3,97.8 h3 left",
+    "A @171.1,263.3 h3 left",
+    "A @171.1,97.7 h3 left",
+    "A @434.3,263.3 h3 left",
+    "A @434.3,97.8 h3 left",
     "A-101 @536,389.5 h9",
     "Address @471,363.2 h2",
-    "B @290,157.75 h3 left",
-    "B @302.1,157.75 h3 left",
-    "B @48.8,157.75 h3 left",
-    "B @543.1,157.75 h3 left",
+    "B @285,157.75 h3 left",
+    "B @307.1,157.75 h3 left",
+    "B @43.8,157.75 h3 left",
+    "B @548.1,157.75 h3 left",
     "Bloc P+4 @406,368 h3.5",
     "Checked by @471,393.2 h2",
     "Client @406,373.2 h2",
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
-    "Etaj 1  1:100 @316.1,260.3 h3.5",
+    "Etaj 1  1:100 @321.1,260.3 h3.5",
     "Floor plans 1 @406,388 h3.5",
     "Organisation @471,373.2 h2",
-    "Parter  1:100 @62.8,252.65 h3.5",
+    "Parter  1:100 @57.8,260.3 h3.5",
     "Project @406,363.2 h2",
     "Revision @471,403.2 h2",
     "Scale @536,397.2 h2",
@@ -225,12 +225,12 @@
    "cut": {
     "paths": 404,
     "points": 4873,
-    "hash": "3ec41bbf1aaa0c7a"
+    "hash": "41352996b144477d"
    },
    "lines": {
     "paths": 4581,
     "points": 9162,
-    "hash": "4c2c063a7eb9185e"
+    "hash": "9ab6023cdf89ab4d"
    },
    "marks": {
     "paths": 0,
@@ -241,18 +241,18 @@
     "CUT stroke=#000000 fill=- #1": {
      "width": 0.5,
      "dash": "",
-     "paths": 1449,
+     "paths": 1150,
      "regions": 0,
-     "points": 2898,
-     "hash": "465720a58ae3d1bb"
+     "points": 2300,
+     "hash": "b74be1de6aba26fd"
     },
     "CUT stroke=#000000 fill=- #2": {
      "width": 0.5,
      "dash": "",
-     "paths": 1442,
+     "paths": 1145,
      "regions": 0,
-     "points": 2884,
-     "hash": "acb79079ab4c49f6"
+     "points": 2290,
+     "hash": "f80fccbc333701a9"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -260,7 +260,7 @@
      "paths": 0,
      "regions": 202,
      "points": 2440,
-     "hash": "97238c53a60cbf19"
+     "hash": "96eb73e233d17335"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
@@ -268,55 +268,55 @@
      "paths": 0,
      "regions": 202,
      "points": 2433,
-     "hash": "a8862e2e3f5fecf4"
+     "hash": "831dc1c11a292c94"
     },
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 256,
+     "paths": 98,
      "regions": 0,
-     "points": 512,
-     "hash": "14576a5611d06827"
+     "points": 196,
+     "hash": "0417bb7a54ecdb16"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 503,
+     "paths": 107,
      "regions": 0,
-     "points": 1006,
-     "hash": "78e84118d828d477"
+     "points": 214,
+     "hash": "bedcd0f5e1c44630"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 826,
+     "paths": 265,
      "regions": 0,
-     "points": 1652,
-     "hash": "9927f2780afd4afa"
+     "points": 530,
+     "hash": "db868b82475602cc"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 864,
+     "paths": 265,
      "regions": 0,
-     "points": 1728,
-     "hash": "6a711944bf35efb5"
+     "points": 530,
+     "hash": "fc404045262fdae0"
     },
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
      "dash": "",
-     "paths": 35,
+     "paths": 53,
      "regions": 0,
-     "points": 243,
-     "hash": "760fce788081edec"
+     "points": 279,
+     "hash": "7ee05965d944f88d"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.13,
      "dash": "",
-     "paths": 35,
+     "paths": 53,
      "regions": 0,
-     "points": 243,
-     "hash": "2f8e27364ab1d664"
+     "points": 279,
+     "hash": "7e8a62725b682066"
     },
     "SYMBOLS stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -324,7 +324,7 @@
      "paths": 17,
      "regions": 0,
      "points": 85,
-     "hash": "bf906f7edef69e2c"
+     "hash": "d5ab951c146f2ec1"
     },
     "SYMBOLS stroke=#000000 fill=- #4": {
      "width": 0.5,
@@ -332,39 +332,39 @@
      "paths": 17,
      "regions": 0,
      "points": 85,
-     "hash": "cc3d259c747afd51"
+     "hash": "05d3e28743ec9285"
     }
    },
    "texts": [
-    "1 / A-301 @181.22,263 h2.4 left",
-    "1 / A-301 @181.22,97.5 h2.4 left",
-    "1 / A-301 @434.42,263 h2.4 left",
-    "1 / A-301 @434.42,97.5 h2.4 left",
-    "1 @58.65,260.1 h2.8 center",
+    "1 / A-301 @176.22,263 h2.4 left",
+    "1 / A-301 @176.22,97.5 h2.4 left",
+    "1 / A-301 @439.42,263 h2.4 left",
+    "1 / A-301 @439.42,97.5 h2.4 left",
+    "1 @53.65,260.1 h2.8 center",
     "1:100 @536,405.5 h4.5",
-    "2 / A-301 @286.03,163.27 h2.4 left",
-    "2 / A-301 @298.23,163.27 h2.4 left",
-    "2 / A-301 @45.03,163.27 h2.4 left",
-    "2 / A-301 @539.23,163.27 h2.4 left",
-    "2 @311.85,260.1 h2.8 center",
+    "2 / A-301 @281.03,163.27 h2.4 left",
+    "2 / A-301 @303.23,163.27 h2.4 left",
+    "2 / A-301 @40.03,163.27 h2.4 left",
+    "2 / A-301 @544.23,163.27 h2.4 left",
+    "2 @316.85,260.1 h2.8 center",
     "2026-10-21 @406,408 h3.5",
-    "A @176.1,263.3 h3 left",
-    "A @176.1,97.8 h3 left",
-    "A @429.3,263.3 h3 left",
-    "A @429.3,97.8 h3 left",
+    "A @171.1,263.3 h3 left",
+    "A @171.1,97.8 h3 left",
+    "A @434.3,263.3 h3 left",
+    "A @434.3,97.8 h3 left",
     "A-102 @536,389.5 h9",
     "Address @471,363.2 h2",
-    "B @289.9,157.75 h3 left",
-    "B @302.1,157.75 h3 left",
-    "B @48.9,157.75 h3 left",
-    "B @543.1,157.75 h3 left",
+    "B @284.9,157.75 h3 left",
+    "B @307.1,157.75 h3 left",
+    "B @43.9,157.75 h3 left",
+    "B @548.1,157.75 h3 left",
     "Bloc P+4 @406,368 h3.5",
     "Checked by @471,393.2 h2",
     "Client @406,373.2 h2",
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
-    "Etaj 2  1:100 @62.9,260.3 h3.5",
-    "Etaj 3  1:100 @316.1,260.3 h3.5",
+    "Etaj 2  1:100 @57.9,260.3 h3.5",
+    "Etaj 3  1:100 @321.1,260.3 h3.5",
     "Floor plans 2 @406,388 h3.5",
     "Organisation @471,373.2 h2",
     "Project @406,363.2 h2",
@@ -415,10 +415,10 @@
     "CUT stroke=#000000 fill=- #1": {
      "width": 0.5,
      "dash": "",
-     "paths": 1442,
+     "paths": 1145,
      "regions": 0,
-     "points": 2884,
-     "hash": "ab945606ba856edb"
+     "points": 2290,
+     "hash": "e2d67ad79f8095cc"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
@@ -431,26 +431,26 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 372,
+     "paths": 224,
      "regions": 0,
-     "points": 744,
-     "hash": "746423fe7f7cea4d"
+     "points": 448,
+     "hash": "ee7556188ad00ee9"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 1412,
+     "paths": 387,
      "regions": 0,
-     "points": 2824,
-     "hash": "13cd29ca1f26727b"
+     "points": 774,
+     "hash": "234433a02fb37054"
     },
     "SYMBOLS stroke=#000000 fill=- #1": {
      "width": 0.13,
      "dash": "",
-     "paths": 35,
+     "paths": 53,
      "regions": 0,
-     "points": 243,
-     "hash": "cfe6abdf1033e360"
+     "points": 279,
+     "hash": "e50e6cd25e5d743c"
     },
     "SYMBOLS stroke=#000000 fill=- #2": {
      "width": 0.5,
@@ -532,10 +532,10 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 17,
+     "paths": 5,
      "regions": 0,
-     "points": 34,
-     "hash": "e8131de19b2e2437"
+     "points": 10,
+     "hash": "1e2afb2100e87b0b"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -548,18 +548,18 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 1175,
+     "paths": 654,
      "regions": 0,
-     "points": 2350,
-     "hash": "33659dec84f8b891"
+     "points": 1308,
+     "hash": "76c8e739e7256a19"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 1418,
+     "paths": 1025,
      "regions": 0,
-     "points": 2836,
-     "hash": "aa7c0e21a10560d0"
+     "points": 2050,
+     "hash": "bced02e9d9c52d2b"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -579,9 +579,9 @@
     }
    },
    "texts": [
-    "1 @54.55,256.8 h2.8 center",
+    "1 @54.55,261.3 h2.8 center",
     "1:100 @536,405.5 h4.5",
-    "2 @311.75,256.8 h2.8 center",
+    "2 @311.75,261.3 h2.8 center",
     "2026-10-21 @406,408 h3.5",
     "A-201 @536,389.5 h9",
     "Address @471,363.2 h2",
@@ -591,13 +591,13 @@
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
     "Elevations, south and north @406,388 h3.5",
-    "North Elevation  1:100 @316,257 h3.5",
+    "North Elevation  1:100 @316,261.5 h3.5",
     "Organisation @471,373.2 h2",
     "Project @406,363.2 h2",
     "Revision @471,403.2 h2",
     "Scale @536,397.2 h2",
     "Sheet no. @536,377.2 h2",
-    "South Elevation  1:100 @58.8,257 h3.5",
+    "South Elevation  1:100 @58.8,261.5 h3.5",
     "Title @406,383.2 h2",
     "ifc-lite @471,378 h3.5"
    ],
@@ -643,34 +643,34 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 16,
+     "paths": 7,
      "regions": 0,
-     "points": 32,
-     "hash": "4afd5b90f8c607ee"
+     "points": 14,
+     "hash": "b5b63feb7a4d140e"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 16,
+     "paths": 7,
      "regions": 0,
-     "points": 32,
-     "hash": "30f6b93aed9863d2"
+     "points": 14,
+     "hash": "65cdfeea6386c213"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 991,
+     "paths": 469,
      "regions": 0,
-     "points": 1982,
-     "hash": "36568b08f2efb339"
+     "points": 938,
+     "hash": "f2a9647c5b7678b2"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 996,
+     "paths": 452,
      "regions": 0,
-     "points": 1992,
-     "hash": "c47df88c91167f40"
+     "points": 904,
+     "hash": "79f1711d5dfe4d8b"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -690,9 +690,9 @@
     }
    },
    "texts": [
-    "1 @130.15,256.8 h2.8 center",
+    "1 @130.15,261.3 h2.8 center",
     "1:100 @536,405.5 h4.5",
-    "2 @311.75,256.8 h2.8 center",
+    "2 @311.75,261.3 h2.8 center",
     "2026-10-21 @406,408 h3.5",
     "A-202 @536,389.5 h9",
     "Address @471,363.2 h2",
@@ -701,7 +701,7 @@
     "Client @406,373.2 h2",
     "Date @406,403.2 h2",
     "Drawn by @406,393.2 h2",
-    "East Elevation  1:100 @134.4,257 h3.5",
+    "East Elevation  1:100 @134.4,261.5 h3.5",
     "Elevations, east and west @406,388 h3.5",
     "Organisation @471,373.2 h2",
     "Project @406,363.2 h2",
@@ -709,7 +709,7 @@
     "Scale @536,397.2 h2",
     "Sheet no. @536,377.2 h2",
     "Title @406,383.2 h2",
-    "West Elevation  1:100 @316,257 h3.5",
+    "West Elevation  1:100 @316,261.5 h3.5",
     "ifc-lite @471,378 h3.5"
    ],
    "images": 0
@@ -736,9 +736,9 @@
     "hash": "36bcd358947d85d2"
    },
    "cut": {
-    "paths": 324,
-    "points": 2970,
-    "hash": "65bbee3e2d2820c5"
+    "paths": 346,
+    "points": 2992,
+    "hash": "44720ac9d68f4aef"
    },
    "lines": {
     "paths": 3493,
@@ -754,50 +754,50 @@
     "CUT stroke=#000000 fill=- #1": {
      "width": 0.5,
      "dash": "",
-     "paths": 808,
+     "paths": 637,
      "regions": 0,
-     "points": 1616,
-     "hash": "e438070f3a9a64a0"
+     "points": 1274,
+     "hash": "b85b2dbe98f70044"
     },
     "CUT stroke=#000000 fill=- #2": {
      "width": 0.5,
      "dash": "",
-     "paths": 720,
+     "paths": 401,
      "regions": 0,
-     "points": 1440,
-     "hash": "d867743e1cec5a8e"
+     "points": 802,
+     "hash": "f9834a6939fd8e6d"
     },
     "FILL stroke=- fill=#d4d4d8 #1": {
      "width": 0,
      "dash": "",
      "paths": 0,
      "regions": 186,
-     "points": 1718,
-     "hash": "78f873ed3b8f9382"
+     "points": 1716,
+     "hash": "5b9004e84539aed9"
     },
     "FILL stroke=- fill=#d4d4d8 #2": {
      "width": 0,
      "dash": "",
      "paths": 0,
      "regions": 138,
-     "points": 1252,
-     "hash": "c81c381ae7c79f6c"
+     "points": 1250,
+     "hash": "550f6efc27215e25"
     },
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 1196,
+     "paths": 344,
      "regions": 0,
-     "points": 2392,
-     "hash": "f9b560822d81bfbd"
+     "points": 688,
+     "hash": "d993a6a086072f0e"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 769,
+     "paths": 340,
      "regions": 0,
-     "points": 1538,
-     "hash": "ae06a39483d2df48"
+     "points": 680,
+     "hash": "244e0b63592db202"
     }
    },
    "texts": [

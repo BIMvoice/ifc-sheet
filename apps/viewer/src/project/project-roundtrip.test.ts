@@ -73,6 +73,8 @@ const graphics: Required<ViewGraphics> = {
   colouredSurfaces: true,
   // An elevation's or section's opening lines switched off (#965); only `false` is a setting, on is the default.
   elevationOpeningLines: false,
+  // What an elevation draws below its ground line; only a choice other than the outline is a setting.
+  belowGround: 'none',
   // Single elements by GlobalId, including ones the model has not got (kept, #32 #33), and a hidden line.
   hiddenElements: ['2O2Fr$t4X7Zf8NOew3FLOH', '0000000000000000000000'],
   elements: {
@@ -168,7 +170,7 @@ const legend: Required<ProjectLegend> = {
 const layer: Required<DraftLayer> = { id: 'L-pen', name: 'Pen', color: '#cc0000', visible: false, locked: true, lineWeight: 0.5, lineType: 'lt-centre', group: 'g1', print: false, order: 2 };
 
 const viewport: Required<SheetViewport> = {
-  id: 'vp1', viewId: 'v-plan', x: 210, y: 148.5, scale: 50, width: 300, height: 200, center: { x: 4, y: 5 }, hiddenLayers: ['L-pen'], page: 2, placed: true, placedPages: [{ page: 3, x: 120, y: 80 }], keyPlanOf: 'vp0', northArrow: false, scaleBar: true, drawingNumber: '7',
+  id: 'vp1', viewId: 'v-plan', x: 210, y: 148.5, scale: 50, width: 300, height: 200, center: { x: 4, y: 5 }, hiddenLayers: ['L-pen'], page: 2, placed: true, placedPages: [{ page: 3, x: 120, y: 80 }], keyPlanOf: 'vp0', northArrow: false, scaleBar: true, drawingNumber: '7', room: { w: 22, h: 14.5 },
 };
 const sheet: Required<ProjectSheet> = {
   id: 'sh1', number: 'A-201', autoNumber: true, numberOverride: true, series: 'elevations', name: 'Plans', createdAt: 9, paper: { kind: 'elongated', base: 'A2', factor: 3 }, orientation: 'portrait', viewports: [viewport],
@@ -235,7 +237,8 @@ const civil: Required<ProjectCivilDrawing> = {
 };
 const material: Required<ProjectMaterial> = { id: 'm1', name: 'Mineral wool', hatch: 'INSULATION', hatchScale: 1.5, fill: '#ffeeaa', hatchPen: 'light', membrane: true };
 
-const cadRule: Required<Omit<CadLayerRule, 'external'>> = {
+// `external` and `curtainPanel` are not stored in project files: the element-layer preset sets them.
+const cadRule: Required<Omit<CadLayerRule, 'external' | 'curtainPanel'>> = {
   id: 'cad1', source: 'CUT', kind: 'text', ifcClasses: ['IfcWall', 'IfcWallStandardCase'], material: 'Beton armat', layer: 'A-WALL-CUT', color: '#7f1d1d', lineWeight: 0.5, lineType: 'dashed',
 };
 

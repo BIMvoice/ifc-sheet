@@ -51,9 +51,16 @@ export interface IssueOptions {
   archival?: boolean;
   /** The model as it is now, for the sheets it changed and for the record (`model-state.ts`); the viewer's models when absent. */
   readModel?: () => Promise<ModelSnapshot | null>;
+  /** Told what is being done, for the person to follow a long issue: each sheet as it is drawn, then the files being written. */
+  onProgress?: (progress: IssueProgress) => void;
+  /** Stops the issue before its files are built: nothing is issued and nothing is recorded. */
+  signal?: AbortSignal;
   /** Handover: the schedules as workbooks, read once the sheets are drawn (`handover-collect.ts`). Without it the package holds none. */
   handoverSchedules?: () => Promise<HandoverWorkbook[]>;
 }
+
+/** Where a running issue is: drawing sheet `place` of `total` (its number), or writing the files. */
+export type IssueProgress = { stage: 'sheet'; place: number; total: number; number: string } | { stage: 'files' };
 
 export interface IssueResult {
   plan: IssuePlan;
@@ -125,12 +132,15 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   useBookPrint.setState({ sheetIds: options.book ? plan.sheets.map((s) => s.sheet.id) : null });
   let captured: Awaited<ReturnType<typeof captureSheets>>;
   try {
-    captured = await captureSheets(plan.sheets.map((s) => s.sheet), { dxf: options.format === 'dxf' || options.format === 'handover', currentCloudsOnly: options.currentCloudsOnly, issueDate: plan.date });
+    captured = await captureSheets(plan.sheets.map((s) => s.sheet), { dxf: options.format === 'dxf' || options.format === 'handover', currentCloudsOnly: options.currentCloudsOnly, issueDate: plan.date,
+      signal: options.signal, onSheet: (place, total, sheet) => options.onProgress?.({ stage: 'sheet', place, total, number: sheet.number }) });
   } finally {
     useBookPrint.setState({ sheetIds: null });
   }
-  const { svgs, dxfs, failed } = captured;
+  const { svgs, dxfs, dxfViews, failed } = captured;
+  if (captured.cancelled) return { plan, pdf: null, csv, zip: null, lines: [...lines, { key: 'issue.msg.cancelled', params: {} }] };
   if (failed.length > 0) return { plan, pdf: null, csv, zip: null, lines: [...lines, ...failed.map((f) => failureLine(f)), { key: 'issue.msg.notIssued', params: {} }] };
+  options.onProgress?.({ stage: 'files' });
   const project = useProjectStore.getState();
   let pdf: Uint8Array | null = null;
   let zip: Uint8Array | null = null;
@@ -141,7 +151,7 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
     pdf = await buildIssuePdf(plan, svgs, projectName, pdfLabels(), { archival: options.archival, onWarning: (w) => lines.push(w), ...(options.pac ? { opis: projectPacOpis(plan.sheets.map((s) => s.sheet), options.pac.locale) } : {}) });
     if (options.format === 'handover') {
       const built = buildHandover({
-        pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, models: loadedModels(),
+        pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, dxfViews, models: loadedModels(),
         schedules: await options.handoverSchedules?.() ?? [], register: await registerWorkbook(plan, listLabels()),
       });
       zip = built.zip;
@@ -150,13 +160,18 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
     }
   } else {
     const ext = options.format;
-    const names = uniqueNames(plan.sheets.map(({ sheet }) => `${sanitizeFilename(sheetFileStem(sheet.number, sheet.name), { fallback: 'sheet' })}.${ext}`));
+    // A sheet's files: its one, or in model units one per view (`Captured.dxfViews`), named by the view.
     const enc = new TextEncoder();
-    const files: Record<string, Uint8Array> = { [issueFileNames(plan.name, ext, listLabels()).inZipList]: enc.encode(`﻿${csv}`) };
-    plan.sheets.forEach(({ sheet }, i) => {
+    const perSheet = plan.sheets.flatMap(({ sheet }) => {
+      const stem = sheetFileStem(sheet.number, sheet.name);
+      const views = ext === 'dxf' ? dxfViews.get(sheet.id) : undefined;
+      if (views) return views.map((v) => ({ stem: `${stem} ${v.view}`, data: v.data }));
       const data = ext === 'svg' ? enc.encode(svgs.get(sheet.id) ?? '') : dxfs.get(sheet.id);
-      if (data) files[names[i]] = data;
+      return data ? [{ stem, data }] : [];
     });
+    const names = uniqueNames(perSheet.map((f) => `${sanitizeFilename(f.stem, { fallback: 'sheet' })}.${ext}`));
+    const files: Record<string, Uint8Array> = { [issueFileNames(plan.name, ext, listLabels()).inZipList]: enc.encode(`﻿${csv}`) };
+    perSheet.forEach((f, i) => { files[names[i]] = f.data; });
     zip = zipSync(files);
   }
   // A book is a print for one recipient, not an issue of the set: nothing is recorded, so the next issue is compared with the last real one.

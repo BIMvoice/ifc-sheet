@@ -11,7 +11,7 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import { penTags } from './dxf-pen-tags.js';
 import type { SheetStroke } from './sheet-stroke.js';
 import type { SheetText } from './sheet-graphic.js';
-import { tableWidthEm } from './text-advance.js';
+import { textWidthEm } from './text-width.js';
 import { titleDrop, type PaperBox } from './title-clear.js';
 
 /** Width on paper of the drawing number's ring, mm: round for one or two characters, longer for a longer number. */
@@ -38,6 +38,12 @@ export interface TitleClear {
   marks: readonly PaperBox[];
   /** The bottom of the sheet's drawing area, paper mm: the title's letters, descenders included, stay above it. */
   areaBottom?: number;
+  /**
+   * The viewport's frame along the sheet, paper mm: the title never runs past its right edge into the next view's, and moves left
+   * (as far as the frame's left edge) when it would. The federated pair's Section A-A draws one wall at the right of a frame as
+   * wide as the building, and its title ran over Section B-B's.
+   */
+  slot?: { x: number; w: number };
 }
 
 /** Paper mm a title's letters reach below its baseline (descenders), which the strip a viewport reserves under it must cover. */
@@ -48,12 +54,14 @@ export const TITLE_DESCENT_MM = 1;
  * number) first and the text 2 mm after it. `size` is the title's text height, mm. With `clear`, the title moves down under any mark
  * it would print over (`titleDrop`): the marks stand outside the building, where the title is, and they keep their places (#557).
  */
-export function viewTitleLayout(box: { x: number; y: number; w: number; h: number }, size: number, number?: string, clear?: TitleClear): ViewTitleLayout {
-  const level = box.y + box.h + size + 1.5;
+export function viewTitleLayout(drawn: { x: number; y: number; w: number; h: number }, size: number, number?: string, clear?: TitleClear): ViewTitleLayout {
+  const level = drawn.y + drawn.h + size + 1.5;
   const w = number ? numberWidth(number, size) : 0;
+  const box = { ...drawn, x: withinSlot(drawn.x, (number ? w + 2 : 0) + (clear ? textWidthEm(clear.text) * size : 0), clear?.slot) };
   const textX = number ? box.x + w + 2 : box.x;
   const dropped = clear && clear.marks.length > 0
-    ? level + titleDrop({ x0: box.x, x1: textX + tableWidthEm(clear.text) * size, y0: level - size, y1: level }, clear.marks)
+    // The app sets the title in the reader's own sans face (`ui-sans-serif`), so its end is measured in the widest usual one.
+    ? level + titleDrop({ x0: box.x, x1: textX + textWidthEm(clear.text) * size, y0: level - size, y1: level }, clear.marks)
     : level;
   const baseline = clear?.areaBottom === undefined ? dropped : Math.min(dropped, Math.max(level, clear.areaBottom - TITLE_DESCENT_MM));
   if (!number) return { textX: box.x, baseline };
@@ -80,9 +88,16 @@ export function ringOutline({ x, y, w, h, r }: TitleRing, steps = 12): Point2D[]
   return out;
 }
 
+/** Where a title `width` mm long starts: at `x`, or left of it by as much as it would pass the right edge of `slot`, never left of the slot. */
+function withinSlot(x: number, width: number, slot: TitleClear['slot']): number {
+  if (!slot) return x;
+  const over = x + width - (slot.x + slot.w);
+  return over > 0 ? Math.max(slot.x, x - over) : x;
+}
+
 /** The title as what the sheet prints: the ring (a stroke on the app's `VIEWPORT-LABELS` layer), the number in it and the title's text. */
-export function viewTitleSheet(box: { x: number; y: number; w: number; h: number }, size: number, text: string, number?: string, marks: readonly PaperBox[] = [], areaBottom?: number): { strokes: SheetStroke[]; texts: SheetText[]; bottom: number } {
-  const at = viewTitleLayout(box, size, number, { text, marks, areaBottom });
+export function viewTitleSheet(box: { x: number; y: number; w: number; h: number }, size: number, text: string, number?: string, marks: readonly PaperBox[] = [], areaBottom?: number, slot?: TitleClear['slot']): { strokes: SheetStroke[]; texts: SheetText[]; bottom: number; layout: ViewTitleLayout } {
+  const at = viewTitleLayout(box, size, number, { text, marks, areaBottom, slot });
   const strokes: SheetStroke[] = [];
   const texts: SheetText[] = [];
   if (at.number) {
@@ -90,5 +105,5 @@ export function viewTitleSheet(box: { x: number; y: number; w: number; h: number
     texts.push({ at: at.number.at, text: at.number.text, size: at.number.size, align: 'center', bold: true, layer: 'VIEWPORT-LABELS' });
   }
   texts.push({ at: { x: at.textX, y: at.baseline }, text, size, layer: 'VIEWPORT-LABELS' });
-  return { strokes, texts, bottom: at.baseline + TITLE_DESCENT_MM };
+  return { strokes, texts, bottom: at.baseline + TITLE_DESCENT_MM, layout: at };
 }

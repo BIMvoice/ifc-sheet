@@ -44,20 +44,21 @@ export function dxfLayerWeight(dxf: string, layer: string): number | undefined {
   return undefined;
 }
 
-/** The entities of a DXF text in order: type, layer and points (group codes 10/20 and 11/21 paired as they come). */
-export function dxfEntities(dxf: string): { type: string; layer: string; points: { x: number; y: number }[] }[] {
+/** The entities of a DXF text in order: type, layer, whether a closed polyline, and points (group codes 10/20 and 11/21 paired as they come). */
+export function dxfEntities(dxf: string): { type: string; layer: string; closed: boolean; points: { x: number; y: number }[] }[] {
   const lines = dxf.split(/\r?\n/);
   const start = lines.findIndex((l, i) => l.trim() === 'ENTITIES' && lines[i - 1]?.trim() === '2');
-  const out: { type: string; layer: string; points: { x: number; y: number }[] }[] = [];
+  const out: { type: string; layer: string; closed: boolean; points: { x: number; y: number }[] }[] = [];
   for (let i = start + 1; i + 1 < lines.length; i += 2) {
     if (lines[i].trim() !== '0') continue;
     const type = lines[i + 1].trim();
     if (type === 'ENDSEC') break;
-    const entity = { type, layer: '', points: [] as { x: number; y: number }[] };
+    const entity = { type, layer: '', closed: false, points: [] as { x: number; y: number }[] };
     let x: number | null = null;
     for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) {
       const code = lines[j].trim();
       if (code === '8') entity.layer = lines[j + 1];
+      if (code === '70' && type === 'LWPOLYLINE') entity.closed = (Number(lines[j + 1]) & 1) === 1;
       if (code === '10' || code === '11') x = Number(lines[j + 1]);
       if ((code === '20' || code === '21') && x !== null) {
         entity.points.push({ x, y: Number(lines[j + 1]) });
@@ -86,6 +87,41 @@ export function dxfLayerExtent(dxf: string, layer: string): { x0: number; x1: nu
       if (c === '10' || c === '11') out = { ...(out ?? { x0: n, x1: n, y0: Infinity, y1: -Infinity }), x0: Math.min(out?.x0 ?? n, n), x1: Math.max(out?.x1 ?? n, n) };
       if (c === '20' || c === '21') out = { ...(out ?? { x0: Infinity, x1: -Infinity, y0: n, y1: n }), y0: Math.min(out?.y0 ?? n, n), y1: Math.max(out?.y1 ?? n, n) };
     }
+  }
+  return out;
+}
+
+/**
+ * The LWPOLYLINEs of a DXF that a strict reader refuses: fewer than two distinct printed vertices, two consecutive vertices printed the same,
+ * or (closed) a last vertex printed as the first. Each zero-length segment aborts FreeCAD's DXF import of the whole file.
+ */
+export function degeneratePolylines(dxf: string): { handle: string; layer: string; why: string }[] {
+  const lines = dxf.split(/\r?\n/).map((l) => l.trim());
+  const start = lines.findIndex((l, i) => l === 'ENTITIES' && lines[i - 1] === '2');
+  const out: { handle: string; layer: string; why: string }[] = [];
+  for (let i = start + 1; i + 1 < lines.length; i += 2) {
+    if (lines[i] !== '0') continue;
+    if (lines[i + 1] === 'ENDSEC') break;
+    if (lines[i + 1] !== 'LWPOLYLINE') continue;
+    let handle = '';
+    let layer = '';
+    let closed = false;
+    let x: string | null = null;
+    const vertices: string[] = [];
+    for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
+      const code = lines[j];
+      const value = lines[j + 1];
+      if (code === '5') handle = value;
+      else if (code === '8') layer = value;
+      else if (code === '70') closed = (Number(value) & 1) === 1;
+      else if (code === '10') x = value;
+      else if (code === '20' && x !== null) { vertices.push(`${x},${value}`); x = null; }
+    }
+    const why = new Set(vertices).size < 2 ? 'fewer than two distinct vertices'
+      : vertices.some((v, k) => k > 0 && v === vertices[k - 1]) ? 'a vertex repeated'
+      : closed && vertices.length > 2 && vertices[0] === vertices[vertices.length - 1] ? 'closed, and the last vertex is the first'
+      : '';
+    if (why) out.push({ handle, layer, why });
   }
   return out;
 }

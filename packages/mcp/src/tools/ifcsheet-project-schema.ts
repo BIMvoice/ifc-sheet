@@ -92,6 +92,7 @@ const viewport: Schema = {
   properties: {
     id: str, viewId: str, x: num, y: num, scale: positive, width: { type: 'number', minimum: 0 }, height: { type: 'number', minimum: 0 }, center: nullable({ type: 'object', required: ['x', 'y'], properties: { x: num, y: num } }),
     hiddenLayers: strings, page: { type: 'integer', minimum: 0 }, placed: bool, placedPages: { type: 'array', items: obj }, keyPlanOf: str, northArrow: bool, scaleBar: bool, drawingNumber: str,
+    room: { type: 'object', required: ['w', 'h'], properties: { w: { type: 'number', exclusiveMinimum: 0 }, h: { type: 'number', exclusiveMinimum: 0 } } },
   },
 };
 

@@ -12,7 +12,7 @@
  * drawing and hatch regions.
  */
 
-import type { Drawing2D, DrawingLine, DrawingPolygon } from '@ifc-lite/drawing-2d';
+import { withoutOverheadInCutFaces, type Drawing2D, type DrawingLine, type DrawingPolygon } from '@ifc-lite/drawing-2d';
 import type { Pt } from '@/drafting/types';
 import { DEFAULT_GRAPHIC_STANDARD } from '@/drafting/graphic-standard';
 import type { CategoryLineWeight, PhaseId, ResolvedViewGraphics, ViewGraphics } from './types';
@@ -122,7 +122,11 @@ export function styledDrawing(
   /** The IfcMaterial a cut face is made of (`cutMaterialName`): like cut faces join only within one material (#349). Absent: by their layer's material only. */
   materialNameOf?: (p: DrawingPolygon) => string | null,
 ): StyledDrawing {
-  const styled = withScheme(styledByGraphics(drawing, graphics, hostTypeOf, replaced, materials, phases, globalIdOf), shownRooms(scheme, graphics, globalIdOf));
+  const shown = styledByGraphics(drawing, graphics, hostTypeOf, replaced, materials, phases, globalIdOf);
+  // A plan's overhead lines are not drawn inside the cut faces the view shows, the engine's one function, which the headless sheets call too.
+  const lines = shown.config?.plane.axis === 'y' ? withoutOverheadInCutFaces(shown.lines, shown.cutPolygons) : shown.lines;
+  const seen = lines === shown.lines ? shown : { ...shown, lines };
+  const styled = withScheme(seen, shownRooms(scheme, graphics, globalIdOf));
   // Like cut faces joined where they meet (#349), the engine's one function, which the headless sheets call too.
   return joinLikeCuts(styled, (p) => likeCutKey(p, materialNameOf?.(p)));
 }

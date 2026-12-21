@@ -47,7 +47,8 @@ export {
   CENTRE_DASH_MM, DASH_MM, DEFAULT_FACE_FILL, DEFAULT_INK, DEFAULT_VIEW_PRESET, HIDDEN_DASH_MM, PEN_TABLE, elementProperties, presetRules, rulesReadProperties, viewOverrideRules, viewStyler,
   type ItemStyle, type PenKind, type PenTable, type StyleItem, type ViewStyleInputs, type ViewStyler, type WeightPair,
 } from '../view-style.js';
-export { penGroups, penOrder, type PenGroup, type PenLayer } from '../drawing-pens.js';
+export { shapesOffLines, withoutHiddenOnShapes, type CoverLine, type SymbolShapes } from '../line-overlap.js';
+export { coverLinesOf, linesDrawnOnce, penGroups, penOrder, type PenGroup, type PenLayer } from '../drawing-pens.js';
 // Like cut faces joined where they meet (#349): no mitre diagonal at a wall corner, no line across a T; the app's styled drawing and the headless sheets call it
 export { joinLikeCuts, likeCutKey } from '../cut-join-drawing.js';
 export { inDrawOrder, layerOrder, movedInOrder } from '../draw-order.js';
@@ -60,5 +61,7 @@ export { predefinedTypeReader } from '../terrain.js';
 export { terrainMeshesOf } from '../view-drawings.js';
 // The ground of an elevation and a section (#683): one heavy line at the top of the terrain, the cut ground in an earth tone; the app and the engine draw it with this
 export { EARTH_TONE, GROUND_OVERHANG_M, drawingWithGround, groundLevelY, leftOutWithoutHidden, type GroundLine } from '../ground.js';
+// What a facade elevation draws below its ground line: its outline by default, all of it, or nothing (#557)
+export { BELOW_GROUND, atBelowGround, resolveBelowGround, type BelowGround } from '../below-ground.js';
 export { contourIntervalOf, withContours } from '../contour-drawing.js';
 export { CONTOUR_IFC_TYPE, CONTOUR_LABEL_MM, contourLabelsOf, layoutContourLabels, type ContourLabel, type ContourText } from '../contour-labels.js';

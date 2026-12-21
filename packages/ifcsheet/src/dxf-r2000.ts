@@ -15,6 +15,7 @@
  * `\U+XXXX` escape that R2000 readers decode (#617), where a plain encode would have made it `?`.
  */
 
+import { joinRuns, type PrintedVertex } from './dxf-join.js';
 import { encodeDxfCp1252 } from '@ifc-lite/drawing-2d';
 import { dashOf, type LineType } from './draft-look.js';
 import { arcThrough } from './figure-leader.js';
@@ -83,6 +84,19 @@ export const escapeDxfText = (value: string): string =>
   });
 
 const fmt = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(4)).toString() : '0');
+/** A polyline's vertices as printed, without a vertex that prints as the one before it, nor (closed) a last that prints as the first. */
+function printedVertices(pts: readonly P[], closed: boolean): [string, string][] {
+  const out: [string, string][] = [];
+  for (const p of pts) {
+    const v: [string, string] = [fmt(p.x), fmt(p.y)];
+    const last = out[out.length - 1];
+    if (!last || last[0] !== v[0] || last[1] !== v[1]) out.push(v);
+  }
+  const first = out[0];
+  const last = out[out.length - 1];
+  if (closed && out.length > 2 && first && last && first[0] === last[0] && first[1] === last[1]) out.pop();
+  return out;
+}
 const safeName = (s: string) => s.replace(/[<>/\\":;?*|=`]/g, '_').trim().slice(0, 255) || '0';
 const LINE_TYPE_NAME: Record<LineType, string> = { continuous: 'Continuous', dashed: 'DASHED', dotted: 'DOT', dashdot: 'DASHDOT' };
 
@@ -118,6 +132,17 @@ export class DxfR2000 {
 
   /** `patternScale` multiplies line-type dash lengths (paper mm): the view's scale for a 1:1 model export. */
   constructor(private readonly patternScale = 1) {}
+
+  /** The line-type scale of the entities written next (group code 48), against `patternScale`; 1 writes none. */
+  private entityLineTypeScale = 1;
+
+  /**
+   * The entities written from now on draw their line types `scale` times the pattern: in a working file whose viewports
+   * differ in scale, each view's dashes at its own scale while the line types are defined once, at the first view's.
+   */
+  setEntityLineTypeScale(scale: number): void {
+    this.entityLineTypeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  }
 
   private readonly custom = new Map<string, { name: string; display: string; dash: number[] }>();
 
@@ -158,17 +183,40 @@ export class DxfR2000 {
   }
 
   private head(kind: string, layer: string, pen?: PenSpec): string[] {
-    return ['0', kind, '5', this.next(), '330', MODEL_SPACE, '100', 'AcDbEntity', '8', layer, ...this.own(layer, pen)];
+    const scale = Math.abs(this.entityLineTypeScale - 1) > 1e-9 ? ['48', fmt(this.entityLineTypeScale)] : [];
+    return ['0', kind, '5', this.next(), '330', MODEL_SPACE, '100', 'AcDbEntity', '8', layer, ...this.own(layer, pen), ...scale];
   }
 
   line(a: P, b: P, layer: string, pen?: PenSpec): void {
-    this.out.push(...this.head('LINE', layer, pen), '100', 'AcDbLine', '10', fmt(a.x), '20', fmt(a.y), '30', '0', '11', fmt(b.x), '21', fmt(b.y), '31', '0');
+    this.printedLine([fmt(a.x), fmt(a.y)], [fmt(b.x), fmt(b.y)], layer, pen);
   }
 
+  private printedLine(a: PrintedVertex, b: PrintedVertex, layer: string, pen?: PenSpec): void {
+    this.out.push(...this.head('LINE', layer, pen), '100', 'AcDbLine', '10', a[0], '20', a[1], '30', '0', '11', b[0], '21', b[1], '31', '0');
+  }
+
+  /**
+   * An LWPOLYLINE through `pts`, compared as printed: a vertex that prints the same as the one before it is left out, and so is a closed
+   * polyline's last vertex when it prints as its first. A polyline left with fewer than two vertices is not written. FreeCAD's DXF importer
+   * aborts the whole file on a zero-length segment, which a segment shorter than the printed precision becomes.
+   */
   polyline(pts: readonly P[], layer: string, pen?: PenSpec, closed = false): void {
-    if (pts.length < 2) return;
-    this.out.push(...this.head('LWPOLYLINE', layer, pen), '100', 'AcDbPolyline', '90', String(pts.length), '70', closed ? '1' : '0');
-    for (const p of pts) this.out.push('10', fmt(p.x), '20', fmt(p.y));
+    this.printedPolyline(printedVertices(pts, closed), layer, pen, closed);
+  }
+
+  /** One pen's lines, joined where they meet (`joinRuns`): a chain is one LWPOLYLINE, a segment that meets nothing a LINE. */
+  strokes(runs: readonly { pts: readonly P[]; closed: boolean }[], layer: string, pen?: PenSpec): void {
+    const printed = runs.map((r) => ({ pts: printedVertices(r.pts, r.closed), closed: r.closed })).filter((r) => r.pts.length > 1);
+    for (const { pts, closed } of joinRuns(printed)) {
+      if (pts.length === 2) this.printedLine(pts[0], pts[1], layer, pen);
+      else this.printedPolyline(pts, layer, pen, closed);
+    }
+  }
+
+  private printedPolyline(printed: readonly PrintedVertex[], layer: string, pen: PenSpec | undefined, closed: boolean): void {
+    if (printed.length < 2) return;
+    this.out.push(...this.head('LWPOLYLINE', layer, pen), '100', 'AcDbPolyline', '90', String(printed.length), '70', closed ? '1' : '0');
+    for (const [x, y] of printed) this.out.push('10', x, '20', y);
   }
 
   /** A run of points stroked along one circular arc (`arcThrough`) as an exact ARC; a run that is not one stays a polyline. */

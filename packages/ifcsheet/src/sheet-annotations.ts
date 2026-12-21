@@ -42,6 +42,7 @@ import { label, readableAngle, textInk, tickStrokes, type Frame, type SheetRef, 
 import type { SheetLocale } from './units-and-numbers.js';
 import { annotationAtFactor, annotationFactor, viewportPaperUnit } from './viewport-annotation.js';
 import { viewportHiddenLayers } from './view-templates.js';
+import { withReferenceLayer } from './cross-ref/reference-layer.js';
 
 /** What the viewports' drafts are drawn with: the project's drafts, layers, layer groups and styles, and the language of the figures. */
 export interface SheetAnnotations {
@@ -87,7 +88,7 @@ export function viewportAnnotations(
   const out: { strokes: SheetStroke[]; texts: SheetText[] } = { strokes: [], texts: [] };
   if (vp.keyPlanOf !== undefined) return out;
   const hidden = viewportHiddenLayers(view, vp);
-  const layerOf = new Map(a.layers.map((l) => [l.id, l]));
+  const layerOf = new Map(withReferenceLayer(a.layers).map((l) => [l.id, l]));
   const clip = (pts: Point2D[]) => (box ? clipPolyline(pts, box) : [pts]);
   // A detail's crop stops its drawing, not its dimensions: a chain through the layers of what the crop cuts stands beyond the edge (`dimall/detail-plan.ts`).
   const detailed = view?.detail !== undefined;

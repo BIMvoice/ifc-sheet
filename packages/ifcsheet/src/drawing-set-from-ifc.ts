@@ -22,13 +22,13 @@ import type { PaperStep, TightSheet } from './annotation-layout.js';
 import { buildStandard, TITLE_BLOCK_STANDARD_IDS, withTitleBlock } from './cli-standard.js';
 import { generateDefaultSet, type SetNote } from './default-set.js';
 import type { ProjectDocument, ProjectView } from './document.js';
-import { DEFAULT_DXF_EXPORT, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
+import { DEFAULT_DXF_EXPORT, isModelUnits, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
 import { exportPdf, type PdfOptions } from './export.js';
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
 import { openModel } from './model.js';
 import { nameLanguageOf, NAME_LANGUAGES, type NameLanguage } from './names.js';
 import { sheetGraphics } from './set-sheets.js';
-import { sheetGraphicToDxf } from './sheet-dxf.js';
+import { sheetDxfFiles } from './sheet-dxf-files.js';
 import { dxfName } from './sheet-file-name.js';
 import type { SheetGraphic } from './sheet-graphic.js';
 import { COMMAND_LINE_STANDARD_IDS } from './standard-pack.js';
@@ -147,7 +147,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     language,
     ...(standard.openingLines ? { joinery: { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING, openingLines: standard.openingLines } } : {}),
     ...(annotations ? { annotations } : {}),
-    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: dxfWanted.units === 'model' },
+    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units) },
     onEmptyView: (view: ProjectView) => void emptyViews.push(view.name),
   });
 
@@ -165,7 +165,11 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     tight,
     papers,
     pdf: (pdfOptions = {}) => exportPdf(sheets, { title: document.name, ...pdfOptions }),
-    dxf: () => named('dxf', (sheet) => sheetGraphicToDxf(sheet, { lineTypes: [], ...options.dxf })),
+    dxf: () => {
+      const used = new Set<string>();
+      const viewName = (id: string) => document.views.find((v) => v.id === id)?.name;
+      return sheets.flatMap((sheet) => sheetDxfFiles(sheet, { lineTypes: [], ...options.dxf }, used, viewName).map((f) => ({ sheet: sheet.number, fileName: f.fileName, data: f.data })));
+    },
     svg: () => named('svg', (sheet) => exportSvg(sheet)),
   };
 }

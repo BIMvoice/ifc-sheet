@@ -488,7 +488,7 @@
  },
  {
   "name": "ifcsheet_export_dxf",
-  "description": "Write the sheets of a drawing set as DXF files, one per sheet, into a directory on the server: named by sheet number (A-101.dxf), paper millimetres, the same files as `ifcsheet build --dxf`. With layers \"element\" each element class is on its own AIA-style layer (A-WALL-EXTR and A-WALL-INTR by IsExternal or the wall's name, A-DOOR, A-GLAZ, A-ANNO-DIMS, ...) instead of the pens' (CUT, SEEN, ...); with units \"model\" each view is written at its model size in metres (a CAD working file: the frame and title block are left out) instead of paper millimetres.  Like the engine's DXF, the files hold lines and no text. Give sheet (an id or number) to write one sheet only. The directory is created if absent and must be inside the allowed paths. Returns the files written (sheet, file, bytes).",
+  "description": "Write the sheets of a drawing set as DXF files, one per sheet, into a directory on the server: named by sheet number (A-101.dxf), paper millimetres, the same files as `ifcsheet build --dxf`. With layers \"element\" each element class is on its own AIA-style layer (A-WALL-EXTR and A-WALL-INTR by IsExternal or the wall's name, A-DOOR, A-GLAZ, A-ANNO-DIMS, ...) instead of the pens' (CUT, SEEN, ...); with units \"model\" each view is written at its model size in metres (a CAD working file: the frame and title block are left out; a sheet of several views is one file per view, A-101_Ground_floor.dxf) instead of paper millimetres.  Like the engine's DXF, the files hold lines and no text. Give sheet (an id or number) to write one sheet only. The directory is created if absent and must be inside the allowed paths. Returns the files written (sheet, file, bytes).",
   "scope": "export",
   "inputSchema": {
    "type": "object",
@@ -841,7 +841,7 @@
  },
  {
   "name": "ifcsheet_annotate",
-  "description": "Annotate a drawing set the way the app's \"Annotate the set\" does: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. The annotation is drafted into the set (ifcsheet_export_pdf, ifcsheet_export_dxf and ifcsheet_issue print it) and a second call adds only what is missing. One undo step (ifcsheet_undo). Choose the commands with commands (any of dimension, tag, level; default all) or with preset, the name of an annotation preset the loaded project saved; tag_parts limits the tags to doors, windows and rooms; views limits the views (names or ids of plans, elevations and sections; default all). Needs the model's geometry: a view with no drawing is left out. With dry_run true nothing is kept: the same result, as a plan. Returns, per view, its commands each with outcome (added, already: the view had everything, skipped), added (drafts) and messages [{key, params}] saying why a command did nothing, and what was added by kind (dimension, text, level, ...); a view that was left out has left_out {key, params}. Also the total added, and larger_papers [{sheets, from, to, tight}] when the sheets of a set ifcsheet_generate_set laid out went to a larger paper to hold their annotation.",
+  "description": "Annotate a drawing set the way the app's \"Annotate the set\" does: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. The annotation is drafted into the set (ifcsheet_export_pdf, ifcsheet_export_dxf and ifcsheet_issue print it) and a second call adds only what is missing. One undo step (ifcsheet_undo). Choose the commands with commands (any of dimension, tag, level; default all) or with preset, the name of an annotation preset the loaded project saved; tag_parts limits the tags to doors, windows and rooms; views limits the views (names or ids of plans, elevations and sections; default all). label_preset runs a label preset of the loaded project (the app's LABELALL with a preset, ifcsheet build --label-preset) on every plan, after TAGALL's own tags: alone, only its labels are placed; with commands or preset, beside them. Needs the model's geometry: a view with no drawing is left out. With dry_run true nothing is kept: the same result, as a plan. Returns, per view, its commands each with outcome (added, already: the view had everything, skipped), added (drafts) and messages [{key, params}] saying why a command did nothing, and what was added by kind (dimension, text, level, ...); a view that was left out has left_out {key, params}. Also the total added, label_preset {name, labels_placed, label_types_missing} when one ran, and larger_papers [{sheets, from, to, tight}] when the sheets of a set ifcsheet_generate_set laid out went to a larger paper to hold their annotation.",
   "scope": "read",
   "inputSchema": {
    "type": "object",
@@ -869,6 +869,10 @@
     "preset": {
      "type": "string",
      "description": "The name of an annotation preset of the loaded project (its commands and the kinds of tag). Not with commands."
+    },
+    "label_preset": {
+     "type": "string",
+     "description": "The name of a label preset of the loaded project: its groups label the elements their conditions match (class, type, property, model, with * and ? wildcards), on every plan. A label type the preset names and the project lacks labels nothing and is listed in label_types_missing."
     },
     "tag_parts": {
      "type": "array",

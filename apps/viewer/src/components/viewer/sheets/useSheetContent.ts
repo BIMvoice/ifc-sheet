@@ -12,16 +12,16 @@
  * draw through this, so a sheet looks the same wherever it hangs.
  */
 
-import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { atDetailLevel, boundsAbout, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf } from '@bimvoice/ifcsheet';
+import { awaitsPlanSlots, drawnBoundsOf, withPlanSlots, atBelowGround, atDetailLevel, boundsAbout, closedOutlines, resolveBelowGround, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf, withoutHiddenOnShapes } from '@bimvoice/ifcsheet';
 import { parsePat } from '@/drafting/hatch/pattern';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { registerViewportBoxes } from '@/project/sheet-viewport-boxes';
 import { useSetExtent } from '@/project/set-extent';
-import { autoFits, viewportBox } from '@/project/sheets';
+import { autoFits, setPlanSlots, viewportBox } from '@/project/sheets';
 import { useViewDrawings } from '@/project/view-drawings';
 import { draftsOfView } from '@/drafting/draft-store';
 import { settleLevelDrafts } from '@/drafting/level-sync';
@@ -44,7 +44,7 @@ import { partHostType } from '@/project/part-host';
 import { viewOmits } from '@/project/discipline-facts';
 import { cutMaterialName, viewMaterials } from '@/project/material-resolver';
 import { membraneOverlays } from '@/project/membrane-overlays';
-import { planOverlays, type PlanOverlay } from '@/project/plan-overlays';
+import { planOverlays, solidSymbolShapes, type PlanOverlay } from '@/project/plan-overlays';
 import { contourOverlays } from '@/project/contour-overlay';
 import { useSheetLocale } from '@/project/units-and-numbers';
 import { withViewPlanSymbols } from '@/project/plan-symbols';
@@ -104,7 +104,21 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   const liveDrawings = useViewDrawings(useShallow((s) => placedViewIds.map((id) => s.byView[id]?.drawing ?? null)));
   const deferredDrawings = useDeferredValue(liveDrawings);
   const sheetDrawings = deferDrawings ? deferredDrawings : liveDrawings;
-  const drawingOf = useMemo(() => new Map(placedViewIds.map((id, i) => [id, sheetDrawings[i]])), [placedViewIds, sheetDrawings]);
+  // A sheet of plans shows none of them until all are drawn, and is then sized to what they draw (`plan-slots.ts`): no plan is
+  // shown where it will not stay. The sizing is written before the browser paints (`useLayoutEffect`), so nothing moves on screen.
+  const statuses = useViewDrawings(useShallow((s) => placedViewIds.map((id) => s.byView[id]?.status ?? 'idle')));
+  const slotExtent = useSetExtent((s) => s.extent);
+  // Done: failed, or made and in hand here (the Wall takes a drawing one render late, `deferDrawings`, and the sheet waits for that render too).
+  const holding = slotExtent !== null && awaitsPlanSlots(sheet, views, slotExtent, (id) => {
+    const i = placedViewIds.indexOf(id);
+    return statuses[i] === 'error' || (statuses[i] === 'ready' && sheetDrawings[i] != null);
+  });
+  const drawingOf = useMemo(() => new Map(placedViewIds.map((id, i) => [id, holding ? null : sheetDrawings[i]])), [placedViewIds, sheetDrawings, holding]);
+  useLayoutEffect(() => {
+    if (holding || !slotExtent) return;
+    const sized = withPlanSlots(sheet, views, slotExtent, (id) => drawnBoundsOf(liveDrawings[placedViewIds.indexOf(id)]));
+    if (sized !== sheet) setPlanSlots(sized, sheet);
+  }, [holding, slotExtent, sheet, views, liveDrawings, placedViewIds]);
   // Each placed view as its own graphics style it: styled drawing and (plans) door / window symbols and roofs.
   const flips = useProjectStore((s) => s.symbolFlips);
   const standard = useGraphicStandard();
@@ -140,12 +154,17 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         // What the view hides element by element (#33) is left out first, so no hatch, membrane or symbol is made for it.
         // The detail level (#444) at the viewport's scale, the function the headless sheets call (`sheetGraphic`).
         const detail = resolveDetailLevel(graphics, vp.scale);
-        const kept = raw ? atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail) : null;
+        const kept = raw ? atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)) : null;
         const symbolMeshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult?.meshes, phases), graphics, renderIdGlobalId);
-        const styledKept = kept ? styledDrawing(kept, graphics, partHostType, viewOmits(view), viewMaterials(kept), phases, schemeResultOf(view, kept, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
+        const symbols = view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : [];
+        // No hidden line is drawn through a plan's window (#557): cut at the frames its symbols draw, as the engine's sheets do (`window-hidden.ts`).
+        const windows = view?.kind === 'plan' && view.discipline !== 'roof' ? symbols.filter((o) => o.ifcType === 'IfcWindow').flatMap((o) => closedOutlines(o.shapes)) : [];
+        // Nor under a symbol's solid line (`withoutHiddenOnShapes`): the symbol draws that edge as seen.
+        const plain = kept ? withoutHiddenOnShapes(withoutHiddenInWindows(kept, windows), solidSymbolShapes(symbols)) : null;
+        const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
-        const overlays = [...(view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : []), ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
+        const overlays = [...symbols, ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
         return { drawing, overlays };
       };
       out.set(vp.viewId, raw
@@ -177,7 +196,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   const markStyle = markStyleOf(standard);
   // A plan's drawing counts only inside the room the layout made for it (the engine's `boundsInRoom`): a survey marker the framing left out
   // of the extent is clipped, as in the engine's PDF, not framed, and the elevation marks stand round the building, not round the marker.
-  const extent = useSetExtent((s) => s.extent);
+  const extent = slotExtent;
   const inRoom = useCallback((vp: SheetViewport, bounds: Drawing2D['bounds']) => {
     const view = extent ? views.find((v) => v.id === vp.viewId) : undefined;
     // Only a viewport the layout centred (`center`): one centred on its drawing would move with its bounds.
@@ -233,7 +252,9 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     overlays: styled.get(vp.viewId)?.overlays,
     site: vp.keyPlanOf ? undefined : sites.get(vp.viewId),
     styleOf,
-  }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf]);
+    // Waiting for the sheet's other plans (`awaitsPlanSlots`): the first says so, the rest are not drawn.
+    ...(holding ? { held: vp.id === sheet.viewports?.[0]?.id ? 'label' as const : 'quiet' as const } : {}),
+  }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf, holding, sheet.viewports]);
 
   const boxOf = useCallback((v: SheetViewport) => {
     const placed = placedSchedules.get(v.viewId) ?? placedCivil.get(v.viewId) ?? placedLegends.get(v.viewId);
