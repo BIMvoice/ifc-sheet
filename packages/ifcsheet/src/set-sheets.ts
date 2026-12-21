@@ -9,7 +9,7 @@
 
 import { curtainPanelTest } from './curtain-panel.js';
 import type { DefaultSet } from './default-set.js';
-import type { ProjectView } from './document.js';
+import type { ProjectSheet, ProjectView } from './document.js';
 import type { OpenedModel } from './model.js';
 import { activeColourScheme, resolveScheme, planHeights, type SchemeResult } from './colour-fills.js';
 import { propertyValueReader } from './colour-scheme-read.js';
@@ -151,5 +151,20 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
   // A sheet of plans keeps room for what its plans draw, not the whole building (`plan-slots.ts`): measured now they are drawn.
   const extent = model.extent;
   const sized = extent ? { ...doc, sheets: doc.sheets.map((s) => withPlanSlots(s, doc.views, extent, (id) => drawnBoundsOf(drawings.get(id)))) } : doc;
-  return sized.sheets.map((sheet) => sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}), ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore) } : {}) }));
+  // A view's drawing, colours, surfaces and door and window symbols are let go once the last sheet that draws it is made:
+  // a large set no longer holds every view's drawing until its last sheet is done.
+  const last = lastSheetOfViews(sized.sheets);
+  const byView: readonly { delete(viewId: string): boolean }[] = [drawings, schemes, surfaces, openings];
+  return sized.sheets.map((sheet, i) => {
+    const graphic = sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}), ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore) } : {}) });
+    for (const vp of sheet.viewports ?? []) if (last.get(vp.viewId) === i) for (const held of byView) held.delete(vp.viewId);
+    return graphic;
+  });
+}
+
+/** For each view the sheets draw, the index in `sheets` of the last sheet with a viewport on it: after that sheet nothing reads its drawing. */
+export function lastSheetOfViews(sheets: readonly ProjectSheet[]): Map<string, number> {
+  const last = new Map<string, number>();
+  sheets.forEach((sheet, i) => { for (const vp of sheet.viewports ?? []) last.set(vp.viewId, i); });
+  return last;
 }
