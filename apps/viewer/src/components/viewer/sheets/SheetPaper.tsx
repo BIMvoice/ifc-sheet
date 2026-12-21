@@ -13,7 +13,7 @@
  * viewport box.
  */
 
-import { forwardRef, Fragment, memo, useId, useMemo } from 'react';
+import { forwardRef, Fragment, memo, useContext, useId, useMemo } from 'react';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { useTranslation } from '@/i18n';
 import { drawingToScreen, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
@@ -35,12 +35,13 @@ import { TitleBlockGraphic } from './TitleBlockGraphic';
 import { useSheetParamLookup } from './useSheetParams';
 import { currentRevisionOf, printsAtCurrentRevision, sheetRevisions } from '@/project/revisions';
 import { RevisionTable } from './RevisionTable';
-import { viewportPens } from './viewport-pens';
+import { viewportPenSteps } from './viewport-pens';
 import { dxfIgnore, SchemeHatchDxf } from './SchemeHatchDxf';
 import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
-import { memoOn } from './shared-memo';
-import { pensMemo, sharedCoverLines } from './sheet-memos';
+import { memoOnLater } from './shared-memo';
+import { NO_OVERLAYS, NO_PENS, offLinesMemo, pensMemo, sharedCoverLines } from './sheet-memos';
+import { PaperCaptureContext, pathData } from './paper-capture';
 import { AXIS_NAME, dxfMarkTag, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout, withReferenceLayer } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
@@ -142,10 +143,12 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const mutationVersion = useViewerStore((s) => s.mutationVersion);
   const styler = useMemo(() => appViewStyler(graphics, drawing, standard, content.styleOf), [graphics, drawing, standard, content.styleOf, models, mutationVersion]);
   // Shared with every other component that pens this drawing the same way (`shared-memo.ts`): opening a sheet reuses the Wall's pens (#154).
+  // The issue's sliced capture works the pens out between two renders and keeps their path data out of the page (`paper-capture.ts`).
+  const capture = useContext(PaperCaptureContext);
   const pens = useMemo(
-    () => (drawing ? memoOn(pensMemo, drawing, [graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
-      () => viewportPens(drawing, graphics, viewportTransform(vp, drawing, axis), axis, extraPatterns, cadPenContext(cadLayers), content.styleOf, standard, styler, vp.scale / 1000)) : []),
-    [drawing, graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
+    () => (drawing ? memoOnLater(pensMemo, drawing, [graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
+      () => viewportPenSteps(drawing, graphics, viewportTransform(vp, drawing, axis), axis, extraPatterns, cadPenContext(cadLayers), content.styleOf, standard, styler, vp.scale / 1000), capture?.queue ?? null, NO_PENS, 'pens') : NO_PENS),
+    [drawing, graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler, capture],
   );
   const box = viewportBox(vp, drawing?.bounds ?? null);
   const left = vp.x - box.width / 2;
@@ -187,13 +190,17 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
   // that opens out of the building keeps its leaf and swing. The rest of the overlays stay clipped.
-  const overlays = useMemo(() => (keyPlan ? [] : symbolsOffLines(content.overlays ?? [], drawing ? sharedCoverLines(drawing, styler) : [])), [keyPlan, content.overlays, drawing, styler]); // symbols off the wall lines, as the engine's sheets
+  const overlays = useMemo(() => (keyPlan ? NO_OVERLAYS : !drawing ? symbolsOffLines(content.overlays ?? [], []) : memoOnLater(offLinesMemo, drawing, [content.overlays, styler], function* () {
+    const cover = sharedCoverLines(drawing, styler);
+    yield;
+    return symbolsOffLines(content.overlays ?? [], cover);
+  }, capture?.queue ?? null, NO_OVERLAYS, 'symbols')), [keyPlan, content.overlays, drawing, styler, capture]); // symbols off the wall lines, as the engine's sheets
   // A window's painted panes (#980) go over the surfaces and cut fills and under every line.
   const panes = overlays.filter((o) => o.fill !== undefined);
   const isFill = (p: (typeof pens)[number]) => p.surface || p.fill !== null;
   const penPath = (p: (typeof pens)[number], i: number) => (
     <Fragment key={`${isFill(p) ? 'f' : 'l'}${i}`}>
-      <path {...penTags(p.layer, p.width, !!p.dash, p.stroke ?? '#000000', p)} {...dxfIgnore(p)} data-surface={p.surface ? 'true' : undefined} data-dxf-fill={p.solid ? 'solid' : undefined} d={p.d} fill={p.fill ?? 'none'} fillRule="nonzero" stroke={p.stroke ?? 'none'} strokeWidth={p.width} strokeDasharray={p.dash} strokeLinejoin="round" />
+      <path {...penTags(p.layer, p.width, !!p.dash, p.stroke ?? '#000000', p)} {...dxfIgnore(p)} data-surface={p.surface ? 'true' : undefined} data-dxf-fill={p.solid ? 'solid' : undefined} {...pathData(capture, p, p.d)} fill={p.fill ?? 'none'} fillRule="nonzero" stroke={p.stroke ?? 'none'} strokeWidth={p.width} strokeDasharray={p.dash} strokeLinejoin="round" />
       <SchemeHatchDxf pen={p} />
     </Fragment>
   );

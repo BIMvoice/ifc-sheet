@@ -8,13 +8,16 @@
  * that pattern (`sheet-dxf.ts`), which a CAD program can edit, instead of thousands of lines.
  */
 
+import { useContext } from 'react';
+import { PaperCaptureContext, pathData } from './paper-capture';
 import type { Pen } from './viewport-pens';
 
 /** The attribute that keeps a scheme hatch's strokes out of the DXF. */
 export const dxfIgnore = (pen: Pen): { 'data-export-ignore-dxf'?: 'true' } => (pen.schemeHatch || pen.surface ? { 'data-export-ignore-dxf': 'true' } : {});
 
 export function SchemeHatchDxf({ pen }: { pen: Pen }) {
+  const capture = useContext(PaperCaptureContext);
   if (!pen.schemeHatch) return null;
   const { name, outline, unit } = pen.schemeHatch;
-  return <path data-dxf-pattern={name} data-dxf-pattern-unit={unit} data-dxf-layer={pen.layer} data-dxf-color={pen.stroke ?? '#000000'} d={outline} fill="none" stroke="none" />;
+  return <path data-dxf-pattern={name} data-dxf-pattern-unit={unit} data-dxf-layer={pen.layer} data-dxf-color={pen.stroke ?? '#000000'} {...pathData(capture, pen.schemeHatch, outline)} fill="none" stroke="none" />;
 }

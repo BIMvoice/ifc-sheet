@@ -12,8 +12,8 @@
  *
  * It also prints the page's long tasks from the click to the saved file (the browser's own `longtask` entries, 50 ms
  * and over): how many, how many over 200 ms, the longest, and for each one over 200 ms the sheet and the pieces of the
- * issue it ran in (drawing the views, the sheet's paper, its SVG text, the PDF's parse, runs, svg2pdf, compression and
- * output), from the measures `issue/turns.ts` leaves when this spec asks for them.
+ * issue it ran in (drawing the views, the sheet's paper or, in slices, its renders and each value worked out between
+ * them, its SVG text, the PDF's parse, runs, svg2pdf, compression and output), from the measures `issue/turns.ts` leaves when this spec asks for them.
  *
  * It runs only when asked, so CI skips it:
  *
@@ -22,6 +22,8 @@
  *   IFCSHEET_PDF_MODEL    the IFC to load (default: the committed FZK house)
  *   IFCSHEET_PDF_OUT      where the PDF is saved (default: test-results/issue-pdf-measure.pdf)
  *   IFCSHEET_PDF_MINUTES  how long the whole run may take (default: 30)
+ *   IFCSHEET_PDF_PAPER    `sliced`: the sheets' papers are drawn in slices (`apps/viewer/src/issue/capture-sliced.ts`);
+ *                         default: in one React transition each
  *   IFCSHEET_PDF_GC=1     also record the browser's garbage collections and print the largest heap one found and one
  *                         left during the PDF step (the live heap's peak); the trace of a long run is large
  *
@@ -81,6 +83,8 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   test.setTimeout(MINUTES * 60_000);
   // The first-run tour would sit over the wall.
   await page.addInitScript(() => localStorage.setItem('ifc-lite:tours:v1', JSON.stringify({ notices: { 'ifcsheet-tour': '2026-01-01' }, tours: {} })));
+  // How the issue draws a sheet's paper (`CaptureOptions.paper`), when the run names one.
+  if (process.env.IFCSHEET_PDF_PAPER === 'sliced') await page.addInitScript(() => { (window as unknown as { __ifcsheetPaper?: string }).__ifcsheetPaper = 'sliced'; });
   // The issue leaves a measure per piece of its work, and every long task of the page is kept.
   await page.addInitScript(() => {
     const w = window as unknown as { __ifcsheetIssueTimeline?: boolean; __ifcsheetLongTasks?: { start: number; duration: number }[] };

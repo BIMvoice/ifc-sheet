@@ -9,6 +9,10 @@
  * tabs, so a view that has no drawing yet is opened for the time it takes,
  * and the tabs this opened are closed again and the one the person was on is
  * brought back. Each paper is read as the SVG the export buttons use.
+ *
+ * A paper is drawn in one of two ways (`CaptureOptions.paper`), by the same components either way: `react`, in one
+ * transition, or `sliced` (`capture-sliced.ts`), its heavy values worked out between renders and its line work kept
+ * out of the page, for a large model. Both give the same SVG text (`capture-parity.fzk.test.tsx`).
  */
 
 import { createElement, startTransition } from 'react';
@@ -16,12 +20,14 @@ import { createRoot } from 'react-dom/client';
 import { WallSheet } from '@/components/viewer/wall/WallSheet';
 import { sheetDxf, sheetDxfViews } from '@/components/viewer/sheets/sheet-dxf';
 import { sheetSvgText } from '@/components/viewer/sheets/sheet-export';
+import { PEN_DATA_ATTRIBUTE } from '@/components/viewer/sheets/paper-capture';
 import { activateDocumentTab, openProjectView } from '@/project/open-view';
 import { closeDocumentTab, useDocumentTabs } from '@/project/document-tabs';
 import { useProjectStore } from '@/project/project-store';
 import { useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
 import type { TranslationKey } from '@/i18n';
+import { drawSliced, paperText, type SlicedPaper } from './capture-sliced';
 import { phase } from './turns';
 
 /** How long one sheet's drawings may take before the sheet is given up on. */
@@ -68,7 +74,17 @@ export interface CaptureOptions {
   onSheet?: (place: number, total: number, sheet: ProjectSheet) => void;
   /** Stops the drawing between two sheets, or while a sheet waits for its drawings. */
   signal?: AbortSignal;
+  /**
+   * How a sheet's paper is drawn: `react` (the default) or `sliced` (`capture-sliced.ts`). With `dxf` it is always
+   * `react`: the DXF is measured on the paper in the page (`sheet-dxf.ts`), which needs the line work there.
+   * Default: `react`, or what the page says (`__ifcsheetPaper = 'sliced'` on the window, set by a measure).
+   */
+  paper?: 'react' | 'sliced';
+  /** Called for each sheet drawn in slices, with how (`SlicedPaper`): for a measure or a test. */
+  onSliced?: (sheet: ProjectSheet, how: Omit<SlicedPaper, 'pens'> & { pens: number }) => void;
 }
+
+const pagePaper = (): 'react' | 'sliced' => ((globalThis as { __ifcsheetPaper?: string }).__ifcsheetPaper === 'sliced' ? 'sliced' : 'react');
 
 export interface CaptureFailure {
   sheet: ProjectSheet;
@@ -100,6 +116,8 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
   host.style.cssText = 'position:fixed;left:-100000px;top:0;width:1200px;pointer-events:none';
   document.body.appendChild(host);
   const root = createRoot(host);
+  const sliced = (options.paper ?? pagePaper()) === 'sliced' && !options.dxf;
+  const paperIn = (id: string) => host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(id)}"]`);
   try {
     for (const [i, sheet] of sheets.entries()) {
       if (options.signal?.aborted) break;
@@ -126,17 +144,41 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       }
       // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
       // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
-      const paper = phase('draw-paper');
-      startTransition(() => root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate })));
-      const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, PAPER_WAIT_MS, options.signal);
+      const element = createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate });
+      // In slices: the paper's heavy values are worked out between renders, each under its own measure (`capture-sliced.ts`).
+      const slices = sliced ? await drawSliced(root, element, PAPER_WAIT_MS, options.signal) : null;
+      if (slices === 'aborted') break;
+      if (slices === 'timeout') {
+        failed.push({ sheet, reason: 'blank' });
+        continue;
+      }
+      const paper = phase(slices ? 'paper-settle' : 'draw-paper');
+      if (!slices) startTransition(() => root.render(element));
+      const found = await until(() => paperIn(sheet.id) !== null, PAPER_WAIT_MS, options.signal);
       await sleep(SETTLE_MS, options.signal);
       paper();
       if (options.signal?.aborted) break;
-      const svg = found ? host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) : null;
+      const svg = found ? paperIn(sheet.id) : null;
       if (!svg) failed.push({ sheet, reason: 'blank' });
       else {
         const read = phase('draw-svg-text');
-        svgs.set(sheet.id, sheetSvgText(svg, sheet));
+        let text = slices ? paperText(svg, sheet, slices.pens) : sheetSvgText(svg, sheet);
+        if (slices) options.onSliced?.(sheet, { passes: slices.passes, later: slices.later, pens: text === null ? 0 : slices.pens.count });
+        if (text === null) {
+          // The line work could not all be put back in the text: the paper is drawn with it in the page, the other way.
+          startTransition(() => root.render(element));
+          const unmarked = () => { const now = paperIn(sheet.id); return now !== null && now.querySelector(`[${PEN_DATA_ATTRIBUTE}]`) === null ? now : null; };
+          await until(() => unmarked() !== null, PAPER_WAIT_MS, options.signal);
+          await sleep(SETTLE_MS, options.signal);
+          if (options.signal?.aborted) break;
+          const again = unmarked();
+          if (!again) {
+            failed.push({ sheet, reason: 'blank' });
+            continue;
+          }
+          text = sheetSvgText(again, sheet);
+        }
+        svgs.set(sheet.id, text);
         read();
         const wrote = phase('draw-dxf');
         const perView = options.dxf ? sheetDxfViews(svg, sheet) : null;

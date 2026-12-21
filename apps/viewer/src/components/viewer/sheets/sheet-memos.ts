@@ -11,11 +11,19 @@
  */
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { coverLinesOf, type ViewStyler } from '@bimvoice/ifcsheet';
+import type { PlanOverlay } from '@/project/plan-overlays';
 import { memoOn, sharedMemo } from './shared-memo';
 import type { viewportPens } from './viewport-pens';
 
 /** A viewport's pens, per drawing and its inputs. */
 export const pensMemo = sharedMemo<ReturnType<typeof viewportPens>>();
+/** No pens: a viewport with no drawing, or one whose pens are being worked out between two renders (`paper-capture.ts`). */
+export const NO_PENS: ReturnType<typeof viewportPens> = [];
+
+/** A viewport's symbols off its wall lines (`symbolsOffLines`), per drawing, its overlays and its styler. */
+export const offLinesMemo = sharedMemo<PlanOverlay[]>();
+/** No overlays: a key plan, or a viewport whose symbols are being taken off its lines between two renders. */
+export const NO_OVERLAYS: PlanOverlay[] = [];
 
 const covers = sharedMemo<ReturnType<typeof coverLinesOf>>();
 

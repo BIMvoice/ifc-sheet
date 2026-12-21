@@ -12,7 +12,7 @@
  * draw through this, so a sheet looks the same wherever it hangs.
  */
 
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { awaitsPlanSlots, drawnBoundsOf, withPlanSlots, atBelowGround, atDetailLevel, boundsAbout, closedOutlines, resolveBelowGround, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf, withoutHiddenOnShapes } from '@bimvoice/ifcsheet';
@@ -55,7 +55,8 @@ import { useSheetCivilDrawings } from '../civil/CivilDrawingGraphic';
 import { useSheetLegends } from '../legend/LegendGraphic';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import type { ViewportContent } from './SheetPaper';
-import { memoOn, sharedMemo } from './shared-memo';
+import { finish, memoOn, memoOnLater, sharedMemo, type Steps } from './shared-memo';
+import { PaperCaptureContext } from './paper-capture';
 import { siteBounds, useSheetSite } from '../siteplan/useSheetSite';
 
 /** The raster capture a 3D view prints as, when it prints as one and has been captured (and, after an autosave restore, read back). */
@@ -67,6 +68,8 @@ function rasterOf(view: ProjectView | undefined): ViewRaster | undefined {
 interface StyledViewport { drawing: Drawing2D | null; overlays: PlanOverlay[] }
 
 const styledMemo = sharedMemo<StyledViewport>();
+/** A viewport whose drawing is being styled between two renders (`paper-capture.ts`): it shows as one with no drawing yet. */
+const NOT_STYLED: StyledViewport = { drawing: null, overlays: [] };
 const fittedMemo = sharedMemo<Drawing2D>();
 const crossRefMemo = sharedMemo<PlanCrossRefInput>();
 
@@ -142,37 +145,47 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   // A viewport is styled again only when its own drawing, view or scale changed, or one of the shared inputs
   // did: views land one at a time and the others on the sheet keep what they had, and the sheet editor
   // reuses what the Wall styled (`styledMemo`, #154).
+  // The issue's sliced capture styles a drawing between two renders, in turns (`paper-capture.ts`); everywhere else, here.
+  const capture = useContext(PaperCaptureContext);
   const styled = useMemo(() => {
     const out = new Map<string, StyledViewport>();
     for (const vp of sheet.viewports ?? []) {
       if (out.has(vp.viewId)) continue;
       const view = views.find((v) => v.id === vp.viewId);
       const raw = drawingOf.get(vp.viewId) ?? null;
-      const style = (): StyledViewport => {
+      const style = function* (): Steps<StyledViewport> {
         const graphics = resolveViewGraphics(view, viewTemplates);
         const phases = phaseViewOf(graphics, phaseSource);
         // What the view hides element by element (#33) is left out first, so no hatch, membrane or symbol is made for it.
         // The detail level (#444) at the viewport's scale, the function the headless sheets call (`sheetGraphic`).
         const detail = resolveDetailLevel(graphics, vp.scale);
-        const kept = raw ? atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)) : null;
+        const contoured = raw ? withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }) : null;
+        yield;
+        const kept = contoured ? atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(contoured, graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)) : null;
+        yield;
         const symbolMeshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult?.meshes, phases), graphics, renderIdGlobalId);
+        yield;
         const symbols = view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : [];
+        yield;
         // No hidden line is drawn through a plan's window (#557): cut at the frames its symbols draw, as the engine's sheets do (`window-hidden.ts`).
         const windows = view?.kind === 'plan' && view.discipline !== 'roof' ? symbols.filter((o) => o.ifcType === 'IfcWindow').flatMap((o) => closedOutlines(o.shapes)) : [];
         // Nor under a symbol's solid line (`withoutHiddenOnShapes`): the symbol draws that edge as seen.
         const plain = kept ? withoutHiddenOnShapes(withoutHiddenInWindows(kept, windows), solidSymbolShapes(symbols)) : null;
+        yield;
         const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
+        yield;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
+        yield;
         const overlays = [...symbols, ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];
         return { drawing, overlays };
       };
       out.set(vp.viewId, raw
-        ? memoOn(styledMemo, raw, [view, viewTemplates, vp.scale, geometryResult, loadedModels, flips, mutationVersion, materialsTable, phaseSource, joineryTypes, joineryMapping, openingLines, standard, sheetLocale, extraPatterns], style)
-        : style());
+        ? memoOnLater(styledMemo, raw, [view, viewTemplates, vp.scale, geometryResult, loadedModels, flips, mutationVersion, materialsTable, phaseSource, joineryTypes, joineryMapping, openingLines, standard, sheetLocale, extraPatterns], style, capture?.queue ?? null, NOT_STYLED, 'style')
+        : finish(style()));
     }
     return out;
-  }, [sheet.viewports, views, viewTemplates, drawingOf, geometryResult, loadedModels, flips, mutationVersion, materialsTable, phaseSource, joineryTypes, joineryMapping, openingLines, standard, sheetLocale]);
+  }, [sheet.viewports, views, viewTemplates, drawingOf, geometryResult, loadedModels, flips, mutationVersion, materialsTable, phaseSource, joineryTypes, joineryMapping, openingLines, standard, sheetLocale, capture]);
   const placedSchedules = useSheetSchedules(sheet);
   const placedCivil = useSheetCivilDrawings(sheet);
   // A mark prints the number its reference reads now, not the one cached when the view was last open.

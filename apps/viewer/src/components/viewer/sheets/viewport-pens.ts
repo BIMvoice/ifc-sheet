@@ -25,6 +25,7 @@ import type { ResolvedViewGraphics } from '@/project/types';
 import { halftoneColor, type EntityStyleOf } from '@/project/model-styles';
 import { appViewStyler, materialOf } from '@/project/view-styler';
 import { penGroups, penOrder, type ViewStyler } from '@bimvoice/ifcsheet';
+import { finish, type Steps } from './shared-memo';
 
 export interface Pen {
   d: string;
@@ -92,7 +93,12 @@ const wound = (rings: readonly Ring[]): Ring[] =>
 /** Default pens, paper millimetres (the default graphic standard's; the overlays that do not take a standard yet draw with these). */
 export const PEN = DEFAULT_GRAPHIC_STANDARD.pens;
 
-export function viewportPens(
+export function viewportPens(...inputs: Parameters<typeof viewportPenSteps>): Pen[] {
+  return finish(viewportPenSteps(...inputs));
+}
+
+/** `viewportPens` in steps (`shared-memo.ts`): the issue works a large drawing's pens out with the page answering between two pens. */
+export function* viewportPenSteps(
   drawing: Drawing2D | StyledDrawing, graphics: ResolvedViewGraphics | undefined, t: ViewTransform, axis: SectionAxisName, extraPatterns: readonly HatchPattern[], cad?: CadPenContext,
   /** Each entity's model style; absent: every model draws normally. */
   styleOf?: EntityStyleOf,
@@ -101,7 +107,7 @@ export function viewportPens(
   styler: ViewStyler = appViewStyler(graphics, drawing, standard, styleOf),
   /** Drawing metres one pattern millimetre of a colour scheme's hatch is (the scale the view is printed at, over 1000); default: 1:100. A pattern is drawn at its printed size whatever the scale. */
   schemeUnit: number = HATCH_UNIT_M,
-): Pen[] {
+): Steps<Pen[]> {
   const base = standard.pens;
   const pt = (p: { x: number; y: number }) => {
     const s = drawingToScreen(p, t, axis);
@@ -126,8 +132,12 @@ export function viewportPens(
       if (last?.surface && last.fill === f.surfaceColour) last.d += d;
       else out.push({ d, stroke: f.surfaceColour, width: SURFACE_SEAM, fill: f.surfaceColour, layer: 'SURFACE', surface: true });
     }
+    yield;
   }
-  for (const g of penGroups(fillOrder(drawing), drawing.lines, styler, cad ? (l) => subject(l.ifcType, l.entityId).key : undefined)) {
+  const groups = penGroups(fillOrder(drawing), drawing.lines, styler, cad ? (l) => subject(l.ifcType, l.entityId).key : undefined);
+  yield;
+  for (const g of groups) {
+    yield;
     if (g.fill !== null) {
       // A scheme's colour and the cut faces' poché go into the DXF as solid hatches, the poché on its element's layer when the DXF is by element.
       const face = g.faces[0];
@@ -147,7 +157,9 @@ export function viewportPens(
     if (known) known.d += d;
     else hatches.set(key, { ...pen, d });
   };
+  yield;
   for (const h of cutHatches(drawing, graphics, standard.materialHatch, materialOf)) {
+    yield;
     const pattern = findPattern(h.pattern, extraPatterns);
     if (!pattern) continue;
     if (h.scheme) {
