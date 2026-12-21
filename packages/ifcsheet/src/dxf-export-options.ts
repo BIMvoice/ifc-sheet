@@ -134,7 +134,7 @@ export function isExternalOf(properties: Record<string, Record<string, unknown>>
 export interface ModelFrame { x: number; y: number; s: number }
 
 /** On a sheet pen, with the DXF options (`DxfSheetOptions`): the class and `IsExternal` of what the pen draws, and where its viewport's drawing is on the paper. */
-export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame; /** The view of the viewport the pen draws in, with `frame`: what a working file per view is cut by. */ viewId?: string; /** A hatch pen's: the regions its runs hatch, each with its pattern. A DXF writes each as one HATCH of the pattern and leaves the runs out. */ patterns?: SheetPattern[] }
+export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame; /** The view of the viewport the pen draws in, with `frame`: what a working file per view is cut by. */ viewId?: string; /** A hatch pen's, when the sheet is made for a DXF (`DxfSheetOptions.hatchPatterns`): the regions its runs hatch, each with its pattern. A DXF writes each as one HATCH of the pattern and leaves that region's runs out. */ patterns?: SheetPattern[] }
 
 /** Where a viewport's annotation stands in the model, for a working file per view (`sheetGraphicToDxf`): its frame and view, as its pens carry them. */
 export type ModelTags = Pick<DxfPenTags, 'frame' | 'viewId'>;
@@ -166,6 +166,8 @@ export const frameInUnits = (frame: ModelFrame, units: DxfUnits | undefined): Mo
 export interface DxfSheetOptions {
   byElement?: boolean;
   modelFrames?: boolean;
+  /** A DXF will be written of this sheet: each cut face hatched with a pattern is kept on its pen (`SheetPen.patterns`), so the DXF writes it as a HATCH. Default off: a PDF or an SVG reads the strokes only and pays nothing for the faces; a DXF of such a sheet writes the strokes. */
+  hatchPatterns?: boolean;
   nameOf?: (entityId: number) => string | undefined;
   /** Whether an element is a curtain wall panel (`curtainPanelIdsOf`): only those plates go on A-GLAZ-CURT. */
   curtainPanelOf?: (entityId: number) => boolean;

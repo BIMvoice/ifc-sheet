@@ -122,7 +122,7 @@ export const ifcsheetExportDxf: Tool = {
     const { sheetDxfFiles, DEFAULT_DXF_EXPORT } = await import('@bimvoice/ifcsheet/headless');
     const layers = optChoice(input, 'layers', ['pen', 'element'] as const) ?? DEFAULT_DXF_EXPORT.layers;
     const units = optChoice(input, 'units', ['paper', 'model'] as const) ?? DEFAULT_DXF_EXPORT.units;
-    const drawn = await drawSet(entry, entry.model, { byElement: layers === 'element', modelFrames: units === 'model' });
+    const drawn = await drawSet(entry, entry.model, { byElement: layers === 'element', modelFrames: units === 'model', hatchPatterns: true });
     const only = one === undefined ? undefined : findSheet(entry.set.document, one).id;
     const wanted = drawn.sheets.filter((g) => only === undefined || g.sheetId === only);
     const used = new Set<string>();
@@ -172,7 +172,8 @@ export const ifcsheetIssueSet: Tool = {
     if (pattern !== undefined && !handover) throw invalid('pattern is for handover: true.');
     const annotate = optBoolean(input, 'annotated_ifc') ?? false;
     const { sheetGraphicToDxf, exportPdf } = await import('@bimvoice/ifcsheet/headless');
-    const drawn = await drawSet(entry, entry.model);
+    // The issue writes a DXF per sheet from these sheets: they keep the hatched faces, so a pattern is a HATCH there too.
+    const drawn = await drawSet(entry, entry.model, { hatchPatterns: true });
     const pdf = await exportPdf(drawn.sheets, { title: doc.name });
     // Built before anything is written, so a copy that cannot be made leaves the directory as it was.
     const annotated = annotate ? await annotatedCopy(entry, drawn.sheets) : undefined;

@@ -14,7 +14,13 @@
  *
  * DXF pattern data is written as drawn: each line's angle (53), base point (43, 44) and offset to the next line (45, 46, in the file's
  * axes, not along and across the line as a `.pat` file has it) and its dashes (79, then 49 each) already carry the scale and the angle.
- * Codes 41 and 52 repeat the scale and angle for the program's hatch dialog.
+ * Codes 41 and 52 state the scale and angle the lines were written with, for the program's hatch dialog.
+ *
+ * Group 76 (pattern type: 0 user-defined, 1 predefined, 2 custom, DXF reference, HATCH) stays 1, as every pattern hatch of ours has been
+ * written since #493: it is what the common writers give a hatch that carries its own definition lines, and no file of ours with 2 has
+ * been opened in a CAD program. A room (colour scheme) hatch, which gives a plain size, is written as it always was, number for number
+ * (52 is 0, 41 is 1, four decimals), so a file a user already imports does not change. A hatch laid by its axes (a cut face's) is new
+ * output and states its true scale and angle, to six decimals.
  */
 
 import type { HatchPattern } from './hatch-pattern.js';
@@ -25,7 +31,7 @@ type P = { x: number; y: number };
 export interface PatternAxes { o: P; x: P; y: P }
 
 /** A pattern's frame in the file: where its origin is, file units per pattern unit, its turn (degrees counter-clockwise), and whether it is mirrored. */
-export interface PatternFrame { origin: P; unit: number; angleDeg: number; mirrored: boolean }
+export interface PatternFrame { origin: P; unit: number; angleDeg: number; mirrored: boolean; /** Given as a plain size, not by axes: written as a room hatch always was (see the file's header). */ plain?: true }
 
 /** A cut face (or any region) of a sheet hatched with a pattern, on the paper: what a DXF writes as one HATCH. */
 export interface SheetPattern {
@@ -34,6 +40,8 @@ export interface SheetPattern {
   loops: P[][];
   /** The pattern's frame on the paper. */
   axes: PatternAxes;
+  /** The runs of the pen that draw this region's pattern on the sheet (`runs[from]` and the `count - 1` after it): what the HATCH stands for in a DXF. A run in no region's range is line work of its own and is written. */
+  strokes: { from: number; count: number };
 }
 
 /** The axes of a pattern laid out in a drawing, `unit` drawing units per pattern unit from the drawing's origin, through the drawing's way onto the paper. */
@@ -44,24 +52,25 @@ export const patternAxes = (at: (p: P) => P, unit: number): PatternAxes => ({ o:
  * pattern's), or the axes of the pattern in the file. Null when it has no size.
  */
 export function patternFrame(at: number | PatternAxes, mirrored = false): PatternFrame | null {
-  if (typeof at === 'number') return at > 0 && Number.isFinite(at) ? { origin: { x: 0, y: 0 }, unit: at, angleDeg: 0, mirrored } : null;
+  if (typeof at === 'number') return at > 0 && Number.isFinite(at) ? { origin: { x: 0, y: 0 }, unit: at, angleDeg: 0, mirrored, plain: true } : null;
   const ex = { x: at.x.x - at.o.x, y: at.x.y - at.o.y }, ey = { x: at.y.x - at.o.x, y: at.y.y - at.o.y };
   const unit = Math.hypot(ex.x, ex.y);
   if (!(unit > 0) || ![at.o.x, at.o.y, unit, ey.x, ey.y].every(Number.isFinite)) return null;
   return { origin: { ...at.o }, unit, angleDeg: (Math.atan2(ex.y, ex.x) * 180) / Math.PI, mirrored: ex.x * ey.y - ex.y * ey.x < 0 };
 }
 
-/** Six decimals: a pattern in a file of metres has dashes of a few millimetres, which four would round by a tenth. */
-const fmt = (v: number): string => (Number.isFinite(v) ? Number(v.toFixed(6)).toString() : '0');
+/** Six decimals for a pattern laid by its axes: in a file of metres its dashes are a few millimetres, which four would round by a tenth. Four for a plain size, as it was. */
+const rounded = (decimals: number) => (v: number): string => (Number.isFinite(v) ? Number(v.toFixed(decimals)).toString() : '0');
 
 /**
- * The pattern part of a HATCH, after its boundary paths: style normal (75), pattern type custom (76: the definition is the file's own,
- * not a program's), the pattern's angle (52) and scale (41), not double (77), then the line count (78) and each line.
+ * The pattern part of a HATCH, after its boundary paths: style normal (75), pattern type 1 (76), the pattern's angle (52) and scale
+ * (41), not double (77), then the line count (78) and each line.
  */
 export function patternCodes(pattern: HatchPattern, frame: PatternFrame): string[] {
   const sign = frame.mirrored ? -1 : 1;
+  const fmt = rounded(frame.plain ? 4 : 6);
   const turn = (frame.angleDeg * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn);
-  const out = ['75', '0', '76', '2', '52', fmt(frame.angleDeg), '41', fmt(frame.unit), '77', '0', '78', String(pattern.families.length)];
+  const out = ['75', '0', '76', '1', '52', frame.plain ? '0' : fmt(frame.angleDeg), '41', frame.plain ? '1' : fmt(frame.unit), '77', '0', '78', String(pattern.families.length)];
   for (const f of pattern.families) {
     // The line's angle in the file: mirrored it turns the other way, then the frame's own turn.
     const angle = sign * f.angleDeg + frame.angleDeg;

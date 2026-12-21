@@ -254,8 +254,8 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.ok(cli.hatches.length > 0, 'the CLI writes the walls\' hatch as HATCH entities');
     assert.equal(app.hatches.length, cli.hatches.length, 'one HATCH per hatched cut face on both sides');
     for (const [side, file] of [['app', app], ['cli', cli]] as const) {
-      // Each is the pattern itself: named, custom (76 = 2), not solid and not associative (70, 71 = 0), with its two line families in the file.
-      assert.deepEqual([...new Set(file.hatches.map((h) => `${h.name} ${h.type} ${h.solid} ${h.associative} ${h.families.length}`))], ['BRICKCUT2 2 0 0 2'], side);
+      // Each is the pattern itself: named, type 1 (76) as ever, not solid and not associative (70, 71 = 0), with its two line families in the file.
+      assert.deepEqual([...new Set(file.hatches.map((h) => `${h.name} ${h.type} ${h.solid} ${h.associative} ${h.families.length}`))], ['BRICKCUT2 1 0 0 2'], side);
       // And nothing else stands on the hatch layer: the strokes that draw the pattern on the sheet are not in the file.
       assert.deepEqual(file.loose, [], `${side}: no stroke of the pattern is written as a line`);
     }

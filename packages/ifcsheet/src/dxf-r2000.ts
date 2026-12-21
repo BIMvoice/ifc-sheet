@@ -219,11 +219,13 @@ export class DxfR2000 {
    * program without the pattern file draws it too). `at`: DXF units per pattern millimetre, the pattern laid from the file's origin and
    * `mirrored` when the loops are in a frame whose y runs the other way from the pattern's (the sheet's y is flipped into DXF); or where
    * the pattern's own frame is in the file (`PatternAxes`), which says its place, size, turn and mirror itself. Not associative.
+   * False when there is nothing to write (no loop of three points, a solid pattern or one with no lines, a frame of no size): the caller
+   * then keeps whatever drew the pattern.
    */
-  patternHatch(loops: readonly (readonly P[])[], pattern: HatchPattern, at: number | PatternAxes, layer: string, pen?: PenSpec, mirrored = true): void {
+  patternHatch(loops: readonly (readonly P[])[], pattern: HatchPattern, at: number | PatternAxes, layer: string, pen?: PenSpec, mirrored = true): boolean {
     const paths = loops.filter((l) => l.length >= 3);
     const frame = patternFrame(at, mirrored);
-    if (paths.length === 0 || !frame || pattern.solid || pattern.families.length === 0) return;
+    if (paths.length === 0 || !frame || pattern.solid || pattern.families.length === 0) return false;
     this.out.push(...this.head('HATCH', layer, pen), '100', 'AcDbHatch', '10', '0', '20', '0', '30', '0', '210', '0', '220', '0', '230', '1', '2', safeName(pattern.name).toUpperCase().replace(/\s+/g, '_'), '70', '0', '71', '0', '91', String(paths.length));
     paths.forEach((path, i) => {
       this.out.push('92', i === 0 ? '3' : '2', '72', '0', '73', '1', '93', String(path.length));
@@ -231,6 +233,7 @@ export class DxfR2000 {
       this.out.push('97', '0');
     });
     this.out.push(...patternCodes(pattern, frame), '98', '0');
+    return true;
   }
 
   /** The text style of `face`, its STYLE record written with the tables. */

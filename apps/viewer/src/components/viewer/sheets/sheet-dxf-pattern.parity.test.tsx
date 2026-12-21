@@ -107,12 +107,20 @@ describe('a cut face\'s pattern hatch: the app and the engine write the same HAT
         pens: [{
           layer: 'HATCH', stroke: '#000000', width: pen.width, fill: null, regions: [], frame: { x: T.x, y: T.y, s: T.scale }, viewId: 'v',
           runs: [[at({ x: 0, y: 0 }), at({ x: 0.5, y: 0.5 })]],
-          patterns: [{ pattern, loops: [WALL.map(at)], axes }, { pattern, loops: [RING.outer.map(at), ...RING.holes.map((h) => h.map(at))], axes }],
+          // The one run is a stroke of the first face's pattern.
+          patterns: [{ pattern, loops: [WALL.map(at)], axes, strokes: { from: 0, count: 1 } }, { pattern, loops: [RING.outer.map(at), ...RING.holes.map((h) => h.map(at))], axes, strokes: { from: 1, count: 0 } }],
         }],
         symbols: { strokes: [], solids: [] }, marks: [], texts: [], images: [], underlays: [], viewports: [],
       };
       return new TextDecoder('latin1').decode(sheetGraphicToDxf(sheet, { units }));
     };
+
+    it(`${axis}: a face with no ring of three points is no region of the pen, so it hides no stroke and writes no HATCH`, () => {
+      const sliver = { polygon: { outer: [{ x: 6, y: 0 }, { x: 7, y: 0 }], holes: [] }, entityId: 3, ifcType: 'IfcWall', modelIndex: 0, isCut: true };
+      const withSliver = { ...drawing, cutPolygons: [...drawing.cutPolygons, sliver] } as unknown as Drawing2D;
+      const pens = viewportPens(withSliver, graphics, T, axis, []).filter((p) => p.layer === 'HATCH');
+      assert.deepEqual(pens.map((p) => p.patterns?.map((h) => [h.name, h.regions])), [[['BRICKCUT2', [1, 2]]]]);
+    });
 
     for (const units of ['paper', 'model', 'model-mm'] as const) {
       it(`${axis}, ${units}: one HATCH per face with the same boundary and the same pattern lines, and no stroke`, () => {
@@ -124,8 +132,8 @@ describe('a cut face\'s pattern hatch: the app and the engine write the same HAT
         const a = hatchesOf(fromApp), e = hatchesOf(fromEngine);
         assert.equal(a.length, 2, 'the app writes one HATCH per face');
         assert.deepEqual(a, e);
-        // A custom pattern named after the hatch, its two line families in the file, two boundary paths for the face with a hole.
-        assert.deepEqual(a.map((h) => [value(h, '2'), value(h, '76'), value(h, '78'), value(h, '91')]), [['BRICKCUT2', '2', '2', '1'], ['BRICKCUT2', '2', '2', '2']]);
+        // A pattern named after the hatch (type 1, as ever), its two line families in the file, two boundary paths for the face with a hole.
+        assert.deepEqual(a.map((h) => [value(h, '2'), value(h, '76'), value(h, '78'), value(h, '91')]), [['BRICKCUT2', '1', '2', '1'], ['BRICKCUT2', '1', '2', '2']]);
         // The pattern at its printed size: half a pattern unit a tenth of a metre, at 1:50 a paper millimetre.
         assert.equal(Number(value(a[0], '41')), { paper: 1, model: 0.05, 'model-mm': 50 }[units]);
         // The strokes that draw the pattern on the sheet are not in the app's file.

@@ -11,7 +11,9 @@
  * same CAD layer standard (`SheetStroke.dxf`, `SheetText.dxf`: the tags the app's sheet puts on it).
  *
  * A cut face hatched with its material's pattern is one HATCH of that pattern, its definition in the file (`dxf-hatch-pattern.ts`), on paper and
- * in model units; the strokes that draw the pattern on the sheet are left out.
+ * in model units; the strokes that draw the pattern on the sheet are left out, and only those: a run of the same pen that no HATCH stands
+ * for is written as a line. The sheet carries the faces only when it was made for a DXF (`DxfSheetOptions.hatchPatterns`); without them
+ * the strokes are written, as before.
  *
  * Left out, as in the app: the cut faces' grey fills, a coloured surface (#499), the underlays (a picture). What carries no tags goes on SHEET.
  */
@@ -106,10 +108,26 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       writer.symbol(key, id.replace(/^\d+:/, ''), base, layer, own, () => strokes(list, (q) => { const t = to(q); return { x: t.x - base.x, y: t.y - base.y }; }));
     }
   };
-  /** A hatch pen's regions (`SheetPen.patterns`), each one HATCH of its pattern on the pen's layer, where the sheet's strokes lay the pattern. */
-  const patterned = (p: SheetPen, subject: DxfSubject, to: (q: Point2D) => Point2D = flip) => {
+  /**
+   * A hatch pen's regions (`SheetPen.patterns`), each one HATCH of its pattern on the pen's layer, where the sheet's strokes lay the
+   * pattern. Returns the pen with the runs no written HATCH stands for (`SheetPattern.strokes`): line work the pen holds besides, or the
+   * strokes of a region that had nothing to write.
+   */
+  const patterned = (p: SheetPen, subject: DxfSubject, to: (q: Point2D) => Point2D = flip): SheetPen => {
     const { layer, own } = pen(p.layer, p.width, p.stroke ?? '#000000', false, subject);
-    for (const h of p.patterns ?? []) writer.patternHatch(h.loops.map((l) => l.map(to)), h.pattern, { o: to(h.axes.o), x: to(h.axes.x), y: to(h.axes.y) }, layer, own);
+    const drawn = new Uint8Array(p.runs.length);
+    for (const h of p.patterns ?? []) {
+      if (writer.patternHatch(h.loops.map((l) => l.map(to)), h.pattern, { o: to(h.axes.o), x: to(h.axes.x), y: to(h.axes.y) }, layer, own)) drawn.fill(1, h.strokes.from, h.strokes.from + h.strokes.count);
+    }
+    const kept = (_: unknown, i: number) => drawn[i] === 0;
+    return { ...p, runs: p.runs.filter(kept), ...(p.owners ? { owners: p.owners.filter(kept) } : {}) };
+  };
+  /** A pen's line work: its runs, but those a HATCH of a pattern is written for. */
+  const penLines = (p: SheetPen, subject: DxfSubject, to?: (q: Point2D) => Point2D): boolean => {
+    if (p.stroke === null) return false;
+    const rest = p.patterns?.length ? patterned(p, subject, to) : p;
+    if (rest.runs.length > 0) penRuns(rest, subject, to);
+    return rest.runs.length > 0 || rest !== p;
   };
   const solid = (loops: readonly Polyline[], role: string, width: number, colour: string, drafted?: DxfTags, to: (p: Point2D) => Point2D = flip, subject: DxfSubject = {}) => {
     if (loops.length === 0) return;
@@ -168,9 +186,8 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       writer.setEntityLineTypeScale((firstFrame?.s ?? p.frame.s) / p.frame.s);
       const to = (q: Point2D) => modelPoint(frame, q);
       const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
-      if (p.patterns) patterned(p, subject, to);
-      else if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject, to);
-      else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
+      if (penLines(p, subject, to)) continue;
+      if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
     // The view's annotation (its drafts, dimensions, tags, room labels, a DXF underlay's lines and texts), each at the place it marks and sized
     // to read at the sheet's scale: a 2.5 mm text on a 1:100 sheet is 0.25 m high. The view's title, scale bar and north arrow are the sheet's.
@@ -202,9 +219,8 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL by pen, the element's layer by element (`penGroups` splits fills by subject).
   for (const p of sheet.pens) {
     const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
-    if (p.patterns) patterned(p, subject);
-    else if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject);
-    else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
+    if (penLines(p, subject)) continue;
+    if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }
   runs(sheet.marks, 'LEGEND', LEGEND_PEN);
   // A whole linear dimension is one DIMENSION entity, its lines, ticks and figure in its block (`dimensionGroups`); the rest is loose.

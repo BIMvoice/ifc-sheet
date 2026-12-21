@@ -173,6 +173,9 @@ export function viewportPens(
       add(`solid:${color}`, { stroke: null, width: 0, fill: color, layer: 'HATCH' }, wound(h.loops).map(loop).join(''));
       continue;
     }
+    // A face with no ring of three points or more is no region: it has nothing to hatch, on the sheet or in the DXF.
+    const rings = h.loops.filter((l) => l.length >= 3);
+    if (rings.length === 0) continue;
     const segments = hatchSegments(h.loops, pattern, { scale: h.scale * HATCH_UNIT_M, angleDeg: 0, maxSegments: 20000 }).segments;
     const width = h.width ?? base.hatch;
     const who = subject(h.source?.ifcType, h.source?.entityId, h.source?.materialId);
@@ -182,7 +185,6 @@ export function viewportPens(
     const pen = hatches.get(key);
     const unit = h.scale * HATCH_UNIT_M;
     const axes = [{ x: 0, y: 0 }, { x: unit, y: 0 }, { x: 0, y: unit }].map((p) => drawingToScreen(p, t, axis)).map((p) => `${p.x} ${p.y}`).join(' ');
-    const rings = h.loops.filter((l) => l.length >= 3);
     const same = pen?.patterns?.find((x) => x.name === pattern.name && x.axes === axes);
     if (same) { same.outline += rings.map(loop).join(''); same.regions.push(rings.length); }
     else if (pen) (pen.patterns ??= []).push({ name: pattern.name, axes, outline: rings.map(loop).join(''), regions: [rings.length] });

@@ -64,8 +64,8 @@ describe('a pattern as the pattern data of a HATCH', () => {
     w.patternHatch([[{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 0, y: 20 }]], pattern('BRICK'), 1, w.layer('HATCH', { color: '#000000' }), undefined, false);
     const [h, ...rest] = hatches(new TextDecoder('latin1').decode(w.bytes('test')));
     expect(rest).toEqual([]);
-    // Not solid, not associative, a custom pattern named after the hatch, at scale 1 and angle 0.
-    expect([h.name, h.solid, h.associative, h.type, h.scale, h.angle, h.lines]).toEqual(['BRICK', '0', '0', '2', 1, 0, 2]);
+    // Not solid, not associative, pattern type 1 as ever, named after the hatch, at scale 1 and angle 0.
+    expect([h.name, h.solid, h.associative, h.type, h.scale, h.angle, h.lines]).toEqual(['BRICK', '0', '0', '1', 1, 0, 2]);
     expect(h.boundary).toEqual([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 0, y: 20 }]);
     // The courses: level lines 4 mm apart. The joints: upright dashes 4 mm long and 4 mm apart, each column 4 mm from the last and shifted
     // 4 mm along itself, the offset given in the file's axes (-4, 4), not along and across the line.
@@ -100,7 +100,7 @@ function sheet(down = false, patterned = true): SheetGraphic {
     layer: 'HATCH', stroke: '#000000', width: 0.13, fill: null, regions: [], frame: { x: 100, y: 100, s: 20 },
     // One of the strokes that draw the pattern on the sheet.
     runs: [[at({ x: 0, y: 0 }), at({ x: 0.5, y: 0.5 })]],
-    ...(patterned ? { patterns: [{ pattern: pattern('BRICKCUT2'), loops: [face], axes: patternAxes(at, 0.1) }] } : {}),
+    ...(patterned ? { patterns: [{ pattern: pattern('BRICKCUT2'), loops: [face], axes: patternAxes(at, 0.1), strokes: { from: 0, count: 1 } }] } : {}),
   };
   return {
     sheetId: 's', number: 'A-301', name: 'Section', paper: { w: 420, h: 297 },
@@ -115,7 +115,7 @@ describe('a cut face hatched with its material\'s pattern in the sheet\'s DXF', 
     const dxf = dxfText(sheet());
     expect(onHatchLayer(dxf)).toEqual(['HATCH']);
     const [h] = hatches(dxf);
-    expect([h.name, h.solid, h.associative, h.type, h.lines]).toEqual(['BRICKCUT2', '0', '0', '2', 2]);
+    expect([h.name, h.solid, h.associative, h.type, h.lines]).toEqual(['BRICKCUT2', '0', '0', '1', 2]);
     expect(h.scale).toBeCloseTo(2, 6);
     expect(h.angle).toBeCloseTo(0, 6);
     // The face, y flipped about the paper's height.
@@ -194,7 +194,7 @@ describe('the material hatches of a sheet carry their faces and patterns', () =>
   const box = { x: -10, y: -10, w: 100, h: 100 };
 
   it('each hatched face is on its pen whole, with its pattern and the pattern\'s frame at the face\'s own scale', () => {
-    const pens = materialPens(faces(['BRICKCUT2', 1, 0, 0.2], ['INSULATION', 0.5, 0.2, 0.3]), styler, at, box, PEN_TABLE, []);
+    const pens = materialPens(faces(['BRICKCUT2', 1, 0, 0.2], ['INSULATION', 0.5, 0.2, 0.3]), styler, at, box, PEN_TABLE, [], true);
     expect(pens.length).toBe(1);
     expect(pens[0].runs.length).toBeGreaterThan(0);
     expect(pens[0].patterns?.map((h) => h.pattern.name)).toEqual(['BRICKCUT2', 'INSULATION']);
@@ -206,14 +206,14 @@ describe('the material hatches of a sheet carry their faces and patterns', () =>
   });
 
   it('a face the viewport cuts is cut as a shape, and one outside it is not there', () => {
-    const half = materialPens(faces(['BRICKCUT2', 1, 0, 0.2]), styler, at, { x: 20, y: -10, w: 100, h: 100 }, PEN_TABLE, []);
+    const half = materialPens(faces(['BRICKCUT2', 1, 0, 0.2]), styler, at, { x: 20, y: -10, w: 100, h: 100 }, PEN_TABLE, [], true);
     expect(half[0].patterns?.[0].loops[0].map((p) => p.x).sort((a, b) => a - b)).toEqual([20, 20, 40, 40]);
-    expect(materialPens(faces(['BRICKCUT2', 1, 0, 0.2]), styler, at, { x: 200, y: 200, w: 10, h: 10 }, PEN_TABLE, [])).toEqual([]);
+    expect(materialPens(faces(['BRICKCUT2', 1, 0, 0.2]), styler, at, { x: 200, y: 200, w: 10, h: 10 }, PEN_TABLE, [], true)).toEqual([]);
   });
 
   it('an unknown pattern and a solid one draw no hatch pen and write no HATCH, as before', () => {
-    expect(materialPens(faces(['NO-SUCH-PATTERN', 1, 0, 0.2]), styler, at, box, PEN_TABLE, [])).toEqual([]);
-    expect(materialPens(faces(['SOLID', 1, 0, 0.2]), styler, at, box, PEN_TABLE, [])).toEqual([]);
+    expect(materialPens(faces(['NO-SUCH-PATTERN', 1, 0, 0.2]), styler, at, box, PEN_TABLE, [], true)).toEqual([]);
+    expect(materialPens(faces(['SOLID', 1, 0, 0.2]), styler, at, box, PEN_TABLE, [], true)).toEqual([]);
     // And the writer writes nothing for a pattern with no lines.
     const w = new DxfR2000();
     w.patternHatch([loop(0, 1)], { name: 'EMPTY', description: '', families: [] }, 1, w.layer('HATCH', { color: '#000000' }));

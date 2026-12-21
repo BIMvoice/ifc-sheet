@@ -7,8 +7,9 @@
  * as pens in the paint order of the app's sheet (`viewport-pens.ts`, `membrane-overlays.ts`). The bands themselves, the lines that go
  * and the hatches and membranes to draw come from `materialFaces`, the one function the app calls too. A hatch strokes in drawing
  * metres at the pattern's own size (`HATCH_UNIT_M`), as the app does, then maps to the paper. Solid patterns are not drawn here yet
- * (the band's fill carries the colour). Each hatched face also goes on its pen whole, with its pattern (`SheetPen.patterns`): the DXF
- * writes it as one HATCH of the pattern (`dxf-hatch-pattern.ts`) instead of the strokes.
+ * (the band's fill carries the colour). When a DXF is wanted (`hatchPatterns`, `DxfSheetOptions`), each hatched face also goes on its
+ * pen whole, with its pattern and the runs that draw it (`SheetPen.patterns`): the DXF writes it as one HATCH of the pattern
+ * (`dxf-hatch-pattern.ts`) instead of those runs. A PDF or an SVG reads the runs only, so without the wish no face is clipped or kept.
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
@@ -28,7 +29,7 @@ const INK = '#000000';
 /** A membrane line is heavier than a cut line by this factor (`membrane-overlays.ts`). */
 const MEMBRANE_HEAVIER = 1.4;
 
-export function materialPens(faces: MaterialFaces, styler: ViewStyler, at: (p: Point2D) => Point2D, box: Rect, pens: PenTable, patterns: readonly HatchPattern[]): SheetPen[] {
+export function materialPens(faces: MaterialFaces, styler: ViewStyler, at: (p: Point2D) => Point2D, box: Rect, pens: PenTable, patterns: readonly HatchPattern[], hatchPatterns = false): SheetPen[] {
   const out: SheetPen[] = [];
   const byWidth = new Map<number, SheetPen>();
   // One pattern object per name: every face hatched with it keeps it (`SheetPen.patterns`), and a pattern can be hundreds of lines.
@@ -47,15 +48,18 @@ export function materialPens(faces: MaterialFaces, styler: ViewStyler, at: (p: P
       out.push(pen);
     }
     const { segments } = hatchSegments(h.loops, pattern, { scale: h.scale * HATCH_UNIT_M, angleDeg: 0, maxSegments: MAX_STROKES });
-    // The face itself, with its pattern where the strokes lay it: what a DXF writes as one HATCH instead of the strokes.
-    const loops = h.loops.map((l) => clipPolygon(l.map(at), box)).filter((l) => l.length >= 3);
-    if (loops.length > 0) (pen.patterns ??= []).push({ pattern, loops, axes: patternAxes(at, h.scale * HATCH_UNIT_M) });
+    const from = pen.runs.length;
     for (const s of segments) {
       const a = at(s.a);
       const b = at(s.b);
       // A dot (a zero-length stroke) is a speck a tenth of a millimetre long.
       for (const run of clipPolyline([a, a.x === b.x && a.y === b.y ? { x: b.x + 0.1, y: b.y } : b], box)) pen.runs.push(run);
     }
+    if (!hatchPatterns) continue;
+    // The face itself, with its pattern where the strokes lay it: what a DXF writes as one HATCH instead of the face's runs. A face with
+    // no ring of three points or more in the viewport is no region: whatever runs it has stay loose lines.
+    const loops = h.loops.map((l) => clipPolygon(l.map(at), box)).filter((l) => l.length >= 3);
+    if (loops.length > 0) (pen.patterns ??= []).push({ pattern, loops, axes: patternAxes(at, h.scale * HATCH_UNIT_M), strokes: { from, count: pen.runs.length - from } });
   }
   const lines = faces.membranes.flatMap((s) => (s.type === 'line' ? clipPolyline([at(s.a), at(s.b)], box) : []));
   if (lines.length > 0) out.push({ layer: 'MEMBRANE', stroke: INK, width: pens.pens.cut * MEMBRANE_HEAVIER, fill: null, dash: dashOf('dashed'), runs: lines, regions: [] });
