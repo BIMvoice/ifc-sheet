@@ -194,6 +194,51 @@ describe('a repeated body is drawn once (#913)', () => {
     }
   });
 
+  it('rounds alike exactly as a vertex-by-vertex reading of both meshes does, against the first copy held and every later one', () => {
+    // The body's own rounding is worked out once and kept: what it decides must be what reading both meshes each time decided.
+    const reading = (first: MeshData, mesh: MeshData, k: number): boolean => {
+      const at = ({ positions, origin }: MeshData, i: number) => Math.fround(positions[i * 3 + k] + (origin?.[k] ?? 0));
+      const order = Array.from({ length: first.positions.length / 3 }, (_, i) => i).sort((p, q) => at(first, p) - at(first, q));
+      for (let i = 1; i < order.length; i++) {
+        const was = at(first, order[i]) - at(first, order[i - 1]), is = at(mesh, order[i]) - at(mesh, order[i - 1]);
+        if (was === 0 ? is !== 0 : !(was > 2e-5 && is > 2e-5)) return false;
+      }
+      return true;
+    };
+    let seed = 7;
+    const random = () => ((seed = Math.imul(seed, 48271) % 2147483647) & 0xffff) / 0x10000;
+    // Two vertices a gap apart along x and along z: none, below a rounding, near `MIN_APART`, well apart.
+    const gaps = [0, 3e-8, 1.9e-5, 2.05e-5, 2.4e-5, 1e-4];
+    const shaped = (id: number, at: Point, gx: number, gz: number): MeshData => {
+      const mesh = part(id, at, 0, POST);
+      mesh.positions[3] = mesh.positions[0] + gx;
+      mesh.positions[5] = mesh.positions[2] + gz;
+      return mesh;
+    };
+    let taken = 0, refused = 0;
+    for (const gx of gaps) {
+      for (const gz of gaps) {
+        const first = shaped(1, [random() * 4, 0, random() * 4], gx, gz);
+        const strict = new RepeatedBodies({ rounds: ['x', 'z'] }), plain = new RepeatedBodies();
+        strict.place(first);
+        plain.place(first);
+        for (let c = 0; c < 12; c++) {
+          const far = c % 3 === 0 ? 4000 : 40;
+          const copy = shaped(2 + c, [(random() - 0.5) * far, 0, (random() - 0.5) * far], gx, gz);
+          const loose = plain.place(copy), held = strict.place(copy);
+          if (loose.body.mesh !== first) continue; // not the same body moved at all
+          const alike = reading(first, copy, 0) && reading(first, copy, 2);
+          expect(held.body.mesh === first, `gaps ${gx}, ${gz}, copy ${c}`).toBe(alike);
+          if (!alike) { refused++; continue; }
+          taken++;
+          for (const axis of ['x', 'y', 'z'] as const) expect(Object.is(held.offset[axis], loose.offset[axis])).toBe(true);
+        }
+      }
+    }
+    expect(taken).toBeGreaterThan(10);
+    expect(refused).toBeGreaterThan(10);
+  });
+
   it('leaves a mesh with coordinates too large for f32 to hold a body on its own', () => {
     const far = (id: number): MeshData => {
       const mesh = part(id, [0, 0, 0], 0, POST);
