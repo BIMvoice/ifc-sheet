@@ -1,0 +1,5 @@
+---
+"@bimvoice/ifcsheet": minor
+---
+
+Footings below the lowest floor are drawn on the lowest plan (#1031). A plan with no depth of its own sees down to its level's floor, so a strip or pad footing under the ground floor of a building without a basement lay outside every plan's range and was on none. The starting set (`generateDefaultSet`, and the app's set when a model opens or DRAFTSET runs) now gives the lowest storey plan a view depth down to a centimetre past the underside of the building's footings and piles (`IfcFooting`, `IfcPile`, the IFC4.3 deep foundations) when they reach below its floor. They are drawn as a plan draws what is below its cut: solid where they show beside the slab, dashed in the hidden pen where the slab covers them, and left out with the floor below when the plan hides it. A plan that has a depth of its own keeps it, the other plans are unchanged, and a model without footings gets the set it got before. New exports: `foundationBottomOf`, `foundationReach`; `openModel` reports `foundationBottom`.

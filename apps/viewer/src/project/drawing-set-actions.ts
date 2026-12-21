@@ -11,7 +11,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { applySetTemplate, elevationDefaults, type SetTemplate } from '@bimvoice/ifcsheet';
+import { applySetTemplate, elevationDefaults, foundationBottomOf, foundationReach, type SetTemplate } from '@bimvoice/ifcsheet';
 import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
@@ -180,6 +180,12 @@ function ensurePlans(extent: AxisBounds, report: EnsureReport): void {
   }
 }
 
+/** The lowest plan sees down to the underside of the footings below its floor, as the engine's set does (`foundationReach`, #1031); a depth already set stays. */
+function ensureFoundationReach(meshes: MeshData[] | null): void {
+  const reach = foundationReach(state().views, state().levels, foundationBottomOf(meshes));
+  if (reach) updateProjectView(reach.viewId, { viewDepth: reach.viewDepth });
+}
+
 /** The four elevations, each plane just inside its facade and each seeing through the building; a depth or plane already set stays. */
 function ensureElevations(extent: AxisBounds, report: EnsureReport): void {
   for (const direction of ELEVATION_DIRECTIONS) {
@@ -260,6 +266,7 @@ export function ensureDrawingSet(meshes: MeshData[] | null, extent: AxisBounds, 
   const report: EnsureReport = { viewsAdded: 0, viewsExisting: 0, sheetsAdded: 0, sheetsExisting: 0, addedSheetNumbers: [], notes: [] };
   runAsOneUndoStep(() => {
     ensurePlans(extent, report);
+    ensureFoundationReach(meshes);
     ensureElevations(extent, report);
     ensurePlanScales(extent, options.setTemplate);
     ensureSections(meshes, extent, options, report);

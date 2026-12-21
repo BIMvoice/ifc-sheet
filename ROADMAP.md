@@ -26,7 +26,7 @@ Issues are for users: bugs and requests that people report. Our own planned and 
      Later: material patterns as HATCH patterns (only solid fills today), proxies split by type or name instead of one X-ELEM layer, and the lines with no element that stay on the plain pen layers.
   Also decided with it, from the ten-model reprints: BIMcollab's set goes on A1 with one plan per sheet at 1:100, and a floor much smaller than the building gets a slot sized to its plan (drawings stay aligned within a sheet, not across the set).
 - **Later, listed and not started:**
-  - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031).
+  - *Every view annotated*: tags on elevations and sections (#1028). Foundations are on the plan that needs them (#1031, done): the lowest plan of a set sees down to the underside of the footings and piles below its floor, solid beside the slab and dashed under it. Left: a category and a pen of their own for foundations (they are in `other` today), and a foundation plan in the starting set.
   - *A set that fits its paper*, beyond the two reprint fixes above.
   - *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models.
 - **Every written rule enforced by a check, or rewritten** (#563). Done: the ruleset, the house-rules ratchet, the wired gates, one PR per area, the licence header, unique ids, fixture skips. Left: see the last comment on #563.

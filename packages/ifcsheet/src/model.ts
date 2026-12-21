@@ -16,6 +16,7 @@ import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, pa
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
+import { foundationBottomOf } from './foundation-plan.js';
 import { farElementLabel, frameEntities } from './framing.js';
 import { buildingElementIds } from './building-ids.js';
 import { groundReachOf } from './ground-frame.js';
@@ -76,6 +77,8 @@ export interface OpenedModel {
   farElements: FarElementInfo[];
   /** Whether the model was opened with `includeFarElements`. */
   includeFarElements: boolean;
+  /** The lowest point of the building's footings and piles (`foundationBottomOf` over `buildingMeshes`), in the meshes' frame, metres; absent when it has none. The lowest plan of the set sees down to it (#1031). */
+  foundationBottom?: number;
   /** The rooms and stairs of `level` and the building's footprint, for the proposed sections; `null` without an extent. */
   proposalInput(level: ProjectLevel): ProposalInput | null;
   /** The parsed model, for reads the engine does not make itself. */
@@ -265,16 +268,19 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
   const squared = framed ? withSquareFrame(framed, meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId)), buildingRotationOf(frame?.buildingRotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;
   const project = ds.spatialHierarchy?.project;
+  const buildingMeshes = meshes.filter((m) => inBuilding.has(m.expressId));
+  const foundationBottom = foundationBottomOf(buildingMeshes);
   return {
     // An exporter's default ("Project Number") is not a name: the set is named by the next source (`isPlaceholder`).
     projectName: projectNameOf([project?.longName, project?.name], options.fileName),
     storeys,
     meshes,
-    buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)),
+    buildingMeshes,
     extent,
     geometryRead: options.geometry !== false,
     farElements,
     includeFarElements,
+    ...(foundationBottom !== undefined ? { foundationBottom } : {}),
     proposalInput: (level) => proposalInputOf(ds, meshes, extent, level),
     dataStore: ds,
     ...(frame ? { coordinateInfo: frame } : {}),
