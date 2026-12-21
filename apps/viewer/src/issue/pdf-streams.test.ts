@@ -14,6 +14,7 @@ import { unzlibSync } from 'fflate';
 import * as jspdf from 'jspdf';
 import { openPdf } from '@/test/pdf-read.js';
 import { deflateStrings, pageStreams, SLICE_BYTES, type StreamFilters } from './pdf-streams.js';
+import { stoppable } from './turns.js';
 
 const FILTERS = jspdf.jsPDF.API as unknown as StreamFilters;
 const latin1 = (s: string) => Uint8Array.from(Buffer.from(s, 'latin1'));
@@ -119,5 +120,43 @@ describe('the issued PDF\'s pages compressed as each is finished', () => {
     await assert.rejects(early.output(), /after it was finished/);
     // And the class is left as it was: another document still writes.
     assert.ok(threePages().output('arraybuffer').byteLength > 1000);
+  });
+});
+
+describe('a compression stopped by a Cancel', () => {
+  const isAbort = (err: unknown) => err instanceof Error && err.name === 'AbortError';
+
+  it('ends at the turn the Cancel arrived in: no slice is deflated after it', async () => {
+    const strings = [pen(24000, 3), pen(8000, 5)];
+    const slice = 65536;
+    const slices = Math.floor(latin1(strings.join('\n')).length / slice);
+    assert.ok(slices >= 6, `the strings are several slices long: ${slices}`);
+    const control = new AbortController();
+    let turns = 0;
+    const turn = stoppable(async () => { if (++turns === 2) control.abort(); }, control.signal);
+    await assert.rejects(deflateStrings(strings, turn, slice), isAbort);
+    assert.equal(turns, 2, 'a turn a slice, and none after the Cancel');
+  });
+
+  it('takes no turn at all once the Cancel is in', async () => {
+    const control = new AbortController();
+    control.abort();
+    let turns = 0;
+    await assert.rejects(deflateStrings([pen(24000, 3)], stoppable(async () => { turns++; }, control.signal), 65536), isAbort);
+    assert.equal(turns, 0);
+  });
+
+  it('leaves the page it was compressing as it was drawn', async () => {
+    const doc = threePages();
+    const pages = (doc.internal as unknown as { pages: string[][] }).pages;
+    const long = pages[2].join('\n');
+    assert.ok(long.length > SLICE_BYTES, 'page 2 is longer than a slice');
+    const control = new AbortController();
+    let turns = 0;
+    const early = pageStreams(doc, FILTERS, stoppable(async () => { turns++; control.abort(); }, control.signal));
+    await early.finish(1);
+    await assert.rejects(early.finish(2), isAbort);
+    assert.equal(turns, 1, 'the first slice of page 2 was the last');
+    assert.equal(pages[2].join('\n'), long, 'page 2 holds its strings, not a stand-in for a stream that was never made');
   });
 });

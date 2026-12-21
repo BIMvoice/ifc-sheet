@@ -12,7 +12,9 @@
  * pens of the model drawing, drafted lines) is written straight into the page
  * (`pdf-direct.ts`); text, images and the rest go through svg2pdf. A page is
  * compressed as soon as it is finished (`pdf-streams.ts`), and the page answers
- * between a sheet's layer runs and between the slices of a compression.
+ * between a sheet's layer runs and between the slices of a compression. At each
+ * of those turns a Cancel (`PdfOptions.signal`) ends the work with an
+ * `AbortError`: no bytes are returned, so there is no file to save.
  */
 
 import type { jsPDF } from 'jspdf';
@@ -26,7 +28,7 @@ import { lineWork, type LineWork } from './pdf-direct';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
 import { optionalContent, pdfText, type LayerName, type OptionalContent } from './pdf-ocg';
 import { pageStreams, type StreamFilters } from './pdf-streams';
-import { breather, phase } from './turns';
+import { breather, pageTurn, phase, stopIfAborted, stoppable, type Turn } from './turns';
 
 export interface PdfLabels extends ListLabels {
   /** Headings of the layers panel. */
@@ -48,6 +50,13 @@ export interface PdfOptions {
   loadFont?: FontLoader;
   /** Told what the PDF could not write as asked; the PDF is made anyway. */
   onWarning?: (warning: PdfWarning) => void;
+  /**
+   * Stops the PDF: read at every turn of the event loop (before each sheet, between a sheet's layer runs, between the
+   * slices of a compression, and around writing the file). The promise then rejects with an `AbortError`.
+   */
+  signal?: AbortSignal;
+  /** How the page is given a turn; the event loop's (`pageTurn`) when omitted. */
+  turn?: Turn;
 }
 
 /** What the PDF could not write as asked: no embedded font, text moved to it, or letters it has no glyph for. */
@@ -132,13 +141,14 @@ async function drawRun(doc: jsPDF, svg: SVGSVGElement, w: number, h: number): Pr
 /**
  * Draw a sheet's SVG on the current page, run by run, each in its layer. `lines` is the sheet's line work, written
  * straight into the page; with `null` every run goes through svg2pdf, which draws the same page a call a point.
+ * `turn` is the turn the page gets between runs; one that throws (a Cancel) ends the sheet between two layers.
  */
-export async function drawSheet(doc: jsPDF, oc: OptionalContent, root: SVGSVGElement, w: number, h: number, labels: Pick<PdfLabels, 'groups' | 'roles' | 'drafting'>, lines: LineWork | null = lineWork(root)): Promise<void> {
+export async function drawSheet(doc: jsPDF, oc: OptionalContent, root: SVGSVGElement, w: number, h: number, labels: Pick<PdfLabels, 'groups' | 'roles' | 'drafting'>, lines: LineWork | null = lineWork(root), turn: Turn = pageTurn): Promise<void> {
   const split = phase('pdf-runs');
   const runs = lines ? layerRuns(root, lines.holds) : layerRuns(root);
   split();
   // svg2pdf's awaits resolve as microtasks, so a sheet's runs ran back to back as one task: the page gets a turn between them.
-  const breathe = breather();
+  const breathe = breather(50, turn);
   for (const run of runs) {
     await breathe();
     await oc.inLayer(layerName(run.layer, labels), async () => {
@@ -154,7 +164,7 @@ export async function drawSheet(doc: jsPDF, oc: OptionalContent, root: SVGSVGEle
 }
 
 /** Draw one sheet; returns its text and whether serif or monospace text had to be set in the embedded font. */
-async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: number, h: number, labels: PdfLabels, embedded: boolean): Promise<{ text: string; replaced: boolean }> {
+async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: number, h: number, labels: PdfLabels, embedded: boolean, turn: Turn): Promise<{ text: string; replaced: boolean }> {
   const read = phase('pdf-parse');
   const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   if (parsed.querySelector('parsererror')) throw new Error('The sheet drawing did not parse as SVG.');
@@ -162,20 +172,30 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
   const replaced = useEmbeddedFont(root, embedded);
   const text = root.textContent ?? '';
   read();
-  await drawSheet(doc, oc, root, w, h, labels);
+  await drawSheet(doc, oc, root, w, h, labels, undefined, turn);
   return { text, replaced };
 }
 
-/** The issued set as PDF bytes. `svgs` maps a sheet id to its SVG text sized in millimetres. */
+/**
+ * The issued set as PDF bytes. `svgs` maps a sheet id to its SVG text sized in millimetres. Stopped by
+ * `options.signal`, it rejects with an `AbortError` within a turn and returns nothing.
+ */
 export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, string>, projectName: string, labels: PdfLabels, options: PdfOptions = {}): Promise<Uint8Array> {
+  const { signal } = options;
+  // Every turn the PDF step takes reads the Cancel: the one before each sheet, a sheet's breather, a compression's slices.
+  const turn = stoppable(options.turn ?? pageTurn, signal);
+  stopIfAborted(signal);
   mark(PDF_MARKS.start);
   const { jsPDF } = await import('jspdf');
   await import('svg2pdf.js');
+  stopIfAborted(signal);
   const sheets = plan.sheets.filter(({ sheet }) => svgs.has(sheet.id));
   const first = plan.listFirst || options.opis || sheets.length === 0 ? { w: 210, h: 297 } : paperOf(sheets[0].sheet);
   const created = options.created ?? new Date();
   const doc = new jsPDF({ unit: 'mm', format: [first.w, first.h], orientation: first.w > first.h ? 'landscape' : 'portrait', compress: true });
   const embedded = await embedFonts(doc, options.loadFont);
+  // The fonts are fetched: a Cancel can have arrived meanwhile.
+  stopIfAborted(signal);
   const warn = options.onWarning ?? (() => {});
   if (!embedded) warn({ key: 'issue.msg.fontMissing', params: {} });
   const written: string[] = [];
@@ -189,7 +209,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   else doc.setCreationDate(created);
   doc.setDisplayMode('fullwidth', 'continuous', 'UseOutlines');
   const oc = optionalContent(doc);
-  const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters);
+  const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn);
   // The pages drawn so far are finished once the next thing starts a page of its own: they are compressed then, not all at the end.
   let finished = 0;
   const finishPages = async () => {
@@ -218,13 +238,13 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   }
   for (const { sheet, row } of sheets) {
     // A turn of the event loop before each sheet: the page answers between them (svg2pdf's awaits resolve as microtasks, so
-    // a set's pages ran back to back, 4 s on Holter's last ones, 2026-12-18).
-    await new Promise<void>((r) => setTimeout(r, 0));
+    // a set's pages ran back to back, 4 s on Holter's last ones, 2026-12-18). A Cancel stops the set here.
+    await turn();
     const whole = phase('pdf-sheet', row.number);
     const { w, h } = paperOf(sheet);
     nextPage(w, h);
     doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
-    const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded);
+    const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded, turn);
     written.push(page.text);
     replaced ||= page.replaced;
     await finishPages();
@@ -233,9 +253,12 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   if (replaced) warn({ key: 'issue.msg.fontReplaced', params: {} });
   const missing = embedded ? missingGlyphs(doc, written.join('\n')) : [];
   if (missing.length > 0) warn({ key: 'issue.msg.missingGlyphs', params: { chars: missing.slice(0, QUOTED_GLYPHS).join(' ') + (missing.length > QUOTED_GLYPHS ? ' …' : '') } });
+  stopIfAborted(signal);
   const wrote = phase('pdf-output');
   const bytes = await streams.output();
   wrote();
+  // Writing the file took turns of its own: a Cancel during them leaves no bytes to save.
+  stopIfAborted(signal);
   mark(PDF_MARKS.end);
   return bytes;
 }
