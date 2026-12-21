@@ -22,6 +22,7 @@ import { arcThrough } from './figure-leader.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
 import { blockBody, blockRecord, dimensionCodes, dimStyleKey, dimStyleRecord, figureStyle, measuredOf, type DimensionPoints, type DimStyleSpec } from './dxf-dimension.js';
+import { INTER, textStyleName, textStyleRecord, type DxfTextFace } from './dxf-text-style.js';
 
 type P = { x: number; y: number };
 
@@ -112,10 +113,6 @@ const LINE_TYPE_NAME: Record<LineType, string> = { continuous: 'Continuous', das
 export const ltypeName = (name: string): string =>
   name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9$-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 255) || 'LTYPE';
 
-/** The DXF text style the tables use (#500) and the font file each face names; a CAD program substitutes where it lacks the file. */
-export const TABLES_DXF_STYLE = 'Tables';
-const TABLES_FONT_FILE = { sans: 'arial.ttf', serif: 'times.ttf', mono: 'cour.ttf' } as const;
-export type TablesFace = keyof typeof TABLES_FONT_FILE;
 
 export interface PenSpec {
   color: string;
@@ -138,7 +135,8 @@ export class DxfR2000 {
   private readonly blockRecords: string[][] = [];
   private readonly dimStyles = new Map<string, { name: string; spec: DimStyleSpec }>();
   private handle = FIRST_HANDLE;
-  private tablesFace: TablesFace | undefined;
+  /** The text styles in use, by name: one per face (`dxf-text-style`), each with the handle its STYLE record has. */
+  private readonly textStyles = new Map<string, { face: DxfTextFace; handle: string }>();
 
   /** `patternScale` multiplies line-type dash lengths (paper mm): the view's scale for a 1:1 model export. */
   constructor(private readonly patternScale = 1) {}
@@ -283,13 +281,21 @@ export class DxfR2000 {
     this.out.push('98', '0');
   }
 
-  text(at: P, value: string, height: number, layer: string, options: { rotationDeg?: number; align?: 'left' | 'center' | 'right'; pen?: PenSpec; tablesFace?: TablesFace } = {}): void {
+  /** The text style of `face`, its STYLE record written with the tables. */
+  private textStyle(face: DxfTextFace): { name: string; handle: string } {
+    const name = textStyleName(face);
+    const known = this.textStyles.get(name) ?? { face, handle: this.next() };
+    this.textStyles.set(name, known);
+    return { name, handle: known.handle };
+  }
+
+  /** A TEXT in `face`'s style; absent: the sheet's Inter. */
+  text(at: P, value: string, height: number, layer: string, options: { rotationDeg?: number; align?: 'left' | 'center' | 'right'; pen?: PenSpec; face?: DxfTextFace } = {}): void {
     const clean = value.replace(/[\r\n]+/g, ' ').trim();
     if (!clean || !(height > 0)) return;
     const h = options.align === 'center' ? 1 : options.align === 'right' ? 2 : 0;
     this.out.push(...this.head('TEXT', layer, options.pen), '100', 'AcDbText', '10', fmt(at.x), '20', fmt(at.y), '30', '0', '40', fmt(height), '1', escapeDxfText(clean),
-      '50', fmt(options.rotationDeg ?? 0), '7', options.tablesFace ? TABLES_DXF_STYLE : 'Standard');
-    if (options.tablesFace) this.tablesFace = options.tablesFace;
+      '50', fmt(options.rotationDeg ?? 0), '7', this.textStyle(options.face ?? INTER).name);
     if (h) this.out.push('72', String(h), '11', fmt(at.x), '21', fmt(at.y), '31', '0');
     this.out.push('100', 'AcDbText');
   }
@@ -317,6 +323,7 @@ export class DxfR2000 {
     const key = dimStyleKey(spec);
     const known = this.dimStyles.get(key) ?? { name: `IFCSHEET-${this.dimStyles.size + 1}`, spec };
     this.dimStyles.set(key, known);
+    this.textStyle(INTER);
     this.out.push(...this.head('DIMENSION', layer, pen), ...dimensionCodes(points, name, known.name, figure ? null : escapeDxfText(label)));
   }
 
@@ -353,10 +360,10 @@ export class DxfR2000 {
   bytes(comment: string, insunits = 4): Uint8Array {
     const ltypes = this.lineTypes();
     const layers = this.layerTable();
-    const styles = this.tablesFace
-      ? ['0', 'STYLE', '5', this.next(), '330', STYLE_TABLE, '100', 'AcDbSymbolTableRecord', '100', 'AcDbTextStyleTableRecord', '2', TABLES_DXF_STYLE, '70', '0', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '2.5', '3', TABLES_FONT_FILE[this.tablesFace], '4', '']
-      : [];
-    const dimStyles = [...this.dimStyles.values()].flatMap((d) => dimStyleRecord(d.name, this.next(), d.spec));
+    const styles = [...this.textStyles.values()].flatMap((t) => textStyleRecord(t.face, t.handle, STYLE_TABLE));
+    // A dimension's figure is the sheet's Inter: its style's text style (DIMTXSTY) says so, so a CAD redraw sets it in the same face.
+    const inter = this.textStyles.get(textStyleName(INTER))?.handle;
+    const dimStyles = [...this.dimStyles.values()].flatMap((d) => dimStyleRecord(d.name, this.next(), d.spec, inter));
     const pairs = (list: string[]) => list.map((v, i) => (i % 2 === 0 ? v.padStart(3) : v)).join('\n');
     const text = skeleton
       .replace(/^999\n[^\n]*\n/, () => `999\n${escapeDxfText(comment.replace(/\n/g, ' '))}\n`)

@@ -21,7 +21,7 @@ Issues are for users: bugs and requests that people report. Our own planned and 
      - model units leave out dimensions, tags, room names and levels: each view's file has them, sized for the sheet's scale (done);
      - dimensions are loose lines and text, not DIMENSION entities: a whole linear dimension is one, with a style in the file's units (done; radial and angular stay loose);
      - doors, windows, level marks and the title block are not blocks;
-     - one text style (an SHX font) for everything, where the PDF prints a sans font.
+     - one text style (an SHX font) for everything, where the PDF prints a sans font: one named style per face, Inter for the sheet and the Tables face with its italic (done).
 
      Later: material patterns as HATCH patterns (only solid fills today), proxies split by type or name instead of one X-ELEM layer, and the lines with no element that stay on the plain pen layers.
   Also decided with it, from the ten-model reprints: BIMcollab's set goes on A1 with one plan per sheet at 1:100, and a floor much smaller than the building gets a slot sized to its plan (drawings stay aligned within a sheet, not across the set).

@@ -32,14 +32,15 @@ export interface DimStyleSpec {
 }
 
 /** A DIMSTYLE table record (handle code 105, as the table's records are keyed). */
-export function dimStyleRecord(name: string, handle: string, s: DimStyleSpec): string[] {
+/** `textStyle`: the handle of the STYLE its figure is set in (DIMTXSTY, 340); absent: the file's Standard. */
+export function dimStyleRecord(name: string, handle: string, s: DimStyleSpec, textStyle?: string): string[] {
   return ['0', 'DIMSTYLE', '105', handle, '330', '4', '100', 'AcDbSymbolTableRecord', '100', 'AcDbDimStyleTableRecord', '2', name, '70', '0',
     '3', '', '4', '', '40', '1', '41', fmt(s.arrowSize), '42', fmt(s.extGap), '43', '0', '44', fmt(s.extOver), '46', '0', '47', '0', '48', '0',
     '140', fmt(s.textHeight), '141', '0', '142', fmt(s.tick ? s.arrowSize / 2 : 0), '143', '1', '144', fmt(s.factor), '145', '0', '146', '1', '147', fmt(s.textHeight / 4), '148', '0',
     '71', '0', '72', '0', '73', '0', '74', '0', '75', '0', '76', '0', '77', s.above ? '1' : '0', '78', '0', '79', '0',
     '170', '0', '171', '2', '172', '1', '173', '0', '174', '0', '175', '0', '176', '0', '177', '0', '178', '0', '179', '0',
     '271', String(s.decimals), '272', String(s.decimals), '273', '2', '274', '2', '275', '0', '276', '0', '277', '2', '278', s.comma ? '44' : '46',
-    '279', '0', '280', '0', '281', '0', '282', '0', '283', '1', '284', '0', '285', '0', '286', '0', '288', '0', '289', '3', '371', '-2', '372', '-2'];
+    '279', '0', '280', '0', '281', '0', '282', '0', '283', '1', '284', '0', '285', '0', '286', '0', '288', '0', '289', '3', ...(textStyle ? ['340', textStyle] : []), '371', '-2', '372', '-2'];
 }
 
 /** A key that names one style: dimensions drawn alike share it. */

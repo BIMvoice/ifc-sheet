@@ -66,10 +66,22 @@ function usedFonts(pdf: string): Set<string> {
   return out;
 }
 
+/** The text styles the DXF's TEXT entities point at (group code 7), each once, sorted. */
+function textStyles(dxf: string): string[] {
+  const lines = dxf.split(/\r?\n/), out = new Set<string>();
+  let inText = false;
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const [code, value] = [lines[i].trim(), lines[i + 1]];
+    if (code === '0') inText = value === 'TEXT';
+    else if (inText && code === '7') out.add(value);
+  }
+  return [...out].sort();
+}
+
 beforeEach(() => resetProject());
 
 describe('the Tables text style (#500)', () => {
-  it('leaves a project without the style as it was: the sans face, no new attribute, no Times on the page, DXF text in Standard', async () => {
+  it('leaves a project without the style as it was: the sans face, no new attribute, no Times on the page, DXF text in Inter', async () => {
     const { svg, dxf, pdf } = await issued();
     const tags = scheduleText(svg);
     assert.ok(tags.length > 0, 'the register has text');
@@ -78,7 +90,10 @@ describe('the Tables text style (#500)', () => {
       assert.doesNotMatch(tag, /font-style|data-dxf-font/, tag);
     }
     assert.deepEqual([...usedFonts(pdf)], ['Inter'], 'the page is set in the embedded Inter alone');
-    assert.doesNotMatch(dxf, /Tables/);
+    // One text style per face (DXF audit item 6): the sheet's Inter alone, and every TEXT points at it.
+    assert.match(dxf, /\n  2\nInter\n[\s\S]*?\n  3\nInter\.ttf\n/, 'an Inter style names its font file');
+    assert.doesNotMatch(dxf, /\ntimes\.ttf\n|\nTimes New Roman\n/);
+    assert.deepEqual(textStyles(dxf), ['Inter']);
   });
 
   it('switching it to serif changes the register text in the sheet SVG, the PDF and the DXF', async () => {
@@ -89,7 +104,14 @@ describe('the Tables text style (#500)', () => {
     for (const tag of tags) assert.ok(tag.includes(`font-family="${SERIF}"`), tag);
     const used = usedFonts(pdf);
     assert.ok(used.has('Times-Roman') && used.has('Times-Bold'), `the register is drawn in Times (${[...used].join(', ')})`);
-    assert.match(dxf, /\nTables\n/, 'the DXF has a Tables text style');
-    assert.match(dxf, /\ntimes\.ttf\n/, 'it names the serif font file');
+    assert.match(dxf, /\n  2\nTimes New Roman\n[\s\S]*?\n  3\ntimes\.ttf\n/, 'a Times New Roman style names the serif font file');
+    assert.deepEqual(textStyles(dxf), ['Inter', 'Times New Roman'], 'the register in Times, the rest of the sheet in Inter');
+  });
+
+  it('an italic Tables style is a style of its own, naming the italic file (DXF audit item 6)', async () => {
+    updateTextStyle(addTablesStyle('Tables'), { font: 'serif', italic: true });
+    const { dxf } = await issued();
+    assert.match(dxf, /\n  2\nTimes New Roman Italic\n[\s\S]*?\n  3\ntimesi\.ttf\n/);
+    assert.deepEqual(textStyles(dxf), ['Inter', 'Times New Roman Italic']);
   });
 });

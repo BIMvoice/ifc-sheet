@@ -284,7 +284,7 @@ function Prim({ p, face, onPick }: { p: SchedulePrim; face: ReturnType<typeof ta
   }
   return (
     <text
-      {...penTags('SCHEDULE', 0.18)} data-dxf-font={face.styled ? face.font : undefined} x={p.x} y={p.y} fontSize={p.size} fontFamily={fontFamily(face.font)}
+      {...penTags('SCHEDULE', 0.18)} data-dxf-font={face.styled ? face.font : undefined} data-dxf-italic={face.styled && face.italic ? '' : undefined} x={p.x} y={p.y} fontSize={p.size} fontFamily={fontFamily(face.font)}
       fontWeight={p.bold ? 700 : 400} fontStyle={face.italic ? 'italic' : undefined} fill="#000"
       textAnchor={p.anchor} transform={p.rotate ? `rotate(${p.rotate} ${p.x} ${p.y})` : undefined}
     >

@@ -19,7 +19,7 @@
  */
 
 import { zipSync } from 'fflate';
-import { DxfR2000, type TablesFace } from './dxf-r2000';
+import { DxfR2000, type DxfTextFace } from './dxf-r2000';
 import { uniqueNames } from '@/issue/output';
 import { downloadFile, sanitizeFilename } from '@/lib/export/download';
 import { paperOf } from '@/project/sheets';
@@ -45,10 +45,10 @@ function layerOf(el: Element): string {
 /** The layers of a drawing's own pens (the engine's `PenLayer`). */
 const PEN_LAYERS: ReadonlySet<string> = new Set(['HIDDEN', 'SEEN', 'CUT', 'SYMBOLS', 'HATCH', 'MEMBRANE']);
 
-/** The face a table's text is set in (`data-dxf-font`, #500); absent on every other text, which stays in Standard. */
-function tablesFaceOf(el: Element): TablesFace | undefined {
-  const face = el.getAttribute('data-dxf-font');
-  return face === 'sans' || face === 'serif' || face === 'mono' ? face : undefined;
+/** The face a table's text is set in (`data-dxf-font` and `data-dxf-italic`, #500); absent on every other text, which is the sheet's Inter. */
+function faceOf(el: Element): DxfTextFace | undefined {
+  const font = el.getAttribute('data-dxf-font');
+  return font === 'sans' || font === 'serif' || font === 'mono' ? { font, italic: el.hasAttribute('data-dxf-italic') } : undefined;
 }
 
 const tag = (el: Element, name: string) => el.closest(`[data-dxf-${name}]`)?.getAttribute(`data-dxf-${name}`) ?? undefined;
@@ -239,7 +239,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
         rotationDeg: (-Math.atan2(m.b, m.a) * 180) / Math.PI,
         align: anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left',
         pen: pens.own,
-        tablesFace: tablesFaceOf(el),
+        face: faceOf(el),
       });
       return;
     }
