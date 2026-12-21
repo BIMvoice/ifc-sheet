@@ -3727,6 +3727,29 @@ Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the wo
   Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
 - **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
 
+## IfcSheet set builds: the overlap merge's grid without garbage (2026-12-21)
+
+After the entry above, one profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s) still spent 28% in the garbage collector. Samples of the collector, put on the stack sampled just before them, gave `coveredSpans` in `line-overlap.ts` about 5 s of collection on top of its 7.9 s of its own.
+
+- **Not the dead end above:** that entry turned the string key into one number and still made a key, a `Set` entry and a list entry per cell visited. Here no cell visit allocates anything:
+  - the grid is a map of columns by integer x, each a map of cells by integer y, so a lookup takes two small integers and a missing column skips its whole stripe;
+  - a cell carries the stamp of the last walk that met it, in place of the shared `Set` and its list;
+  - the on-one-line test compares the two lines without making a pair array and a closure per pair.
+  The cells are walked in the same order and every floating-point operation is the same, so the output is byte-identical.
+- **Win:** The large model's set took 116.3 and 116.9 s on main and 98.0 and 105.0 s on the branch, alternating, at load under 6. A second large model (56 MB) took 31.3 s and 29.2 s. Every sheet and viewport SVG of both models hashes the same on both sides, once the ids each run makes afresh are numbered by first appearance.
+- **Not a memory win:** peak resident memory moved between 5.4 and 6.4 GB from run to run on both sides, more than any difference between them.
+- **Left:** `place` and `roundsAlike` in drawing-2d's `repeated-bodies.ts` (about 9 s together, little collection) and the section cutter (7 s) are now the largest code costs.
+
+
+## The section cut passes by a mesh wholly on one side of an axis plane (2026-12-21)
+
+In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets), `section-cutter.ts` held 7.1 s of self time: `cutSingleMesh` 4.3 s, `cutSegments` 2.7 s. Every view cuts every mesh, and for each triangle the cut made three vertex objects and an array, though most meshes lie wholly above or below a plan's cut.
+
+- **Win:** the read that already finds each mesh's tolerance now keeps its least and greatest coordinate along the plane's axis. On an x, y or z plane a vertex's side can only change one way as that coordinate grows, so a mesh whose extremes are on one side is passed by without visiting a triangle; a triangle that is visited reads its distances without making objects. A mesh is passed by as "all on the viewed side" only when every position and the origin are finite and every index names a vertex. A tilted plane is cut as before.
+- **Measured:** the large model's set took 104.3 and 106.1 s on main and 101.8 and 103.4 s on the branch, alternating, each run started at load under 6: 2.6 s, about 2.5 %. Every sheet and viewport SVG of two large models hashes the same on both sides.
+- **Left:** the tolerance read itself still visits every coordinate of every mesh for every cut (most of `cutSegments`); keeping it per mesh across the cuts of one set is the next lever. `clipMeshToHalfSpace` (1.9 s) is untouched.
+
+
 ## Repeated bodies: a body's own rounding worked out once, not once per copy (2026-12-21)
 
 In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s), `repeated-bodies.ts` held 10 s of self time, 4.9 s of it in `roundsAlike`, which checks that a copy's vertices round along an axis as the body's do (the #913 entry above says why a copy must round alike to the bit). For every copy it read, rounded and sorted the body's vertices again through a closure, and the sort's comparator rounded on every comparison.
@@ -3734,6 +3757,15 @@ In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s), 
 - **Win:** the body's vertex order along each axis, and which neighbours are apart or equal, are worked out once per body and kept; a copy then costs one `fround` and one subtraction per vertex. A body with two vertices nearer than `MIN_APART` but not equal refuses every copy at once, as it did after reading each. Every comparison is the same double, so the same copies are taken and every drawing is bit-identical: every sheet and viewport SVG of two large models hashes the same on both sides.
 - **Measured:** the large model's set took 115.0 and 113.1 s on main and 108.0 and 108.6 s on the branch, alternating, each run started at load under 6. A first set of runs at load 28 was discarded: its spread (112 to 148 s) was ten times the effect.
 - **Left:** `place` and `moveTo` (about 3 s), and the section cutter (7 s), the next largest code cost.
+
+## A set lets each view's drawing go after its last sheet (2026-12-21)
+
+The memory of an `ifcsheet build` of a large model (177 MB IFC, 28 sheets) was traced with `--trace-gc`, a sampling heap profile and the RSS of the build processes. `sheetGraphics` held every view's drawing, colours, surfaces and door and window symbols until the last sheet was made, and each sheet's short-lived garbage piled up on top.
+
+- **Win:** each view's entries are deleted once the last sheet with a viewport on it is made (`lastSheetOfViews` in `set-sheets.ts`). Nothing else reads them after that, so every sheet and viewport SVG of two large models hashes the same.
+- **Measured:** the worker's peak committed JS heap was 5,286 and 5,240 MB on main against 4,690 and 4,904 MB on the branch, alternating: about 0.47 GB, 9 % less. The process's peak RSS (`/usr/bin/time -l`) is too noisy to read: 4.8 to 6.2 GB on main and 4.8 to 5.8 GB on the branch over four pairs. Wall time does not change.
+- **Left:** the peak live heap, 2,956 MB on both sides, is now set by the PDF: jsPDF keeps every page's content stream (about 1.2 GB) and the strings of one `moveTo`/`lineTo` per segment (about 0.5 GB). Writing a page's paths as one string per pen, or streaming pages out, is the next lever.
+- **Dead end, the worker's heap cap:** the CLI gives its worker three quarters of the machine's memory, up to 16 GB. On a 24 GB machine, rotating caps over three rounds each (on main before this change): the default peaked at 4.73, 6.20 and 6.69 GB RSS (103.3 s mean); 8 GB at 5.15, 6.80 and 6.26 GB (100.6 s), no gain; 6 GB at 4.29, 5.15 and 5.16 GB (107.8 s, 4.4 % slower). A 6 GB cap saves about 1 GB at a cost in time and leaves a larger model about twice its live heap, so the default stays.
 
 ## The PDF writes a pen's lines as one string, not one per point (2026-12-21)
 
