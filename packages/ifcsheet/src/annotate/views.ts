@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * "Annotate the set" (#333, #707) as a function: TAGALL and DIMALL on every plan, LEVELALL on every elevation and
+ * "Annotate the set" (#333, #707) as a function: TAGALL and DIMALL on every plan, TAGALL and LEVELALL on every elevation and
  * section, planned view by view with no store and no browser. What a view's drawing is, and what the commands read from
  * it (parts, rooms, obstacles, elements, labels), the caller supplies: the app from its open drawings and models, the
  * engine and the CLI from `generateViewDrawings`. The drafts each command plans are kept in a working list, so the next
@@ -160,7 +160,7 @@ function planCommand<V extends AnnotateView, D>(command: AnnotateCommand, reader
     const inputs = readers.tagall(call);
     if (!inputs) return say('drafting.msg.tagAllNeedsTypes');
     const tagged = planTagAll(tagParts ? { ...inputs, parts: tagParts } : inputs);
-    // A label preset labels a plan's elements after TAGALL's tags, clear of them; a section or an elevation has no elements to label here.
+    // A label preset labels a plan's elements after TAGALL's tags, clear of them; a section or an elevation gets TAGALL's own tags alone.
     if (!labelPreset || !inputs.onPlan) return tagged;
     const labelled = runLabelPreset(labelPreset.preset, labelPreset.types, { ...inputs, existing: [...inputs.existing, ...tagged.add] });
     return { ...tagged, add: [...tagged.add, ...labelled.add] };

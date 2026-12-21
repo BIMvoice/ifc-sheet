@@ -4,7 +4,7 @@
 
 /**
  * Annotating the set (#333, #707): which one-action commands run on which kind of
- * view. TAGALL and DIMALL are for plans, LEVELALL for elevations and sections;
+ * view. TAGALL and DIMALL are for plans, TAGALL (the rooms cut, the doors and windows shown) and LEVELALL for elevations and sections;
  * a set template (#21) records the same choice per series of views.
  */
 

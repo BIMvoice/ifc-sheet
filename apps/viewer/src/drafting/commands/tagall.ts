@@ -5,7 +5,8 @@
 /**
  * TAGALL: every door, window and room of the plan in front gets its label in
  * one action (`tagall/plan.ts`), one undo step; a second run adds only what is
- * missing. The two label types it draws with are added to the project's
+ * missing. On a section or an elevation it is the rooms the plane cuts and the
+ * doors and windows the view shows (#1028). The two label types it draws with are added to the project's
  * annotation types when they are not there (and used as they stand when the
  * office has changed them).
  */
@@ -33,16 +34,16 @@ function tagAllTypes() {
 
 /** TAGALL's inputs on the view `ctx` is on, labels read through `read`; null when the label types are missing. */
 export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: TagParts): TagAllInputs | null {
-  // A section or an elevation tags the rooms its plane cuts (#677); doors and windows are tagged on plans.
+  // A section or an elevation tags the rooms its plane cuts (#677) and the doors and windows it shows (#1028): the engine picks them from every element of the drawing.
   const onPlan = ctx.viewKind() === 'plan';
   const types = tagAllTypes();
   if (!types.mark?.label || !types.room?.label) return null;
-  const elements = onPlan ? ctx.viewElements() : [];
+  const drawn = ctx.viewElements();
   return tagAllInputsOf({
     onPlan,
-    elements,
-    ...(onPlan ? {} : { cutElements: ctx.viewElements().filter((e) => e.cut) }),
-    targets: labelTargets(elements),
+    elements: onPlan ? drawn : [],
+    ...(onPlan ? {} : { cutElements: drawn.filter((e) => e.cut) }),
+    targets: labelTargets(drawn),
     rooms: ctx.rooms(),
     existing: ctx.entities(),
     placement: { viewId: ctx.viewId, layerId: ctx.layerId, textHeight: ctx.settings.textHeight, textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle, paperUnit: paperUnitOf(ctx.viewId), locale: currentSheetLocale(getLocale()) },

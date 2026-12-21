@@ -23,7 +23,7 @@ import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { refreshCeilingTags } from '@/rcp/ceiling-tag-sync';
 import { settleLeader } from './label-attach';
-import { isLeaderTagText, settleTagLeaders } from './tag-leader';
+import { isTypedTag, settleTagLeaders } from './tag-leader';
 import { labelElementByGlobalId } from './label-element';
 import { extrasOf, labelFrameOf, resolveWithExtras, withLeaderEnd } from '@bimvoice/ifcsheet';
 import type { LabelElement } from '@bimvoice/ifcsheet';
@@ -101,7 +101,8 @@ export function useParametricLabelSync(): void {
   // The sources of the tag fields: a label takes the text the new sources give.
   const tagFields = useProjectStore((s) => s.tagFields);
   const drafts = useProjectStore((s) => s.drafts);
-  const count = useProjectStore((s) => s.drafts.filter((d) => isParametricLabel(d) || isLeaderTagText(d)).length);
+  // The tags a tag type stamps too, a leader or a text: the type's leader mode decides which each is (#1028).
+  const count = useProjectStore((s) => s.drafts.filter((d) => isParametricLabel(d) || isTypedTag(d)).length);
   // `drafts` too: a label dragged by hand gains or loses its leader. Settling twice changes nothing, so this cannot loop.
   useEffect(() => {
     if (count > 0) refreshParametricLabels(locale);
