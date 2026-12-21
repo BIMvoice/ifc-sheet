@@ -36,38 +36,61 @@ type Span = readonly [number, number];
 interface Line { sx: number; sy: number; ex: number; ey: number; ux: number; uy: number; len: number; bin: number; seq: number; seen: number }
 
 /**
- * The cells `l` passes; with `near`, the cells around them too: a drawing's lines sit on round coordinates, so one line drawn
- * twice lies across a cell's edge (x = 0 and x = -7.5e-9), and a short line can sit in a cell a long one crosses at a corner.
+ * The grid by cell: a column per `cx`, a cell per `cy` in it. Both indices are small integers, so neither lookup makes
+ * anything; a key made of the two was a heap number (or a string, far from the origin) per cell visited, and on a large model
+ * the cells a line's search visits came to millions, most of them empty. A cell's lines are listed by direction bin
+ * (`binOf`), each list in the order the lines were registered.
  */
-function cellsOf(l: Line, near: boolean): readonly CellKey[] {
-  const n = Math.ceil(l.len / (CELL / 2)) + 1;
-  cellSeen.clear();
-  cellList.length = 0;
-  const add = (key: CellKey) => { if (!cellSeen.has(key)) { cellSeen.add(key); cellList.push(key); } };
-  for (let i = 0; i < n; i++) {
-    const t = (i * l.len) / (n - 1);
-    const cx = Math.floor((l.sx + l.ux * t) / CELL);
-    const cy = Math.floor((l.sy + l.uy * t) / CELL);
-    if (!near) { add(cellKey(cx, cy)); continue; }
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) add(cellKey(cx + dx, cy + dy));
-  }
-  return cellList;
+interface Cell {
+  lists: (Line[] | undefined)[];
+  /** The last walk (`nextVisit`) that met this cell, so a walk takes each cell once, where it first meets it. */
+  visit: number;
 }
+type Grid = Map<number, Map<number, Cell>>;
+
+let nextVisit = 0;
 
 /**
  * Scratch for `cellsOf`, reused by every call rather than made anew for each of a large set's millions of lines: its answer is
  * read before the next call, which overwrites it.
  */
-const cellSeen = new Set<CellKey>();
-const cellList: CellKey[] = [];
+const cellList: Cell[] = [];
 
 /**
- * A cell's key: one number while both indices are within `KEY_REACH` of 0 (8,000 km at `CELL`), else a string. A string per
- * cell was a third of Holter Tower's set: 34 s of the merge itself and the garbage it left, of 163 s.
+ * The cells of `grid` that `l` passes, each once, in the order the walk first meets them; with `near`, the cells around them
+ * too: a drawing's lines sit on round coordinates, so one line drawn twice lies across a cell's edge (x = 0 and x = -7.5e-9),
+ * and a short line can sit in a cell a long one crosses at a corner. With `make`, a cell the grid lacks is made; without, it
+ * is passed over, as it holds no line. How many cells, in `cellList`.
  */
-type CellKey = number | string;
-const KEY_REACH = 2 ** 25;
-const cellKey = (cx: number, cy: number): CellKey => (Math.abs(cx) < KEY_REACH && Math.abs(cy) < KEY_REACH ? (cx + KEY_REACH) * 2 ** 26 + (cy + KEY_REACH) : `${cx}:${cy}`);
+function cellsOf(grid: Grid, l: Line, near: boolean, make: boolean): number {
+  const steps = Math.ceil(l.len / (CELL / 2)) + 1;
+  const visit = nextVisit++;
+  const reach = near ? 1 : 0;
+  let count = 0;
+  for (let i = 0; i < steps; i++) {
+    const t = (i * l.len) / (steps - 1);
+    const cx = Math.floor((l.sx + l.ux * t) / CELL);
+    const cy = Math.floor((l.sy + l.uy * t) / CELL);
+    for (let dx = -reach; dx <= reach; dx++) {
+      let column = grid.get(cx + dx);
+      if (!column) {
+        if (!make) continue;
+        grid.set(cx + dx, (column = new Map()));
+      }
+      for (let dy = -reach; dy <= reach; dy++) {
+        let cell = column.get(cy + dy);
+        if (!cell) {
+          if (!make) continue;
+          column.set(cy + dy, (cell = { lists: new Array<Line[] | undefined>(BINS + 1), visit: -1 }));
+        }
+        if (cell.visit === visit) continue;
+        cell.visit = visit;
+        cellList[count++] = cell;
+      }
+    }
+  }
+  return count;
+}
 
 /**
  * `a` and `b` are on one straight line: the shorter's ends lie within `TOL` of the longer's line. Their directions are not
@@ -75,9 +98,11 @@ const cellKey = (cx: number, cy: number): CellKey => (Math.abs(cx) < KEY_REACH &
  * ends, which turns a facet 2.6 mm long by 8e-5 rad, while its ends are the same place.
  */
 function onOneLine(a: Line, b: Line): boolean {
-  const [long, short] = a.len >= b.len ? [a, b] : [b, a];
-  const off = (x: number, y: number) => Math.abs(long.ux * (y - long.sy) - long.uy * (x - long.sx));
-  return off(short.sx, short.sy) < TOL && off(short.ex, short.ey) < TOL;
+  // Written out rather than through a pair and a closure: this runs for every line a search meets, and those made garbage.
+  const long = a.len >= b.len ? a : b;
+  const short = long === a ? b : a;
+  return Math.abs(long.ux * (short.sy - long.sy) - long.uy * (short.sx - long.sx)) < TOL
+    && Math.abs(long.ux * (short.ey - long.sy) - long.uy * (short.ex - long.sx)) < TOL;
 }
 
 /** What is left of `[lo, hi]` once `covered` is taken away, pieces shorter than `TOL` dropped. */
@@ -98,11 +123,11 @@ function uncovered(lo: number, hi: number, covered: readonly Span[]): Span[] {
 
 /**
  * The lines of a cell are listed by direction too, in `BINS` bins over half a turn, so a line meets only the lines that can lie on
- * it rather than every line crossing it: on Holter Tower's elevations, thousands of lines at right angles, which made the merge a
+ * it rather than every line crossing it: on a large model's elevations, thousands of lines at right angles, which made the merge a
  * third of the set's time. Two lines on one line differ in direction by at most asin(2 * TOL / the shorter's length), 0.167 rad
  * for a line `SHORT` long, under a bin's width (pi / 16, 0.196 rad): such a line is in its own bin or the next. A shorter line
  * can point anywhere: it is listed apart (`BINS`) and met by every line, and meets every line itself. Curved faces are drawn in
- * facets a few centimetres long, so `SHORT` is as small as that bound allows: at 5 cm, half of Holter's lines met every line.
+ * facets a few centimetres long, so `SHORT` is as small as that bound allows: at 5 cm, half of that model's lines met every line.
  */
 const BINS = 16;
 const SHORT = 0.012;
@@ -123,17 +148,14 @@ function lineOf(a: Pt, b: Pt): Line | null {
   return { sx: a.x, sy: a.y, ex: b.x, ey: b.y, ux, uy, len, bin: binOf(ux, uy, len), seq: -1, seen: -1 };
 }
 
-/** A cell's lines by direction bin (`binOf`), each list in the order the lines were registered. */
-type Grid = Map<CellKey, (Line[] | undefined)[]>;
-
 function register(grid: Grid, g: Line): void {
   // Its place in registration order, once: a line registered in two grids (`shapesOffLines`) keeps one.
   if (g.seq < 0) g.seq = nextSeq++;
-  for (const cell of cellsOf(g, false)) {
-    let bins = grid.get(cell);
-    if (!bins) { bins = new Array<Line[] | undefined>(BINS + 1); grid.set(cell, bins); }
-    const listed = bins[g.bin];
-    if (listed) listed.push(g); else bins[g.bin] = [g];
+  const count = cellsOf(grid, g, false, true);
+  for (let c = 0; c < count; c++) {
+    const lists = cellList[c].lists;
+    const listed = lists[g.bin];
+    if (listed) listed.push(g); else lists[g.bin] = [g];
   }
 }
 
@@ -141,12 +163,19 @@ function register(grid: Grid, g: Line): void {
 const heads: Line[][] = [];
 const at: number[] = [];
 
+/** `list` into `heads` at `n` when it holds a line; how many lists then. */
+function take(list: Line[] | undefined, n: number): number {
+  if (!list?.length) return n;
+  heads[n] = list;
+  at[n] = 0;
+  return n + 1;
+}
+
 /** The lists of a cell whose lines can lie on `g` (`binOf`) into `heads`; how many. */
-function listsFor(bins: readonly (Line[] | undefined)[], g: Line): number {
+function listsFor(lists: readonly (Line[] | undefined)[], g: Line): number {
   let n = 0;
-  const take = (list: Line[] | undefined) => { if (list?.length) { heads[n] = list; at[n] = 0; n++; } };
-  if (g.bin === BINS) for (const list of bins) take(list);
-  else { take(bins[(g.bin + BINS - 1) % BINS]); take(bins[g.bin]); take(bins[(g.bin + 1) % BINS]); take(bins[BINS]); }
+  if (g.bin === BINS) for (let b = 0; b <= BINS; b++) n = take(lists[b], n);
+  else { n = take(lists[(g.bin + BINS - 1) % BINS], n); n = take(lists[g.bin], n); n = take(lists[(g.bin + 1) % BINS], n); n = take(lists[BINS], n); }
   return n;
 }
 
@@ -154,10 +183,9 @@ function listsFor(bins: readonly (Line[] | undefined)[], g: Line): number {
 function coveredSpans(grid: Grid, g: Line): Span[] {
   const spans: Span[] = [];
   const query = nextQuery++;
-  for (const cell of cellsOf(g, true)) {
-    const bins = grid.get(cell);
-    if (!bins) continue;
-    const n = listsFor(bins, g);
+  const count = cellsOf(grid, g, true, false);
+  for (let c = 0; c < count; c++) {
+    const n = listsFor(cellList[c].lists, g);
     // The lines of those lists in the order they were registered, as the cell's one list gave them before.
     for (;;) {
       let pick = -1;
