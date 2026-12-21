@@ -8,6 +8,9 @@
  * holds a model; a line of each of its elements goes through the app's pens (`viewportPens` with the app's own `cadPenContext`), its
  * tags and the layer step, and the same lines through the engine's (`elementPens` with `dxfSheetOptionsOf`, what `build` draws a sheet
  * with). The naming rule itself is the engine's `dxf-element-sublayers.test.ts`.
+ *
+ * And the app names a proxy by what it is now: one renamed, given an ObjectType, or whose type is renamed in the session (the store's
+ * `setAttribute`, the edit overlay) moves to the layer of its new name, as the app's lists show it.
  */
 
 import '@/test/setup-dom.js';
@@ -16,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { MutablePropertyView } from '@ifc-lite/mutations';
 import { IfcParser, type IfcDataStore } from '@ifc-lite/parser';
 import { dxfSheetOptionsOf, elementLayerRules, elementPens, layerAndPens, penTags } from '@bimvoice/ifcsheet/dxf';
 import { cadPenContext } from '@/project/cad-layer-material';
@@ -72,5 +76,52 @@ describe('by element, the app and the engine put a proxy on the same sublayer', 
     const engine = [layerOf('CUT', 0.5, false, '#000000', element.tags({ ifcType: 'IfcBuildingElementProxy', entityId: 106 })).name, layerOf('CUT', 0.5, false, '#000000', element.tags({})).name].sort();
     assert.deepEqual(app, engine);
     assert.deepEqual(app, ['CUT', 'X-ELEM-CHAIR']);
+  });
+
+  describe('through the edit overlay', () => {
+    let held: Pick<ReturnType<typeof useViewerStore.getState>, 'mutationViews' | 'undoStacks' | 'redoStacks' | 'mutationBatchTags' | 'dirtyModels' | 'mutationVersion' | 'collabRole' | 'editEnabled'>;
+    before(() => {
+      const { mutationViews, undoStacks, redoStacks, mutationBatchTags, dirtyModels, mutationVersion, collabRole, editEnabled } = useViewerStore.getState();
+      held = { mutationViews, undoStacks, redoStacks, mutationBatchTags, dirtyModels, mutationVersion, collabRole, editEnabled };
+      useViewerStore.setState({
+        mutationViews: new Map([['m', new MutablePropertyView(store.properties ?? null, 'm')]]),
+        undoStacks: new Map(), redoStacks: new Map(), mutationBatchTags: new Map(), dirtyModels: new Set(), mutationVersion: 0, collabRole: null, editEnabled: true,
+      });
+    });
+    after(() => useViewerStore.setState(held));
+
+    /** The layers the app's sheet writes the fixture's elements on, by express id. */
+    const layers = (): Record<number, string> => Object.fromEntries(ELEMENTS.map((id) => {
+      const drawing = { lines: [line(id, 0)], cutPolygons: [], bounds: null } as unknown as Drawing2D;
+      const pens = viewportPens(drawing, undefined, { scale: 1000, x: 1, y: 1 }, 'down', [], cadPenContext(elementLayerRules())).filter((p) => p.stroke);
+      assert.equal(pens.length, 1, `#${id} is drawn by one pen`);
+      return [id, layerOf(pens[0].layer, pens[0].width, !!pens[0].dash, pens[0].stroke ?? '#000000', pens[0]).name];
+    }));
+    const set = (id: number, attribute: string, value: string) => assert.ok(useViewerStore.getState().setAttribute('m', id, attribute, value), `${attribute} of #${id} is written`);
+
+    it('a proxy renamed, given an ObjectType, or whose type is renamed is on the layer of its new name; the others stay', () => {
+      const asLoaded = layers();
+      assert.deepEqual(asLoaded, { 106: 'X-ELEM-CHAIR', 116: 'X-ELEM-CHAIR', 126: 'X-ELEM-DESK', 136: 'X-ELEM-PLANTER', 146: 'X-ELEM-SHELF_A_B_60_40_OAK', 156: 'X-ELEM-LAMP', 166: 'X-ELEM', 176: 'A-FURN' });
+
+      // The planter has no type and no ObjectType: its Name is its layer.
+      set(136, 'Name', 'Bench');
+      assert.deepEqual(layers(), { ...asLoaded, 136: 'X-ELEM-BENCH' });
+
+      // An ObjectType goes before the Name.
+      set(136, 'ObjectType', 'Seat');
+      assert.deepEqual(layers(), { ...asLoaded, 136: 'X-ELEM-SEAT' });
+
+      // The proxy that said nothing gets a name, and a layer.
+      set(166, 'Name', 'Bin');
+      assert.deepEqual(layers(), { ...asLoaded, 136: 'X-ELEM-SEAT', 166: 'X-ELEM-BIN' });
+
+      // The chairs' type (#60) is renamed: both chairs follow, though neither was touched.
+      set(60, 'Name', 'Stool');
+      assert.deepEqual(layers(), { ...asLoaded, 106: 'X-ELEM-STOOL', 116: 'X-ELEM-STOOL', 136: 'X-ELEM-SEAT', 166: 'X-ELEM-BIN' });
+
+      // A chair's own Name is not what names it while its type has one.
+      set(106, 'Name', 'Throne');
+      assert.equal(layers()[106], 'X-ELEM-STOOL');
+    });
   });
 });

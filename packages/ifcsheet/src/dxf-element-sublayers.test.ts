@@ -18,7 +18,7 @@ import type { CadLayerRule } from './cad-layers.js';
 import { DEFAULT_DRAFT_LAYER } from './default-draft-layer.js';
 import { dxfLayers, dxfText } from './__fixtures__/dxf-text.js';
 import { layerAndPens } from './dxf-cad-layers.js';
-import { dxfSheetOptionsOf, elementSublayersOf, keptSublayers, SUBLAYER_CAP, SUBLAYER_NAME_MAX, sublayerName } from './dxf-element-sublayers.js';
+import { dxfSheetOptionsOf, elementSublayersOf, keptSublayers, RESERVED_SUBLAYERS, SUBLAYER_CAP, SUBLAYER_NAME_MAX, sublayerName } from './dxf-element-sublayers.js';
 import { elementLayerRules, elementPens, GENERIC_LAYER } from './dxf-export-options.js';
 import { layerTags, lineTags, penTags, type DxfTags } from './dxf-pen-tags.js';
 import { openModel } from './headless.js';
@@ -106,13 +106,33 @@ describe('a name as one field of a layer name', () => {
     expect(sublayerName('y'.repeat(300))).toHaveLength(SUBLAYER_NAME_MAX);
   });
 
+  it('never spells a field the generic layer\'s own rules use: a kind named "Hidd" is not on the hidden-line layer', async () => {
+    expect(RESERVED_SUBLAYERS).toContain('HIDD');
+    for (const raw of ['Hidd', 'HIDD', ' hidd ', 'hidd_', '-Hidd-']) expect(sublayerName(raw), raw).toBe('HIDD_');
+    // Only the whole field is reserved.
+    expect(sublayerName('Hidden')).toBe('HIDDEN');
+    expect(sublayerName('Hidd 2')).toBe('HIDD_2');
+    // Every suffix the standard's rules put after the generic layer's name is reserved.
+    const suffixes = elementLayerRules().filter((r) => r.sublayerBase && r.layer !== r.sublayerBase).map((r) => r.layer.slice((r.sublayerBase as string).length + 1));
+    expect(suffixes.length).toBeGreaterThan(0);
+    for (const suffix of suffixes) expect(RESERVED_SUBLAYERS, suffix).toContain(suffix);
+
+    // On a model: two proxies named Hidd and one that says nothing. Their seen and hidden lines are on four layers, none shared.
+    const store = (await openModel(proxyModel(['Hidd', 'Hidd', '']), { geometry: false })).dataStore;
+    expect(layerOf(store, 100)).toBe('X-ELEM-HIDD_');
+    expect(layerOf(store, 100, 'HIDDEN')).toBe('X-ELEM-HIDD_-HIDD');
+    expect(layerOf(store, 102)).toBe(GENERIC_LAYER);
+    expect(layerOf(store, 102, 'HIDDEN')).toBe('X-ELEM-HIDD');
+    expect(layerOf(store, 100)).not.toMatch(FORBIDDEN);
+  });
+
   it('is empty when nothing of the name can be written', () => {
     for (const raw of ['', '   ', '---', '<>', '椅子']) expect(sublayerName(raw), raw).toBe('');
   });
 });
 
 const HEAD = `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('proxies'),'2;1');\nFILE_NAME('p.ifc','2026-12-21T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n`;
-/** A model of proxies named `names`, in that order, from express id 100 on; no geometry. */
+/** A model of proxies named `names` ('' for one with no Name), in that order, from express id 100 on; no geometry. */
 function proxyModel(names: readonly string[]): Uint8Array {
   const gid = (n: number) => `0${String(n).padStart(21, '0')}`;
   const ids = names.map((_, i) => 100 + i);
@@ -120,7 +140,7 @@ function proxyModel(names: readonly string[]): Uint8Array {
 #2=IFCUNITASSIGNMENT((#1));
 #3=IFCPROJECT('${gid(1)}',$,'P',$,$,$,$,$,#2);
 #6=IFCBUILDINGSTOREY('${gid(2)}',$,'Ground',$,$,$,$,$,.ELEMENT.,0.);
-${names.map((name, i) => `#${ids[i]}=IFCBUILDINGELEMENTPROXY('${gid(ids[i])}',$,'${name}',$,$,$,$,$,.NOTDEFINED.);`).join('\n')}
+${names.map((name, i) => `#${ids[i]}=IFCBUILDINGELEMENTPROXY('${gid(ids[i])}',$,${name ? `'${name}'` : '$'},$,$,$,$,$,.NOTDEFINED.);`).join('\n')}
 #50=IFCRELCONTAINEDINSPATIALSTRUCTURE('${gid(3)}',$,$,$,(${ids.map((id) => `#${id}`).join(',')}),#6);
 ENDSEC;\nEND-ISO-10303-21;\n`);
 }
@@ -134,7 +154,7 @@ describe(`at most ${SUBLAYER_CAP} sublayers a model`, () => {
     expect(found.size).toBe(SUBLAYER_CAP);
   });
 
-  it('a model of thousands of proxies, each with a name of its own, has layers only for the names elements share', async () => {
+  it('a model of thousands of proxies, each with a name of its own, has the cap\'s layers and no more, the names elements share first', async () => {
     // 3000 numbered proxies, and among them three chairs and two desks.
     const names = Array.from({ length: 3000 }, (_, i) => `Proxy ${i}`);
     names.splice(10, 0, 'Chair');
@@ -142,14 +162,46 @@ describe(`at most ${SUBLAYER_CAP} sublayers a model`, () => {
     names.push('Chair', 'Desk');
     const store = (await openModel(proxyModel(names), { geometry: false })).dataStore;
     const found = elementSublayersOf(store);
-    expect([...new Set(found.values())].sort()).toEqual(['CHAIR', 'DESK']);
-    expect(found.size).toBe(5);
-    // A numbered proxy stays on the plain generic layer; the layer table of the model holds three proxy layers, not 3002.
-    const numbered = 100 + names.indexOf('Proxy 1234');
+    const kinds = new Set(found.values());
+    expect(kinds.size).toBe(SUBLAYER_CAP);
+    expect(kinds.has('CHAIR') && kinds.has('DESK')).toBe(true);
+    // The five chairs and desks, and one numbered proxy for each place left under the cap, the first by name.
+    expect(found.size).toBe(5 + SUBLAYER_CAP - 2);
+    expect(kinds.has('PROXY_0')).toBe(true);
+    // Any other numbered proxy stays on the plain generic layer: the layer table holds the cap's layers and X-ELEM, not 3002.
+    const numbered = 100 + names.indexOf('Proxy 2999');
     expect(found.has(numbered)).toBe(false);
     expect(layerOf(store, numbered)).toBe(GENERIC_LAYER);
     expect(layerOf(store, 100 + names.indexOf('Chair'))).toBe('X-ELEM-CHAIR');
-    expect(new Set(names.map((_, i) => layerOf(store, 100 + i))).size).toBe(3);
+    expect(new Set(names.map((_, i) => layerOf(store, 100 + i))).size).toBe(SUBLAYER_CAP + 1);
+  });
+
+  it('one name more than the cap costs one layer, not every name a single element has', () => {
+    // Three names elements share and 45 a single element has: 48, the cap. One more single name was a drop to three layers.
+    const shared: [string, number][] = [['CHAIR', 9], ['DESK', 4], ['LAMP', 2]];
+    const single = (n: number) => Array.from({ length: n }, (_, i): [string, number] => [`S${String(i).padStart(2, '0')}`, 1]);
+    expect(keptSublayers(new Map([...shared, ...single(45)])).size).toBe(SUBLAYER_CAP);
+    const kept = keptSublayers(new Map([...single(46), ...shared]));
+    expect(kept.size).toBe(SUBLAYER_CAP);
+    for (const [name] of shared) expect(kept.has(name), name).toBe(true);
+    // The single names fill the 45 places left, by name: only the last is left on the plain layer.
+    expect(single(46).map(([name]) => name).filter((name) => !kept.has(name))).toEqual(['S45']);
+    // And so on: each further name leaves one more out, and the shared ones stay however many single ones there are.
+    for (const n of [47, 60, 500]) {
+      const more = keptSublayers(new Map([...shared, ...single(n)]));
+      expect(more.size, String(n)).toBe(SUBLAYER_CAP);
+      expect(shared.every(([name]) => more.has(name)), String(n)).toBe(true);
+    }
+  });
+
+  it('the same on a model: 3 kinds of several proxies and 46 of one each give 48 sublayers', async () => {
+    const names = [...Array.from({ length: 46 }, (_, i) => `Single ${String(i).padStart(2, '0')}`), 'Chair', 'Chair', 'Desk', 'Desk', 'Lamp', 'Lamp'];
+    const found = await sublayersOf(names);
+    const kinds = new Set(found.values());
+    expect(kinds.size).toBe(SUBLAYER_CAP);
+    expect(['CHAIR', 'DESK', 'LAMP'].every((k) => kinds.has(k))).toBe(true);
+    expect(found.size).toBe(6 + 45);
+    expect(kinds.has('SINGLE_45')).toBe(false);
   });
 
   it('over the cap the names the most elements share are kept, by name where equal, whatever the order they are met in', () => {
