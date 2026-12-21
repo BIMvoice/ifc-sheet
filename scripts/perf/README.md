@@ -3726,3 +3726,16 @@ Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the wo
   - stamp lines in place of a per-query set, and reuse the cell scratch.
   Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
 - **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
+
+## IfcSheet set builds: the overlap merge's grid without garbage (2026-12-21)
+
+After the entry above, one profiled `ifcsheet build` of Holter Tower (115 s, 28 sheets) still spent 28% in the garbage collector. Samples of the collector, put on the stack sampled just before them, gave `coveredSpans` in `line-overlap.ts` about 5 s of collection on top of its 7.9 s of its own.
+
+- **Not the dead end above:** that entry turned the string key into one number and still made a key, a `Set` entry and a list entry per cell visited. Here no cell visit allocates anything:
+  - the grid is a map of columns by integer x, each a map of cells by integer y, so a lookup takes two small integers and a missing column skips its whole stripe;
+  - a cell carries the stamp of the last walk that met it, in place of the shared `Set` and its list;
+  - the on-one-line test compares the two lines without making a pair array and a closure per pair.
+  The cells are walked in the same order and every floating-point operation is the same, so the output is byte-identical.
+- **Win:** Holter's set took 116.3 and 116.9 s on main and 98.0 and 105.0 s on the branch, alternating, at load under 6. Skolebygg took 31.3 s and 29.2 s. Every sheet and viewport SVG of both models hashes the same on both sides, once the ids each run makes afresh are numbered by first appearance.
+- **Not a memory win:** peak resident memory moved between 5.4 and 6.4 GB from run to run on both sides, more than any difference between them.
+- **Left:** `place` and `roundsAlike` in drawing-2d's `repeated-bodies.ts` (about 9 s together, little collection) and the section cutter (7 s) are now the largest code costs.
