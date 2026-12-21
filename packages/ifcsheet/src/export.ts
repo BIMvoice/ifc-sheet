@@ -25,6 +25,7 @@
 
 import type { Polyline, SheetGraphic, SheetText } from './sheet-graphic.js';
 import { FILL_HATCH } from './sheet-colours.js';
+import { paintRegions, strokeRuns } from './pdf-paths.js';
 
 /** jsPDF line widths, mm, of the sheet's own marks (the drawings take their pens from `sheet.pens`). */
 const PEN = { frame: 0.5, mark: 0.18, symbol: 0.25 } as const;
@@ -102,13 +103,10 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
   doc.setFont('Inter', 'normal');
   sheets.forEach((sheet, i) => {
     if (i > 0) doc.addPage(page(sheet).format, page(sheet).orientation);
+    // A pen's paths go into the page as one string, not a jsPDF call a point (`pdf-paths.ts`): the same operators, far fewer strings held.
     const stroke = (polylines: readonly Polyline[], width: number) => {
       doc.setLineWidth(width);
-      for (const pts of polylines) {
-        if (pts.length < 2) continue;
-        const deltas = pts.slice(1).map((p, j) => [p.x - pts[j].x, p.y - pts[j].y]);
-        doc.lines(deltas, pts[0].x, pts[0].y, [1, 1], 'S', false);
-      }
+      strokeRuns(doc, polylines);
     };
     // The pictures laid under the views (#457), beneath everything else, each clipped to its viewport's box: the app's `<image>` and its `matrix`.
     for (const u of sheet.underlays) {
@@ -133,14 +131,13 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     // Every run is open: a closed ring repeats its first point (`sheet-graphic.ts`), a clipped one must not be closed across the cut.
     // A colour scheme's fills go down first, under every line; each region is one even-odd path, so a hole stays open.
     for (const fill of sheet.fills) {
-      const ops = fill.loops.flatMap((pts) => [{ op: 'm', c: [pts[0].x, pts[0].y] }, ...pts.slice(1, -1).map((p) => ({ op: 'l', c: [p.x, p.y] })), { op: 'h' }]);
       doc.setFillColor(fill.colour);
       if (fill.surface) {
         // A coloured surface is filled non-zero and stroked with a hairline of its own colour, as the app's sheet draws it: viewers anti-alias the seam between two filled triangles into a faint line.
         doc.setDrawColor(fill.colour);
         doc.setLineWidth(0.1);
-        doc.path(ops).fillStroke();
-      } else doc.path(ops).fillEvenOdd();
+        paintRegions(doc, [fill.loops], 'B');
+      } else paintRegions(doc, [fill.loops], 'f*');
       // A value's hatch (#493) goes over its colour and under every line.
       if (fill.hatch) {
         doc.setDrawColor(FILL_HATCH.ink);
@@ -151,7 +148,7 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     for (const pen of sheet.pens) {
       if (pen.fill) {
         doc.setFillColor(pen.fill);
-        for (const region of pen.regions) doc.path(region.flatMap((pts) => [{ op: 'm', c: [pts[0].x, pts[0].y] }, ...pts.slice(1, -1).map((p) => ({ op: 'l', c: [p.x, p.y] })), { op: 'h' }])).fillEvenOdd();
+        paintRegions(doc, pen.regions, 'f*');
         continue;
       }
       doc.setDrawColor(pen.stroke ?? '#000000');
@@ -167,9 +164,10 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
       if (s.opacity !== undefined) opacity(doc, s.opacity);
       if (s.fill) {
         doc.setFillColor(s.colour);
-        const closed = s.runs.filter((run) => run.length > 2).map((run) => [{ op: 'm', c: [run[0].x, run[0].y] }, ...run.slice(1, -1).map((p) => ({ op: 'l', c: [p.x, p.y] })), { op: 'h' }]);
+        const closed = s.runs.filter((run) => run.length > 2);
         // A region is one even-odd path, so an island stays open; any other fill is a path to itself.
-        if (s.region) { if (closed.length) doc.path(closed.flat()).fillEvenOdd(); } else for (const ops of closed) doc.path(ops).fill();
+        if (s.region) paintRegions(doc, closed.length ? [closed] : [], 'f*');
+        else paintRegions(doc, closed.map((run) => [run]), 'f');
       } else {
         doc.setDrawColor(s.colour);
         doc.setLineDashPattern(s.dash ? [...s.dash] : [], 0);
@@ -183,7 +181,7 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     doc.setDrawColor('#000000');
     // The viewports' north arrows and scale bars: the solid halves in black, every outline at the pen of the app's SITE-SYMBOLS layer.
     doc.setFillColor('#000000');
-    for (const pts of sheet.symbols.solids) doc.path([{ op: 'm', c: [pts[0].x, pts[0].y] }, ...pts.slice(1, -1).map((p) => ({ op: 'l', c: [p.x, p.y] })), { op: 'h' }]).fill();
+    paintRegions(doc, sheet.symbols.solids.map((pts) => [pts]), 'f');
     stroke(sheet.symbols.strokes, PEN.symbol);
     for (const t of sheet.texts) {
       // jsPDF sizes text in points.
