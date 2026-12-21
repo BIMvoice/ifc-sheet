@@ -11,17 +11,19 @@
 # Exempt: the `queue-exempt` label and Dependabot. Nothing else. Maintainers
 # are NOT exempt: every agent PR here comes from the maintainer's account.
 #
-# Why pull_request_target: a fork PR gets a read-only token under
-# `pull_request`, and converting to draft needs write access. This is safe
-# for the same reasons as label-automerge.yml: the only checkout is the BASE
-# branch (the default ref of pull_request_target; there is no `ref:` and no
-# PR head is fetched), so no code from the pull request ever runs. The script
+# Why pull_request and not pull_request_target: GitHub blocks
+# pull_request_target on public repositories by default (every run ended in
+# startup_failure from 2026-12-02), and this repository's PRs come from its own
+# branches, where pull_request gets the write scopes asked for below. A fork's
+# PR is skipped here (its token is read-only, so the run could only fail):
+# the hourly schedule guards it. The checkout is the BASE branch, named
+# explicitly, so the script that runs is main's, never the PR's. The script
 # reads the PR's number from the event through an env var, never
 # interpolated into the script, and asks the API for everything else.
 name: Queue guard
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review]
   schedule:
     - cron: '17 * * * *'
@@ -44,12 +46,15 @@ concurrency:
 jobs:
   guard:
     name: Queue guard
+    # A fork's PR is left to the hourly run: its token cannot convert a PR to a draft.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       # The base branch (or the default branch on a schedule), never the PR.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7
