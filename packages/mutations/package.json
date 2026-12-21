@@ -22,7 +22,7 @@
   "dependencies": {
     "@ifc-lite/data": "workspace:^",
     "@ifc-lite/regex-guard": "workspace:^",
-    "@noble/hashes": "^2.4.0"
+    "@noble/hashes": "^2.5.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
