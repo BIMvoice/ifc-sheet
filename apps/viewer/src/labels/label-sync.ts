@@ -23,7 +23,7 @@ import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { refreshCeilingTags } from '@/rcp/ceiling-tag-sync';
 import { settleLeader } from './label-attach';
-import { isTypedTag, settleTagLeaders } from './tag-leader';
+import { isLeaderTagText, settleTagLeaders } from './tag-leader';
 import { labelElementByGlobalId } from './label-element';
 import { extrasOf, labelFrameOf, resolveWithExtras, withLeaderEnd } from '@bimvoice/ifcsheet';
 import type { LabelElement } from '@bimvoice/ifcsheet';
@@ -87,7 +87,7 @@ export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationTy
 export function refreshParametricLabels(locale: SheetLocale): void {
   const { drafts, annotationTypes } = useProjectStore.getState();
   const labels = settleLabels(drafts, annotationTypes ?? [], labelElementByGlobalId, locale, (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId));
-  // A tag whose type says when its leader shows (#1028) follows the same rule.
+  // A tag text whose type says when its leader shows (#1028) follows the same rule. A tag saved as a leader is left as it is.
   const next = settleTagLeaders(labels, annotationTypes ?? [], (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId), withAnnotationScreenUp);
   if (next !== drafts) useProjectStore.setState({ drafts: next, dirty: true });
 }
@@ -101,8 +101,7 @@ export function useParametricLabelSync(): void {
   // The sources of the tag fields: a label takes the text the new sources give.
   const tagFields = useProjectStore((s) => s.tagFields);
   const drafts = useProjectStore((s) => s.drafts);
-  // The tags a tag type stamps too, a leader or a text: the type's leader mode decides which each is (#1028).
-  const count = useProjectStore((s) => s.drafts.filter((d) => isParametricLabel(d) || isTypedTag(d)).length);
+  const count = useProjectStore((s) => s.drafts.filter((d) => isParametricLabel(d) || isLeaderTagText(d)).length);
   // `drafts` too: a label dragged by hand gains or loses its leader. Settling twice changes nothing, so this cannot loop.
   useEffect(() => {
     if (count > 0) refreshParametricLabels(locale);

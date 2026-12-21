@@ -48,13 +48,19 @@ const element = (guid: string): LabelElement | null => (CLASS[guid] ? {
   typePropertySets: () => [], typeQuantitySets: () => [], materials: () => [], storey: () => '', lengthUnitScale: () => 1,
 } : null);
 
-function inputs(over: { existing?: readonly DraftEntity[]; parts?: TagParts } = {}): TagAllInputs {
+/** The same elements in a model that gives none of them a mark. */
+const unmarked = (guid: string): LabelElement | null => {
+  const el = element(guid);
+  return el ? { ...el, attribute: () => '' } : null;
+};
+
+function inputs(over: { existing?: readonly DraftEntity[]; parts?: TagParts; setDrafts?: readonly DraftEntity[]; read?: (guid: string) => LabelElement | null } = {}): TagAllInputs {
   const [mark, room] = TAGALL_TYPES;
   let n = 0;
   return {
     onPlan: false, elements: [], cutElements, targets, rooms: [], existing: over.existing ?? [],
     placement: { viewId: 'v', layerId: 'l', textHeight: 2.5 * SCALE, textStyle: 'Standard', dimStyle: 'Standard', paperUnit: SCALE, locale: 'en' },
-    types: { mark: mark!, room: room! }, env: { read: element, up: 1, styled: () => ({}), newId: () => `t${++n}` },
+    types: { mark: mark!, room: room! }, ...(over.setDrafts ? { setDrafts: over.setDrafts } : {}), env: { read: over.read ?? element, up: 1, styled: () => ({}), newId: () => `t${++n}` },
     reader: { sectionLink: () => null, measure }, rectsOf: annotationRects(measure), ...(over.parts ? { parts: over.parts } : {}),
   };
 }
@@ -119,5 +125,20 @@ describe('TAGALL on a section or an elevation tags the doors and windows it show
   it('leaves out the kind an annotation preset leaves out', () => {
     expect(taggedOf(planTagAll(inputs({ parts: { doors: false, windows: true, rooms: true } })).add)).toEqual(['cut', 'east', 'west']);
     expect(taggedOf(planTagAll(inputs({ parts: { doors: true, windows: false, rooms: true } })).add)).toEqual(['door']);
+  });
+
+  it('gives a door or window with no mark the number its plan gave it, and one no view numbered a number no other element has', () => {
+    const alone = marks(planTagAll(inputs({ read: unmarked })).add);
+    expect(alone.map((d) => d.params.numbered).sort(), 'with no other view to read: numbered from 1').toEqual([1, 2, 3, 4]);
+
+    // The plan numbered the east window 7, and a door this view does not show 9.
+    const like = alone[0]!;
+    const onPlan = (id: string, guid: string, numbered: number): DraftEntity => ({ ...like, id, viewId: 'plan', params: { ...like.params, labelOf: guid, numbered } });
+    const placed = marks(planTagAll(inputs({ read: unmarked, setDrafts: [onPlan('p1', 'east', 7), onPlan('p2', 'elsewhere', 9)] })).add);
+    const numberOf = new Map(placed.map((d) => [String(d.params.labelOf), d.params.numbered]));
+    expect(numberOf.get('east'), 'the east window reads as on its plan').toBe(7);
+    const east = placed.find((d) => d.params.labelOf === 'east')!;
+    expect(east.shape.type === 'text' ? east.shape.text : '').toBe('7');
+    expect(['cut', 'door', 'west'].map((g) => numberOf.get(g)).sort(), 'the others: past the highest number in the set').toEqual([10, 11, 12]);
   });
 });

@@ -11,27 +11,29 @@
  * (`settleLeader`, one rule for placing and for dragging), on a plan, an
  * elevation and a section alike.
  *
- * The type decides for every tag stamped with it, not only for the ones placed
- * after it said so: a tag drawn as a leader takes the text form when its type
- * comes to say `never` or `displaced` (`settleTagLeaders`), and a tag whose
- * element has no outline in the view (a room on a section, whose space the
- * drawing does not show) keeps the point it was picked at in its place
- * (`anchorRing`). Before, both kept their arrow whatever the type said.
+ * A tag whose element has no outline in the view (a room on a section, whose
+ * space the drawing does not show) keeps the point it was picked at in its
+ * place (`anchorRing`), so its type still decides its leader.
+ *
+ * A project saved before the type could say so holds such tags drawn as
+ * leaders. Opening it changes none of them: the leader is read and drawn as it
+ * was saved, elbow and text where they were. A tag takes the text form the
+ * first time the person edits it, in that edit's own undo step
+ * (`tag-first-edit.ts`), and only when the text form can hold it
+ * (`leaderTagAsText`).
  */
 
 import type { AnnotationType } from '@/catalogue/types';
 import type { AnnotationShape, DraftEntity, Pt } from '@/drafting/types';
 import { paperUnitOf } from '@/project/drafting-standards';
-import { centredAnchor, ringToRef, type LeaderMode } from '@bimvoice/ifcsheet';
+import { centredAnchor, leaderTextRight, ringToRef, type LeaderMode } from '@bimvoice/ifcsheet';
 import { annotationScreenUp } from '@/drafting/annotation';
+import { textBlock } from '@/drafting/text-block';
 import { textWidthEm } from '@/drafting/text-width';
 import { settleLeader, withLeader } from './label-attach';
 
 /** A tag text with its element's outline: the kind whose leader follows its type's mode. */
 export const isLeaderTagText = (d: DraftEntity): boolean => d.shape.type === 'text' && typeof d.params.tagOf === 'string' && typeof d.params.atype === 'string' && typeof d.params.labelRef === 'string';
-
-/** A tag stamped with a tag type, drawn either way (a leader, or a text with its element's outline): the type's leader mode decides which it is. */
-export const isTypedTag = (d: DraftEntity): boolean => typeof d.params.tagOf === 'string' && typeof d.params.atype === 'string' && (d.shape.type === 'leader' || isLeaderTagText(d));
 
 /** Half the side of the outline that stands in for an element with none in the view, drawing metres. */
 const ANCHOR_HALF = 0.001;
@@ -48,33 +50,44 @@ export function tagShape(anchor: Pt, ring: readonly Pt[] | null, to: Pt, text: s
   return withLeader(plain, ring ?? anchorRing(anchor), mode, paperUnitOf(viewId));
 }
 
+/** The gap a leader leaves between its end and its text, paper millimetres (`drawLeader` in the engine's `sheet-marks.ts`). */
+const LEADER_TEXT_GAP_MM = 0.75;
+/** How far under a leader's end the baseline of its text runs, in text heights (the same place). */
+const LEADER_BASELINE = 0.35;
+
 /**
- * A tag drawn as a leader, as the text its type's `mode` (`never` or `displaced`) makes it: the text where the leader's
- * was, the point its arrow touched kept as its outline, so the mode gives it a leader back to that point or none.
- * Measured in the tag's own view (`up`).
+ * A tag drawn as a leader, as the text its type's `mode` (`never` or `displaced`) makes it, or null when the text form
+ * cannot hold it: a text carries one straight leader, so a leader with an elbow stays the leader it is. The text stands
+ * where the leader's stood on the paper (beyond the end of the last segment, on the side it was on), and the point the
+ * arrow touched is kept as its outline, so the mode gives it a leader back to that point or none. The style it was given
+ * as a leader is the style a text takes (`styledParamsIn`), so its params stay. Measured in the tag's own view: `right`
+ * is its screen-right sign, the screen-up one the annotation frame's.
  */
-function leaderTagAsText(d: DraftEntity, mode: LeaderMode, paperUnit: number): DraftEntity {
-  if (d.shape.type !== 'leader' || d.shape.pts.length < 2) return d;
+export function leaderTagAsText(d: DraftEntity, mode: LeaderMode, paperUnit: number, right: 1 | -1): DraftEntity | null {
+  if (d.shape.type !== 'leader' || d.shape.pts.length !== 2) return null;
   const { pts, text, height, leaderEnd } = d.shape;
+  const end = pts[1]!;
+  const gap = LEADER_TEXT_GAP_MM * paperUnit;
+  const width = textBlock(text, height).box.x1;
+  // A text's point is the start of its first line: the left of the block on screen, whichever way the view's x runs.
+  const x = leaderTextRight(pts, right) ? end.x + right * gap : end.x - right * (gap + width);
+  const plain = { type: 'text' as const, p: { x, y: end.y - annotationScreenUp() * LEADER_BASELINE * height }, text, height, rotation: 0, ...(leaderEnd ? { leaderEnd } : {}) };
   const ring = anchorRing(pts[0]!);
-  const plain = { type: 'text' as const, p: centredAnchor(pts[pts.length - 1]!, text, height, undefined, annotationScreenUp(), textWidthEm), text, height, rotation: 0, ...(leaderEnd ? { leaderEnd } : {}) };
   return { ...d, shape: withLeader(plain, ring, mode, paperUnit), params: { ...d.params, labelRef: ringToRef(ring) } };
 }
 
 /**
- * `drafts` with every typed tag brought in line with where it is and its type's mode; the same array when nothing changed.
- * A tag text takes the leader the mode gives it (a type that says nothing is `always`); a tag still drawn as a leader
- * becomes a text when its type says `never` or `displaced`. A tag whose type is gone keeps what it has.
+ * `drafts` with the leader of every tag text brought in line with where it is and its type's mode; the same array when
+ * nothing changed. A type that says nothing leaves its tags as they are, and a tag drawn as a leader is never touched
+ * here: this runs when a project opens, and opening changes nothing the person drew.
  */
 export function settleTagLeaders(drafts: DraftEntity[], types: readonly AnnotationType[], paperUnit: (viewId: string) => number, screenUp: (viewId: string) => 1 | -1, run: <T>(up: 1 | -1, f: () => T) => T): DraftEntity[] {
   let changed = false;
   const next = drafts.map((d) => {
-    if (!isTypedTag(d)) return d;
-    const type = types.find((t) => t.id === d.params.atype);
-    if (!type || type.tool !== 'tag') return d;
-    const mode = type.tagLeader ?? 'always';
-    if (d.shape.type === 'leader' && mode === 'always') return d;
-    const out = run(screenUp(d.viewId), () => (d.shape.type === 'leader' ? leaderTagAsText(d, mode, paperUnit(d.viewId)) : settleLeader(d, mode, paperUnit(d.viewId))));
+    if (!isLeaderTagText(d)) return d;
+    const mode = types.find((t) => t.id === d.params.atype)?.tagLeader;
+    if (!mode) return d;
+    const out = run(screenUp(d.viewId), () => settleLeader(d, mode, paperUnit(d.viewId)));
     if (out !== d) changed = true;
     return out;
   });

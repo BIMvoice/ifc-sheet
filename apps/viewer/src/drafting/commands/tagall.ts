@@ -46,6 +46,8 @@ export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: Tag
     targets: labelTargets(drawn),
     rooms: ctx.rooms(),
     existing: ctx.entities(),
+    // A door or window with no mark reads on an elevation the number its plan gave it (#1028).
+    ...(onPlan ? {} : { setDrafts: useProjectStore.getState().drafts }),
     placement: { viewId: ctx.viewId, layerId: ctx.layerId, textHeight: ctx.settings.textHeight, textStyle: ctx.settings.currentTextStyle, dimStyle: ctx.settings.currentDimStyle, paperUnit: paperUnitOf(ctx.viewId), locale: currentSheetLocale(getLocale()) },
     types: { mark: types.mark, room: types.room },
     read,

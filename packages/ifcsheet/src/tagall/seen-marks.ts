@@ -27,7 +27,11 @@ import type { ViewElement } from '../labels/view-elements.js';
 import type { TagAllDrafts } from './plan.js';
 import { ALL_TAG_PARTS, MARK_TYPE_ID } from './types.js';
 
-/** A door or window seen beyond the cut shows its face when what is seen of it is at least this wide and this high, metres; narrower, it is seen edge-on. */
+/**
+ * A door or window seen beyond the cut shows its face when what is seen of it is at least this wide and this high, metres;
+ * narrower, it is seen edge-on. Known limit: a real opening narrower than this seen face-on (a 0.15 m slit window) is
+ * taken for one seen edge-on and gets no mark; the Tag tool places it by hand.
+ */
 export const SEEN_FACE_MIN = 0.2;
 
 const MARK_REF = { kind: 'attribute', name: 'Mark' } as const;
@@ -84,12 +88,20 @@ export function seenMarkDrafts(input: TagAllDrafts, placedNow: readonly DraftEnt
   const out: SeenMarks = { drafts: [], marks: 0, numbered: 0, already: wanted.length - todo.length };
   if (todo.length === 0) return out;
 
-  // Numbered only when the mark reads nothing, as on a plan: never the Name, never a class word.
-  let counter = Math.max(0, ...input.existing.map((d) => (typeof d.params.numbered === 'number' ? d.params.numbered : 0)));
+  // Numbered only when the mark reads nothing, as on a plan: never the Name, never a class word. An element a view of the
+  // set has numbered already (its plan) keeps that number here, so it reads the same on both; one no view has numbered
+  // takes the next number past the highest in the set, so it never shares one with another element.
+  const numberOf = new Map<string, number>();
+  let counter = 0;
+  for (const d of [...(input.setDrafts ?? []), ...input.existing]) {
+    if (typeof d.params.numbered !== 'number') continue;
+    counter = Math.max(counter, d.params.numbered);
+    if (d.params.atype === MARK_TYPE_ID && typeof d.params.labelOf === 'string' && !numberOf.has(d.params.labelOf)) numberOf.set(d.params.labelOf, d.params.numbered);
+  }
   const extrasOf = new Map<string, LabelExtras>();
   for (const t of todo) {
     const el = env.read(t.guid);
-    if (el && !hasValue(readFieldValue(MARK_REF, el).value)) extrasOf.set(t.guid, { numbered: ++counter });
+    if (el && !hasValue(readFieldValue(MARK_REF, el).value)) extrasOf.set(t.guid, { numbered: numberOf.get(t.guid) ?? ++counter });
   }
   const items = todo.flatMap((t) => {
     const size = labelSize(env, input.types.mark, t.guid, at.textHeight, at.locale, extrasOf.get(t.guid));

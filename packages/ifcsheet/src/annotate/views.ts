@@ -49,6 +49,8 @@ export interface ReadCall<V, D> {
   drawing: D;
   /** The view's drafts now: the ones it came with, the run's own added and moved. */
   placed: readonly DraftEntity[];
+  /** What this run has added on the views before this one: an elevation reads the numbers its plans were just given from them (#1028). Absent: nothing. */
+  addedBefore?: readonly DraftEntity[];
   newId: () => string;
   locale: SheetLocale;
 }
@@ -175,6 +177,7 @@ export function runAnnotateCommand<V extends AnnotateView, D>(run: {
   drawing: D;
   command: AnnotateCommand;
   placed: readonly DraftEntity[];
+  addedBefore?: readonly DraftEntity[] | undefined;
   newId: () => string;
   locale: SheetLocale;
   tagParts?: TagParts | undefined;
@@ -182,7 +185,7 @@ export function runAnnotateCommand<V extends AnnotateView, D>(run: {
 }): { change: DraftChange; result: CommandResult } {
   const { readers, view, drawing, command } = run;
   const started = performance.now();
-  const call: ReadCall<V, D> = { view, drawing, placed: run.placed, newId: run.newId, locale: run.locale };
+  const call: ReadCall<V, D> = { view, drawing, placed: run.placed, ...(run.addedBefore ? { addedBefore: run.addedBefore } : {}), newId: run.newId, locale: run.locale };
   const plan = () => planCommand(command, readers, call, run.tagParts, run.labelPreset);
   const planned = readers.inFrame ? readers.inFrame(view, drawing, plan) : plan();
   const added = planned.add.length;
@@ -202,6 +205,8 @@ export async function annotateViews<V extends AnnotateView, D>(input: AnnotateVi
   const targets = input.views.filter((v) => commandsFor(v, choices).length > 0);
   const summary: SetSummary = { views: [], total: targets.length, added: 0, cancelled: false };
   const drafts = new Map<string, ViewDrafts>();
+  // What the run has added on the views done so far, for a view that reads another's (`ReadCall.addedBefore`).
+  const addedBefore: DraftEntity[] = [];
   for (const [i, planned] of targets.entries()) {
     if (input.signal?.aborted) { summary.cancelled = true; break; }
     const view = input.refresh ? input.refresh(planned) : planned;
@@ -219,7 +224,7 @@ export async function annotateViews<V extends AnnotateView, D>(input: AnnotateVi
       // One command at a time, the page free between them: DIMALL after TAGALL on a big plan is a second long.
       for (const command of commandsFor(view, choices)) {
         try {
-          const { change, result } = runAnnotateCommand({ readers, view, drawing, command, placed, newId: input.newId, locale: input.locale, tagParts: input.presets?.tagParts, labelPreset: input.presets?.labelPreset });
+          const { change, result } = runAnnotateCommand({ readers, view, drawing, command, placed, addedBefore, newId: input.newId, locale: input.locale, tagParts: input.presets?.tagParts, labelPreset: input.presets?.labelPreset });
           await input.afterCommand?.(view, command, change);
           placed = applied(placed, change);
           entry.results.push(result);
@@ -233,6 +238,7 @@ export async function annotateViews<V extends AnnotateView, D>(input: AnnotateVi
         if (input.signal?.aborted) { summary.cancelled = true; break; }
       }
       summary.added += entry.results.reduce((n, r) => n + r.added, 0);
+      addedBefore.push(...placed.filter((d) => !before.has(d.id)));
       drafts.set(view.id, {
         add: placed.filter((d) => !before.has(d.id)),
         update: new Map(placed.filter((d) => before.has(d.id) && before.get(d.id) !== d.shape).map((d) => [d.id, d.shape])),

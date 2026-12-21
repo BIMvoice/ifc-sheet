@@ -8,9 +8,10 @@
  * over the real FZK-Haus door, `never` leaves none (placed and moved), `displaced` has one only once the tag is away from the
  * door, and a type that says nothing is the leader every tag had.
  *
- * What that left: the type decided only for tags placed after it said so. A tag already drawn as a leader kept its arrow
- * when its type came to say `never`, placed and moved; and a tag of an element with no outline in the view (a room on a
- * section) was drawn as a leader whatever its type said. Both now follow their type.
+ * What that left: a tag of an element with no outline in the view (a room on a section) was drawn as a leader whatever
+ * its type said; it now follows its type. And what must not change: the sync that runs when a project opens leaves a tag
+ * saved as a leader, and a tag text whose type says nothing, exactly as they are (`tag-first-edit.test.ts` has the edit
+ * that converts one).
  */
 
 import '@/test/setup-dom.js';
@@ -91,46 +92,21 @@ describe('a tag whose type says when its leader shows (#1028), on an elevation o
   });
 });
 
-/** The tag `d` dragged to `to` (a leader's text end, or a text), then settled as the label sync settles it. */
-const moved = (d: DraftEntity, type: AnnotationType, to: Pt): DraftEntity => {
-  const shape = d.shape.type === 'leader' ? { ...d.shape, pts: [d.shape.pts[0]!, to] } : d.shape.type === 'text' ? { ...d.shape, p: to } : d.shape;
-  return settleTagLeaders([{ ...d, shape } as DraftEntity], [type], paperUnit, () => 1, withAnnotationScreenUp)[0]!;
-};
-
-describe('a tag follows its type however it was drawn (#1028), on an elevation over the FZK-Haus door', () => {
-  it('a tag placed as a leader loses its arrow when its type comes to say never, and has none after it is moved', () => {
+describe('what the sync that runs on open leaves alone (#1028), on an elevation over the FZK-Haus door', () => {
+  it('a tag saved as a leader stays that leader, whatever its type has come to say', () => {
     const d = place(tagType(), { x: 4, y: 3 });
     assert.equal(d.shape.type, 'leader', 'placed with a type that says nothing: the leader every tag had');
-    const never = tagType('never');
-    const settled = settleTagLeaders([d], [never], paperUnit, () => 1, withAnnotationScreenUp)[0]!;
-    assert.equal(settled.shape.type, 'text', 'a text now, not a leader that always draws its arrow');
-    assert.equal(leaderOf(settled), undefined);
-    assert.equal(settled.shape.type === 'text' ? settled.shape.text : '', d.shape.type === 'leader' ? d.shape.text : '', 'it says what it said');
-    assert.equal(settled.params.tagOf, d.params.tagOf, 'and is still the tag of its door');
-    assert.equal(leaderOf(moved(settled, never, { x: 7, y: 5 })), undefined, 'moved: still none');
-    assert.equal(leaderOf(moved(d, never, { x: 7, y: 5 })), undefined, 'moved while it was still a leader: none either');
+    for (const type of [tagType(), tagType('always'), tagType('never'), tagType('displaced')]) {
+      const drafts = [d];
+      assert.equal(settleTagLeaders(drafts, [type], paperUnit, () => 1, withAnnotationScreenUp), drafts, `${type.tagLeader ?? 'nothing'}: the same drafts`);
+    }
   });
 
-  it('a tag placed as a leader, its type then saying displaced, has a leader to the point it pointed at only while it is away from it', () => {
-    const d = place(tagType(), { x: 4, y: 3 });
-    const displaced = tagType('displaced');
-    const far = settleTagLeaders([d], [displaced], paperUnit, () => 1, withAnnotationScreenUp)[0]!;
-    const tip = leaderOf(far);
-    assert.ok(tip, 'far from the door: a leader');
-    assert.ok(Math.hypot(tip.x - 0.5, tip.y - 1) < 0.01, `the leader ends where the arrow touched the door: ${JSON.stringify(tip)}`);
-    assert.equal(leaderOf(moved(far, displaced, { x: 0.55, y: 1 })), undefined, 'beside that point again: none');
-  });
-
-  it('a tag whose type says always, or nothing, keeps the leader it was drawn as', () => {
-    const d = place(tagType(), { x: 4, y: 3 });
-    assert.equal(settleTagLeaders([d], [tagType()], paperUnit, () => 1, withAnnotationScreenUp)[0], d);
-    assert.equal(settleTagLeaders([d], [tagType('always')], paperUnit, () => 1, withAnnotationScreenUp)[0], d);
-  });
-
-  it('a tag text whose type goes back to saying nothing has its leader again', () => {
+  it('a tag text whose type goes back to saying nothing keeps what it has', () => {
     const d = place(tagType('never'), { x: 4, y: 3 });
     assert.equal(leaderOf(d), undefined);
-    assert.ok(leaderOf(settleTagLeaders([d], [tagType()], paperUnit, () => 1, withAnnotationScreenUp)[0]!), 'always: a leader to the door');
+    const drafts = [d];
+    assert.equal(settleTagLeaders(drafts, [tagType()], paperUnit, () => 1, withAnnotationScreenUp), drafts, 'no leader forced on');
   });
 
   it('never: no leader on a tag of an element the view gives no outline for, placed or moved', () => {
