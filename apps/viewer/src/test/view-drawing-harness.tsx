@@ -49,6 +49,18 @@ export async function meshFile(file: URL): Promise<GeometryResult | null> {
   }
 }
 
+/** The elements of `meshes` in reverse, each one's submeshes in the order its one geometry job made them (as the workers deliver them). */
+export function elementsReversed(meshes: GeometryResult['meshes']): GeometryResult['meshes'] {
+  const byElement = new Map<string, GeometryResult['meshes']>();
+  for (const m of meshes) {
+    const key = `${m.modelIndex ?? 0}:${m.expressId}`;
+    const list = byElement.get(key) ?? [];
+    list.push(m);
+    byElement.set(key, list);
+  }
+  return [...byElement.values()].reverse().flat();
+}
+
 /** The class toggles a fresh viewer starts with. */
 const VIEWER_START: TypeVisibilityGate = TYPE_VISIBILITY_SEMANTIC_DEFAULTS;
 
