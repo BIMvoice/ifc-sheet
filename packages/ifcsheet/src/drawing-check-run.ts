@@ -24,20 +24,20 @@ import type { NameLanguage } from './names.js';
 import { readProjectFile, type ProjectFacts } from './project-read.js';
 import { projectSetOf } from './project-set.js';
 import { projectSheetOptionsWithViews, type LeftOut } from './project-sheets.js';
-import { sheetGraphics } from './set-sheets.js';
+import { sheetGraphics, type DrawTurn } from './set-sheets.js';
 import type { SheetGraphic } from './sheet-graphic.js';
 import { withTypedProjectName } from './title-block-fields.js';
 import { sheetFormat } from './units-and-numbers.js';
 
-export { modelOfStores, type OpenedModel };
+export { modelOfStores, type DrawTurn, type OpenedModel };
 
 export interface DrawnForCheck {
   sheets: SheetGraphic[];
   language: NameLanguage;
   /** The drafts the sheets print (the project's, and with an annotate spec the annotated ones). */
   drafts: DraftEntity[];
-  /** The sheets drawn again with other drafts (a fix is proved on them). */
-  redraw: (drafts: readonly DraftEntity[]) => Promise<SheetGraphic[]>;
+  /** The sheets drawn again with other drafts (a fix is proved on them), with the caller's turn between views and sheets. */
+  redraw: (drafts: readonly DraftEntity[], turn?: DrawTurn) => Promise<SheetGraphic[]>;
 }
 
 /** What the check reads of a project file besides the project itself. */
@@ -67,10 +67,12 @@ export interface DrawForCheckInput {
   standard: BuildStandard;
   /** What the project holds that the sheets do not print yet. */
   onLeftOut?: (left: LeftOut) => void;
+  /** The caller's turn between two views and between two sheets of the first drawing (`DrawTurn`); what it throws stops it. */
+  turn?: DrawTurn;
 }
 
 /** The sheets as `build` draws them; null when the model has no geometry to lay a set out on. */
-export async function drawForCheck({ model, modelName, project, tagAllTypes, annotate, language, standard, onLeftOut }: DrawForCheckInput): Promise<DrawnForCheck | null> {
+export async function drawForCheck({ model, modelName, project, tagAllTypes, annotate, language, standard, onLeftOut, turn }: DrawForCheckInput): Promise<DrawnForCheck | null> {
   const own = project ? projectSetOf({ ...project }, model) : null;
   const generated = own ?? generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
   const set = generated && withTitleBlock(generated, standard);
@@ -86,11 +88,11 @@ export async function drawForCheck({ model, modelName, project, tagAllTypes, ann
     annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
     sheets = done.sheets;
   }
-  const drawWith = (drafts: readonly DraftEntity[] | undefined): Promise<SheetGraphic[]> => {
+  const drawWith = (drafts: readonly DraftEntity[] | undefined, between: DrawTurn | undefined): Promise<SheetGraphic[]> => {
     const drawn = drafts && annotations ? { ...annotations, drafts: [...drafts] } : annotations;
-    return sheetGraphics({ ...set, document: { ...document, sheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(drawn ? { annotations: drawn } : {}) });
+    return sheetGraphics({ ...set, document: { ...document, sheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(drawn ? { annotations: drawn } : {}), ...(between ? { turn: between } : {}) });
   };
-  return { sheets: await drawWith(undefined), language, drafts: [...(annotations?.drafts ?? [])], redraw: (drafts) => drawWith(drafts) };
+  return { sheets: await drawWith(undefined, turn), language, drafts: [...(annotations?.drafts ?? [])], redraw: (drafts, between) => drawWith(drafts, between) };
 }
 
 export interface DrawProjectForCheckInput {
@@ -99,6 +101,8 @@ export interface DrawProjectForCheckInput {
   /** The project file's text (what the app saves and `--project` reads). */
   projectText: string;
   onLeftOut?: (left: LeftOut) => void;
+  /** The caller's turn between two views and between two sheets (`DrawTurn`). */
+  turn?: DrawTurn;
 }
 
 /**
@@ -106,10 +110,10 @@ export interface DrawProjectForCheckInput {
  * (else English), with the project's standard. Null when the project holds no sheet or the model has no geometry. Throws for a text
  * that is not a project file.
  */
-export async function drawProjectForCheck({ model, modelName, projectText, onLeftOut }: DrawProjectForCheckInput): Promise<DrawnForCheck | null> {
+export async function drawProjectForCheck({ model, modelName, projectText, onLeftOut, turn }: DrawProjectForCheckInput): Promise<DrawnForCheck | null> {
   const { project, tagAllTypes } = readCheckProject(projectText);
   const standard = buildStandard(undefined, project);
   if (!standard) return null;
   if (!projectSetOf({ ...project }, model)) return null;
-  return drawForCheck({ model, modelName, project, tagAllTypes, language: resolveLanguage({ project }).language, standard, ...(onLeftOut ? { onLeftOut } : {}) });
+  return drawForCheck({ model, modelName, project, tagAllTypes, language: resolveLanguage({ project }).language, standard, ...(onLeftOut ? { onLeftOut } : {}), ...(turn ? { turn } : {}) });
 }

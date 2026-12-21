@@ -15,7 +15,7 @@ import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import type { FindingNav } from '@/check/go';
-import { forgetDrawnSheets } from '@/check/drawing-faults';
+import { checkAppDrawings, forgetDrawnSheets } from '@/check/drawing-faults';
 import type { FindingPlace } from '@/check/types';
 import { undoDrafts } from '@/drafting/draft-store';
 import { useProjectStore } from '@/project/project-store';
@@ -91,6 +91,36 @@ describe('the drafting faults of the sheets, in the app (#994)', { skip }, () =>
     assert.equal(undoDrafts(), true);
     assert.equal(useProjectStore.getState().drafts, drawn, 'one undo puts the drafts back');
     assert.equal(undoDrafts(), false, 'the fix was one step');
+  });
+
+  it('says it is checking, with Cancel, and Cancel stops the check with nothing listed', { timeout: DRAWN_MS }, async () => {
+    drawTextOverText();
+    const drawn = useProjectStore.getState().drafts;
+    const ui = render(<DrawingFaultList nav={{ open: () => false }} skin={PANEL_SKIN} />);
+    click(button(ui, /^Check the drawings$/));
+    const status = () => ui.querySelector('[role="status"]');
+    assert.match(status()?.textContent ?? '', /^Checking…/, 'it says so before the first view is drawn');
+    assert.equal(button(ui, /^Check the drawings$/).disabled, true);
+    await waitFor(() => /Checking… drawing view \d+ of \d+/.test(status()?.textContent ?? ''), 'it says which view it draws', DRAWN_MS);
+    click(button(ui, /^Cancel$/));
+    await waitFor(() => /The check was stopped/.test(ui.textContent ?? ''), 'the check stops', DRAWN_MS);
+    assert.equal(ui.querySelectorAll('[data-fault-kind]').length, 0);
+    assert.equal(ui.querySelector('[role="alert"]'), null, 'stopping is not a failure');
+    assert.equal(button(ui, /^Check the drawings$/).disabled, false, 'it can be asked again');
+    assert.equal(useProjectStore.getState().drafts, drawn);
+  });
+
+  it('a check still drawing when the list goes away is stopped, and what it drew is not kept', { timeout: 2 * DRAWN_MS }, async () => {
+    drawTextOverText();
+    const ui = render(<DrawingFaultList nav={{ open: () => false }} skin={PANEL_SKIN} />);
+    click(button(ui, /^Check the drawings$/));
+    await waitFor(() => /drawing view/.test(ui.querySelector('[role="status"]')?.textContent ?? ''), 'the check is drawing', DRAWN_MS);
+    cleanup();
+    // Asked for again by nobody's list: every view is drawn again, so nothing of the stopped check was kept.
+    const views: number[] = [];
+    const again = await checkAppDrawings({ onProgress: (at) => { if (at.phase === 'views') views.push(at.done); } });
+    assert.ok(!('refused' in again), JSON.stringify(again));
+    assert.ok(views.length > 1 && views[0] === 0, 'the set is drawn from its first view');
   });
 
   it('says it reads one model when several are open, in the list every surface shows', async () => {
