@@ -13,6 +13,14 @@ import { penTags } from './dxf-tags';
 /** Label size, paper millimetres. */
 const LABEL_MM = 2.5;
 
+/** An overlay's shapes, one part per door or window symbol when it carries them (the DXF writes each as a block); else one part. */
+function byOwner(o: PlanOverlay): { owner?: string; shapes: PlanOverlay['shapes'] }[] {
+  if (!o.owners) return [{ shapes: o.shapes }];
+  const parts = new Map<string, PlanOverlay['shapes']>();
+  o.shapes.forEach((s, i) => { const owner = o.owners![i]; parts.set(owner, [...(parts.get(owner) ?? []), s]); });
+  return [...parts].map(([owner, shapes]) => ({ owner, shapes }));
+}
+
 export function OverlayPaths({ overlays, transform, axis, textScale = 1, ink = '#000' }: {
   overlays: readonly PlanOverlay[]; transform: ViewTransform; axis: SectionAxisName;
   /** Paper millimetres → the SVG's units for labels (1 on a sheet). */
@@ -35,7 +43,9 @@ export function OverlayPaths({ overlays, transform, axis, textScale = 1, ink = '
         const dash = dashOf(lineType).map((d) => d * textScale).join(' ');
         return (
         <g key={i} {...penTags(o.layer, o.width, lineType, undefined, o.ifcType ? { ifcType: o.ifcType } : {})}>
-          <path d={o.shapes.map((s) => shapePath(s, transform, axis)).join('')} stroke={ink} strokeWidth={o.width * textScale} strokeDasharray={dash || undefined} fill="none" />
+          {byOwner(o).map((part, k) => (
+            <path key={k} d={part.shapes.map((s) => shapePath(s, transform, axis)).join('')} stroke={ink} strokeWidth={o.width * textScale} strokeDasharray={dash || undefined} fill="none" data-dxf-block={part.owner} />
+          ))}
           {o.texts?.map((l, k) => {
             const p = drawingToScreen(l.at, transform, axis);
             return <text key={k} x={p.x} y={p.y} fontSize={LABEL_MM * textScale} textAnchor="middle" dominantBaseline="middle" fill={ink} stroke="none" fontFamily="sans-serif" transform={l.angle ? `rotate(${l.angle} ${p.x} ${p.y})` : undefined}>{l.text}</text>;

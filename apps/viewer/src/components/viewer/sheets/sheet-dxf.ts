@@ -143,6 +143,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   // Paper millimetres of an element's size in the file's units: one in paper, 1/s of a metre in a model.
   const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
+  const symbolBase = new Map<string, P>();
   const emit = (el: SVGGraphicsElement, subpaths: { pts: P[]; closed: boolean }[]) => {
     const stroke = strokeOf(el);
     if (!stroke) return;
@@ -155,11 +156,21 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     const arc = el.getAttribute('data-dxf-arc') === 'true';
     // A drawing pen's lines are joined end to end, as the engine writes them; what a person drafted stays as it was drawn.
     if (PEN_LAYERS.has(layerOf(el)) && el.closest('[data-dxf-frame]')) {
-      writer.strokes(subpaths.flatMap((sub): { pts: P[]; closed: boolean }[] => {
+      const runs = subpaths.flatMap((sub): { pts: P[]; closed: boolean }[] => {
         const pts = sub.pts.map(map);
         if (sub.closed && pts.length > 2 && pts.every(inside)) return [{ pts, closed: true }];
         return clipPolyline(sub.closed && pts.length > 2 ? [...pts, pts[0]] : pts, clip).map((piece) => ({ pts: piece, closed: false }));
-      }), layer, pens.own);
+      });
+      // A door's or window's symbol is a block of its own with one INSERT (DXF audit item 7), as the engine writes it: its thin, heavy and
+      // dashed paths in one viewport are one block, at the first point drawn.
+      const block = el.getAttribute('data-dxf-block');
+      const first = runs[0]?.pts[0];
+      if (block && first) {
+        const key = `${el.closest('[data-viewport-id]')?.getAttribute('data-viewport-id') ?? ''}|${block}`;
+        const base = symbolBase.get(key) ?? first;
+        symbolBase.set(key, base);
+        writer.symbol(key, block, base, layer, pens.own, () => writer.strokes(runs.map((r) => ({ ...r, pts: r.pts.map((q) => ({ x: q.x - base.x, y: q.y - base.y })) })), layer, pens.own));
+      } else writer.strokes(runs, layer, pens.own);
       return;
     }
     for (const sub of subpaths) {

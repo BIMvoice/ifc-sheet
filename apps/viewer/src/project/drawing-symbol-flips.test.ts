@@ -38,7 +38,8 @@ function loadModel(renderId: number): void {
 
 const flips = () => useProjectStore.getState().symbolFlips;
 /** The printed overlays of the door, as one string: what changes when its leaf moves. */
-const printed = (mesh = door()) => JSON.stringify(symbolOverlays([mesh], PLAN, flips(), new Set()));
+// What the symbol draws; `owners` names its DXF block by the element's render id, which a model update changes on purpose.
+const printed = (mesh = door()) => JSON.stringify(symbolOverlays([mesh], PLAN, flips(), new Set()).map(({ owners: _, ...o }) => o));
 
 describe('door flips on the drawing', () => {
   beforeEach(() => {

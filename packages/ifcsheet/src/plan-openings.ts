@@ -128,7 +128,11 @@ export function viewOpeningSymbols(
 }
 
 /** One pen of the symbols: its weight, whether it is dashed, the shapes drawn with it, and with `byKind` the kind of opening they are of. */
-export interface OpeningPen { weight: 'thin' | 'heavy'; dashed: boolean; shapes: DraftShape[]; kind?: 'door' | 'window' }
+export interface OpeningPen {
+  weight: 'thin' | 'heavy'; dashed: boolean; shapes: DraftShape[]; kind?: 'door' | 'window';
+  /** The symbol each shape belongs to, as its block's name (`IfcDoor-12`), parallel to `shapes`: a DXF writes each as a block (DXF audit item 7). */
+  owners: string[];
+}
 
 /**
  * The symbols' shapes by pen, in the app's order: thin, heavy, dashed (`symbolOverlays`); an empty pen is left out. With `byKind`, the
@@ -136,13 +140,14 @@ export interface OpeningPen { weight: 'thin' | 'heavy'; dashed: boolean; shapes:
  */
 export function openingPens(symbols: readonly OpeningSymbol[], byKind = false): OpeningPen[] {
   if (byKind) return (['door', 'window'] as const).flatMap((kind) => openingPens(symbols.filter((s) => s.kind === kind)).map((pen) => ({ ...pen, kind })));
-  const thin: DraftShape[] = [], heavy: DraftShape[] = [], dashed: DraftShape[] = [];
+  const pens: OpeningPen[] = [{ weight: 'thin', dashed: false, shapes: [], owners: [] }, { weight: 'heavy', dashed: false, shapes: [], owners: [] }, { weight: 'thin', dashed: true, shapes: [], owners: [] }];
   for (const s of symbols) {
-    thin.push(...s.shapes);
-    if (s.heavy) heavy.push(...s.heavy);
-    if (s.dashed) dashed.push(...s.dashed);
+    for (const [pen, shapes] of [[pens[0], s.shapes], [pens[1], s.heavy ?? []], [pens[2], s.dashed ?? []]] as const) {
+      pen.shapes.push(...shapes);
+      for (const _ of shapes) pen.owners.push(`${OPENING_CLASS[s.kind]}-${s.id}`);
+    }
   }
-  return ([{ weight: 'thin', dashed: false, shapes: thin }, { weight: 'heavy', dashed: false, shapes: heavy }, { weight: 'thin', dashed: true, shapes: dashed }] as OpeningPen[]).filter((p) => p.shapes.length > 0);
+  return pens.filter((p) => p.shapes.length > 0);
 }
 
 /** The IFC class a symbol pen of a kind is tagged with: the class the element layer standard names its symbol layer by. */
@@ -175,13 +180,23 @@ export function openingSheetPens(
     layer: 'SYMBOLS' as const, stroke: '#000000', fill: null, regions: [], width: pen.weight === 'heavy' ? pens.pens.cut : pens.pens.hatch,
     ...(pen.dashed ? { dash: DASH_MM } : {}),
     ...(pen.kind ? { ifcType: OPENING_CLASS[pen.kind] } : {}),
-    runs: pen.shapes.flatMap((shape) => {
-      const flat = flattenShape(shape);
-      const pts = flat.pts.map(at);
-      const run = flat.closed ? [...pts, pts[0]] : pts;
-      return box ? clipPolyline(run, box) : [run];
-    }),
+    ...ownedRuns(pen, at, box),
   }));
+}
+
+/** A symbol pen's shapes as paper runs clipped to `box`, each with the symbol it draws (`SheetPen.owners`). */
+function ownedRuns(pen: OpeningPen, at: (p: Point2D) => Point2D, box: Rect | null): { runs: Point2D[][]; owners: string[] } {
+  const runs: Point2D[][] = [], owners: string[] = [];
+  pen.shapes.forEach((shape, i) => {
+    const flat = flattenShape(shape);
+    const pts = flat.pts.map(at);
+    const run = flat.closed ? [...pts, pts[0]] : pts;
+    for (const r of box ? clipPolyline(run, box) : [run]) {
+      runs.push(r);
+      owners.push(pen.owners[i]);
+    }
+  });
+  return { runs, owners };
 }
 
 /**

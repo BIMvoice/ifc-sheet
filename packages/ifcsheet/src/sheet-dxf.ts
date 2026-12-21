@@ -78,10 +78,24 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       writer.polyline((closed ? run.slice(0, -1) : run).map(to), layer, own, closed);
     }
   };
-  /** A drawing pen's runs, joined end to end (`DxfR2000.strokes`): a wall's outline is one polyline, not an entity per edge. */
+  const symbolBase = new Map<string, Point2D>();
+  /**
+   * A drawing pen's runs, joined end to end (`DxfR2000.strokes`): a wall's outline is one polyline, not an entity per edge. A door's or
+   * window's symbol is a block of its own with one INSERT (DXF audit item 7), its runs joined only with each other.
+   */
   const penRuns = (p: SheetPen, subject: DxfSubject, to: (q: Point2D) => Point2D = flip) => {
     const { layer, own } = pen(p.layer, p.width, p.stroke ?? '#000000', !!p.dash, subject);
-    writer.strokes(p.runs.map((run) => ({ pts: (closes(run) ? run.slice(0, -1) : run).map(to), closed: closes(run) })), layer, own);
+    const strokes = (list: readonly Polyline[], at: (q: Point2D) => Point2D) => writer.strokes(list.map((run) => ({ pts: (closes(run) ? run.slice(0, -1) : run).map(at), closed: closes(run) })), layer, own);
+    if (!p.owners) return strokes(p.runs, to);
+    const byOwner = new Map<string, Polyline[]>();
+    p.runs.forEach((run, i) => byOwner.set(p.owners![i], [...(byOwner.get(p.owners![i]) ?? []), run]));
+    for (const [id, list] of byOwner) {
+      // A symbol per viewport: a door two views show is two blocks, each at its own place.
+      const key = id;
+      const base = symbolBase.get(key) ?? to(list[0][0]);
+      symbolBase.set(key, base);
+      writer.symbol(key, id.replace(/^\d+:/, ''), base, layer, own, () => strokes(list, (q) => { const t = to(q); return { x: t.x - base.x, y: t.y - base.y }; }));
+    }
   };
   const solid = (loops: readonly Polyline[], role: string, width: number, colour: string, drafted?: DxfTags, to: (p: Point2D) => Point2D = flip, subject: DxfSubject = {}) => {
     if (loops.length === 0) return;

@@ -197,7 +197,36 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       assert.ok(!textsOf(entitiesOf(dxf).entities.filter((e) => e.layer === 'A-WALL-DRAFT')).includes('2.40'), `${side}: the figure is in the block only`);
     }
   });
+
+  it('write each door and window symbol as a block with one INSERT, the same on both sides (DXF audit item 7)', async () => {
+    const app = await appDxf();
+    const cli = await cliDxf();
+    const symbols = (dxf: string) => insertsOf(dxf).filter((i) => /^(SYMBOLS|A-(DOOR|GLAZ)-SYMB)$/.test(i.layer)).map((i) => `${i.layer} ${i.block}`).sort();
+    assert.ok(symbols(cli).length > 0, 'the CLI writes the symbols as INSERTs');
+    assert.deepEqual(symbols(app), symbols(cli));
+    for (const [side, dxf] of [['app', app], ['cli', cli]] as const) {
+      const loose = entitiesOf(dxf).entities.filter((e) => /^(SYMBOLS|A-(DOOR|GLAZ)-SYMB)$/.test(e.layer) && e.type !== 'INSERT');
+      assert.equal(loose.length, 0, `${side}: no symbol line is left loose`);
+    }
+  });
 });
+
+/** Each INSERT of a DXF's entities: its layer and the block it places. */
+function insertsOf(dxf: string): { layer: string; block: string }[] {
+  const l = dxf.split(/\r?\n/).map((v) => v.trim());
+  const start = l.findIndex((v, i) => v === 'ENTITIES' && l[i - 1] === '2');
+  const out: { layer: string; block: string }[] = [];
+  for (let i = start + 1; i + 1 < l.length && !(l[i] === '0' && l[i + 1] === 'ENDSEC'); i += 2) {
+    if (l[i] !== '0' || l[i + 1] !== 'INSERT') continue;
+    const insert = { layer: '', block: '' };
+    for (let j = i + 2; j + 1 < l.length && l[j] !== '0'; j += 2) {
+      if (l[j] === '8') insert.layer = l[j + 1];
+      if (l[j] === '2') insert.block = l[j + 1];
+    }
+    out.push(insert);
+  }
+  return out;
+}
 
 /** Each DIMENSION entity of a DXF: its layer, its own text (code 1) and the TEXT values its block draws. */
 function dimensionsOf(dxf: string): { layer: string; text: string; figures: string[] }[] {
