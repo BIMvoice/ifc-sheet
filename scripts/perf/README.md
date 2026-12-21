@@ -3734,3 +3734,11 @@ In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s), 
 - **Win:** the body's vertex order along each axis, and which neighbours are apart or equal, are worked out once per body and kept; a copy then costs one `fround` and one subtraction per vertex. A body with two vertices nearer than `MIN_APART` but not equal refuses every copy at once, as it did after reading each. Every comparison is the same double, so the same copies are taken and every drawing is bit-identical: every sheet and viewport SVG of two large models hashes the same on both sides.
 - **Measured:** the large model's set took 115.0 and 113.1 s on main and 108.0 and 108.6 s on the branch, alternating, each run started at load under 6. A first set of runs at load 28 was discarded: its spread (112 to 148 s) was ten times the effect.
 - **Left:** `place` and `moveTo` (about 3 s), and the section cutter (7 s), the next largest code cost.
+
+## The PDF writes a pen's lines as one string, not one per point (2026-12-21)
+
+With view drawings released after their last sheet, the peak live heap of an `ifcsheet build` of a large model (177 MB IFC, 28 sheets) was reached while the PDF was written. A sampling heap profile put about 0.5 GB of it in the small strings jsPDF's `lines` and `path` make, one per point, kept in the page's content until `output()`.
+
+- **Win:** `pdf-paths.ts` writes each pen's run and each filled region as one string through `doc.internal.write`, with jsPDF's own number format and y flip. Graphics states are still set through jsPDF at the same points, and no paths are merged.
+- **Measured:** the worker's peak live heap after a full GC was 2,957 and 2,956 MB on main against 2,511 and 2,510 MB on the branch, alternating: 446 MB, 15 % less. Peak committed heap went from about 5.44 to 5.20 GB. Both PDFs have 28 pages, the same text and the same size; every page renders pixel-identical at 150 dpi, and the files differ only in the 63 bytes of their creation date and id.
+- **Left:** about 1.2 GB is jsPDF's assembled output (`putStream`) at the end. Only writing pages out as they are made would lower that.
