@@ -19,10 +19,10 @@ interface ContentOut { write(value: string): void }
 
 /**
  * A number as jsPDF writes it in a content stream: its `hpf` at the default float precision (16 decimals, trailing
- * zeros dropped, `5.` for five). Not a NaN, as jsPDF refuses one.
+ * zeros dropped, `5.` for five). Not a NaN or an infinity: jsPDF refuses a NaN, and an infinity would write the text `Infinity` into the page.
  */
 const hpf = (n: number): string => {
-  if (Number.isNaN(n)) throw new Error('A PDF coordinate is not a number.');
+  if (!Number.isFinite(n)) throw new Error('A PDF coordinate is not a finite number.');
   return n.toFixed(16).replace(/0+$/, '');
 };
 

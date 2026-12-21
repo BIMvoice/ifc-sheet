@@ -17,6 +17,7 @@
  *   IFCSHEET_PDF_MODEL    the IFC to load (default: the committed FZK house)
  *   IFCSHEET_PDF_OUT      where the PDF is saved (default: test-results/issue-pdf-measure.pdf)
  *   IFCSHEET_PDF_MINUTES  how long the whole run may take (default: 30)
+ *   IFCSHEET_PDF_ANNOTATE=1  annotate the whole set (tags, dimensions, levels) before issuing it
  *   IFCSHEET_PDF_GC=1     also record the browser's garbage collections and print the largest heap one found and one
  *                         left during the PDF step (the live heap's peak); the trace of a long run is large
  *
@@ -52,6 +53,14 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   await actions.waitFor({ timeout: MINUTES * 60_000 });
   const issue = actions.getByRole('button', { name: 'Issue as PDF' });
   await expect(issue).toBeEnabled();
+  if (process.env.IFCSHEET_PDF_ANNOTATE) {
+    // Annotate the whole set first (tags, dimensions, levels), so the sheets carry what an issued set carries.
+    const annotate = actions.getByRole('button').first();
+    await annotate.click();
+    await expect(annotate).toBeDisabled({ timeout: 10_000 }).catch(() => undefined);
+    await expect(annotate).toBeEnabled({ timeout: MINUTES * 60_000 });
+    await expect(issue).toBeEnabled();
+  }
 
   const cdp = await page.context().newCDPSession(page);
   if (process.env.IFCSHEET_PDF_GC) await browser.startTracing(page, { categories: ['-*', 'devtools.timeline', 'v8', 'blink.user_timing'] });
