@@ -54,6 +54,22 @@ export interface SheetStroke extends ModelTags {
   dxf?: DxfTags;
   /** The drafted entity this belongs to (`SheetRef`); absent for what the sheet draws of itself. */
   ref?: SheetRef;
+  /** On a linear dimension's lines, drawn whole: the points it measures, for a DXF DIMENSION (`sheet-dimension.ts`). */
+  dimension?: SheetDimension;
+}
+
+/** A linear dimension on the paper (mm): the points it measures, its dimension line's ends, and how its style draws it. */
+export interface SheetDimension {
+  a: Point2D;
+  b: Point2D;
+  from: Point2D;
+  to: Point2D;
+  aligned: boolean;
+  arrowSize: number;
+  tick: boolean;
+  extGap: number;
+  extOver: number;
+  above: boolean;
 }
 
 /** The way a drawing's axes run on the paper (`paperSigns`): what a drawing angle reads as there. */

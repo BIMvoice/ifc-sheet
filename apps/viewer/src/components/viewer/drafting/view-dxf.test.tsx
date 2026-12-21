@@ -76,8 +76,10 @@ describe('a view\'s DXF (#135 review)', () => {
     const textsOf = (pairs: [string, string][]) => pairs.filter(([c]) => c === '1').map(([, v]) => v);
     assert.ok(textsOf(romanian).includes('3,25') && textsOf(romanian).includes('+3,06'), textsOf(romanian).join(' | '));
     assert.ok(textsOf(english).includes('3.25') && textsOf(english).includes('+3.06'), textsOf(english).join(' | '));
-    // Group codes, coordinates and every other value are the same numbers in both: only the TEXT strings differ.
-    const strip = (pairs: [string, string][]) => pairs.map(([c, v]) => (c === '1' ? [c, ''] : [c, v]));
+    // Group codes, coordinates and every other value are the same numbers in both: only the TEXT strings differ, and the dimension style's
+    // decimal sign (DIMDSEP, 278: 44 a comma, 46 a point), with which CAD redraws the DIMENSION's figure as it is printed (DXF audit item 5).
+    assert.ok(romanian.some(([c, v]) => c === '278' && v === '44') && english.some(([c, v]) => c === '278' && v === '46'), 'each style writes its language\'s decimal sign');
+    const strip = (pairs: [string, string][]) => pairs.map(([c, v]) => (c === '1' || c === '278' ? [c, ''] : [c, v]));
     assert.deepEqual(strip(romanian), strip(english));
     assert.ok(romanian.some(([c, v]) => c === '10' && /^-?\d+\.\d+$/.test(v)), 'coordinates keep the decimal point');
     assert.ok(!romanian.some(([c, v]) => c !== '1' && /\d,\d/.test(v)), 'no comma outside a TEXT string');

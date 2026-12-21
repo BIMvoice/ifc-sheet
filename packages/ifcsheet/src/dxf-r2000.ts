@@ -21,6 +21,7 @@ import { dashOf, type LineType } from './draft-look.js';
 import { arcThrough } from './figure-leader.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
+import { blockBody, blockRecord, dimensionCodes, dimStyleKey, dimStyleRecord, figureStyle, measuredOf, type DimensionPoints, type DimStyleSpec } from './dxf-dimension.js';
 
 type P = { x: number; y: number };
 
@@ -31,6 +32,10 @@ const STYLE_TABLE = '5';
 const MODEL_SPACE = '17';
 const PLOT_STYLE = '13';
 const FIRST_HANDLE = 0x100;
+/** Where the skeleton's DIMSTYLE table, its BLOCK_RECORD table and its BLOCKS section end: each occurs once in it. */
+const DIMSTYLES_END = '  0\nENDTAB\n  0\nTABLE\n  2\nBLOCK_RECORD\n';
+const BLOCK_RECORDS_END = '*Paper_Space\n340\n1E\n  0\nENDTAB';
+const BLOCKS_END = '100\nAcDbBlockEnd\n  0\nENDSEC';
 
 /** DXF line weights, 1/100 mm. */
 const WEIGHTS = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
@@ -126,7 +131,12 @@ interface Layer { color: string; lineType: string; lineWeight: number; print: bo
 
 export class DxfR2000 {
   private readonly layers = new Map<string, Layer>();
-  private readonly out: string[] = [];
+  private out: string[] = [];
+  /** Who the entities written now belong to: model space, or the block being drawn (`dimension`). */
+  private owner = MODEL_SPACE;
+  private readonly blocks: string[][] = [];
+  private readonly blockRecords: string[][] = [];
+  private readonly dimStyles = new Map<string, { name: string; spec: DimStyleSpec }>();
   private handle = FIRST_HANDLE;
   private tablesFace: TablesFace | undefined;
 
@@ -184,7 +194,7 @@ export class DxfR2000 {
 
   private head(kind: string, layer: string, pen?: PenSpec): string[] {
     const scale = Math.abs(this.entityLineTypeScale - 1) > 1e-9 ? ['48', fmt(this.entityLineTypeScale)] : [];
-    return ['0', kind, '5', this.next(), '330', MODEL_SPACE, '100', 'AcDbEntity', '8', layer, ...this.own(layer, pen), ...scale];
+    return ['0', kind, '5', this.next(), '330', this.owner, '100', 'AcDbEntity', '8', layer, ...this.own(layer, pen), ...scale];
   }
 
   line(a: P, b: P, layer: string, pen?: PenSpec): void {
@@ -284,6 +294,32 @@ export class DxfR2000 {
     this.out.push('100', 'AcDbText');
   }
 
+  /**
+   * A real DIMENSION (the DXF audit's item 5): `draw` writes the dimension as it is drawn, which becomes its anonymous block, and the
+   * entity points at it and at a DIMSTYLE of `style` in the file's units. Its figure is the measured one when the style writes `label`
+   * the same (`figureStyle`), otherwise `label` itself.
+   */
+  dimension(points: DimensionPoints, style: Omit<DimStyleSpec, 'factor' | 'decimals' | 'comma'>, label: string, layer: string, pen: PenSpec | undefined, draw: () => void): void {
+    const name = `*D${this.blocks.length + 1}`;
+    const record = this.next(), begin = this.next(), end = this.next();
+    const [out, owner] = [this.out, this.owner];
+    this.out = [];
+    this.owner = record;
+    try {
+      draw();
+      this.blocks.push(blockBody(name, record, begin, end, this.out, true));
+    } finally {
+      [this.out, this.owner] = [out, owner];
+    }
+    this.blockRecords.push(blockRecord(name, record));
+    const figure = figureStyle(label, measuredOf(points));
+    const spec: DimStyleSpec = { ...style, ...(figure ?? { factor: 1, decimals: 2, comma: false }) };
+    const key = dimStyleKey(spec);
+    const known = this.dimStyles.get(key) ?? { name: `IFCSHEET-${this.dimStyles.size + 1}`, spec };
+    this.dimStyles.set(key, known);
+    this.out.push(...this.head('DIMENSION', layer, pen), ...dimensionCodes(points, name, known.name, figure ? null : escapeDxfText(label)));
+  }
+
   private lineTypes(): string[] {
     const out: string[] = [];
     for (const type of ['dashed', 'dotted', 'dashdot'] as const) {
@@ -320,6 +356,7 @@ export class DxfR2000 {
     const styles = this.tablesFace
       ? ['0', 'STYLE', '5', this.next(), '330', STYLE_TABLE, '100', 'AcDbSymbolTableRecord', '100', 'AcDbTextStyleTableRecord', '2', TABLES_DXF_STYLE, '70', '0', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '2.5', '3', TABLES_FONT_FILE[this.tablesFace], '4', '']
       : [];
+    const dimStyles = [...this.dimStyles.values()].flatMap((d) => dimStyleRecord(d.name, this.next(), d.spec));
     const pairs = (list: string[]) => list.map((v, i) => (i % 2 === 0 ? v.padStart(3) : v)).join('\n');
     const text = skeleton
       .replace(/^999\n[^\n]*\n/, () => `999\n${escapeDxfText(comment.replace(/\n/g, ' '))}\n`)
@@ -327,6 +364,10 @@ export class DxfR2000 {
       .replace('{{LTYPES}}\n', ltypes.length ? `${pairs(ltypes)}\n` : '')
       .replace('{{LAYERS}}\n', layers.length ? `${pairs(layers)}\n` : '')
       .replace('{{STYLES}}\n', styles.length ? `${pairs(styles)}\n` : '')
+      // The writer's own dimension styles, block records and blocks, each after the last record the skeleton has of its kind.
+      .replace(DIMSTYLES_END, (end) => (dimStyles.length ? `${pairs(dimStyles)}\n${end}` : end))
+      .replace(BLOCK_RECORDS_END, (end) => (this.blockRecords.length ? end.replace(/  0\nENDTAB$/, `${pairs(this.blockRecords.flat())}\n  0\nENDTAB`) : end))
+      .replace(BLOCKS_END, (end) => (this.blocks.length ? end.replace(/  0\nENDSEC$/, `${pairs(this.blocks.flat())}\n  0\nENDSEC`) : end))
       .replace('{{ENTITIES}}\n', this.out.length ? `${pairs(this.out)}\n` : '')
       .replace('{{HANDSEED}}', this.handle.toString(16).toUpperCase());
     return encodeDxfCp1252(text).bytes;
