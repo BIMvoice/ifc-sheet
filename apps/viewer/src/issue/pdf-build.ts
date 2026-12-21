@@ -10,7 +10,9 @@
  * optional-content marks (`pdf-ocg.ts`), so the page looks as the whole SVG
  * drawn at once and a reader can switch the layers. A run of line work (the
  * pens of the model drawing, drafted lines) is written straight into the page
- * (`pdf-direct.ts`); text, images and the rest go through svg2pdf.
+ * (`pdf-direct.ts`); text, images and the rest go through svg2pdf. A page is
+ * compressed as soon as it is finished (`pdf-streams.ts`), and the page answers
+ * between a sheet's layer runs and between the slices of a compression.
  */
 
 import type { jsPDF } from 'jspdf';
@@ -23,6 +25,8 @@ import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFon
 import { lineWork, type LineWork } from './pdf-direct';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
 import { optionalContent, pdfText, type LayerName, type OptionalContent } from './pdf-ocg';
+import { pageStreams, type StreamFilters } from './pdf-streams';
+import { breather, phase } from './turns';
 
 export interface PdfLabels extends ListLabels {
   /** Headings of the layers panel. */
@@ -130,22 +134,34 @@ async function drawRun(doc: jsPDF, svg: SVGSVGElement, w: number, h: number): Pr
  * straight into the page; with `null` every run goes through svg2pdf, which draws the same page a call a point.
  */
 export async function drawSheet(doc: jsPDF, oc: OptionalContent, root: SVGSVGElement, w: number, h: number, labels: Pick<PdfLabels, 'groups' | 'roles' | 'drafting'>, lines: LineWork | null = lineWork(root)): Promise<void> {
+  const split = phase('pdf-runs');
   const runs = lines ? layerRuns(root, lines.holds) : layerRuns(root);
+  split();
+  // svg2pdf's awaits resolve as microtasks, so a sheet's runs ran back to back as one task: the page gets a turn between them.
+  const breathe = breather();
   for (const run of runs) {
+    await breathe();
     await oc.inLayer(layerName(run.layer, labels), async () => {
-      if ('lines' in run) lines?.draw(doc, run.lines, w, h);
-      else await drawRun(doc, run.svg, w, h);
+      const drawn = phase('lines' in run ? 'pdf-direct' : 'pdf-svg2pdf');
+      try {
+        if ('lines' in run) lines?.draw(doc, run.lines, w, h);
+        else await drawRun(doc, run.svg, w, h);
+      } finally {
+        drawn();
+      }
     });
   }
 }
 
 /** Draw one sheet; returns its text and whether serif or monospace text had to be set in the embedded font. */
 async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: number, h: number, labels: PdfLabels, embedded: boolean): Promise<{ text: string; replaced: boolean }> {
+  const read = phase('pdf-parse');
   const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   if (parsed.querySelector('parsererror')) throw new Error('The sheet drawing did not parse as SVG.');
   const root = parsed.documentElement as unknown as SVGSVGElement;
   const replaced = useEmbeddedFont(root, embedded);
   const text = root.textContent ?? '';
+  read();
   await drawSheet(doc, oc, root, w, h, labels);
   return { text, replaced };
 }
@@ -173,6 +189,14 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   else doc.setCreationDate(created);
   doc.setDisplayMode('fullwidth', 'continuous', 'UseOutlines');
   const oc = optionalContent(doc);
+  const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters);
+  // The pages drawn so far are finished once the next thing starts a page of its own: they are compressed then, not all at the end.
+  let finished = 0;
+  const finishPages = async () => {
+    const done = phase('pdf-compress');
+    while (finished < doc.getNumberOfPages()) await streams.finish(++finished);
+    done();
+  };
   let firstPage = true;
   const nextPage = (w: number, h: number) => {
     if (!firstPage) doc.addPage([w, h], w > h ? 'landscape' : 'portrait');
@@ -183,28 +207,35 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
     listPage(doc, plan, projectName, labels, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
     written.push(projectName, plan.name, ...plan.sheets.map(({ row }) => `${row.number} ${row.title} ${row.revision}`));
     doc.outline.add(null, labels.title, { pageNumber: doc.getNumberOfPages() });
+    await finishPages();
   }
   if (options.opis) {
     nextPage(PAC_OPIS_PAPER.w, PAC_OPIS_PAPER.h);
     opisPage(doc, options.opis, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
     written.push(options.opis.title, options.opis.law, options.opis.project, ...options.opis.rows.map((r) => `${r.point} ${r.name}`));
     doc.outline.add(null, options.opis.title, { pageNumber: doc.getNumberOfPages() });
+    await finishPages();
   }
   for (const { sheet, row } of sheets) {
     // A turn of the event loop before each sheet: the page answers between them (svg2pdf's awaits resolve as microtasks, so
     // a set's pages ran back to back, 4 s on Holter's last ones, 2026-12-18).
     await new Promise<void>((r) => setTimeout(r, 0));
+    const whole = phase('pdf-sheet', row.number);
     const { w, h } = paperOf(sheet);
     nextPage(w, h);
     doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
     const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded);
     written.push(page.text);
     replaced ||= page.replaced;
+    await finishPages();
+    whole();
   }
   if (replaced) warn({ key: 'issue.msg.fontReplaced', params: {} });
   const missing = embedded ? missingGlyphs(doc, written.join('\n')) : [];
   if (missing.length > 0) warn({ key: 'issue.msg.missingGlyphs', params: { chars: missing.slice(0, QUOTED_GLYPHS).join(' ') + (missing.length > QUOTED_GLYPHS ? ' …' : '') } });
-  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  const wrote = phase('pdf-output');
+  const bytes = await streams.output();
+  wrote();
   mark(PDF_MARKS.end);
   return bytes;
 }
