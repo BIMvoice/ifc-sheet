@@ -1,0 +1,6 @@
+---
+"@bimvoice/ifcsheet": minor
+"@ifc-lite/viewer": patch
+---
+
+A sheet DXF writes a cut face hatched with a pattern (its material's brick, concrete, insulation or earth, and in the app a category's or an element's own cut hatch) as one HATCH entity of that pattern per face, where it wrote the pattern's strokes as thousands of loose lines. The pattern is defined in the file: its name, scale and angle, and its lines (group 78, then per line the angle 53, base point 43 and 44, offset 45 and 46, and dashes 79 and 49), so a CAD program without the pattern file draws it and a CAD user edits it as a hatch. It stands where the sheet draws it and at the sheet's size: on paper a pattern unit is its printed millimetres at the view's scale, in a model file (metres or millimetres) its true size from the model's origin, and a plan's pattern is mirrored as the plan shows it. `ifcsheet build --dxf`, the MCP DXF and the app's DXF button write the same entity. `DxfR2000.patternHatch` also takes where the pattern's frame is in the file (`PatternAxes`); it writes its pattern lines to six decimals and as a custom pattern (group 76 is 2), with the scale in group 41. A sheet pen (`SheetPen`) has an optional `patterns`: the faces its strokes hatch, each with its pattern.

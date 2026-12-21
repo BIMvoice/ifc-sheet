@@ -7,12 +7,14 @@
  * as pens in the paint order of the app's sheet (`viewport-pens.ts`, `membrane-overlays.ts`). The bands themselves, the lines that go
  * and the hatches and membranes to draw come from `materialFaces`, the one function the app calls too. A hatch strokes in drawing
  * metres at the pattern's own size (`HATCH_UNIT_M`), as the app does, then maps to the paper. Solid patterns are not drawn here yet
- * (the band's fill carries the colour).
+ * (the band's fill carries the colour). Each hatched face also goes on its pen whole, with its pattern (`SheetPen.patterns`): the DXF
+ * writes it as one HATCH of the pattern (`dxf-hatch-pattern.ts`) instead of the strokes.
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
-import { clipPolyline } from './clip.js';
+import { clipPolygon, clipPolyline } from './clip.js';
 import { dashOf } from './draft-look.js';
+import { patternAxes } from './dxf-hatch-pattern.js';
 import type { SheetPen } from './sheet-graphic.js';
 import type { Rect } from './sheet-frame.js';
 import { findPattern, HATCH_UNIT_M } from './hatch-library.js';
@@ -29,10 +31,13 @@ const MEMBRANE_HEAVIER = 1.4;
 export function materialPens(faces: MaterialFaces, styler: ViewStyler, at: (p: Point2D) => Point2D, box: Rect, pens: PenTable, patterns: readonly HatchPattern[]): SheetPen[] {
   const out: SheetPen[] = [];
   const byWidth = new Map<number, SheetPen>();
+  // One pattern object per name: every face hatched with it keeps it (`SheetPen.patterns`), and a pattern can be hundreds of lines.
+  const found = new Map<string, HatchPattern | undefined>();
   for (const h of faces.hatches) {
     // What the view hides has no hatch either.
     if (!styler.face({ entityId: h.entityId, ifcType: h.ifcType, materialId: h.materialId }).visible) continue;
-    const pattern = findPattern(h.pattern, patterns);
+    if (!found.has(h.pattern)) found.set(h.pattern, findPattern(h.pattern, patterns));
+    const pattern = found.get(h.pattern);
     if (!pattern || pattern.solid) continue;
     const width = pens.materialHatch[h.pen];
     let pen = byWidth.get(width);
@@ -42,6 +47,9 @@ export function materialPens(faces: MaterialFaces, styler: ViewStyler, at: (p: P
       out.push(pen);
     }
     const { segments } = hatchSegments(h.loops, pattern, { scale: h.scale * HATCH_UNIT_M, angleDeg: 0, maxSegments: MAX_STROKES });
+    // The face itself, with its pattern where the strokes lay it: what a DXF writes as one HATCH instead of the strokes.
+    const loops = h.loops.map((l) => clipPolygon(l.map(at), box)).filter((l) => l.length >= 3);
+    if (loops.length > 0) (pen.patterns ??= []).push({ pattern, loops, axes: patternAxes(at, h.scale * HATCH_UNIT_M) });
     for (const s of segments) {
       const a = at(s.a);
       const b = at(s.b);

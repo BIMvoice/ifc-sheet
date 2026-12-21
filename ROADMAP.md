@@ -21,9 +21,10 @@ Issues are for users: bugs and requests that people report. Our own planned and 
      - model units leave out dimensions, tags, room names and levels: each view's file has them, sized for the sheet's scale (done);
      - dimensions are loose lines and text, not DIMENSION entities: a whole linear dimension is one, with a style in the file's units (done; radial and angular stay loose);
      - doors, windows, level marks and the title block are not blocks: each door and window symbol is a block with one INSERT, the title block is one block whose fields (sheet number, name, scale, date) are attributes, and each level, section and elevation mark is a block whose figures, letters and sheet references are attributes (done);
-     - one text style (an SHX font) for everything, where the PDF prints a sans font: one named style per face, Inter for the sheet and the Tables face with its italic (done).
+     - one text style (an SHX font) for everything, where the PDF prints a sans font: one named style per face, Inter for the sheet and the Tables face with its italic (done);
+     - a cut face's material pattern (brick, concrete, insulation) is loose lines, only solid fills are HATCH: each hatched cut face is one HATCH of its pattern, the pattern's lines defined in the file at the sheet's size, on paper and in model units (done; a window's pane hatch and, from the command line, a colour scheme's room hatch stay lines).
 
-     Later: material patterns as HATCH patterns (only solid fills today), proxies split by type or name instead of one X-ELEM layer, and the lines with no element that stay on the plain pen layers.
+     Later: proxies split by type or name instead of one X-ELEM layer, and the lines with no element that stay on the plain pen layers.
   Also decided with it, from the ten-model reprints: BIMcollab's set goes on A1 with one plan per sheet at 1:100, and a floor much smaller than the building gets a slot sized to its plan (drawings stay aligned within a sheet, not across the set).
 - **Later, listed and not started:**
   - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031).

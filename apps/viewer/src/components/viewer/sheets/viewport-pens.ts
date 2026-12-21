@@ -47,6 +47,13 @@ export interface Pen {
    * (`outline`, their loops) as a HATCH of the pattern `name` instead, the pattern drawn `unit` paper millimetres per pattern millimetre.
    */
   schemeHatch?: { name: string; outline: string; unit: number };
+  /**
+   * A cut face's pattern hatch (its material's, its category's or its own): `d` holds the pattern's strokes, which the DXF leaves out; it
+   * writes each face as a HATCH of the pattern `name` instead, as the engine's sheets do (`SheetPen.patterns`). One entry per pattern and
+   * size: `outline` is the faces' loops one after the other, `regions` how many loops each face has, and `axes` where the pattern's frame
+   * is on the paper (its origin, then the ends of one pattern unit along x and along y: six numbers, paper millimetres).
+   */
+  patterns?: { name: string; axes: string; outline: string; regions: number[] }[];
   /** With a CAD layer standard: the element class and material the pen is split by (`dxf-tags.ts`). */
   ifcType?: string;
   material?: string;
@@ -169,7 +176,16 @@ export function viewportPens(
     const segments = hatchSegments(h.loops, pattern, { scale: h.scale * HATCH_UNIT_M, angleDeg: 0, maxSegments: 20000 }).segments;
     const width = h.width ?? base.hatch;
     const who = subject(h.source?.ifcType, h.source?.entityId, h.source?.materialId);
-    add(`hatch:${color}:${width}${who.key}`, { stroke: color, width, fill: null, layer: 'HATCH', ...who.tags }, segments.map((s) => `M${pt(s.a)}L${pt(s.b)}`).join(''));
+    const key = `hatch:${color}:${width}${who.key}`;
+    add(key, { stroke: color, width, fill: null, layer: 'HATCH', ...who.tags }, segments.map((s) => `M${pt(s.a)}L${pt(s.b)}`).join(''));
+    // The face itself with its pattern, for the DXF: the pattern is laid from the drawing's origin, a unit of it `h.scale * HATCH_UNIT_M` metres.
+    const pen = hatches.get(key);
+    const unit = h.scale * HATCH_UNIT_M;
+    const axes = [{ x: 0, y: 0 }, { x: unit, y: 0 }, { x: 0, y: unit }].map((p) => drawingToScreen(p, t, axis)).map((p) => `${p.x} ${p.y}`).join(' ');
+    const rings = h.loops.filter((l) => l.length >= 3);
+    const same = pen?.patterns?.find((x) => x.name === pattern.name && x.axes === axes);
+    if (same) { same.outline += rings.map(loop).join(''); same.regions.push(rings.length); }
+    else if (pen) (pen.patterns ??= []).push({ name: pattern.name, axes, outline: rings.map(loop).join(''), regions: [rings.length] });
   }
   // Fills first, then hatches, then lines (hidden, seen, cut).
   return [...out, ...hatches.values()].sort((a, b) => penOrder(a, base.cut) - penOrder(b, base.cut));
