@@ -23,7 +23,8 @@ import { PAC_INTERVENTIONS, PAC_MODES, type PacIntervention, type PacMode } from
 import { pacPages, pacTemplateFor } from '../cli-pac.js';
 import { sheetFormat } from '../units-and-numbers.js';
 import { buildStandard, unknownStandardMessage, withTitleBlock } from '../cli-standard.js';
-import { DEFAULT_DXF_EXPORT, DXF_LAYER_SCHEMES, DXF_UNITS, isModelUnits, type DxfExportOptions } from '../dxf-export-options.js';
+import { DEFAULT_DXF_EXPORT, DXF_LAYER_SCHEMES, DXF_UNITS, type DxfExportOptions } from '../dxf-export-options.js';
+import { dxfSheetOptionsOf } from '../dxf-element-sublayers.js';
 import { underlayNotes } from '../cli-underlays.js';
 import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
@@ -189,7 +190,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     for (const view of done.summary.views) io.stderr(`ifcsheet: annotated ${view.name}: ${view.skipped ? 'left out, the view has no drawing' : view.results.map((r) => `${r.command} ${r.outcome === 'added' ? `+${r.added}` : r.outcome === 'already' ? 'complete' : 'nothing to do'}`).join(', ')}\n`);
   }
   const dxfWanted = args.dxfOptions ?? DEFAULT_DXF_EXPORT;
-  const sheets = await sheetGraphics({ ...set, document: { ...document, sheets: annotatedSheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units) }, onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
+  const sheets = await sheetGraphics({ ...set, document: { ...document, sheets: annotatedSheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: dxfSheetOptionsOf(dxfWanted, model.dataStore), onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
   // The DXF is written through the project's CAD layer standard and line types, as the app's is (#619).
   // A working file per view (`sheetDxfFiles`) is named by its view.
   const viewName = (id: string) => set.document.views.find((v) => v.id === id)?.name;

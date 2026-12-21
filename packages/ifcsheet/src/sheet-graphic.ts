@@ -310,7 +310,7 @@ export function sheetGraphic(
         const runs = g.lines.flatMap((l) => clipPolyline([at(l.line.start), at(l.line.end)], box));
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0] ?? g.faces[0]) });
       }
-      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
+      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns, element), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push({ ...p, ...(p.owners ? { owners: p.owners.map((o) => `${out.viewports.length}:${o}`) } : {}) }); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (own) for (const p of out.pens.slice(firstPen)) Object.assign(p, own);
       for (const label of contoured?.texts ?? []) {

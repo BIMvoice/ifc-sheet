@@ -7,7 +7,10 @@
  * independent choices.
  * - Layers: `pen` (CUT, SEEN, HIDDEN...) or `element` (AIA-style names from the IFC class: A-WALL-EXTR, A-WALL-INTR, A-DOOR, A-GLAZ...,
  *   the door symbols on A-DOOR-SYMB and the window symbols on A-GLAZ-SYMB, and A-ANNO-DIMS for dimensions). The element names are an ordinary CAD layer standard (`elementLayerRules`), so a project's own rules, when it
- *   has any, still win over them.
+ *   has any, still win over them. A proxy, or another element whose class does not say what it is, is on X-ELEM-<what it is> (`dxf-element-sublayers.ts`).
+ *   What has no element (a line the cut gives no element for, a hatch of a colour scheme, a membrane, the frame, the title block, the view
+ *   titles) keeps its pen layer by element too: no rule here matches without a class, a kind or a drafting layer's name, and nothing is
+ *   written on layer 0.
  * - Units: `paper` (millimetres on the sheet) or `model` (each viewport's drawing at its true size, in metres, at its model coordinates; the
  *   sheet's frame, title block and notes are left out, they are not the building).
  * One module for the app's DXF button and `ifcsheet build --dxf`.
@@ -16,6 +19,7 @@
 import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
+import { DEFAULT_DRAFT_LAYER } from './default-draft-layer.js';
 
 export type DxfLayerScheme = 'pen' | 'element';
 /** `paper`: the sheet in millimetres. `model`: each view at its model size in metres; `model-mm`: the same in millimetres (#1078). */
@@ -66,7 +70,8 @@ const ELEMENT_LAYERS: readonly [string, string[]][] = [
 /** The layer of an element whose class does not say its discipline: X is the standard's "other disciplines". */
 export const GENERIC_LAYER = 'X-ELEM';
 const PLATES = ['IfcPlate', 'IfcPlateStandardCase'];
-const GENERIC_CLASSES = [...PLATES, 'IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting',
+/** The classes on the generic layer: each element of one is on a sublayer named for what it is (`elementSublayersOf`). */
+export const GENERIC_CLASSES: readonly string[] = [...PLATES, 'IfcBuildingElementProxy', 'IfcBuildingElementPart', 'IfcElementAssembly', 'IfcCivilElement', 'IfcFlowTerminal', 'IfcFlowSegment', 'IfcFlowFitting',
   'IfcFlowController', 'IfcEnergyConversionDevice', 'IfcDistributionElement'];
 
 const WALLS = ['IfcWall', 'IfcWallStandardCase', 'IfcWallElementedCase'];
@@ -91,14 +96,18 @@ export function elementLayerRules(): CadLayerRule[] {
     // A plate that is a curtain panel goes with its curtain wall; any other plate is on the generic layer.
     ...rule('glaz-curt-panel', 'A-GLAZ-CURT', { ifcClasses: PLATES, curtainPanel: true }),
     ...ELEMENT_LAYERS.flatMap(([layer, classes]) => rule(layer.toLowerCase(), layer, { ifcClasses: classes })),
-    ...rule('generic', GENERIC_LAYER, { ifcClasses: GENERIC_CLASSES }),
-    // A symbol no class names, the section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their
-    // letters would otherwise match), and the drafted annotations.
-    one('symbols', 'A-DOOR-SYMB', { source: 'SYMBOLS' }),
+    // A proxy, and any other class that does not say what it is, on the generic layer's sublayer for what it is (`sublayerBase`).
+    ...rule('generic', GENERIC_LAYER, { ifcClasses: [...GENERIC_CLASSES], sublayerBase: GENERIC_LAYER }),
+    // The section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their letters would otherwise
+    // match), and the drafted annotations. A symbol no class names is not a door's: it stays on SYMBOLS, as every line with no element
+    // stays on its pen layer.
     one('anno-symb', 'A-ANNO-SYMB', { source: REFERENCE_LAYER.name }),
     one('dims', 'A-ANNO-DIMS', { kind: 'dimension' }),
     one('text', 'A-ANNO-TEXT', { kind: 'text' }),
     one('patt', 'A-ANNO-PATT', { kind: 'hatch' }),
+    // What is drafted on the app's layer "0" and is none of the above (a line, a circle, a symbol, a grid line): in a CAD file layer 0
+    // is the one layer nothing should be drawn on, so it goes with the other drafted marks.
+    one('anno-0', 'A-ANNO-SYMB', { source: DEFAULT_DRAFT_LAYER.name }),
   ];
 }
 
@@ -133,7 +142,7 @@ export function isExternalOf(properties: Record<string, Record<string, unknown>>
 export interface ModelFrame { x: number; y: number; s: number }
 
 /** On a sheet pen, with the DXF options (`DxfSheetOptions`): the class and `IsExternal` of what the pen draws, and where its viewport's drawing is on the paper. */
-export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; frame?: ModelFrame; /** The view of the viewport the pen draws in, with `frame`: what a working file per view is cut by. */ viewId?: string }
+export interface DxfPenTags { ifcType?: string; external?: boolean; curtainPanel?: boolean; /** A generic element's sublayer (`elementSublayersOf`). */ sublayer?: string; frame?: ModelFrame; /** The view of the viewport the pen draws in, with `frame`: what a working file per view is cut by. */ viewId?: string }
 
 /** Where a viewport's annotation stands in the model, for a working file per view (`sheetGraphicToDxf`): its frame and view, as its pens carry them. */
 export type ModelTags = Pick<DxfPenTags, 'frame' | 'viewId'>;
@@ -168,21 +177,33 @@ export interface DxfSheetOptions {
   nameOf?: (entityId: number) => string | undefined;
   /** Whether an element is a curtain wall panel (`curtainPanelIdsOf`): only those plates go on A-GLAZ-CURT. */
   curtainPanelOf?: (entityId: number) => boolean;
+  /** What a generic element is, as one field of a layer name (`elementSublayersOf`); undefined for every other element. */
+  sublayerOf?: (entityId: number) => string | undefined;
 }
 
 /** A pen's line, as far as the element layer standard reads it. */
 interface Subjected { ifcType?: string; entityId?: number }
 
+/** What the element layer standard reads of a pen (`DxfPenTags`), as the subject its tags are made from (`penTags`). */
+export type ElementTags = Pick<DxfPenTags, 'ifcType' | 'external' | 'curtainPanel' | 'sublayer'>;
+
+/** A sheet pen's element tags alone: what `sheetGraphicToDxf` names its layer by. */
+export const elementTagsOf = (p: ElementTags): ElementTags => ({
+  ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}), ...(p.sublayer ? { sublayer: p.sublayer } : {}),
+});
+
 /** How the pens of a viewport are split and tagged by element: `split` (for `penGroups`; absent unless by element) and `tags` (the class and `IsExternal` of a pen's first line). */
 export function elementPens(dxf: DxfSheetOptions, propertiesOf: ((id: number) => Record<string, Record<string, unknown>> | undefined) | undefined) {
   const externalOf = (id: number | undefined) => (id === undefined ? undefined : isExternalOf(propertiesOf?.(id), dxf.nameOf?.(id)));
   const panel = (id: number | undefined) => id !== undefined && !!dxf.curtainPanelOf?.(id);
+  const sublayer = (id: number | undefined) => (id === undefined ? undefined : dxf.sublayerOf?.(id));
   return {
-    split: dxf.byElement ? (l: Subjected) => `|${l.ifcType ?? ''}|${externalOf(l.entityId) ?? ''}|${panel(l.entityId) ? 'panel' : ''}` : undefined,
-    tags: (who: Subjected | undefined): { ifcType?: string; external?: boolean; curtainPanel?: boolean } => {
+    split: dxf.byElement ? (l: Subjected) => `|${l.ifcType ?? ''}|${externalOf(l.entityId) ?? ''}|${panel(l.entityId) ? 'panel' : ''}|${sublayer(l.entityId) ?? ''}` : undefined,
+    tags: (who: Subjected | undefined): ElementTags => {
       if (!dxf.byElement || !who) return {};
       const external = externalOf(who.entityId);
-      return { ...(who.ifcType ? { ifcType: who.ifcType } : {}), ...(external !== undefined ? { external } : {}), ...(panel(who.entityId) ? { curtainPanel: true } : {}) };
+      const sub = sublayer(who.entityId);
+      return { ...(who.ifcType ? { ifcType: who.ifcType } : {}), ...(external !== undefined ? { external } : {}), ...(panel(who.entityId) ? { curtainPanel: true } : {}), ...(sub ? { sublayer: sub } : {}) };
     },
   };
 }

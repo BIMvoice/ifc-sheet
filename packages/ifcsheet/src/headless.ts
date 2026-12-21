@@ -19,6 +19,7 @@ export { exportPdf } from './export.js';
 export { sheetGraphicToDxf, type SheetDxfOptions } from './sheet-dxf.js';
 export { sheetDxfFiles, type SheetDxfFile } from './sheet-dxf-files.js';
 export { DEFAULT_DXF_EXPORT } from './dxf-export-options.js';
+export { dxfSheetOptionsOf } from './dxf-element-sublayers.js';
 export { exportSvg } from './svg-export.js';
 export { projectSheetOptions, projectSheetOptionsWithViews, type LeftOut, type ProjectSheetSource } from './project-sheets.js';
 export { SCHEDULE_CONTINUED } from './sheet-schedules.js';

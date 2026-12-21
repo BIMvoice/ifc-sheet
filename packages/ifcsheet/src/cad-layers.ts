@@ -37,6 +37,12 @@ export interface CadLayerRule {
   external?: boolean;
   /** Whether the element is a curtain wall panel (`curtainPanelIdsOf`): a plate goes on A-GLAZ-CURT only then. Not stored in project files; the element-layer preset sets it. */
   curtainPanel?: boolean;
+  /**
+   * The part of `layer` a subject's sublayer goes after (`CadSubject.sublayer`): with `X-ELEM`, a chair is on `X-ELEM-CHAIR` and its hidden
+   * lines, whose rule names `X-ELEM-HIDD`, on `X-ELEM-CHAIR-HIDD`. A subject with no sublayer is on `layer` as it is. Not stored in project
+   * files; the element-layer preset sets it on its generic layer.
+   */
+  sublayerBase?: string;
   /** The CAD layer name (stored as typed; the DXF writer folds it, see `cadLayerName`). */
   layer: string;
   /** True colour, `#rrggbb`; the ACI index is derived from it. Absent: the drawing's own. */
@@ -56,6 +62,8 @@ export interface CadSubject {
   external?: boolean;
   /** True for a curtain wall panel (`curtainPanelIdsOf`); absent otherwise. */
   curtainPanel?: boolean;
+  /** What a generic element is, as one field of a layer name (`elementSublayersOf`); only a rule with `sublayerBase` reads it. */
+  sublayer?: string;
 }
 
 export interface CadLayerChoice {
@@ -91,7 +99,8 @@ export function matchCadRule(rules: readonly CadLayerRule[], subject: CadSubject
 export function resolveCadLayer(rules: readonly CadLayerRule[], subject: CadSubject): CadLayerChoice | null {
   const rule = matchCadRule(rules, subject);
   if (!rule) return null;
-  const name = cadLayerName(rule.layer);
+  const base = rule.sublayerBase;
+  const name = cadLayerName(base && subject.sublayer && rule.layer.startsWith(base) ? `${base}-${subject.sublayer}${rule.layer.slice(base.length)}` : rule.layer);
   if (!name) return null;
   return {
     name, rule,

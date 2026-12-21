@@ -11,13 +11,14 @@
  * same CAD layer standard (`SheetStroke.dxf`, `SheetText.dxf`: the tags the app's sheet puts on it).
  *
  * Left out, as in the app: the cut faces' grey fills, a coloured surface (#499), the underlays (a picture). What carries no tags goes on SHEET.
+ * By element (`layers`), a pen with no element keeps its pen layer, and a generic element's goes on its sublayer (`dxf-element-sublayers.ts`).
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import type { CustomLineType } from './draft-look.js';
 import { layerAndPens } from './dxf-cad-layers.js';
-import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits, type ModelFrame, type ModelTags } from './dxf-export-options.js';
+import { dxfCadRules, elementTagsOf, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits, type ModelFrame, type ModelTags } from './dxf-export-options.js';
 import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
@@ -163,7 +164,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       const frame = frameInUnits(p.frame, units);
       writer.setEntityLineTypeScale((firstFrame?.s ?? p.frame.s) / p.frame.s);
       const to = (q: Point2D) => modelPoint(frame, q);
-      const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
+      const subject: DxfSubject = elementTagsOf(p);
       if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject, to);
       else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
@@ -196,7 +197,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   // A pen's strokes, and a fill pen's regions (the cut faces' poché) as a solid hatch on the pen's own layer, as the model-units branch above
   // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL by pen, the element's layer by element (`penGroups` splits fills by subject).
   for (const p of sheet.pens) {
-    const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
+    const subject: DxfSubject = elementTagsOf(p);
     if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject);
     else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }

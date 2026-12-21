@@ -17,7 +17,7 @@
 
 import { extractPropertiesOnDemand, type IfcDataStore } from '@ifc-lite/parser';
 import { elementProperties } from '@bimvoice/ifcsheet';
-import { curtainPanelIdsOf, isExternalOf } from '@bimvoice/ifcsheet/dxf';
+import { curtainPanelIdsOf, elementSublayersOf, isExternalOf } from '@bimvoice/ifcsheet/dxf';
 import { useViewerStore } from '@/store';
 import { layerSetBehind, liveConforms, liveRelatedLists, readLayerSet, type LiveModel } from '@/lib/commands/modeling/authored-kinds';
 import type { CadPenContext } from '@/components/viewer/sheets/viewport-pens';
@@ -78,6 +78,13 @@ export function cadPenContext(rules: readonly CadLayerRule[] | undefined): CadPe
       const m = modelOf(entityId);
       return !!m && curtainPanelIdsOf(m.dataStore).has(m.expressId);
     },
+    // A proxy's sublayer of the generic layer, by the engine's one rule (`elementSublayersOf`); read only for a standard that has such a layer.
+    ...(rules.some((r) => r.sublayerBase) ? {
+      sublayerOf(entityId: number) {
+        const m = modelOf(entityId);
+        return m ? elementSublayersOf(m.dataStore).get(m.expressId) : undefined;
+      },
+    } : {}),
     materialOf(entityId, materialId) {
       const m = modelOf(entityId);
       if (!m) return null;

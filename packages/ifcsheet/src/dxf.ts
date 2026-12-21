@@ -10,3 +10,4 @@ export * from './dxf-pen-tags.js';
 export * from './dxf-export-options.js';
 export * from './curtain-panel.js';
 export type { DxfTextFace } from './dxf-text-style.js';
+export * from './dxf-element-sublayers.js';

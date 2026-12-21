@@ -52,6 +52,8 @@ export interface Pen {
   material?: string;
   external?: boolean;
   curtainPanel?: boolean;
+  /** A proxy's, or another generic element's, sublayer under the element layer standard (`elementSublayersOf`). */
+  sublayer?: string;
 }
 
 /** The CAD layer standard's view of a drawing: pens are split per element class and material only when it is given. */
@@ -62,6 +64,8 @@ export interface CadPenContext {
   externalOf?(entityId: number): boolean | undefined;
   /** Whether the element is a curtain wall panel (`curtainPanelIdsOf`): only those plates go on A-GLAZ-CURT. */
   curtainPanelOf?(entityId: number): boolean;
+  /** What a generic element is, as one field of a layer name (the engine's `elementSublayersOf`); undefined for every other element. */
+  sublayerOf?(entityId: number): string | undefined;
 }
 
 /** The hairline a coloured surface is stroked with, in its own colour, paper millimetres: it closes the seams between its triangles. */
@@ -109,12 +113,13 @@ export function viewportPens(
   };
   const loop = (pts: readonly { x: number; y: number }[]) => `M${pts.map(pt).join('L')}Z`;
   // Under a CAD layer standard a pen also carries the class and material of what it draws, and is split by them.
-  const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external' | 'curtainPanel'> } => {
+  const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external' | 'curtainPanel' | 'sublayer'> } => {
     if (!cad) return { key: '', tags: {} };
     const material = entityId === undefined ? null : cad.materialOf(entityId, materialId);
     const external = entityId === undefined ? undefined : cad.externalOf?.(entityId);
     const curtainPanel = entityId !== undefined && !!cad.curtainPanelOf?.(entityId);
-    return { key: `|${ifcType ?? ''}|${material ?? ''}|${external ?? ''}|${curtainPanel ? 'panel' : ''}`, tags: { ...(ifcType ? { ifcType } : {}), ...(material ? { material } : {}), ...(external !== undefined ? { external } : {}), ...(curtainPanel ? { curtainPanel } : {}) } };
+    const sublayer = entityId === undefined ? undefined : cad.sublayerOf?.(entityId);
+    return { key: `|${ifcType ?? ''}|${material ?? ''}|${external ?? ''}|${curtainPanel ? 'panel' : ''}|${sublayer ?? ''}`, tags: { ...(ifcType ? { ifcType } : {}), ...(material ? { material } : {}), ...(external !== undefined ? { external } : {}), ...(curtainPanel ? { curtainPanel } : {}), ...(sublayer ? { sublayer } : {}) } };
   };
   const out: Pen[] = [];
   // The coloured surfaces come first, in their own order: pens grouped by colour would paint a far face over a near one.

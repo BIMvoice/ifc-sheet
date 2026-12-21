@@ -18,6 +18,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EXIT, run } from '@bimvoice/ifcsheet/cli';
+import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
 import { commitDrafts, newDraft } from '@/drafting/draft-store';
 import { addLayer } from '@/project/drafting-standards';
 import { projectDocument } from '@/project/project-store';
@@ -33,6 +34,7 @@ import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { useDxfExportOptions } from './dxf-export-options';
 
 /** One entity of a DXF text: its type, layer and TEXT value, read from the group codes. */
 interface Entity { type: string; layer: string; value: string }
@@ -56,6 +58,16 @@ function entitiesOf(dxf: string): { version: string; entities: Entity[] } {
   return { version: lines[at + 2]?.trim() ?? '', entities };
 }
 const layersOf = (entities: readonly Entity[]) => [...new Set(entities.map((e) => e.layer))].sort();
+/** Every name in a DXF's LAYER table, sorted. */
+function tableLayersOf(dxf: string): string[] {
+  const l = dxf.split(/\r?\n/).map((v) => v.trim());
+  const out: string[] = [];
+  for (let i = 0; i + 1 < l.length; i += 2) {
+    if (l[i] !== '0' || l[i + 1] !== 'LAYER') continue;
+    for (let j = i + 2; j + 1 < l.length && l[j] !== '0'; j += 2) if (l[j] === '2') out.push(l[j + 1]);
+  }
+  return out.sort();
+}
 /** The texts a file shows: each TEXT, and each ATTRIB (a mark's letter or figure, a title block field) where its INSERT stands. */
 const textsOf = (entities: readonly Entity[]) => entities.filter((e) => e.type === 'TEXT' || e.type === 'ATTRIB').map((e) => e.value).sort();
 /** What draws a mark on REFERENCES now: its block's INSERT with the values that follow it (DXF audit, marks), or a loose line or text. */
@@ -76,7 +88,10 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     publishDrawingRuntime(null);
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
-  afterEach(() => resetProject());
+  afterEach(() => {
+    resetProject();
+    useDxfExportOptions.setState({ ...DEFAULT_DXF_EXPORT });
+  });
 
   // happy-dom has no layout and does not map presentation attributes to computed style, which the DXF walker needs: a screen CTM (the identity: the sheet's units are
   // millimetres, only the layers and the text are compared here, not the places) and the stroke and fill an element's attributes give.
@@ -133,12 +148,12 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   }
 
   /** `ifcsheet build FZK --dxf`: the file the CLI wrote for A-101. */
-  async function cliDxf(project = false): Promise<string> {
+  async function cliDxf(project = false, extra: readonly string[] = []): Promise<string> {
     const out = mkdtempSync(join(dir, 'run-'));
     const err: string[] = [];
     // The project the app holds now, saved as the app saves it (`build --project`): its drafts, the section marks and the hand-drawn line among them.
     const saved = project ? ['--project', (writeFileSync(join(out, 'set.ifcsheet'), serializeProject(projectDocument())), join(out, 'set.ifcsheet'))] : [];
-    const code = await run(['build', FZK_HAUS, ...saved, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf')], { stdout: () => undefined, stderr: (t) => void err.push(t) });
+    const code = await run(['build', FZK_HAUS, ...saved, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf'), ...extra], { stdout: () => undefined, stderr: (t) => void err.push(t) });
     assert.equal(code, EXIT.ok, err.join(''));
     return readFileSync(join(out, 'dxf', 'A-101.dxf')).toString('latin1');
   }
@@ -171,6 +186,24 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     // The section lines of the default set's sections (their letters and "n / A-301") are the engine's on both sides now, derived from the
     // sections' planes (`cross-ref/section-lines.ts`), so what only the app writes is the views' drawing numbers.
     assert.ok(rest.every((t) => /^\d+$/.test(t)), `what only the app writes is the views' drawing numbers (${rest.join(', ')})`);
+  });
+
+  // The rest of CAD-ready DXF (ROADMAP, milestone 2): by element both sides name every layer from the one element standard, a hatch on
+  // its element's layer and what has no element on its pen layer, so the layer tables are the same and nothing is on layer 0.
+  it('by element, write the same layer table and the same layers under their entities, none of them layer 0', async () => {
+    useDxfExportOptions.setState({ layers: 'element' });
+    const appText = await appDxf();
+    const cliText = await cliDxf(false, ['--dxf-layers', 'element']);
+    const app = entitiesOf(appText), cli = entitiesOf(cliText);
+    assert.ok(layersOf(cli.entities).some((l) => l.startsWith('A-WALL')), `the CLI file is by element (${layersOf(cli.entities).join(', ')})`);
+    assert.ok(layersOf(app.entities).some((l) => l.startsWith('A-WALL')), `the app file is by element (${layersOf(app.entities).join(', ')})`);
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
+    assert.deepEqual(tableLayersOf(cliText), tableLayersOf(appText));
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.ok(!file.entities.some((e) => e.layer === '0'), `${side}: nothing on layer 0`);
+      // A wall's lines are on the walls' layers, so the pen layers hold no element's line: CUT is not a layer of the file.
+      assert.ok(!layersOf(file.entities).includes('CUT'), `${side}: no CUT layer by element (${layersOf(file.entities).join(', ')})`);
+    }
   });
 
   it('write the section marks and a drafted line on the layers the app gives them, from a saved project (#619)', async () => {

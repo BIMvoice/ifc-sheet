@@ -119,10 +119,11 @@ export const ifcsheetExportDxf: Tool = {
     const entry = book === undefined ? stored : bookedEntry(stored, book);
     const directory = await outputPath(input.directory, ctx);
     const one = optText(input, 'sheet');
-    const { sheetDxfFiles, DEFAULT_DXF_EXPORT } = await import('@bimvoice/ifcsheet/headless');
+    const { sheetDxfFiles, DEFAULT_DXF_EXPORT, dxfSheetOptionsOf } = await import('@bimvoice/ifcsheet/headless');
     const layers = optChoice(input, 'layers', ['pen', 'element'] as const) ?? DEFAULT_DXF_EXPORT.layers;
     const units = optChoice(input, 'units', ['paper', 'model'] as const) ?? DEFAULT_DXF_EXPORT.units;
-    const drawn = await drawSet(entry, entry.model, { byElement: layers === 'element', modelFrames: units === 'model' });
+    // By element, a proxy on its sublayer of X-ELEM, as `ifcsheet build --dxf` and the app write it (`dxfSheetOptionsOf`).
+    const drawn = await drawSet(entry, entry.model, dxfSheetOptionsOf({ layers, units }, entry.model.model.dataStore));
     const only = one === undefined ? undefined : findSheet(entry.set.document, one).id;
     const wanted = drawn.sheets.filter((g) => only === undefined || g.sheetId === only);
     const used = new Set<string>();
