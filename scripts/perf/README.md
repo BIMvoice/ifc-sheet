@@ -3727,6 +3727,29 @@ Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the wo
   Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
 - **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
 
+## IfcSheet set builds: the overlap merge's grid without garbage (2026-12-21)
+
+After the entry above, one profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s) still spent 28% in the garbage collector. Samples of the collector, put on the stack sampled just before them, gave `coveredSpans` in `line-overlap.ts` about 5 s of collection on top of its 7.9 s of its own.
+
+- **Not the dead end above:** that entry turned the string key into one number and still made a key, a `Set` entry and a list entry per cell visited. Here no cell visit allocates anything:
+  - the grid is a map of columns by integer x, each a map of cells by integer y, so a lookup takes two small integers and a missing column skips its whole stripe;
+  - a cell carries the stamp of the last walk that met it, in place of the shared `Set` and its list;
+  - the on-one-line test compares the two lines without making a pair array and a closure per pair.
+  The cells are walked in the same order and every floating-point operation is the same, so the output is byte-identical.
+- **Win:** The large model's set took 116.3 and 116.9 s on main and 98.0 and 105.0 s on the branch, alternating, at load under 6. A second large model (56 MB) took 31.3 s and 29.2 s. Every sheet and viewport SVG of both models hashes the same on both sides, once the ids each run makes afresh are numbered by first appearance.
+- **Not a memory win:** peak resident memory moved between 5.4 and 6.4 GB from run to run on both sides, more than any difference between them.
+- **Left:** `place` and `roundsAlike` in drawing-2d's `repeated-bodies.ts` (about 9 s together, little collection) and the section cutter (7 s) are now the largest code costs.
+
+
+## The section cut passes by a mesh wholly on one side of an axis plane (2026-12-21)
+
+In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets), `section-cutter.ts` held 7.1 s of self time: `cutSingleMesh` 4.3 s, `cutSegments` 2.7 s. Every view cuts every mesh, and for each triangle the cut made three vertex objects and an array, though most meshes lie wholly above or below a plan's cut.
+
+- **Win:** the read that already finds each mesh's tolerance now keeps its least and greatest coordinate along the plane's axis. On an x, y or z plane a vertex's side can only change one way as that coordinate grows, so a mesh whose extremes are on one side is passed by without visiting a triangle; a triangle that is visited reads its distances without making objects. A mesh is passed by as "all on the viewed side" only when every position and the origin are finite and every index names a vertex. A tilted plane is cut as before.
+- **Measured:** the large model's set took 104.3 and 106.1 s on main and 101.8 and 103.4 s on the branch, alternating, each run started at load under 6: 2.6 s, about 2.5 %. Every sheet and viewport SVG of two large models hashes the same on both sides.
+- **Left:** the tolerance read itself still visits every coordinate of every mesh for every cut (most of `cutSegments`); keeping it per mesh across the cuts of one set is the next lever. `clipMeshToHalfSpace` (1.9 s) is untouched.
+
+
 ## Repeated bodies: a body's own rounding worked out once, not once per copy (2026-12-21)
 
 In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s), `repeated-bodies.ts` held 10 s of self time, 4.9 s of it in `roundsAlike`, which checks that a copy's vertices round along an axis as the body's do (the #913 entry above says why a copy must round alike to the bit). For every copy it read, rounded and sorted the body's vertices again through a closure, and the sort's comparator rounded on every comparison.
