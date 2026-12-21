@@ -109,3 +109,25 @@ describe.skipIf(missing !== null)('dimensions as DIMENSION entities (DXF audit i
     }
   });
 });
+
+describe.skipIf(missing !== null)('dimensions as DIMENSION entities in a model-units file (DXF audit item 5)', () => {
+  let files: Map<string, string>;
+  beforeAll(async () => { files = await build('--dxf-units', 'model'); }, 300_000);
+
+  it('writes each storey\'s dimensions in its own file, measured in metres: CAD prints the sheet\'s figure from the true length', () => {
+    for (const storey of ['Erdgeschoss', 'Dachgeschoss']) {
+      const dxf = [...files].find(([f]) => f.startsWith('A-101') && f.includes(storey))?.[1] ?? '';
+      const dims = records(dxf, 'ENTITIES').filter((r) => r.type === 'DIMENSION');
+      expect(dims.length, storey).toBeGreaterThan(0);
+      const blocks = blockTexts(dxf);
+      for (const d of dims) {
+        const figure = blocks.get(value(d, '2') ?? '')?.[0] ?? '';
+        expect(value(d, '1') ?? '', figure).toBe('');
+        expect(styled(dxf, value(d, '3') ?? '', Number(value(d, '42'))), figure).toBe(figure);
+        // In metres the measurement is the figure itself: a factor of 1.
+        expect(Number(value(d, '42')), figure).toBeCloseTo(Number(figure), 2);
+      }
+    }
+  });
+});
+
