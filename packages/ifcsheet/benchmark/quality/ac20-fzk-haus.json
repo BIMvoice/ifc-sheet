@@ -1,0 +1,5 @@
+{
+  "note": "PLACEHOLDER, not recorded yet: the drawing-quality gate fails on this file. Run `pnpm --filter @bimvoice/ifcsheet quality:update` (needs the wasm build) and commit what it writes.",
+  "placeholder": true,
+  "sheets": {}
+}
