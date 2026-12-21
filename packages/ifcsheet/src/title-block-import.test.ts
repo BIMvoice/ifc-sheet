@@ -141,7 +141,9 @@ describe('a project that keeps the imported block', () => {
     const standard = doc.sheets.map((s) => dxfText(sheetGraphic(s, set(undefined), new Map())));
     graphics.forEach((g, i) => {
       const out = dxfText(g);
-      const written = (new DxfParser().parseSync(out)?.entities ?? []).filter((e): e is IPolylineEntity => e.layer === 'FRAME' || e.layer === 'TITLEBLOCK').flatMap((e) => e.vertices);
+      // The title block's lines are in its block, at the sheet's own coordinates (the block's base is the origin).
+      const parsed = new DxfParser().parseSync(out);
+      const written = [...(parsed?.entities ?? []), ...(parsed?.blocks?.TITLEBLOCK?.entities ?? [])].filter((e): e is IPolylineEntity => (e.layer === 'FRAME' || e.layer === 'TITLEBLOCK') && 'vertices' in e).flatMap((e) => e.vertices);
       for (const poly of g.frame) for (const p of poly) {
         expect(written.some((v) => Math.abs(v.x - p.x) < 1e-3 && Math.abs(v.y - (g.paper.h - p.y)) < 1e-3), `${g.number} (${p.x}, ${p.y})`).toBe(true);
       }

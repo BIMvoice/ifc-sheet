@@ -90,6 +90,8 @@ export interface SheetText extends ModelTags {
   layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS';
   /** A drafted text's drafting layer, as the app's sheet tags it (`layerTags`); it wins over `layer` and names the DXF layer (#619). */
   dxf?: DxfTags;
+  /** The title block field this line shows (`titleBlockField`): the DXF writes it as an editable attribute of the title block's block. */
+  field?: string;
   /** The drafted entity this text belongs to (`SheetRef`, read by the drawing check); absent for the sheet's own texts. */
   ref?: SheetRef;
 }
@@ -173,8 +175,7 @@ const rect = (r: { x: number; y: number; w: number; h: number }): Polyline => [{
 
 /** A contour label as sheet text: centred on `at` (the baseline moved down by a third of the height, along the text's own down), turned to follow the contour (the sheet's angle runs counter-clockwise). */
 function contourSheetText(label: ContourText, at: Point2D): SheetText {
-  const rad = (label.angle * Math.PI) / 180;
-  const drop = label.size / 3;
+  const rad = (label.angle * Math.PI) / 180, drop = label.size / 3;
   return { at: { x: at.x - Math.sin(rad) * drop, y: at.y + Math.cos(rad) * drop }, text: label.text, size: label.size, align: 'center', ...(label.angle === 0 ? {} : { angle: -label.angle }) };
 }
 
@@ -244,8 +245,7 @@ export function sheetGraphic(
       out.viewports.push({ viewId: vp.viewId, box: g.box });
       continue;
     }
-    const view = doc.views.find((v) => v.id === vp.viewId);
-    const made = drawings.get(vp.viewId);
+    const view = doc.views.find((v) => v.id === vp.viewId), made = drawings.get(vp.viewId);
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
     // The detail level (#444): the viewport's scale decides it unless the view's graphics (or its template's) name one; the app's sheets call the same function.
     const detail = resolveDetailLevel(graphics, vp.scale);

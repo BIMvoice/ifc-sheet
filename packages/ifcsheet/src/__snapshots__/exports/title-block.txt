@@ -117,6 +117,7 @@ sourcesOf: value
 standardCaptionsFor: value
 standardTitleBlock: value
 textWidthEm: value
+titleBlockField: value
 titleBlockMisfits: value
 titleBlockOf: value
 truncateToWidth: value

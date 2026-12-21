@@ -45,6 +45,20 @@ describe.skipIf(missing !== null)('every DXF of the sample sets passes a CAD rea
     for (const [name, dxf] of files) expect(dxfAudit(dxf), name).toEqual([]);
   }, 300_000);
 
+  it('writes each level mark of the elevations as a block, its figure an editable LEVEL attribute', async () => {
+    const files = await written(FZK);
+    const l = (files.get('A-201.dxf') ?? '').split(/\r?\n/);
+    const records: { type: string; codes: Map<string, string> }[] = [];
+    for (let i = 0; i + 1 < l.length; i += 2) {
+      if (l[i].trim() === '0') records.push({ type: l[i + 1].trim(), codes: new Map() });
+      else records[records.length - 1]?.codes.set(l[i].trim(), l[i + 1]);
+    }
+    // Each LEVEL- INSERT, and the ATTRIB that follows it: tag LEVEL, the figure as the sheet prints it.
+    const placed = records.flatMap((r, i) => (r.type === 'INSERT' && r.codes.get('2')?.startsWith('LEVEL-') && records[i + 1]?.type === 'ATTRIB' ? [`${records[i + 1].codes.get('2')}=${records[i + 1].codes.get('1')}`] : []));
+    expect(placed.length).toBeGreaterThan(2);
+    for (const p of placed) expect(p).toMatch(/^LEVEL=(±0\.00|\+\d+\.\d\d)/);
+  }, 300_000);
+
   it('finds what a broken file names but does not hold', () => {
     // A sound file from the writer, then an INSERT pointed at a block it lacks and a TEXT at a style it lacks.
     const w = new DxfR2000();

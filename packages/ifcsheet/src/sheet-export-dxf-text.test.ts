@@ -19,12 +19,12 @@ export const TITLE = 'Planșeu țiglă ă Î â';
 const sheet: ProjectSheet = { id: 's1', number: 'A-101', name: TITLE, createdAt: 0, paper: 'A3', orientation: 'landscape', viewports: [] };
 const doc: ProjectDocument = { name: 'Casă', models: [], sheets: [sheet], views: [], titleBlock: { project: TITLE, date: '2026-10-21' } };
 
-/** The (layer, value) of every TEXT entity of a DXF, read from its group codes. */
+/** The (layer, value) of every text a DXF shows, read from its group codes: each TEXT (the title block's captions are in its block) and each ATTRIB (its fields' values). */
 export function textsOf(dxf: string): { layer: string; value: string }[] {
   const lines = dxf.split(/\r?\n/);
   const out: { layer: string; value: string }[] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
-    if (lines[i].trim() !== '0' || lines[i + 1].trim() !== 'TEXT') continue;
+    if (lines[i].trim() !== '0' || !['TEXT', 'ATTRIB'].includes(lines[i + 1].trim())) continue;
     let layer = '';
     let value = '';
     for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) {
@@ -41,7 +41,7 @@ describe('the CLI sheet DXF carries the sheet text', () => {
   const dxf = dxfText(graphic);
   const texts = textsOf(dxf);
 
-  it('has a TEXT for every non-blank text of the sheet, on the title block\'s layer', () => {
+  it('has a TEXT or a field\'s ATTRIB for every non-blank text of the sheet, on the title block\'s layer', () => {
     const wanted = graphic.texts.map((t) => t.text).filter((t) => t.trim());
     expect(wanted.length).toBeGreaterThan(3);
     expect(texts.map((t) => t.value).sort()).toEqual(wanted.map((t) => asWritten(t.replace(/[ășț]/g, (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`))).sort());

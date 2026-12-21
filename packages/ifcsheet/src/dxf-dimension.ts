@@ -50,8 +50,9 @@ export const dimStyleKey = (s: DimStyleSpec): string => [s.textHeight, s.arrowSi
 export function blockRecord(name: string, handle: string): string[] {
   return ['0', 'BLOCK_RECORD', '5', handle, '330', '9', '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', name];
 }
-export function blockBody(name: string, record: string, begin: string, end: string, entities: readonly string[], anonymous: boolean): string[] {
-  return ['0', 'BLOCK', '5', begin, '330', record, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockBegin', '2', name, '70', anonymous ? '1' : '0',
+/** A block's BLOCK, its entities and ENDBLK; `fields` when it defines attributes (flag 2). */
+export function blockBody(name: string, record: string, begin: string, end: string, entities: readonly string[], anonymous: boolean, fields = false): string[] {
+  return ['0', 'BLOCK', '5', begin, '330', record, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockBegin', '2', name, '70', String((anonymous ? 1 : 0) | (fields ? 2 : 0)),
     '10', '0', '20', '0', '30', '0', '3', name, '1', '', ...entities, '0', 'ENDBLK', '5', end, '330', record, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockEnd'];
 }
 

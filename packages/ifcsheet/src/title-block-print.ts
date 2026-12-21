@@ -23,7 +23,7 @@ import { currentRevisionOf } from './revisions.js';
 import type { Rect } from './sheet-frame.js';
 import { TITLE_BLOCK_MM } from './sheet-frame.js';
 import { titleBlockOf } from './title-block-fields.js';
-import { fieldBuiltins, paramLookup, resolveParamText } from './title-block-params.js';
+import { fieldBuiltins, paramLookup, resolveParamText, TOKEN } from './title-block-params.js';
 import { iso7200Misfits } from './title-block-iso7200-check.js';
 import { iso7200Values } from './title-block-iso7200-values.js';
 import { fitCell, type TitleBlockTemplate } from './title-block-template.js';
@@ -47,6 +47,15 @@ export function sheetLookup(sheet: ProjectSheet, doc: ProjectDocument, scale: st
   });
 }
 
+/**
+ * The field a title block cell shows, as its DXF attribute's tag: the names it reads (`{SheetNumber}` is `SheetNumber`, `{Scale} / {Date}`
+ * is `Scale_Date`). None for a caption or for words of the layout's own, which stay plain text. The app's sheet tags its cells alike.
+ */
+export function titleBlockField(text: string, caption: boolean): string | undefined {
+  const names = caption ? [] : [...text.matchAll(TOKEN)].map((m) => m[1].trim());
+  return names.length > 0 ? names.join('_') : undefined;
+}
+
 /** `template` placed in `box` (the block's rectangle, `titleBlockRect`), `strip` when the box is the tall one. */
 export function printTitleBlock(template: TitleBlockTemplate, lookup: (name: string) => string | undefined, box: Rect, strip: boolean, logo?: string): { frame: Polyline[]; texts: SheetText[]; images: SheetImage[] } {
   // The strip turns the block a quarter: a point (x, y) of the block lands at (box.x + y, box.y + box.h - x).
@@ -62,7 +71,8 @@ export function printTitleBlock(template: TitleBlockTemplate, lookup: (name: str
       if (logo) images.push(strip ? { src: logo, box: { x: box.x + item.y, y: box.y + TITLE_BLOCK_MM.w - item.x - item.w, w: item.h, h: item.w }, angle: 90 } : { src: logo, box: { x: box.x + item.x, y: box.y + item.y, w: item.w, h: item.h } });
     } else if (item.kind === 'text') {
       const { size, lines } = fitCell(item, resolveParamText(item.text, lookup));
-      for (const { text, dy } of lines) if (text) texts.push({ at: at(item.x, item.y + dy), text, size, ...(strip ? { angle: 90 } : {}) });
+      const field = titleBlockField(item.text, item.muted === true);
+      for (const { text, dy } of lines) if (text) texts.push({ at: at(item.x, item.y + dy), text, size, ...(strip ? { angle: 90 } : {}), ...(field ? { field } : {}) });
     }
   }
   return { frame, texts, images };

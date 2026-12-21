@@ -24,8 +24,14 @@ import { FILL_HATCH } from './sheet-colours.js';
 import type { Polyline, SheetGraphic, SheetPen, SheetText } from './sheet-graphic.js';
 import { dimensionGroups, type DimensionGroup } from './sheet-dxf-dimensions.js';
 import type { SheetStroke } from './sheet-stroke.js';
+import { dxfMarkField, dxfMarkNames } from './dxf-mark.js';
 import { DEFAULT_SHEET_WEIGHTS } from './title-block-standard.js';
 
+/** The title block's block name, and its key in the writer. */
+const TITLE_BLOCK = 'TITLEBLOCK';
+
+/** The block a drafted mark's lines and texts go in (`dxfMarkOf`: a level, section or elevation mark), as the app's sheet tags it alike. */
+const markBlock = (tags: DxfTags | undefined): string | undefined => tags?.['data-dxf-mark'];
 /** What the writer reads besides the sheet: the project's CAD layer standard and its own line types; absent: the layers the sheet's roles name. */
 export interface SheetDxfOptions {
   cadLayers?: readonly CadLayerRule[];
@@ -107,15 +113,32 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   const text = (t: SheetText, frame?: ModelFrame) => {
     const role = t.layer ?? 'SHEET';
     const { layer, own } = pen(role, role === 'VIEWPORT-LABELS' ? LABEL_PEN : LEGEND_PEN, t.colour ?? '#000000', false, {}, t.dxf);
-    const at = frame ? modelPoint(frame, t.at) : flip(t.at);
-    writer.text(at, t.text, (t.size * TEXT_HEIGHT) / (frame?.s ?? 1), layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { face: { font: t.face.font, italic: t.face.italic } } : {}) });
+    const at = frame ? modelPoint(frame, t.at) : flip(t.at), height = (t.size * TEXT_HEIGHT) / (frame?.s ?? 1);
+    const options = { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { face: { font: t.face.font, italic: t.face.italic } } : {}) } as const;
+    // A mark's text (a level's figure, a section's letter) is an editable attribute of the mark's block; the title block's texts are in
+    // its block (below), a field's value an editable attribute.
+    const mark = markBlock(t.dxf);
+    if (mark && !marks.has(mark)) marks.set(mark, layer);
+    if (mark) writer.inBlock(mark, markName(mark), () => writer.attribute(mark, dxfMarkField(mark, t.dxf?.['data-dxf-field']), at, t.text, height, layer, options));
+    else if (frame || t.layer !== 'TITLEBLOCK') writer.text(at, t.text, height, layer, options);
+    else if (t.field) writer.attribute(TITLE_BLOCK, t.field, at, t.text, height, layer, options);
+    else writer.inBlock(TITLE_BLOCK, TITLE_BLOCK, () => writer.text(at, t.text, height, layer, options));
   };
   /** A drafted or annotation stroke, on the paper or (`frame`) in the model. */
   const stroke = (s: SheetStroke, frame?: ModelFrame) => {
     const to = frame ? (q: Point2D) => modelPoint(frame, q) : flip;
-    if (s.fill) solid(s.runs, 'SHEET', s.width, s.colour, s.dxf, to);
-    else runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, to, !!s.arc);
+    const draw = () => (s.fill ? solid(s.runs, 'SHEET', s.width, s.colour, s.dxf, to) : runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, to, !!s.arc));
+    // A mark is a block of its own, placed once (below): a CAD user moves it as one and edits its text.
+    const mark = markBlock(s.dxf);
+    if (!mark) {
+      draw();
+      return;
+    }
+    if (!marks.has(mark)) marks.set(mark, pen('SHEET', s.width, s.colour, false, {}, s.dxf).layer);
+    writer.inBlock(mark, markName(mark), draw);
   };
+  const marks = new Map<string, string>(), markName = dxfMarkNames();
+  const placeMarks = () => { for (const [mark, layer] of marks) writer.insertBlock(mark, layer); };
   /** A whole linear dimension as a DIMENSION entity whose block draws it as the sheet does, its style's sizes in the file's units. */
   const dimension = (g: DimensionGroup, frame?: ModelFrame) => {
     const d = g.line.dimension, unit = 1 / (frame?.s ?? 1);
@@ -153,12 +176,15 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       else if (!dims.taken.has(s)) stroke(s, frameInUnits(s.frame, units));
     }
     for (const t of texts) if (!dims.taken.has(t)) text(t, frameInUnits(t.frame, units));
+    placeMarks();
     return writer.bytes(`units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, insunitsOf(units));
   }
 
   // The frame is the first rectangle, the title block's box and rules follow it.
   runs(sheet.frame.slice(0, 1), 'FRAME', DEFAULT_SHEET_WEIGHTS.frame);
-  runs(sheet.frame.slice(1), 'TITLEBLOCK', DEFAULT_SHEET_WEIGHTS.titleDivider);
+  // The title block is one block at the sheet's origin, each field's value an attribute a CAD user edits in place (sheet number, title,
+  // scale, date), as the app's DXF writes it.
+  writer.inBlock(TITLE_BLOCK, TITLE_BLOCK, () => runs(sheet.frame.slice(1), 'TITLEBLOCK', DEFAULT_SHEET_WEIGHTS.titleDivider));
   for (const fill of sheet.fills.filter((f) => !f.surface)) {
     solid(fill.loops, 'COLOUR', 0, fill.colour, undefined, flip, fill.ifcType ? { ifcType: fill.ifcType } : {});
     if (fill.hatch) runs(fill.hatch.strokes, 'HATCH', fill.hatch.width, FILL_HATCH.ink);
@@ -183,6 +209,8 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   runs(sheet.symbols.solids, 'SITE-SYMBOLS', SYMBOL_PEN);
 
   for (const t of sheet.texts) if (!dims.taken.has(t)) text(t);
+  writer.insertBlock(TITLE_BLOCK, pen('TITLEBLOCK', DEFAULT_SHEET_WEIGHTS.titleDivider).layer);
+  placeMarks();
   return writer.bytes(`units: millimetres (paper), sheet ${sheet.number} ${sheet.name}`);
 }
 

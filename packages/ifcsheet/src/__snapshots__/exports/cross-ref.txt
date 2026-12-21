@@ -24,6 +24,10 @@ boxesOverlap: value
 crossReferenceMarks: value
 drawingNumbers: value
 drawnPaperBox: value
+dxfMarkField: value
+dxfMarkNames: value
+dxfMarkOf: value
+dxfMarkTag: value
 elevationMarkDrafts: value
 elevationMarkPlan: value
 markHeadReach: value

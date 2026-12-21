@@ -14,6 +14,8 @@ import { ENGINE_NAMES_EN, ENGINE_NAMES_RO } from '../names.js';
 
 /** The parameter that ties a drafted shape to the section view whose symbol it belongs to. */
 export const SECTION_LINK = 'sectionOf';
+/** The section a sheet reference stands beside the letter of: the reference keeps it, not the link, so it is never taken for the symbol's own part. */
+export const SECTION_REFERENCE = 'referenceOf';
 /** The parameter that ties a drafted shape to the detail view whose mark it belongs to. */
 export const DETAIL_LINK = 'detailOf';
 /** The parameter that says which part of a detail's mark a shape is (its order in `detailMarkShapes`). */

@@ -12,7 +12,7 @@ import type { CadKind } from './cad-layers.js';
 import type { LineType } from './draft-look.js';
 import type { DraftLayer } from './draft-types.js';
 
-export type DxfTags = Record<`data-dxf-${'layer' | 'color' | 'lw' | 'ltype'}`, string | undefined> & Partial<Record<`data-dxf-${'own-lw' | 'own-ltype' | 'print'}`, string | undefined>> & Partial<Record<`data-dxf-${'class' | 'material' | 'kind' | 'external' | 'curtain'}`, string | undefined>>;
+export type DxfTags = Record<`data-dxf-${'layer' | 'color' | 'lw' | 'ltype'}`, string | undefined> & Partial<Record<`data-dxf-${'own-lw' | 'own-ltype' | 'print'}`, string | undefined>> & Partial<Record<`data-dxf-${'class' | 'material' | 'kind' | 'external' | 'curtain' | 'mark' | 'field'}`, string | undefined>>;
 
 /**
  * What the CAD layer standard (`project/cad-layers.ts`) matches on, beyond the
