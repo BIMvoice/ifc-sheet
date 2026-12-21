@@ -175,6 +175,8 @@ export function windowGlass(r: OpeningRect): DraftShape {
 export interface OpeningSymbol {
   /** The element's mesh id (the renderer's global id). */
   id: number;
+  /** The element's GlobalId, when its maker knew it: the name its DXF block keeps across a model update (`openingPens`). */
+  globalId?: string;
   kind: 'door' | 'window';
   /** Thin lines (all of a symbol read from the mesh). */
   shapes: DraftShape[];

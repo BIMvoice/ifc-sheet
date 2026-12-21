@@ -100,13 +100,13 @@ const onLayer = (texts: readonly SheetText[], layer: NonNullable<SheetText['laye
 export interface SheetPen extends DxfPenTags {
   layer: PenLayer;
   stroke: string | null;
-  /** Paper mm; 0 for a fill. */
+  /** Paper mm, 0 for a fill; `dash` paper mm, absent: solid. */
   width: number;
   fill: string | null;
-  /** Paper mm; absent: solid. */
   dash?: readonly number[];
   /** A stroke's runs, clipped to the viewport. */
   runs: Polyline[];
+  /** A door or window symbol pen's: the symbol each run draws, `<viewport>:<block name>` (`2:IfcDoor-12`), parallel to `runs`. */ owners?: string[];
   /** A fill's regions, clipped to the viewport; each loop ends where it starts. */
   regions: Polyline[][];
 }
@@ -311,7 +311,7 @@ export function sheetGraphic(
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0] ?? g.faces[0]) });
       }
       out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
-      for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
+      for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push({ ...p, ...(p.owners ? { owners: p.owners.map((o) => `${out.viewports.length}:${o}`) } : {}) }); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (own) for (const p of out.pens.slice(firstPen)) Object.assign(p, own);
       for (const label of contoured?.texts ?? []) {
         const p = at(label.at);

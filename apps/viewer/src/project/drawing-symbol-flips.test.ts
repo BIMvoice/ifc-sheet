@@ -38,6 +38,7 @@ function loadModel(renderId: number): void {
 
 const flips = () => useProjectStore.getState().symbolFlips;
 /** The printed overlays of the door, as one string: what changes when its leaf moves. */
+// What the symbol draws, and the name of its DXF block (`owners`), which is the door's GlobalId and so survives a model update (DXF audit item 7).
 const printed = (mesh = door()) => JSON.stringify(symbolOverlays([mesh], PLAN, flips(), new Set()));
 
 describe('door flips on the drawing', () => {

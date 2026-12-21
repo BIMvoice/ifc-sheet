@@ -111,7 +111,9 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
     const sources = { live: { dataStore: dataStore!, view: null }, project: options.joinery ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }, frame: model.coordinateInfo };
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
     // An elevation or section keeps its drawing, cut included, and the symbols go over it (`elevation-openings.ts`).
-    openings.set(view.id, view.kind === 'plan' ? planOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, sources, graphics, view.level) : viewOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, drawing, sources, graphics));
+    const made = view.kind === 'plan' ? planOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, sources, graphics, view.level) : viewOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, drawing, sources, graphics);
+    // Each with its GlobalId, which names its DXF block so the name survives a model update (`openingPens`).
+    openings.set(view.id, made.map((s) => { const globalId = dataStore!.entities?.getGlobalId(s.id); return globalId ? { ...s, globalId } : s; }));
   }
   // The views coloured by a property (#92): what each paints, from the same rules the app uses (`colour-fills.ts`).
   const schemes = new Map<string, SchemeResult>();

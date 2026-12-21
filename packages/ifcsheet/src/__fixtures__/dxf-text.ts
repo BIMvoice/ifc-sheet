@@ -44,20 +44,21 @@ export function dxfLayerWeight(dxf: string, layer: string): number | undefined {
   return undefined;
 }
 
-/** The entities of a DXF text in order: type, layer, whether a closed polyline, and points (group codes 10/20 and 11/21 paired as they come). */
-export function dxfEntities(dxf: string): { type: string; layer: string; closed: boolean; points: { x: number; y: number }[] }[] {
-  const lines = dxf.split(/\r?\n/);
-  const start = lines.findIndex((l, i) => l.trim() === 'ENTITIES' && lines[i - 1]?.trim() === '2');
-  const out: { type: string; layer: string; closed: boolean; points: { x: number; y: number }[] }[] = [];
-  for (let i = start + 1; i + 1 < lines.length; i += 2) {
+type DxfEntity = { type: string; layer: string; closed: boolean; points: { x: number; y: number }[] };
+
+/** The entities from `start` (a `0` line) to the section's or the block's end, with the block names of INSERTs and their places. */
+function entitiesFrom(lines: readonly string[], start: number): (DxfEntity & { block?: string })[] {
+  const out: (DxfEntity & { block?: string })[] = [];
+  for (let i = start; i + 1 < lines.length; i += 2) {
     if (lines[i].trim() !== '0') continue;
     const type = lines[i + 1].trim();
-    if (type === 'ENDSEC') break;
-    const entity = { type, layer: '', closed: false, points: [] as { x: number; y: number }[] };
+    if (type === 'ENDSEC' || type === 'ENDBLK') break;
+    const entity: DxfEntity & { block?: string } = { type, layer: '', closed: false, points: [] };
     let x: number | null = null;
     for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) {
       const code = lines[j].trim();
       if (code === '8') entity.layer = lines[j + 1];
+      if (code === '2' && type === 'INSERT') entity.block = lines[j + 1];
       if (code === '70' && type === 'LWPOLYLINE') entity.closed = (Number(lines[j + 1]) & 1) === 1;
       if (code === '10' || code === '11') x = Number(lines[j + 1]);
       if ((code === '20' || code === '21') && x !== null) {
@@ -68,6 +69,28 @@ export function dxfEntities(dxf: string): { type: string; layer: string; closed:
     out.push(entity);
   }
   return out;
+}
+
+/**
+ * The entities of a DXF text in order: type, layer, whether a closed polyline, and points (group codes 10/20 and 11/21 paired as they come).
+ * An INSERT is what it draws: its block's entities, moved to its place (a door's or window's symbol, DXF audit item 7).
+ */
+export function dxfEntities(dxf: string): DxfEntity[] {
+  const lines = dxf.split(/\r?\n/);
+  const blocks = new Map<string, (DxfEntity & { block?: string })[]>();
+  for (let i = 0; i + 3 < lines.length; i += 2) {
+    if (lines[i].trim() !== '0' || lines[i + 1].trim() !== 'BLOCK') continue;
+    let name = '', j = i + 2;
+    for (; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) if (lines[j].trim() === '2') name = lines[j + 1];
+    blocks.set(name, entitiesFrom(lines, j));
+  }
+  const start = lines.findIndex((l, i) => l.trim() === 'ENTITIES' && lines[i - 1]?.trim() === '2');
+  return entitiesFrom(lines, start + 1).flatMap(({ block, ...e }) => {
+    const parts = e.type === 'INSERT' && block !== undefined ? blocks.get(block) : undefined;
+    if (!parts) return [e];
+    const at = e.points[0] ?? { x: 0, y: 0 };
+    return parts.map((p) => ({ type: p.type, layer: p.layer, closed: p.closed, points: p.points.map((q) => ({ x: q.x + at.x, y: q.y + at.y })) }));
+  });
 }
 
 /** The extent of the points (group codes 10/11 and 20/21) of the entities on one layer: x and y minima and maxima, in the file's units; undefined when the layer carries nothing. */

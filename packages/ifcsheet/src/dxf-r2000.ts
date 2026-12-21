@@ -23,6 +23,7 @@ import type { HatchPattern } from './hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
 import { blockBody, blockRecord, dimensionCodes, dimStyleKey, dimStyleRecord, figureStyle, measuredOf, type DimensionPoints, type DimStyleSpec } from './dxf-dimension.js';
 import { INTER, textStyleName, textStyleRecord, type DxfTextFace } from './dxf-text-style.js';
+import { aciOf, dxfLineWeight, trueColor } from './dxf-colour.js';
 
 type P = { x: number; y: number };
 
@@ -38,46 +39,7 @@ const DIMSTYLES_END = '  0\nENDTAB\n  0\nTABLE\n  2\nBLOCK_RECORD\n';
 const BLOCK_RECORDS_END = '*Paper_Space\n340\n1E\n  0\nENDTAB';
 const BLOCKS_END = '100\nAcDbBlockEnd\n  0\nENDSEC';
 
-/** DXF line weights, 1/100 mm. */
-const WEIGHTS = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
-
-/** A pen width in mm as the nearest DXF line weight. */
-export function dxfLineWeight(mm: number): number {
-  const v = Math.round(mm * 100);
-  return WEIGHTS.reduce((best, w) => (Math.abs(w - v) < Math.abs(best - v) ? w : best), 25);
-}
-
-const ACI: [number, [number, number, number]][] = [
-  [1, [255, 0, 0]], [2, [255, 255, 0]], [3, [0, 255, 0]], [4, [0, 255, 255]], [5, [0, 0, 255]],
-  [6, [255, 0, 255]], [7, [0, 0, 0]], [8, [128, 128, 128]], [9, [192, 192, 192]],
-];
-
-export function rgbOf(css: string): [number, number, number] {
-  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(css);
-  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
-  const h = /^#([0-9a-f]{6})$/i.exec(css.trim());
-  if (h) {
-    const n = parseInt(h[1], 16);
-    return [n >> 16, (n >> 8) & 255, n & 255];
-  }
-  return [0, 0, 0];
-}
-
-/** The nearest ACI colour (black and white both 7, "foreground"). */
-export function aciOf(css: string): number {
-  const c = rgbOf(css);
-  let best = 7, bestD = Infinity;
-  for (const [index, [r, g, b]] of ACI) {
-    const d = (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2;
-    if (d < bestD) { best = index; bestD = d; }
-  }
-  return best;
-}
-
-const trueColor = (css: string) => {
-  const [r, g, b] = rgbOf(css);
-  return (r << 16) | (g << 8) | b;
-};
+export { aciOf, dxfLineWeight, rgbOf } from './dxf-colour.js';
 
 /**
  * A TEXT value for a windows-1252 file: a character windows-1252 has no byte for becomes `\U+XXXX` (one per UTF-16 unit, uppercase hex), which AutoCAD and
@@ -131,8 +93,8 @@ export class DxfR2000 {
   private out: string[] = [];
   /** Who the entities written now belong to: model space, or the block being drawn (`dimension`). */
   private owner = MODEL_SPACE;
-  private readonly blocks: string[][] = [];
-  private readonly blockRecords: string[][] = [];
+  /** The blocks, by the key their writer gave: a dimension's anonymous `*D` block, a door's or window's symbol (`symbol`). */
+  private readonly blocks = new Map<string, { name: string; record: string; begin: string; end: string; anonymous: boolean; entities: string[] }>();
   private readonly dimStyles = new Map<string, { name: string; spec: DimStyleSpec }>();
   private handle = FIRST_HANDLE;
   /** The text styles in use, by name: one per face (`dxf-text-style`), each with the handle its STYLE record has. */
@@ -306,18 +268,8 @@ export class DxfR2000 {
    * the same (`figureStyle`), otherwise `label` itself.
    */
   dimension(points: DimensionPoints, style: Omit<DimStyleSpec, 'factor' | 'decimals' | 'comma'>, label: string, layer: string, pen: PenSpec | undefined, draw: () => void): void {
-    const name = `*D${this.blocks.length + 1}`;
-    const record = this.next(), begin = this.next(), end = this.next();
-    const [out, owner] = [this.out, this.owner];
-    this.out = [];
-    this.owner = record;
-    try {
-      draw();
-      this.blocks.push(blockBody(name, record, begin, end, this.out, true));
-    } finally {
-      [this.out, this.owner] = [out, owner];
-    }
-    this.blockRecords.push(blockRecord(name, record));
+    const name = `*D${++this.dimensions}`;
+    this.into(name, name, true, draw);
     const figure = figureStyle(label, measuredOf(points));
     const spec: DimStyleSpec = { ...style, ...(figure ?? { factor: 1, decimals: 2, comma: false }) };
     const key = dimStyleKey(spec);
@@ -325,6 +277,38 @@ export class DxfR2000 {
     this.dimStyles.set(key, known);
     this.textStyle(INTER);
     this.out.push(...this.head('DIMENSION', layer, pen), ...dimensionCodes(points, name, known.name, figure ? null : escapeDxfText(label)));
+  }
+
+  private dimensions = 0;
+
+  /** `draw`'s entities go into block `key`, made on its first use and named `name` (made unique): true when it was new. */
+  private into(key: string, name: string, anonymous: boolean, draw: () => void): { fresh: boolean; name: string } {
+    let block = this.blocks.get(key);
+    const fresh = !block;
+    if (!block) {
+      const taken = new Set([...this.blocks.values()].map((b) => b.name));
+      let unique = name;
+      for (let n = 2; taken.has(unique); n++) unique = `${name}_${n}`;
+      block = { name: unique, record: this.next(), begin: this.next(), end: this.next(), anonymous, entities: [] };
+      this.blocks.set(key, block);
+    }
+    const [out, owner] = [this.out, this.owner];
+    [this.out, this.owner] = [block.entities, block.record];
+    try {
+      draw();
+    } finally {
+      [this.out, this.owner] = [out, owner];
+    }
+    return { fresh, name: block.name };
+  }
+
+  /**
+   * A door's or window's symbol as a named block and one INSERT at `at` (DXF audit item 7): `draw` writes its lines relative to `at`.
+   * Each call with the same `key` adds to the block (a symbol's thin, heavy and dashed pens), the INSERT written by the first.
+   */
+  symbol(key: string, name: string, at: P, layer: string, pen: PenSpec | undefined, draw: () => void): void {
+    const block = this.into(key, safeName(name), false, draw);
+    if (block.fresh) this.out.push(...this.head('INSERT', layer, pen), '100', 'AcDbBlockReference', '2', block.name, '10', fmt(at.x), '20', fmt(at.y), '30', '0');
   }
 
   private lineTypes(): string[] {
@@ -364,6 +348,7 @@ export class DxfR2000 {
     // A dimension's figure is the sheet's Inter: its style's text style (DIMTXSTY) says so, so a CAD redraw sets it in the same face.
     const inter = this.textStyles.get(textStyleName(INTER))?.handle;
     const dimStyles = [...this.dimStyles.values()].flatMap((d) => dimStyleRecord(d.name, this.next(), d.spec, inter));
+    const blocks = [...this.blocks.values()];
     const pairs = (list: string[]) => list.map((v, i) => (i % 2 === 0 ? v.padStart(3) : v)).join('\n');
     const text = skeleton
       .replace(/^999\n[^\n]*\n/, () => `999\n${escapeDxfText(comment.replace(/\n/g, ' '))}\n`)
@@ -373,8 +358,8 @@ export class DxfR2000 {
       .replace('{{STYLES}}\n', styles.length ? `${pairs(styles)}\n` : '')
       // The writer's own dimension styles, block records and blocks, each after the last record the skeleton has of its kind.
       .replace(DIMSTYLES_END, (end) => (dimStyles.length ? `${pairs(dimStyles)}\n${end}` : end))
-      .replace(BLOCK_RECORDS_END, (end) => (this.blockRecords.length ? end.replace(/  0\nENDTAB$/, `${pairs(this.blockRecords.flat())}\n  0\nENDTAB`) : end))
-      .replace(BLOCKS_END, (end) => (this.blocks.length ? end.replace(/  0\nENDSEC$/, `${pairs(this.blocks.flat())}\n  0\nENDSEC`) : end))
+      .replace(BLOCK_RECORDS_END, (end) => (blocks.length ? end.replace(/  0\nENDTAB$/, `${pairs(blocks.flatMap((b) => blockRecord(b.name, b.record)))}\n  0\nENDTAB`) : end))
+      .replace(BLOCKS_END, (end) => (blocks.length ? end.replace(/  0\nENDSEC$/, `${pairs(blocks.flatMap((b) => blockBody(b.name, b.record, b.begin, b.end, b.entities, b.anonymous)))}\n  0\nENDSEC`) : end))
       .replace('{{ENTITIES}}\n', this.out.length ? `${pairs(this.out)}\n` : '')
       .replace('{{HANDSEED}}', this.handle.toString(16).toUpperCase());
     return encodeDxfCp1252(text).bytes;

@@ -21,6 +21,7 @@ import { elevationSymbolOptions, OPENING_CLASS, openingPens, shapesOffLines, typ
 import type { ProjectView } from './types';
 import { planRoofs } from './roof-plan';
 import { viewElevationSymbols, viewOpeningSymbols, visibleEntities } from './view-symbols';
+import { renderIdGlobalId } from './element-guid';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { corridorOverlays } from '@/civil/civil-plan';
 import type { LineType } from '@/drafting/styles';
@@ -40,6 +41,8 @@ export interface PlanOverlay {
   /** The IFC class of what it draws, for the CAD layer standard: a door's symbol `IfcDoor`, a window's `IfcWindow` (#831). */
   ifcType?: string;
   shapes: DraftShape[];
+  /** A door's or window's symbol pen: the symbol each shape draws, as its DXF block's name (`OpeningPen.owners`, DXF audit item 7). */
+  owners?: string[];
   /** A solid fill of the shapes (each a closed loop), in this colour: a window's panes (#980). Drawn under the linework. */
   fill?: string;
   /** A door or window symbol's cut parts, in the cut pen: they give way to a cut line only (`symbolsOffLines`). */
@@ -97,9 +100,11 @@ export function symbolOverlays(
   /** The view's graphics: an elevation or section paints its windows' panes (#980) and may leave out the opening lines (#965) as they say. */
   graphics?: ViewGraphics, patterns: readonly HatchPattern[] = [],
 ): PlanOverlay[] {
-  const symbols = plane.axis === 'y' ? viewOpeningSymbols(meshes, plane, flips, hidden, detail, level, planSymbols) : viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail, elevationSymbolOptions(graphics));
+  const made = plane.axis === 'y' ? viewOpeningSymbols(meshes, plane, flips, hidden, detail, level, planSymbols) : viewElevationSymbols(meshes, plane, visibleEntities(drawing), hidden, flips, detail, elevationSymbolOptions(graphics));
+  // Each with its GlobalId, which names its DXF block as the engine names it, and keeps the name across a model update.
+  const symbols = made.map((s) => { const globalId = renderIdGlobalId(s.id); return globalId ? { ...s, globalId } : s; });
   return [...(plane.axis === 'y' ? [] : paneOverlays(symbols, graphics, patterns, pens.hatch)), ...openingPens(symbols, true).map((pen) => ({
-    layer: 'SYMBOLS', width: pen.weight === 'heavy' ? pens.cut : pens.hatch, ...(pen.dashed ? { dashed: true } : {}), shapes: pen.shapes,
+    layer: 'SYMBOLS', width: pen.weight === 'heavy' ? pens.cut : pens.hatch, ...(pen.dashed ? { dashed: true } : {}), shapes: pen.shapes, owners: pen.owners,
     ...(pen.kind ? { ifcType: OPENING_CLASS[pen.kind] } : {}), ...(pen.weight === 'heavy' ? { heavy: true as const } : {}),
   }))];
 }
