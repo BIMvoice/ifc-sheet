@@ -621,18 +621,14 @@ export function HierarchyPanel() {
           </div>
 
           {/* Resizable Divider */}
-          {/* The focusable resize widget contains a grip icon; hr cannot contain children. */}
-          {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-          <div role="separator"
+          {/* The focusable resize widget contains a grip icon; hr cannot contain children. A focusable separator is an ARIA widget (oxlint 1.97+ misreads its tabIndex, oxc #29774). */}
+          {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-tabindex */}
+          <div role="separator" tabIndex={0}
             aria-orientation="horizontal"
             aria-label={t('shellChrome.sidebarPanelHost.resizeSplitAriaLabel')}
             aria-valuenow={Math.round(splitRatio * 100)}
             aria-valuemin={15}
             aria-valuemax={85}
-            // A focusable separator is an ARIA widget (a splitter); oxlint 1.97+ calls every separator non-interactive here (oxc #29774) though its own
-            // no-noninteractive-element-interactions treats a focusable one as interactive.
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={0}
             className={cn(
               'flex items-center justify-center h-2 cursor-ns-resize border-y border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors',
               isDragging && 'bg-primary/20'
