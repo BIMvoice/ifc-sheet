@@ -11,8 +11,9 @@
  * Why: FZK-Haus's views compared between the two orders once ran for over a quarter of an hour against about a minute
  * (2026-12-18, before the meshes were put in the model's order, #1133). Each view's job is taken as the app makes it
  * (its plane, its bands, its options, its profiles: what the hook sends the generation worker), then
- * `runGenerateJob` is run on it directly, because the hook now sorts the meshes and a reversed input never reaches the
- * generator through it. The times are printed per stage of `Drawing2DGenerator.generate` (cutting, polygons, edges,
+ * `runGenerateJob` is run on it directly, because the hook sorts the meshes and a reversed input never reaches the
+ * generator through it. The generator has since put its meshes in the order of their elements itself (`inElementOrder`
+ * in `@ifc-lite/drawing-2d`), so the two drawings are the same. The times are printed per stage of `Drawing2DGenerator.generate` (cutting, polygons, edges,
  * hidden, merging), with how the two drawings differ.
  *
  * It also measures the other place that quarter of an hour can have gone: `assert.deepEqual` failing on two drawings
@@ -26,13 +27,11 @@ import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { GeometryResult } from '@ifc-lite/geometry';
-import * as IfcWasm from '@ifc-lite/wasm';
 import type { MeshOutline2dFn } from '@/hooks/meshOutlineProvider';
 import type { ProjectView } from '@/project/types';
-import { elementsReversed, meshFile, viewDrawing } from '@/test/view-drawing-harness';
+import { elementsReversed, meshFile } from '@/test/view-drawing-harness';
+import { viewCutJobs, wasmOutline } from '@/test/view-cut-jobs';
 import { drawingDifference } from '@/test/same-drawing';
-import { __setGenerationWorkerFactoryForTest, type GenerationWorker } from './client';
-import { __setOutlineLoaderForTest, handle, type GenerationRequest } from './drawing-generation.worker';
 import { runGenerateJob, type GenerateJob } from './generate-job';
 
 const ON = process.env.CUT_ORDER_TIMING === '1';
@@ -47,26 +46,6 @@ const VIEWS: Exclude<ProjectView, { kind: '3d' }>[] = [
   { id: 's1', name: 'section s1', kind: 'section', createdAt: 0, plane: { axis: 'front', offset: -5, flipped: false }, viewDepth: 5 },
   { id: 'plan', name: 'ground plan', kind: 'plan', createdAt: 0, level: { name: 'Ground', elevation: 0, storeyGlobalIds: [] }, cutHeight: 1.2 },
 ];
-
-type GenerateRequest = Extract<GenerationRequest, { type: 'generate' }>;
-
-/** The worker's real handler in this realm, keeping every job it is sent. */
-function recordingWorker(sent: GenerateRequest[]): GenerationWorker {
-  const worker: GenerationWorker = {
-    onmessage: null,
-    onerror: null,
-    postMessage(message, transfer) {
-      const data = structuredClone(message, { transfer: transfer ?? [] });
-      if (data.type === 'generate') sent.push(data);
-      void handle(data, (reply) => {
-        const copy = structuredClone(reply);
-        queueMicrotask(() => worker.onmessage?.({ data: copy }));
-      });
-    },
-    terminate() {},
-  };
-  return worker;
-}
 
 const STAGES = ['cutting', 'polygons', 'edges', 'hidden', 'merging'] as const;
 interface Timed { drawing: Drawing2D; total: number; stages: Record<string, number> }
@@ -105,30 +84,15 @@ const printedLines = (value: unknown): number =>
 
 describe('the time a view takes to cut, by the order of its meshes', { skip: ON ? false : 'a measurement: set CUT_ORDER_TIMING=1' }, () => {
   let geometry: GeometryResult | null = null;
-  const jobs = new Map<string, GenerateJob>();
-  const outline = (IfcWasm as unknown as { meshOutline2d?: MeshOutline2dFn }).meshOutline2d;
+  let jobs = new Map<string, GenerateJob>();
+  const outline = wasmOutline;
 
   before(async () => {
     if (!ON) return;
     geometry = await meshFile(FZK);
     if (!geometry) return;
-    // Each view's job, as the hook hands it to the worker: the pack is the model's meshes, the job the positions of its own.
-    const sent: GenerateRequest[] = [];
-    __setOutlineLoaderForTest(async () => outline);
-    __setGenerationWorkerFactoryForTest(() => recordingWorker(sent));
-    try {
-      for (const view of VIEWS) {
-        const had = sent.length;
-        await viewDrawing(view, geometry);
-        const job = sent[had];
-        assert.ok(job && sent.length === had + 1, `${view.name}: one job reaches the worker`);
-        const all = geometry.meshes;
-        jobs.set(view.id, { meshes: Array.from(job.meshIndices, (i) => all[i]), config: job.config, options: job.options, profiles: job.profiles });
-      }
-    } finally {
-      __setGenerationWorkerFactoryForTest(null);
-      __setOutlineLoaderForTest(null);
-    }
+    // Each view's job, as the hook hands it to the worker.
+    jobs = await viewCutJobs(VIEWS, geometry);
   }, { timeout: LONG });
 
   after(() => { jobs.clear(); geometry = null; });

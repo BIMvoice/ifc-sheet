@@ -50,8 +50,8 @@ export async function meshFile(file: URL): Promise<GeometryResult | null> {
 }
 
 /** The elements of `meshes` in reverse, each one's submeshes in the order its one geometry job made them (as the workers deliver them). */
-export function elementsReversed(meshes: GeometryResult['meshes']): GeometryResult['meshes'] {
-  const byElement = new Map<string, GeometryResult['meshes']>();
+export function elementsReversed<T extends { expressId: number; modelIndex?: number }>(meshes: readonly T[]): T[] {
+  const byElement = new Map<string, T[]>();
   for (const m of meshes) {
     const key = `${m.modelIndex ?? 0}:${m.expressId}`;
     const list = byElement.get(key) ?? [];
