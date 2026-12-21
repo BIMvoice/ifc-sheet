@@ -3726,3 +3726,11 @@ Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the wo
   - stamp lines in place of a per-query set, and reuse the cell scratch.
   Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
 - **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
+
+## Repeated bodies: a body's own rounding worked out once, not once per copy (2026-12-21)
+
+In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s), `repeated-bodies.ts` held 10 s of self time, 4.9 s of it in `roundsAlike`, which checks that a copy's vertices round along an axis as the body's do (the #913 entry above says why a copy must round alike to the bit). For every copy it read, rounded and sorted the body's vertices again through a closure, and the sort's comparator rounded on every comparison.
+
+- **Win:** the body's vertex order along each axis, and which neighbours are apart or equal, are worked out once per body and kept; a copy then costs one `fround` and one subtraction per vertex. A body with two vertices nearer than `MIN_APART` but not equal refuses every copy at once, as it did after reading each. Every comparison is the same double, so the same copies are taken and every drawing is bit-identical: every sheet and viewport SVG of two large models hashes the same on both sides.
+- **Measured:** the large model's set took 115.0 and 113.1 s on main and 108.0 and 108.6 s on the branch, alternating, each run started at load under 6. A first set of runs at load 28 was discarded: its spread (112 to 148 s) was ten times the effect.
+- **Left:** `place` and `moveTo` (about 3 s), and the section cutter (7 s), the next largest code cost.
