@@ -5,10 +5,12 @@
 /**
  * The issued PDF: one page per sheet at the sheet's own paper size (the
  * drawing list first, when asked), a bookmark per page ("A-101 Ground floor
- * plan", in set order) and the layers of each sheet as PDF layers. A sheet's
- * SVG goes through svg2pdf one layer run at a time (`pdf-layers.ts`), each run
- * inside its layer's optional-content marks (`pdf-ocg.ts`), so the page looks
- * as the whole SVG drawn at once and a reader can switch the layers.
+ * plan", in set order) and the layers of each sheet as PDF layers. A sheet is
+ * drawn one layer run at a time (`pdf-layers.ts`), each run inside its layer's
+ * optional-content marks (`pdf-ocg.ts`), so the page looks as the whole SVG
+ * drawn at once and a reader can switch the layers. A run of line work (the
+ * pens of the model drawing, drafted lines) is written straight into the page
+ * (`pdf-direct.ts`); text, images and the rest go through svg2pdf.
  */
 
 import type { jsPDF } from 'jspdf';
@@ -18,6 +20,7 @@ import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
 import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
+import { lineWork, type LineWork } from './pdf-direct';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
 import { optionalContent, pdfText, type LayerName, type OptionalContent } from './pdf-ocg';
 
@@ -53,6 +56,12 @@ export type PdfWarning =
 const QUOTED_GLYPHS = 12;
 
 const LIST_ROW_MM = 7;
+
+/** The marks the PDF step leaves on the browser's performance timeline, so its time can be read from outside (`tests/e2e/issue-pdf-measure.e2e.spec.ts`). */
+const PDF_MARKS = { start: 'ifcsheet:issue-pdf:start', end: 'ifcsheet:issue-pdf:end' } as const;
+const mark = (name: string) => {
+  if (typeof performance !== 'undefined' && typeof performance.mark === 'function') performance.mark(name);
+};
 
 export function layerName(layer: LayerRef, labels: Pick<PdfLabels, 'groups' | 'roles' | 'drafting'>): LayerName {
   const group = labels.groups[layer.group];
@@ -116,6 +125,20 @@ async function drawRun(doc: jsPDF, svg: SVGSVGElement, w: number, h: number): Pr
   }
 }
 
+/**
+ * Draw a sheet's SVG on the current page, run by run, each in its layer. `lines` is the sheet's line work, written
+ * straight into the page; with `null` every run goes through svg2pdf, which draws the same page a call a point.
+ */
+export async function drawSheet(doc: jsPDF, oc: OptionalContent, root: SVGSVGElement, w: number, h: number, labels: Pick<PdfLabels, 'groups' | 'roles' | 'drafting'>, lines: LineWork | null = lineWork(root)): Promise<void> {
+  const runs = lines ? layerRuns(root, lines.holds) : layerRuns(root);
+  for (const run of runs) {
+    await oc.inLayer(layerName(run.layer, labels), async () => {
+      if ('lines' in run) lines?.draw(doc, run.lines, w, h);
+      else await drawRun(doc, run.svg, w, h);
+    });
+  }
+}
+
 /** Draw one sheet; returns its text and whether serif or monospace text had to be set in the embedded font. */
 async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: number, h: number, labels: PdfLabels, embedded: boolean): Promise<{ text: string; replaced: boolean }> {
   const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
@@ -123,12 +146,13 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
   const root = parsed.documentElement as unknown as SVGSVGElement;
   const replaced = useEmbeddedFont(root, embedded);
   const text = root.textContent ?? '';
-  for (const run of layerRuns(root)) await oc.inLayer(layerName(run.layer, labels), () => drawRun(doc, run.svg, w, h));
+  await drawSheet(doc, oc, root, w, h, labels);
   return { text, replaced };
 }
 
 /** The issued set as PDF bytes. `svgs` maps a sheet id to its SVG text sized in millimetres. */
 export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, string>, projectName: string, labels: PdfLabels, options: PdfOptions = {}): Promise<Uint8Array> {
+  mark(PDF_MARKS.start);
   const { jsPDF } = await import('jspdf');
   await import('svg2pdf.js');
   const sheets = plan.sheets.filter(({ sheet }) => svgs.has(sheet.id));
@@ -180,5 +204,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   if (replaced) warn({ key: 'issue.msg.fontReplaced', params: {} });
   const missing = embedded ? missingGlyphs(doc, written.join('\n')) : [];
   if (missing.length > 0) warn({ key: 'issue.msg.missingGlyphs', params: { chars: missing.slice(0, QUOTED_GLYPHS).join(' ') + (missing.length > QUOTED_GLYPHS ? ' …' : '') } });
-  return new Uint8Array(doc.output('arraybuffer'));
+  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  mark(PDF_MARKS.end);
+  return bytes;
 }
