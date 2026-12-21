@@ -42,8 +42,13 @@ function recordingWorker(sent: GenerateRequest[]): GenerationWorker {
   return worker;
 }
 
-/** Each view's job, by view id, as the hook hands it to the worker: the pack is the model's meshes, the job the positions of its own. */
-export async function viewCutJobs(views: readonly Exclude<ProjectView, { kind: '3d' }>[], geometry: GeometryResult): Promise<Map<string, GenerateJob>> {
+type CutView = Exclude<ProjectView, { kind: '3d' }>;
+
+/**
+ * Each view's job, by view id, as the hook hands it to the worker: the pack is the model's meshes, the job the positions of its own.
+ * `draw` opens a view (`viewDrawing`); a caller gives its own to open it with more than the meshes (the data store, the levels).
+ */
+export async function viewCutJobs(views: readonly CutView[], geometry: GeometryResult, draw: (view: CutView) => Promise<unknown> = (view) => viewDrawing(view, geometry)): Promise<Map<string, GenerateJob>> {
   const jobs = new Map<string, GenerateJob>();
   const sent: GenerateRequest[] = [];
   __setOutlineLoaderForTest(async () => wasmOutline);
@@ -51,7 +56,7 @@ export async function viewCutJobs(views: readonly Exclude<ProjectView, { kind: '
   try {
     for (const view of views) {
       const had = sent.length;
-      await viewDrawing(view, geometry);
+      await draw(view);
       const job = sent[had];
       assert.ok(job && sent.length === had + 1, `${view.name}: one job reaches the worker`);
       const all = geometry.meshes;
