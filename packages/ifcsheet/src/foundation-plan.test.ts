@@ -35,50 +35,76 @@ describe('the lowest plan sees down to the foundations (#1031)', () => {
   const views: ProjectView[] = [planOn('g', ground), planOn('f', first)];
 
   it('reaches from its cut to a centimetre past the underside of the footings below its floor', () => {
-    expect(foundationReach(views, levels, -0.8)).toEqual({ viewId: 'g', viewDepth: 2.01 });
+    expect(foundationReach(views, levels, -0.8)).toEqual([{ viewId: 'g', viewDepth: 2.01 }]);
     // The underside as 32-bit mesh positions hold it.
-    expect(foundationReach(views, levels, Math.fround(-0.8))).toEqual({ viewId: 'g', viewDepth: 2.01 });
-    expect(foundationReach(views, levels, -0.83)).toEqual({ viewId: 'g', viewDepth: 2.04 });
+    expect(foundationReach(views, levels, Math.fround(-0.8))).toEqual([{ viewId: 'g', viewDepth: 2.01 }]);
+    expect(foundationReach(views, levels, -0.83)).toEqual([{ viewId: 'g', viewDepth: 2.04 }]);
     // A cut of its own: the reach is measured from that cut.
-    expect(foundationReach([planOn('g', ground, { cutHeight: 0.9 }), planOn('f', first)], levels, -1.5)).toEqual({ viewId: 'g', viewDepth: 2.41 });
+    expect(foundationReach([planOn('g', ground, { cutHeight: 0.9 }), planOn('f', first)], levels, -1.5)).toEqual([{ viewId: 'g', viewDepth: 2.41 }]);
   });
 
-  it('is the lowest storey plan only, whichever order the views are in', () => {
-    expect(foundationReach([...views].reverse(), levels, -0.8)?.viewId).toBe('g');
+  it('is the plans of the lowest level only, whichever order the views are in', () => {
+    expect(foundationReach([...views].reverse(), levels, -0.8).map((r) => r.viewId)).toEqual(['g']);
     const basement = level('Basement', -3);
-    expect(foundationReach([...views, planOn('b', basement, { cutHeight: 1 })], [...levels, basement], -3.5)).toEqual({ viewId: 'b', viewDepth: 1.51 });
+    expect(foundationReach([...views, planOn('b', basement, { cutHeight: 1 })], [...levels, basement], -3.5)).toEqual([{ viewId: 'b', viewDepth: 1.51 }]);
+  });
+
+  it('every storey plan of the lowest level gets the depth, each from its own cut, and one with a depth of its own keeps it', () => {
+    const two: ProjectView[] = [planOn('g', ground), planOn('f', first), planOn('g2', ground, { name: 'Ground floor (2)', cutHeight: 0.9 })];
+    expect(foundationReach(two, levels, -0.8)).toEqual([{ viewId: 'g', viewDepth: 2.01 }, { viewId: 'g2', viewDepth: 1.71 }]);
+    const oneSet: ProjectView[] = [planOn('g', ground, { viewDepth: 1.2 }), planOn('f', first), planOn('g2', ground)];
+    expect(foundationReach(oneSet, levels, -0.8)).toEqual([{ viewId: 'g2', viewDepth: 2.01 }]);
   });
 
   it('is measured from the floor in the drawing frame, not the nominal elevation', () => {
     const raised = level('Ground floor', 0, 131.2);
-    expect(foundationReach([planOn('g', raised)], [raised], 130.2)).toEqual({ viewId: 'g', viewDepth: 2.21 });
+    expect(foundationReach([planOn('g', raised)], [raised], 130.2)).toEqual([{ viewId: 'g', viewDepth: 2.21 }]);
   });
 
   it('leaves a model without foundations, and one whose footings stand on the lowest floor, as it is', () => {
-    expect(foundationReach(views, levels, undefined)).toBeNull();
-    expect(foundationReach(views, levels, 0)).toBeNull();
-    expect(foundationReach(views, levels, 0.4)).toBeNull();
-    expect(foundationReach(views, levels, -0.005)).toBeNull();
+    expect(foundationReach(views, levels, undefined)).toEqual([]);
+    expect(foundationReach(views, levels, 0)).toEqual([]);
+    expect(foundationReach(views, levels, 0.4)).toEqual([]);
+    expect(foundationReach(views, levels, -0.005)).toEqual([]);
+    expect(foundationReach([], levels, -0.8)).toEqual([]);
   });
 
   it('leaves a plan that decides its own depth, and never takes a site, reflected, detail or discipline plan', () => {
-    expect(foundationReach([planOn('g', ground, { viewDepth: 1.2 }), planOn('f', first)], levels, -0.8)).toBeNull();
-    expect(foundationReach([planOn('g', ground, { viewDepth: 0 })], levels, -0.8)).toBeNull();
+    expect(foundationReach([planOn('g', ground, { viewDepth: 1.2 }), planOn('f', first)], levels, -0.8)).toEqual([]);
+    expect(foundationReach([planOn('g', ground, { viewDepth: 0 })], levels, -0.8)).toEqual([]);
     const others: ProjectView[] = [
       planOn('site', ground, { site: true }), planOn('rcp', ground, { reflected: true }), planOn('fdn', ground, { discipline: 'foundation', viewDepth: 6 }),
       planOn('detail', ground, { detail: { of: 'g', min: { x: 0, y: 0 }, max: { x: 1, y: 1 }, number: 1 } }),
     ];
-    expect(foundationReach(others, levels, -0.8)).toBeNull();
-    expect(foundationReach([...others, ...views], levels, -0.8)?.viewId).toBe('g');
+    expect(foundationReach(others, levels, -0.8)).toEqual([]);
+    expect(foundationReach([...others, ...views], levels, -0.8).map((r) => r.viewId)).toEqual(['g']);
   });
 
-  it('reads the lowest point of the footings and piles among the meshes, by their origin, and of nothing else', () => {
-    const mesh = (ifcType: string | undefined, ys: number[], origin?: [number, number, number]) => ({ ifcType, positions: new Float32Array(ys.flatMap((y) => [0, y, 0])), ...(origin ? { origin } : {}) });
-    expect(foundationBottomOf([mesh('IfcWall', [-5, 3]), mesh('IfcSlab', [-0.25, 0])])).toBeUndefined();
+  const mesh = (expressId: number, ifcType: string | undefined, ys: number[], origin?: [number, number, number]) => ({ expressId, ifcType, positions: new Float32Array(ys.flatMap((y) => [0, y, 0])), ...(origin ? { origin } : {}) });
+
+  it('reads the lowest underside of the footings among the meshes, by their origin, and of nothing else', () => {
+    expect(foundationBottomOf([mesh(1, 'IfcWall', [-5, 3]), mesh(2, 'IfcSlab', [-0.25, 0])])).toBeUndefined();
     expect(foundationBottomOf([])).toBeUndefined();
     expect(foundationBottomOf(null)).toBeUndefined();
-    expect(foundationBottomOf([mesh('IfcWall', [-5, 3]), mesh('IfcFooting', [-0.5, -1]), mesh('IFCPILE', [-0.5, -6.5])])).toBe(-6.5);
-    expect(foundationBottomOf([mesh('IfcFooting', [0, 0.5], [10, -2, 10]), mesh(undefined, [-9])])).toBe(-2);
+    expect(foundationBottomOf([mesh(1, 'IfcWall', [-5, 3]), mesh(2, 'IfcFooting', [-0.5, -1]), mesh(3, 'IFCFOOTING', [-0.5, -1.5])])).toBe(-1.5);
+    expect(foundationBottomOf([mesh(1, 'IfcFooting', [0, 0.5], [10, -2, 10]), mesh(2, undefined, [-9])])).toBe(-2);
+  });
+
+  it('reaches a pile at its head, not its toe: a 20 m pile under a pile cap gives the plan the cap\'s depth, not 20 m', () => {
+    // A pile cap (an IfcFooting) from -1.0 to -0.4 m, and a pile from -20.9 m up into it, to -0.9 m.
+    const cap = mesh(1, 'IfcFooting', [-1, -0.4]);
+    const pile = mesh(2, 'IfcPile', [-20.9, -0.9]);
+    expect(foundationBottomOf([cap, pile])).toBe(-1);
+    expect(foundationReach(views, levels, foundationBottomOf([cap, pile]))).toEqual([{ viewId: 'g', viewDepth: 2.21 }]);
+    // Piles with no cap: the lowest head. One pile is one element whatever meshes it is made of (a shaft below its head).
+    const head = mesh(3, 'IfcPile', [-1.5, -0.6]);
+    const shaft = mesh(3, 'IfcPile', [-18, -1.5]);
+    expect(foundationBottomOf([shaft, head])).toBeCloseTo(-0.6, 6);
+    expect(foundationBottomOf([shaft, head, mesh(4, 'IFCPILE', [-12, -0.75])])).toBe(-0.75);
+    // The IFC4.3 deep foundations are read the same way.
+    expect(foundationBottomOf([mesh(5, 'IfcCaissonFoundation', [-9, -0.5]), mesh(6, 'IfcDeepFoundation', [-30, -0.25])])).toBe(-0.5);
+    // A pile whose head stands above the floor takes no plan down.
+    expect(foundationReach(views, levels, foundationBottomOf([mesh(7, 'IfcPile', [-15, 0.3])]))).toEqual([]);
   });
 });
 
@@ -206,4 +232,36 @@ describe.skipIf(missing !== null)('the default set draws the footings under the 
   it('the first-floor plan draws no footing', async () => {
     expect(footing(await draw(plan('First floor')))).toEqual([]);
   });
+});
+
+const FAR = fileURLToPath(new URL('./__fixtures__/footings-and-a-far-one.ifc', import.meta.url));
+
+/**
+ * The same house with four walls and a stray 0.5 m footing 60 m below it, contained in the ground storey: small and far
+ * from the building, so the framing leaves it out of the extent (`framing.ts`), and it must not decide the plan's depth.
+ */
+describe.skipIf(missing !== null)('a stray footing far from the building does not set the lowest plan\'s depth (#1031)', () => {
+  const bytes = () => new Uint8Array(readFileSync(FAR));
+  const groundDepth = (model: OpenedModel): number | undefined => {
+    const made = generateDefaultSet(model, { now: 0 });
+    if (!made) throw new Error('no set');
+    return made.document.views.find((v): v is PlanProjectView => v.kind === 'plan' && v.name === 'Ground floor')?.viewDepth;
+  };
+
+  it('the framing leaves the stray footing out, and the depth is the building\'s footings\': 0.8 m below the floor, not 60 m', async () => {
+    const model = await openModel(bytes());
+    expect(model.farElements.map((f) => f.label)).toEqual(['Stray footing']);
+    expect(new Set(model.buildingMeshes.filter((m) => m.ifcType === 'IfcFooting').map((m) => m.expressId)).size, 'the stray footing is one of the building\'s elements').toBe(3);
+    expect(model.extent!.min.y).toBeCloseTo(-0.8, 5);
+    expect(model.foundationBottom).toBeCloseTo(-0.8, 5);
+    expect(groundDepth(model)).toBe(2.01);
+  }, 120_000);
+
+  it('framed on everything (`includeFarElements`), the extent and the depth both reach it', async () => {
+    const model = await openModel(bytes(), { includeFarElements: true });
+    expect(model.farElements).toEqual([]);
+    expect(model.extent!.min.y).toBeCloseTo(-60, 4);
+    expect(model.foundationBottom).toBeCloseTo(-60, 4);
+    expect(groundDepth(model)).toBe(61.21);
+  }, 120_000);
 });

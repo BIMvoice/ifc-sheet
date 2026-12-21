@@ -11,11 +11,12 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { applySetTemplate, elevationDefaults, foundationBottomOf, foundationReach, type SetTemplate } from '@bimvoice/ifcsheet';
+import { applySetTemplate, elevationDefaults, type SetTemplate } from '@bimvoice/ifcsheet';
 import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
 import { buildDrawingSet, drawingArea, groundPlan, groupsThatDoNotFit, isSetSheet, placeViewports, SET_PAPER, sheetGroup, viewExtent, withViewHung, type ModelExtent, type Reason, type SetGroup } from './drawing-set';
+import { ensureFoundationReach } from './foundation-reach';
 import { findTemplate, templateFields } from './sheet-templates';
 import { addSchedule } from '@/joinery/schedules';
 import { isFittedSchedule, isJoinerySchedule, pagesIn, paperHolding, syncSchedulePages } from './schedule-fit';
@@ -178,12 +179,6 @@ function ensurePlans(extent: AxisBounds, report: EnsureReport): void {
     addProjectView({ kind: 'plan', name: level.name, cutHeight: defaultPlanCutHeight(level, state().levels), level: { name: level.name, elevation: level.elevation, storeyGlobalIds: [...level.storeyGlobalIds] }, orientation: 'building' });
     report.viewsAdded++;
   }
-}
-
-/** The lowest plan sees down to the underside of the footings below its floor, as the engine's set does (`foundationReach`, #1031); a depth already set stays. */
-function ensureFoundationReach(meshes: MeshData[] | null): void {
-  const reach = foundationReach(state().views, state().levels, foundationBottomOf(meshes));
-  if (reach) updateProjectView(reach.viewId, { viewDepth: reach.viewDepth });
 }
 
 /** The four elevations, each plane just inside its facade and each seeing through the building; a depth or plane already set stays. */

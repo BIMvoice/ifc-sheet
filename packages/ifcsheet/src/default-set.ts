@@ -44,7 +44,7 @@ export interface SetModel {
   extent: ModelExtent | null;
   /** The extent was framed on everything, far-away small elements included; the document records the setting. */
   includeFarElements?: boolean;
-  /** The lowest point of the building's footings and piles in the levels' frame (`foundationBottomOf`), metres; absent when it has none. */
+  /** How far down the building's foundations take the lowest plans, in the levels' frame (`foundationBottomOf`: the footings' underside, a pile's head), metres; absent when it has none. */
   foundationBottom?: number;
   proposalInput(level: ProjectLevel): ProposalInput | null;
 }
@@ -135,10 +135,9 @@ class Planner {
     }
   }
 
-  /** The lowest plan sees down to the underside of the footings below its floor (`foundationReach`, #1031); a plan with a depth of its own keeps it. */
+  /** The plans of the lowest level see down to the footings below its floor (`foundationReach`, #1031); a plan with a depth of its own keeps it. */
   foundations(bottom: number | undefined): void {
-    const reach = foundationReach(this.views, this.levels, bottom);
-    if (reach) this.patch(reach.viewId, { viewDepth: reach.viewDepth });
+    for (const reach of foundationReach(this.views, this.levels, bottom)) this.patch(reach.viewId, { viewDepth: reach.viewDepth });
   }
 
   /**
