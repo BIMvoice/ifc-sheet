@@ -10,6 +10,7 @@
 import type { Point2D } from '@ifc-lite/drawing-2d';
 import { arrowMark } from './dimension-layout.js';
 import { readableDeg } from './draft-look.js';
+import type { ModelTags } from './dxf-export-options.js';
 import type { DxfTags } from './dxf-pen-tags.js';
 import type { ArrowKind, TextStyle } from './draft-styles.js';
 import type { SheetText } from './sheet-graphic.js';
@@ -32,7 +33,7 @@ export interface SheetRef {
 }
 
 /** Runs drawn with one pen on the paper: a drafted line's layer pen, a dimension's lines or its filled ticks. */
-export interface SheetStroke {
+export interface SheetStroke extends ModelTags {
   colour: string;
   /** Paper mm. */
   width: number;

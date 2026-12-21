@@ -17,7 +17,7 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import type { CustomLineType } from './draft-look.js';
 import { layerAndPens } from './dxf-cad-layers.js';
-import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits, type ModelFrame } from './dxf-export-options.js';
+import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits, type ModelFrame, type ModelTags } from './dxf-export-options.js';
 import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
@@ -32,7 +32,7 @@ export interface SheetDxfOptions {
   lineTypes?: readonly CustomLineType[];
   /** Layers by pen (default) or by element, AIA-style (#831): the project's own CAD layer rules win over the element names. */
   layers?: DxfLayerScheme;
-  /** `paper` (default): the sheet in millimetres. `model` / `model-mm`: each viewport's pens at their model coordinates in metres / millimetres (the sheet must be made with `modelFrames`); the frame, title block, notes and drafts are left out. */
+  /** `paper` (default): the sheet in millimetres. `model` / `model-mm`: each viewport's pens and annotation at their model coordinates in metres / millimetres (the sheet must be made with `modelFrames`); the frame, title block, notes and view titles are left out. */
   units?: DxfUnits;
   /** In model units, only this viewport's view (`sheetDxfFiles` writes one file per view); absent: every viewport. */
   viewId?: string;
@@ -116,7 +116,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   };
 
   if (model) {
-    // A CAD working file: the viewports' drawings only, each at its model coordinates in metres or millimetres.
+    // A CAD working file: the viewports' drawings and their annotation, each at its model coordinates in metres or millimetres.
     for (const p of sheet.pens) {
       if (!p.frame || (options.viewId !== undefined && p.viewId !== options.viewId)) continue;
       const frame = frameInUnits(p.frame, units);
@@ -126,6 +126,19 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       if (p.stroke !== null && p.runs.length > 0) penRuns(p, subject, to);
       else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
+    // The view's annotation (its drafts, dimensions, tags, room labels, a DXF underlay's lines and texts), each at the place it marks and sized
+    // to read at the sheet's scale: a 2.5 mm text on a 1:100 sheet is 0.25 m high. The view's title, scale bar and north arrow are the sheet's.
+    const mine = <T extends ModelTags>(list: readonly T[]) => list.filter((x): x is T & { frame: ModelFrame } => x.frame !== undefined && (options.viewId === undefined || x.viewId === options.viewId));
+    const strokes = mine(sheet.strokes ?? []), texts = mine(sheet.texts);
+    // A whole linear dimension is a DIMENSION entity here too, measured in the file's units.
+    const dims = dimensionGroups(strokes, texts);
+    for (const s of strokes) {
+      writer.setEntityLineTypeScale((firstFrame?.s ?? s.frame.s) / s.frame.s);
+      const group = dims.byLine.get(s);
+      if (group) dimension(group, frameInUnits(s.frame, units));
+      else if (!dims.taken.has(s)) stroke(s, frameInUnits(s.frame, units));
+    }
+    for (const t of texts) if (!dims.taken.has(t)) text(t, frameInUnits(t.frame, units));
     return writer.bytes(`units: ${units === 'model-mm' ? 'millimetres' : 'metres'} (model 1:1), sheet ${sheet.number} ${sheet.name}`, insunitsOf(units));
   }
 

@@ -18,7 +18,7 @@ Issues are for users: bugs and requests that people report. Our own planned and 
      - in model units, plans of one sheet lay one on the other: one file per view (done);
      - hidden lines set each layer's pen, so lines did not follow their layer: a `-HIDD` layer for them (done);
      - almost every polyline has two points (Holter Tower: 214 MB for 28 sheets, 85 MB joined): join the runs (done);
-     - model units leave out dimensions, tags, room names and levels;
+     - model units leave out dimensions, tags, room names and levels: each view's file has them, sized for the sheet's scale (done);
      - dimensions are loose lines and text, not DIMENSION entities: a whole linear dimension is one, with a style in the file's units (done; radial and angular stay loose);
      - doors, windows, level marks and the title block are not blocks;
      - one text style (an SHX font) for everything, where the PDF prints a sans font.

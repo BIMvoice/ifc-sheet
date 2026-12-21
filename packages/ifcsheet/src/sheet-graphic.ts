@@ -36,7 +36,7 @@ export { printableLogo } from './sheet-title-block.js';
 import { titleBlock } from './sheet-title-block.js';
 import { DEFAULT_SHEET_TYPE } from './title-block-standard.js';
 import { resolveViewGraphics } from './view-templates.js';
-import { elementPens, type DxfPenTags, type DxfSheetOptions } from './dxf-export-options.js';
+import { elementPens, inModel, type DxfPenTags, type DxfSheetOptions, type ModelTags } from './dxf-export-options.js';
 import { coverLinesOf, penGroups, penOrder, type PenLayer } from './drawing-pens.js';
 import { atDetailLevel, resolveDetailLevel } from './detail-level.js';
 import { PEN_TABLE, viewStyler, type PenTable, type ViewStyleInputs } from './view-style.js';
@@ -72,7 +72,7 @@ import { dxfSheetStrokes, dxfSheetTexts } from './dxf-underlay-sheet.js';
 
 export type Polyline = readonly Point2D[];
 
-export interface SheetText {
+export interface SheetText extends ModelTags {
   at: Point2D;
   text: string;
   /** Text height, paper mm. */
@@ -260,13 +260,15 @@ export function sheetGraphic(
     // Where the drawing goes, the room that cuts it, and the view's drafts as they print (`viewport-room.ts`).
     const { box, at, noted: drafted, notedBox } = viewportRoom(vp, view, drawing, extent, noted);
     if (box) out.viewports.push({ viewId: vp.viewId, box });
+    // With `modelFrames`, where this viewport's drawing stands in the model: its pens and its annotation carry it to a working file per view.
+    const own: ModelTags | null = dxf.modelFrames && at ? { frame: { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale }, viewId: vp.viewId } : null;
     if (drawing && box && at) {
       // The pictures this sheet prints under the view: the app's transform (`underlayMatrix`) through this viewport's `placer`. Not on a key plan.
       if (vp.keyPlanOf === undefined) {
         for (const u of printedUnderlays(doc.underlays, vp.viewId, sheet.id)) out.underlays.push({ viewId: vp.viewId, src: u.href, widthPx: u.widthPx, heightPx: u.heightPx, matrix: underlayMatrix(u, at), opacity: u.opacity, clip: box });
         // The DXF linework under the view (#547): its layers that are on, clipped to the box.
-        strokes.push(...dxfSheetStrokes(doc.dxfUnderlays, vp.viewId, sheet.id, at, box));
-        out.texts.push(...dxfSheetTexts(doc.dxfUnderlays, vp.viewId, sheet.id, at, box));
+        strokes.push(...inModel(own, dxfSheetStrokes(doc.dxfUnderlays, vp.viewId, sheet.id, at, box)));
+        out.texts.push(...inModel(own, dxfSheetTexts(doc.dxfUnderlays, vp.viewId, sheet.id, at, box)));
       }
       // The rooms the view hides keep neither colour nor pattern, as in the app's sheets (`shownRooms`).
       const scheme = shownRooms(schemes.get(vp.viewId), graphics, globalIdOf) ?? undefined;
@@ -310,10 +312,10 @@ export function sheetGraphic(
       }
       out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push(p); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
-      if (dxf.modelFrames) for (const p of out.pens.slice(firstPen)) { p.frame = { ...at({ x: 0, y: 0 }), s: 1000 / vp.scale }; p.viewId = vp.viewId; }
+      if (own) for (const p of out.pens.slice(firstPen)) Object.assign(p, own);
       for (const label of contoured?.texts ?? []) {
         const p = at(label.at);
-        if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) out.texts.push(contourSheetText(label, p));
+        if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) out.texts.push(...inModel(own, [contourSheetText(label, p)]));
       }
     }
     // The view's drafts and dimensions, by the sheet's own transform (`placer`) and layout (`sheet-annotations.ts`).
@@ -326,8 +328,8 @@ export function sheetGraphic(
       // The marks first, the person's drafts over them, as the app's sheet draws them (`withCrossReferences`).
       for (const printed of [referred, drafted]) {
         if (!printed) continue;
-        strokes.push(...printed.strokes);
-        out.texts.push(...printed.texts);
+        strokes.push(...inModel(own, printed.strokes));
+        out.texts.push(...inModel(own, printed.texts));
         // The title stands under the annotation below the drawing, not across it.
         markBoxes.push(...printedPaperBoxes(printed));
       }
