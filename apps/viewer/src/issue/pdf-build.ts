@@ -54,6 +54,12 @@ const QUOTED_GLYPHS = 12;
 
 const LIST_ROW_MM = 7;
 
+/** The marks the PDF step leaves on the browser's performance timeline, so its time can be read from outside (`tests/e2e/issue-pdf-measure.e2e.spec.ts`). */
+const PDF_MARKS = { start: 'ifcsheet:issue-pdf:start', end: 'ifcsheet:issue-pdf:end' } as const;
+const mark = (name: string) => {
+  if (typeof performance !== 'undefined' && typeof performance.mark === 'function') performance.mark(name);
+};
+
 export function layerName(layer: LayerRef, labels: Pick<PdfLabels, 'groups' | 'roles' | 'drafting'>): LayerName {
   const group = labels.groups[layer.group];
   return { group, name: layer.group === 'drafting' ? `${labels.drafting}: ${layer.key}` : (labels.roles[layer.key] ?? layer.key) };
@@ -129,6 +135,7 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
 
 /** The issued set as PDF bytes. `svgs` maps a sheet id to its SVG text sized in millimetres. */
 export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, string>, projectName: string, labels: PdfLabels, options: PdfOptions = {}): Promise<Uint8Array> {
+  mark(PDF_MARKS.start);
   const { jsPDF } = await import('jspdf');
   await import('svg2pdf.js');
   const sheets = plan.sheets.filter(({ sheet }) => svgs.has(sheet.id));
@@ -180,5 +187,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   if (replaced) warn({ key: 'issue.msg.fontReplaced', params: {} });
   const missing = embedded ? missingGlyphs(doc, written.join('\n')) : [];
   if (missing.length > 0) warn({ key: 'issue.msg.missingGlyphs', params: { chars: missing.slice(0, QUOTED_GLYPHS).join(' ') + (missing.length > QUOTED_GLYPHS ? ' …' : '') } });
-  return new Uint8Array(doc.output('arraybuffer'));
+  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  mark(PDF_MARKS.end);
+  return bytes;
 }
