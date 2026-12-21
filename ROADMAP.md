@@ -19,16 +19,19 @@ Issues are for users: bugs and requests that people report. Our own planned and 
      - hidden lines set each layer's pen, so lines did not follow their layer: a `-HIDD` layer for them (done);
      - almost every polyline has two points (Holter Tower: 214 MB for 28 sheets, 85 MB joined): join the runs (done);
      - model units leave out dimensions, tags, room names and levels: each view's file has them, sized for the sheet's scale (done);
-     - dimensions are loose lines and text, not DIMENSION entities: a whole linear dimension is one, with a style in the file's units (done; radial and angular stay loose);
+     - dimensions are loose lines and text, not DIMENSION entities: a whole linear dimension is one, with a style in the file's units (done; radial, diameter and angular ones in #1152);
      - doors, windows, level marks and the title block are not blocks: each door and window symbol is a block with one INSERT, the title block is one block whose fields (sheet number, name, scale, date) are attributes, and each level, section and elevation mark is a block whose figures, letters and sheet references are attributes (done);
      - one text style (an SHX font) for everything, where the PDF prints a sans font: one named style per face, Inter for the sheet and the Tables face with its italic (done).
 
-     Later: material patterns as HATCH patterns (only solid fills today), proxies split by type or name instead of one X-ELEM layer, and the lines with no element that stay on the plain pen layers.
+     Later: proxies split by type or name instead of one X-ELEM layer, and the lines with no element that stay on the plain pen layers. Material patterns as HATCH patterns are first in the list below.
   Also decided with it, from the ten-model reprints: BIMcollab's set goes on A1 with one plan per sheet at 1:100, and a floor much smaller than the building gets a slot sized to its plan (drawings stay aligned within a sheet, not across the set).
-- **Later, listed and not started:**
-  - *Every view annotated*: tags on elevations and sections (#1028) and foundations shown on the plans that need them (#1031).
-  - *A set that fits its paper*, beyond the two reprint fixes above.
-  - *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models.
+- **Later, listed and not started**, in order (refreshed 2026-12-21, after the DXF series):
+  1. *DXF material patterns as HATCH patterns*: only solid fills are HATCH today, so a cut face's brick, concrete or insulation arrives as loose lines or not at all. One HATCH per patterned region, its pattern defined in the file, alike from the command line and the app.
+  2. *Tags on elevations and sections* (#1028): door and window tags where the element is seen, as plans have them, and the leader a moved elevation tag kept whatever its style said.
+  3. *Foundations shown on the plans that need them* (#1031). Neither public model (FZK-Haus, bloc-p4) has footings, so it needs a committed model with them to be proved on.
+  4. *Drawing quality checked by a machine*: one quality check the app, the command line and MCP all run (#994), and an acceptance set that runs in CI on committed models.
+  5. *A set that fits its paper*, beyond the two reprint fixes above.
+  6. *The rest of CAD-ready DXF*: proxies split by type or name, and the lines with no element on the plain pen layers.
 - **Every written rule enforced by a check, or rewritten** (#563). Done: the ruleset, the house-rules ratchet, the wired gates, one PR per area, the licence header, unique ids, fixture skips. Left: see the last comment on #563.
 
 ## Parked until a user asks
