@@ -629,6 +629,9 @@ export function HierarchyPanel() {
             aria-valuenow={Math.round(splitRatio * 100)}
             aria-valuemin={15}
             aria-valuemax={85}
+            // A focusable separator is an ARIA widget (a splitter); oxlint 1.97+ calls every separator non-interactive here (oxc #29774) though its own
+            // no-noninteractive-element-interactions treats a focusable one as interactive.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
             className={cn(
               'flex items-center justify-center h-2 cursor-ns-resize border-y border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors',

@@ -184,6 +184,9 @@ function SplitDivider({ onResizeStart }: { onResizeStart: (e: React.MouseEvent) 
     <div
       onMouseDown={onResizeStart}
       onKeyDown={onKeyDown}
+      // A focusable separator is an ARIA widget (a splitter); oxlint 1.97+ calls every separator non-interactive here (oxc #29774) though its own
+      // no-noninteractive-element-interactions treats a focusable one as interactive.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       // Interactive separators support pointer and keyboard resizing; a decorative <hr> cannot.
       // eslint-disable-next-line jsx-a11y/prefer-tag-over-role

@@ -30,6 +30,9 @@ export function ChatResizeHandle({ width, onWidthChange, onMouseDown }: ChatResi
     <div
       onMouseDown={onMouseDown}
       onKeyDown={onKeyDown}
+      // A focusable separator is an ARIA widget (a splitter); oxlint 1.97+ calls every separator non-interactive here (oxc #29774) though its own
+      // no-noninteractive-element-interactions treats a focusable one as interactive.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       // This separator changes the pane width; a decorative <hr> cannot be operated by keyboard.
       // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
