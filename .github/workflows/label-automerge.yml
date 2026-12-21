@@ -2,11 +2,14 @@
 # it turns auto-merge off again. Auto-merge then waits for the required checks
 # and merges once they are green, so the label never bypasses CI.
 #
-# Why pull_request_target: a pull request from a fork gets a read-only token
-# under `pull_request`, so enabling auto-merge would fail there. This is safe
-# because the workflow has NO checkout step and runs no code from the pull
-# request: it only calls the GitHub API with values from the event, passed
-# through env vars (never interpolated into the script).
+# Why pull_request and not pull_request_target: GitHub blocks
+# pull_request_target on public repositories by default (every run ended in
+# startup_failure from 2026-12-02). This repository's PRs come from its own
+# branches, where pull_request gets the write scopes asked for below. A fork's
+# PR gets a read-only token, so it is skipped: a maintainer turns auto-merge
+# on for it by hand. There is NO checkout step and no code from the pull
+# request runs: it only calls the GitHub API with values from the event,
+# passed through env vars (never interpolated into the script).
 #
 # Who may use it: the person who added the label (`sender`) must have write or
 # admin permission, read from the collaborators API and not from the event.
@@ -14,7 +17,7 @@
 name: Label auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [labeled, unlabeled]
 
 permissions:
@@ -28,7 +31,7 @@ concurrency:
 jobs:
   enable:
     name: Enable auto-merge
-    if: github.event.action == 'labeled' && github.event.label.name == 'ready-to-merge'
+    if: github.event.action == 'labeled' && github.event.label.name == 'ready-to-merge' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -59,7 +62,7 @@ jobs:
 
   disable:
     name: Disable auto-merge
-    if: github.event.action == 'unlabeled' && github.event.label.name == 'ready-to-merge'
+    if: github.event.action == 'unlabeled' && github.event.label.name == 'ready-to-merge' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
