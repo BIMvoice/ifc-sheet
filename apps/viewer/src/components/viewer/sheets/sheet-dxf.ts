@@ -208,12 +208,12 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
 
   // The line types are defined at the first viewport's scale; a viewport at another scale draws its dashes at its own (group code 48).
   const firstScale = model ? frameOf(only?.[0] ?? svg.querySelector('[data-dxf-frame]') ?? svg, units)?.s : undefined;
-  for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
-    if (skip(el)) continue;
+  // One element as it is drawn: a pattern or solid fill, a text, or its stroked outline.
+  const draw = (el: SVGGraphicsElement): void => {
     if (firstScale) writer.setEntityLineTypeScale(firstScale / (frameOf(el, units)?.s ?? firstScale));
     if (el instanceof SVGPathElement && el.hasAttribute('data-dxf-pattern')) {
       patternHatch(el);
-      continue;
+      return;
     }
     if (el.getAttribute('data-dxf-fill') === 'solid') {
       const d = el instanceof SVGPathElement ? el.getAttribute('d') ?? '' : '';
@@ -222,11 +222,11 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
         hatch(el, subpaths);
         emit(el, subpaths); // the outline, where the path has a stroke
       }
-      continue;
+      return;
     }
     if (el instanceof SVGTextElement) {
       const text = el.textContent?.trim();
-      if (!text) continue;
+      if (!text) return;
       const map = mapper(el);
       const size = parseFloat(getComputedStyle(el).fontSize) || 2.5;
       const m = root.multiply(el.getScreenCTM() ?? new DOMMatrix());
@@ -241,16 +241,16 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
         pen: pens.own,
         tablesFace: tablesFaceOf(el),
       });
-      continue;
+      return;
     }
     if (el instanceof SVGLineElement) {
       emit(el, [{ pts: [{ x: el.x1.baseVal.value, y: el.y1.baseVal.value }, { x: el.x2.baseVal.value, y: el.y2.baseVal.value }], closed: false }]);
-      continue;
+      return;
     }
     if (el instanceof SVGRectElement) {
       const x = el.x.baseVal.value, y = el.y.baseVal.value, w = el.width.baseVal.value, hh = el.height.baseVal.value;
       emit(el, [{ pts: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + hh }, { x, y: y + hh }], closed: true }]);
-      continue;
+      return;
     }
     if (el instanceof SVGPolygonElement) {
       // Straight sides: its own corners, as they are (a hexagon tag frame, #924), not samples that cut them.
@@ -258,7 +258,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
       const pts = Array.from({ length: Math.floor(n.length / 2) }, (_, i) => ({ x: n[2 * i], y: n[2 * i + 1] }));
       if (pts.length >= 2 && pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
         emit(el, [{ pts, closed: true }]);
-        continue;
+        return;
       }
     }
     const d = el instanceof SVGPathElement ? el.getAttribute('d') ?? '' : '';
@@ -273,6 +273,40 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
         return { x: q.x, y: q.y };
       });
       emit(el, [{ pts, closed: !(el instanceof SVGPolylineElement) }]);
+    }
+    };
+
+  // A whole linear dimension (`data-dxf-dimension`, the drafting graphics' tag) is one DIMENSION entity whose block holds its paths and
+  // figure as drawn; one its viewport clips stays loose lines and text, as a DIMENSION cannot be partly drawn.
+  const dimension = (group: SVGGraphicsElement): void => {
+    const parts = Array.from(group.querySelectorAll<SVGGraphicsElement>('path, line, polyline, polygon, rect, circle, text')).filter((el) => !skip(el));
+    const v = (group.getAttribute('data-dxf-dimension') ?? '').split(' ').map(Number);
+    const line = parts.find((el): el is SVGPathElement => el instanceof SVGPathElement);
+    const figure = parts.find((el): el is SVGTextElement => el instanceof SVGTextElement);
+    const label = figure?.textContent?.trim();
+    if (v.length !== 12 || !v.every(Number.isFinite) || !line || !figure || !label) return parts.forEach(draw);
+    const map = mapper(group);
+    const [a, b, from, to] = [0, 2, 4, 6].map((i) => map({ x: v[i], y: v[i + 1] }));
+    const clip = clipOf(line);
+    if (clip && [a, b, from, to].some((p) => p.x < clip.x0 || p.x > clip.x1 || p.y < clip.y0 || p.y > clip.y1)) return parts.forEach(draw);
+    const o = map({ x: 0, y: 0 }), e = map({ x: 1, y: 0 }), unit = Math.hypot(e.x - o.x, e.y - o.y);
+    const m = root.multiply(figure.getScreenCTM() ?? new DOMMatrix());
+    const textHeight = (parseFloat(getComputedStyle(figure).fontSize) || 2.5) * Math.hypot(m.a, m.b) * unitOf(figure) * 0.72;
+    const at = mapper(figure)({ x: figure.x.baseVal[0]?.value ?? 0, y: figure.y.baseVal[0]?.value ?? 0 });
+    const pens = layerAndPens(cad, (n) => tag(line, n), layerOf(line), strokeOf(line) ?? '#000000');
+    writer.dimension({ a, b, from, to, text: at, aligned: (v[11] & 1) === 1 },
+      { textHeight, arrowSize: v[10] * unit, tick: (v[11] & 2) === 2, extGap: v[8] * unit, extOver: v[9] * unit, above: (v[11] & 4) === 4 },
+      label, writer.layer(pens.name, pens.layer), pens.own, () => parts.forEach(draw));
+  };
+
+  const dimensions = new Set<Element>();
+  for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
+    if (skip(el)) continue;
+    const group = el.closest<SVGGraphicsElement>('[data-dxf-dimension]');
+    if (!group) draw(el);
+    else if (!dimensions.has(group)) {
+      dimensions.add(group);
+      dimension(group);
     }
   }
   return writer.bytes(comment, insunits);

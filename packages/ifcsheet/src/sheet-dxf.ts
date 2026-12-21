@@ -17,11 +17,13 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import type { CustomLineType } from './draft-look.js';
 import { layerAndPens } from './dxf-cad-layers.js';
-import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
+import { dxfCadRules, frameInUnits, insunitsOf, isModelUnits, modelPoint, type DxfLayerScheme, type DxfUnits, type ModelFrame } from './dxf-export-options.js';
 import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
-import type { Polyline, SheetGraphic, SheetPen } from './sheet-graphic.js';
+import type { Polyline, SheetGraphic, SheetPen, SheetText } from './sheet-graphic.js';
+import { dimensionGroups, type DimensionGroup } from './sheet-dxf-dimensions.js';
+import type { SheetStroke } from './sheet-stroke.js';
 import { DEFAULT_SHEET_WEIGHTS } from './title-block-standard.js';
 
 /** What the writer reads besides the sheet: the project's CAD layer standard and its own line types; absent: the layers the sheet's roles name. */
@@ -87,6 +89,32 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     writer.hatch(loops.map((l) => (closes(l) ? l.slice(0, -1) : l).map(to)), layer, own);
   };
 
+  /** A text on the paper, or, with a viewport's `frame`, at its place in the model and as high as it reads there at the sheet's scale. */
+  const text = (t: SheetText, frame?: ModelFrame) => {
+    const role = t.layer ?? 'SHEET';
+    const { layer, own } = pen(role, role === 'VIEWPORT-LABELS' ? LABEL_PEN : LEGEND_PEN, t.colour ?? '#000000', false, {}, t.dxf);
+    const at = frame ? modelPoint(frame, t.at) : flip(t.at);
+    writer.text(at, t.text, (t.size * TEXT_HEIGHT) / (frame?.s ?? 1), layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { tablesFace: t.face.font } : {}) });
+  };
+  /** A drafted or annotation stroke, on the paper or (`frame`) in the model. */
+  const stroke = (s: SheetStroke, frame?: ModelFrame) => {
+    const to = frame ? (q: Point2D) => modelPoint(frame, q) : flip;
+    if (s.fill) solid(s.runs, 'SHEET', s.width, s.colour, s.dxf, to);
+    else runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, to, !!s.arc);
+  };
+  /** A whole linear dimension as a DIMENSION entity whose block draws it as the sheet does, its style's sizes in the file's units. */
+  const dimension = (g: DimensionGroup, frame?: ModelFrame) => {
+    const d = g.line.dimension, unit = 1 / (frame?.s ?? 1);
+    const to = frame ? (q: Point2D) => modelPoint(frame, q) : flip;
+    const { layer, own } = pen('SHEET', g.line.width, g.line.colour, !!g.line.dash, {}, g.line.dxf);
+    writer.dimension({ a: to(d.a), b: to(d.b), from: to(d.from), to: to(d.to), text: to(g.figure.at), aligned: d.aligned },
+      { textHeight: g.figure.size * TEXT_HEIGHT * unit, arrowSize: d.arrowSize * unit, tick: d.tick, extGap: d.extGap * unit, extOver: d.extOver * unit, above: d.above },
+      g.figure.text, layer, own, () => {
+        for (const s of g.strokes) stroke(s, frame);
+        text(g.figure, frame);
+      });
+  };
+
   if (model) {
     // A CAD working file: the viewports' drawings only, each at its model coordinates in metres or millimetres.
     for (const p of sheet.pens) {
@@ -116,19 +144,18 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     else if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }
   runs(sheet.marks, 'LEGEND', LEGEND_PEN);
+  // A whole linear dimension is one DIMENSION entity, its lines, ticks and figure in its block (`dimensionGroups`); the rest is loose.
+  const dims = dimensionGroups(sheet.strokes ?? [], sheet.texts);
   for (const s of sheet.strokes ?? []) {
-    if (s.fill) solid(s.runs, 'SHEET', s.width, s.colour, s.dxf);
-    else runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, flip, !!s.arc);
+    const group = dims.byLine.get(s);
+    if (group) dimension(group);
+    else if (!dims.taken.has(s)) stroke(s);
   }
   runs(sheet.symbols.strokes, 'SITE-SYMBOLS', SYMBOL_PEN);
   solid(sheet.symbols.solids, 'SITE-SYMBOLS', SYMBOL_PEN, '#000000');
   runs(sheet.symbols.solids, 'SITE-SYMBOLS', SYMBOL_PEN);
 
-  for (const t of sheet.texts) {
-    const role = t.layer ?? 'SHEET';
-    const { layer, own } = pen(role, role === 'VIEWPORT-LABELS' ? LABEL_PEN : LEGEND_PEN, t.colour ?? '#000000', false, {}, t.dxf);
-    writer.text(flip(t.at), t.text, t.size * TEXT_HEIGHT, layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { tablesFace: t.face.font } : {}) });
-  }
+  for (const t of sheet.texts) if (!dims.taken.has(t)) text(t);
   return writer.bytes(`units: millimetres (paper), sheet ${sheet.number} ${sheet.name}`);
 }
 

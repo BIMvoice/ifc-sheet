@@ -308,8 +308,13 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
       // line and screen-left for a vertical one. Centred breaks the line under the value.
       const gap = mm(dim.textGap);
       const shift = dim.placement === 'centered' ? px * 0.35 : dim.placement === 'below' ? gap + px * 0.8 : -gap;
+      // A linear dimension's points and its style's sizes, in this group's own units: the DXF writes the group as one DIMENSION (`svgToDxf`).
+      const [ext, , line] = layout.lines;
+      const dimTag = shape.type === 'dimension' && !runs.arc && ext && line
+        ? [s(shape.a), s(shape.b), s(line.a), s(line.b)].flatMap((p) => [p.x, p.y]).concat(Math.hypot(s(ext.a).x - s(shape.a).x, s(ext.a).y - s(shape.a).y), Math.hypot(s(line.a).x - s(ext.b).x, s(line.a).y - s(ext.b).y), size, (shape.variant === 'aligned' ? 1 : 0) + (dim.arrow === 'tick' ? 2 : 0) + (dim.placement !== 'centered' ? 4 : 0)).join(' ')
+        : undefined;
       return (
-        <g>
+        <g data-dxf-dimension={dimTag}>
           <path d={lines} stroke={lineColor} strokeWidth={0.75 * k} fill="none" />
           {runs.arc ? <path d={polyline(runs.arc, t, axis, false, 4)} stroke={lineColor} strokeWidth={0.75 * k} fill="none" data-dxf-arc="true" /> : null}
           <path d={heads.filter((h) => !h.fill).map((h) => h.d).join('')} stroke={lineColor} strokeWidth={1.5 * k} fill="none" />

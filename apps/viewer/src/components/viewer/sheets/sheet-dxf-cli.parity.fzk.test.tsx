@@ -92,7 +92,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   });
 
   /** The app's A-101, as the DXF button writes it. */
-  async function appDxf(draft?: { layer: string }): Promise<string> {
+  async function appDxf(draft?: { layer: string; dimension?: true }): Promise<string> {
     resetProject();
     clearDraftHistory();
     useViewDrawings.setState({ byView: {} });
@@ -113,7 +113,9 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       const vp = sheet.viewports?.find((v) => useProjectStore.getState().views.find((w) => w.id === v.viewId)?.kind === 'plan');
       assert.ok(vp?.center, 'A-101 prints a plan that keeps its centre');
       const layerId = addLayer(draft.layer);
-      commitDrafts([...useProjectStore.getState().drafts, newDraft(vp.viewId, layerId, { type: 'line', a: { x: vp.center.x - 3, y: vp.center.y }, b: { x: vp.center.x + 3, y: vp.center.y } }), newDraft(vp.viewId, layerId, { type: 'text', p: { x: vp.center.x - 3, y: vp.center.y + 1 }, text: 'Hand note', height: 0.25, rotation: 0 })]);
+      commitDrafts([...useProjectStore.getState().drafts, newDraft(vp.viewId, layerId, { type: 'line', a: { x: vp.center.x - 3, y: vp.center.y }, b: { x: vp.center.x + 3, y: vp.center.y } }), newDraft(vp.viewId, layerId, { type: 'text', p: { x: vp.center.x - 3, y: vp.center.y + 1 }, text: 'Hand note', height: 0.25, rotation: 0 }),
+        // A 2.40 m dimension, 1 m off what it measures, well inside the plan's box.
+        ...(draft.dimension ? [newDraft(vp.viewId, layerId, { type: 'dimension', variant: 'aligned', a: { x: vp.center.x - 1.2, y: vp.center.y - 2 }, b: { x: vp.center.x + 1.2, y: vp.center.y - 2 }, at: { x: vp.center.x, y: vp.center.y - 1 }, height: 0.25 })] : [])]);
     }
     const captured = await captureSheets([sheet], { dxf: true });
     assert.deepEqual(captured.failed, []);
@@ -182,4 +184,40 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.ok(strokes(cli.entities, 'REFERENCES') > 0 && strokes(cli.entities, 'REFERENCES') <= strokes(app.entities, 'REFERENCES'), 'the stored marks the sheet draws are on REFERENCES');
     assert.ok(textsOf(cli.entities.filter((e) => e.layer === 'REFERENCES')).every((t) => textsOf(marks).includes(t)), 'the marks\' labels are the app\'s');
   });
+
+  it('write a drafted dimension as one DIMENSION entity on both sides, its block drawing the same figure (DXF audit item 5)', async () => {
+    const app = await appDxf({ layer: 'A-WALL-DRAFT', dimension: true });
+    const cli = await cliDxf(true);
+    for (const [side, dxf] of [['app', app], ['cli', cli]] as const) {
+      const dims = dimensionsOf(dxf).filter((d) => d.layer === 'A-WALL-DRAFT');
+      assert.equal(dims.length, 1, `${side}: one DIMENSION on the drafted layer`);
+      assert.deepEqual(dims[0].figures, ['2.40'], `${side}: its block draws the figure`);
+      assert.equal(dims[0].text, '', `${side}: the figure is the measured one, through its style`);
+      // No loose "2.40" stands on the layer beside it.
+      assert.ok(!textsOf(entitiesOf(dxf).entities.filter((e) => e.layer === 'A-WALL-DRAFT')).includes('2.40'), `${side}: the figure is in the block only`);
+    }
+  });
 });
+
+/** Each DIMENSION entity of a DXF: its layer, its own text (code 1) and the TEXT values its block draws. */
+function dimensionsOf(dxf: string): { layer: string; text: string; figures: string[] }[] {
+  const l = dxf.split(/\r?\n/).map((v) => v.trim());
+  const blocks = new Map<string, string[]>();
+  const out: { layer: string; text: string; figures: string[]; block: string }[] = [];
+  let section = '', block = '', current: { type: string; codes: Map<string, string> } | null = null;
+  const close = () => {
+    if (!current) return;
+    if (section === 'BLOCKS' && current.type === 'BLOCK') { block = current.codes.get('2') ?? ''; blocks.set(block, []); }
+    if (section === 'BLOCKS' && current.type === 'TEXT') blocks.get(block)?.push(current.codes.get('1') ?? '');
+    if (section === 'ENTITIES' && current.type === 'DIMENSION') out.push({ layer: current.codes.get('8') ?? '', text: current.codes.get('1') ?? '', block: current.codes.get('2') ?? '', figures: [] });
+  };
+  for (let i = 0; i + 1 < l.length; i += 2) {
+    if (l[i] === '0') {
+      close();
+      current = { type: l[i + 1], codes: new Map() };
+    } else if (l[i] === '2' && current?.type === 'SECTION') section = l[i + 1];
+    else current?.codes.set(l[i], l[i + 1]);
+  }
+  close();
+  return out.map(({ block: name, ...d }) => ({ ...d, figures: blocks.get(name) ?? [] }));
+}
