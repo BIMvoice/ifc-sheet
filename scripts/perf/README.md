@@ -3734,3 +3734,11 @@ In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets, 115 s), 
 - **Win:** the body's vertex order along each axis, and which neighbours are apart or equal, are worked out once per body and kept; a copy then costs one `fround` and one subtraction per vertex. A body with two vertices nearer than `MIN_APART` but not equal refuses every copy at once, as it did after reading each. Every comparison is the same double, so the same copies are taken and every drawing is bit-identical: every sheet and viewport SVG of two large models hashes the same on both sides.
 - **Measured:** the large model's set took 115.0 and 113.1 s on main and 108.0 and 108.6 s on the branch, alternating, each run started at load under 6. A first set of runs at load 28 was discarded: its spread (112 to 148 s) was ten times the effect.
 - **Left:** `place` and `moveTo` (about 3 s), and the section cutter (7 s), the next largest code cost.
+
+## A set lets each view's drawing go after its last sheet (2026-12-21)
+
+The memory of an `ifcsheet build` of a large model (177 MB IFC, 28 sheets) was traced with `--trace-gc`, a sampling heap profile and the RSS of the build processes. `sheetGraphics` held every view's drawing, colours, surfaces and door and window symbols until the last sheet was made, and each sheet's short-lived garbage piled up on top.
+
+- **Win:** each view's entries are deleted once the last sheet with a viewport on it is made (`lastSheetOfViews` in `set-sheets.ts`). Nothing else reads them after that, so every sheet and viewport SVG of two large models hashes the same.
+- **Measured:** the worker's peak committed JS heap was 5,286 and 5,240 MB on main against 4,690 and 4,904 MB on the branch, alternating: about 0.47 GB, 9 % less. The process's peak RSS (`/usr/bin/time -l`) is too noisy to read: 4.8 to 6.2 GB on main and 4.8 to 5.8 GB on the branch over four pairs. Wall time does not change.
+- **Left:** the peak live heap, 2,956 MB on both sides, is now set by the PDF: jsPDF keeps every page's content stream (about 1.2 GB) and the strings of one `moveTo`/`lineTo` per segment (about 0.5 GB). Writing a page's paths as one string per pen, or streaming pages out, is the next lever.
