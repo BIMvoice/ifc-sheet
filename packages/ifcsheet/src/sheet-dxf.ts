@@ -94,7 +94,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     const role = t.layer ?? 'SHEET';
     const { layer, own } = pen(role, role === 'VIEWPORT-LABELS' ? LABEL_PEN : LEGEND_PEN, t.colour ?? '#000000', false, {}, t.dxf);
     const at = frame ? modelPoint(frame, t.at) : flip(t.at);
-    writer.text(at, t.text, (t.size * TEXT_HEIGHT) / (frame?.s ?? 1), layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { tablesFace: t.face.font } : {}) });
+    writer.text(at, t.text, (t.size * TEXT_HEIGHT) / (frame?.s ?? 1), layer, { rotationDeg: t.angle ?? 0, align: t.align ?? 'left', pen: own, ...(t.face ? { face: { font: t.face.font, italic: t.face.italic } } : {}) });
   };
   /** A drafted or annotation stroke, on the paper or (`frame`) in the model. */
   const stroke = (s: SheetStroke, frame?: ModelFrame) => {
