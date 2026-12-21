@@ -52,3 +52,28 @@ describe('layerRuns', () => {
     assert.equal(all.length, svg.querySelectorAll('[id]').length - 2);
   });
 });
+
+describe('layerRuns, told which elements are line work', () => {
+  const svg = sheet(
+    '<rect data-dxf-layer="FRAME" id="f"/>'
+    + '<g id="vp"><path data-dxf-layer="CUT" id="a"/><path data-dxf-layer="CUT" id="b"/><text data-dxf-layer="CUT" id="note">n</text>'
+    + '<g data-dxf-layer="SYMBOLS" id="door"><path id="leaf"/><text id="mark">D1</text><g id="inner"><path data-dxf-layer="Walls" id="sill"/></g></g>'
+    + '<g data-dxf-layer="LEGEND" id="legend"><text id="key">k</text></g></g>',
+  );
+  const runs = layerRuns(svg, (el) => el.localName === 'path');
+  const shape = runs.map((r) => ('lines' in r ? `${r.layer.key} lines ${r.lines.map((e) => e.id).join(' ')}` : `${r.layer.key} svg ${Array.from(r.svg.querySelectorAll('path, text, rect')).map((e) => e.id).join(' ')}`));
+
+  it('cuts a run where line work starts and ends, and takes a tagged group apart on the group\'s own layer', () => {
+    assert.deepEqual(shape, ['FRAME svg f', 'CUT lines a b', 'CUT svg note', 'SYMBOLS lines leaf', 'SYMBOLS svg mark', 'SYMBOLS lines sill', 'LEGEND svg key']);
+  });
+
+  it('hands over the sheet\'s own elements as line work, still under their ancestors, and copies of the rest', () => {
+    const lines = runs.flatMap((r) => ('lines' in r ? r.lines : []));
+    assert.ok(lines.every((el) => svg.contains(el)), 'line work is read where it stands in the sheet');
+    const rest = runs.flatMap((r) => ('lines' in r ? [] : [r.svg]));
+    assert.ok(rest.every((r) => r !== svg && !svg.contains(r)));
+    assert.ok(rest[2].querySelector('g#vp > g#door > text#mark'), 'what stays keeps its ancestors');
+    assert.ok(rest[3].querySelector('g#vp > g#legend > text#key'), 'a tagged group with no line work is carried whole');
+  });
+});
+

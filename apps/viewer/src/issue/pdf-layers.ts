@@ -15,6 +15,11 @@
  * ancestors (transforms, clips) and the shared definitions. Drawn one after
  * another, the runs paint exactly what the whole sheet paints: stacking order
  * is the document order, whatever the layers are.
+ *
+ * Given which elements are line work (`pdf-direct.ts`), a run holds either line
+ * work, as the sheet's own elements to write straight into the page, or the rest,
+ * as an SVG for svg2pdf: a run is cut where the kind changes too, so the order
+ * drawn is still the document's.
  */
 
 /** Where a layer sits in the layers panel of a PDF reader. */
@@ -47,41 +52,63 @@ export interface LayerRun {
   svg: SVGSVGElement;
 }
 
+/** A run of line work: the sheet's own elements, in order, each still under its ancestors in the sheet. */
+export interface LineRun {
+  layer: LayerRef;
+  lines: Element[];
+}
+
 const NS = 'http://www.w3.org/2000/svg';
 /** Elements that define things other elements use; they draw nothing themselves. */
 const DEFINITIONS = new Set(['defs', 'clippath', 'mask', 'pattern', 'marker', 'symbol', 'style', 'lineargradient', 'radialgradient', 'filter', 'title', 'desc', 'metadata']);
 
 const tagOf = (el: Element) => el.getAttribute('data-dxf-layer');
 
-interface Unit { el: Element; layer: LayerRef }
+interface Unit { el: Element; layer: LayerRef; line: boolean }
 
-/** The drawn elements in document order, each with its layer: a tagged element carries its whole subtree. */
-function unitsOf(root: Element, out: Unit[], definitions: Element[]): void {
+/** Whether a group holds line work, itself or in a group inside it. */
+const holdsLine = (group: Element, isLine: (el: Element) => boolean): boolean =>
+  Array.from(group.children).some((c) => isLine(c) || (c.localName.toLowerCase() === 'g' && holdsLine(c, isLine)));
+
+/**
+ * The drawn elements in document order, each with its layer: a tagged element carries its whole subtree. With `isLine`,
+ * a tagged group that holds line work is taken apart into its children, each on the group's layer, so its lines can go
+ * straight to the page while its text and the rest stay with svg2pdf.
+ */
+function unitsOf(root: Element, out: Unit[], definitions: Element[], isLine?: (el: Element) => boolean, carried?: LayerRef): void {
   for (const child of Array.from(root.children)) {
     const name = child.localName.toLowerCase();
     if (DEFINITIONS.has(name)) {
       definitions.push(child);
       continue;
     }
-    const tag = tagOf(child);
-    if (tag !== null) out.push({ el: child, layer: layerOf(tag) });
-    else if (name === 'g' || name === 'a' || name === 'svg') unitsOf(child, out, definitions);
-    else out.push({ el: child, layer: layerOf(null) });
+    const tag = carried ? null : tagOf(child);
+    const layer = carried ?? (tag !== null ? layerOf(tag) : undefined);
+    if (layer) {
+      if (isLine && name === 'g' && holdsLine(child, isLine)) unitsOf(child, out, definitions, isLine, layer);
+      else out.push({ el: child, layer, line: isLine?.(child) ?? false });
+    } else if (name === 'g' || name === 'a' || name === 'svg') unitsOf(child, out, definitions, isLine);
+    else out.push({ el: child, layer: layerOf(null), line: isLine?.(child) ?? false });
   }
 }
 
-/** The sheet as runs of consecutive elements on one layer. Definitions are shared by every run; nothing is left out. */
-export function layerRuns(sheet: SVGSVGElement): LayerRun[] {
+/**
+ * The sheet as runs of consecutive elements on one layer. Definitions are shared by every run; nothing is left out.
+ * With `isLine`, the elements it says yes to come as runs of their own (`LineRun`), not as SVG.
+ */
+export function layerRuns(sheet: SVGSVGElement): LayerRun[];
+export function layerRuns(sheet: SVGSVGElement, isLine: (el: Element) => boolean): (LayerRun | LineRun)[];
+export function layerRuns(sheet: SVGSVGElement, isLine?: (el: Element) => boolean): (LayerRun | LineRun)[] {
   const units: Unit[] = [];
   const definitions: Element[] = [];
-  unitsOf(sheet, units, definitions);
-  const groups: { layer: LayerRef; els: Element[] }[] = [];
+  unitsOf(sheet, units, definitions, isLine);
+  const groups: { layer: LayerRef; line: boolean; els: Element[] }[] = [];
   for (const u of units) {
     const last = groups.at(-1);
-    if (last && last.layer.group === u.layer.group && last.layer.key === u.layer.key) last.els.push(u.el);
-    else groups.push({ layer: u.layer, els: [u.el] });
+    if (last && last.line === u.line && last.layer.group === u.layer.group && last.layer.key === u.layer.key) last.els.push(u.el);
+    else groups.push({ layer: u.layer, line: u.line, els: [u.el] });
   }
-  return groups.map(({ layer, els }) => ({ layer, svg: runSvg(sheet, definitions, els) }));
+  return groups.map(({ layer, line, els }) => (line ? { layer, lines: els } : { layer, svg: runSvg(sheet, definitions, els) }));
 }
 
 /** A copy of the sheet's root holding the definitions and `els`, each under copies of its ancestors. */
