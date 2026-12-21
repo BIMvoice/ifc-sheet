@@ -3726,3 +3726,11 @@ Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the wo
   - stamp lines in place of a per-query set, and reuse the cell scratch.
   Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
 - **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
+
+## The section cut passes by a mesh wholly on one side of an axis plane (2026-12-21)
+
+In a profiled `ifcsheet build` of a large model (177 MB IFC, 28 sheets), `section-cutter.ts` held 7.1 s of self time: `cutSingleMesh` 4.3 s, `cutSegments` 2.7 s. Every view cuts every mesh, and for each triangle the cut made three vertex objects and an array, though most meshes lie wholly above or below a plan's cut.
+
+- **Win:** the read that already finds each mesh's tolerance now keeps its least and greatest coordinate along the plane's axis. On an x, y or z plane a vertex's side can only change one way as that coordinate grows, so a mesh whose extremes are on one side is passed by without visiting a triangle; a triangle that is visited reads its distances without making objects. A mesh is passed by as "all on the viewed side" only when every position and the origin are finite and every index names a vertex. A tilted plane is cut as before.
+- **Measured:** the large model's set took 104.3 and 106.1 s on main and 101.8 and 103.4 s on the branch, alternating, each run started at load under 6: 2.6 s, about 2.5 %. Every sheet and viewport SVG of two large models hashes the same on both sides.
+- **Left:** the tolerance read itself still visits every coordinate of every mesh for every cut (most of `cutSegments`); keeping it per mesh across the cuts of one set is the next lever. `clipMeshToHalfSpace` (1.9 s) is untouched.
