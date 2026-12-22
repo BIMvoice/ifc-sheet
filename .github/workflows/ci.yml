@@ -353,6 +353,11 @@ jobs:
 
       - run: pnpm turbo run build --filter='./packages/*'
       - run: pnpm lint
+        env:
+          # The unused-locals check compiles the viewer with its tests, the program the Typecheck job compiles, and it
+          # ran out of Node's default heap the same way: on 2026-12-22 tsc aborted at about 4.1 GB on main, and the check
+          # read the abort as "apps/viewer does not compile standalone". The runner has 16 GB, as for Typecheck above.
+          NODE_OPTIONS: --max-old-space-size=8192
 
   package-tests:
     name: Package tests
