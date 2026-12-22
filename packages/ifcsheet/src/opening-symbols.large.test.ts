@@ -134,23 +134,23 @@ describe('the door and window symbols of a building with many openings a wall', 
 
   it('are the same on every storey\'s plan, drawn from every mesh of the model as the app draws them', () => {
     // Taken with the code that projected a host wall for each of its openings (before this change), on this building.
-    expect(hash([0, 1, 2, 3].map((level) => symbols(b, b.meshes, b.meshes, planOf(level), level)))).toBe('PINNED');
+    expect(hash([0, 1, 2, 3].map((level) => symbols(b, b.meshes, b.meshes, planOf(level), level)))).toBe('36773da4c37eaf07');
   });
 
   it('are the same drawn from the doors\' and windows\' meshes alone, as the engine\'s sheets draw them', () => {
     const joinery = b.meshes.filter((m) => m.ifcType === 'IfcDoor' || m.ifcType === 'IfcWindow');
-    expect(hash([1, 3].map((level) => symbols(b, b.meshes, joinery, planOf(level), level)))).toBe('PINNED');
+    expect(hash([1, 3].map((level) => symbols(b, b.meshes, joinery, planOf(level), level)))).toBe('f36fa7b325314e22');
   });
 
   it('are the same on a plan seen from below and on one turned to the building', () => {
-    expect(hash(symbols(b, b.meshes, b.meshes, planOf(2, { flipped: true }), 2))).toBe('PINNED');
-    expect(hash(symbols(b, b.meshes, b.meshes, planOf(1, { turn: 0.3 }), 1))).toBe('PINNED');
+    expect(hash(symbols(b, b.meshes, b.meshes, planOf(2, { flipped: true }), 2))).toBe('156fc319cd9d84c4');
+    expect(hash(symbols(b, b.meshes, b.meshes, planOf(1, { turn: 0.3 }), 1))).toBe('0603c6ee623fc62d');
   });
 
   it('are the same for a view that hides elements: a new list of meshes each time, the same meshes', () => {
     const kept = () => b.meshes.filter((m) => m.expressId % 7 !== 0);
     const first = symbols(b, kept(), kept(), planOf(1), 1);
-    expect(hash(first)).toBe('PINNED');
+    expect(hash(first)).toBe('9e2b081ffc06a71d');
     expect(symbols(b, kept(), kept(), planOf(1), 1)).toEqual(first);
   });
 
@@ -159,6 +159,6 @@ describe('the door and window symbols of a building with many openings a wall', 
     const first = symbols(fresh, fresh.meshes, fresh.meshes, planOf(0), 0);
     expect(first.length).toBeGreaterThan(40);
     expect(symbols(fresh, fresh.meshes, fresh.meshes, planOf(0), 0)).toEqual(first);
-    expect(hash(first)).toBe('PINNED');
+    expect(hash(first)).toBe('ac503be15056493d');
   });
 });

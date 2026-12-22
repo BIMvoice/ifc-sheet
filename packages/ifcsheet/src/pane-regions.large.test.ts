@@ -54,8 +54,8 @@ describe('the triangles an elevation keeps in front of its windows', () => {
     const occ = occluders(meshes(30000, 37), plane, boxes, (m) => m.expressId % 11 !== 0);
     expect(occ.count).toBeGreaterThan(100);
     // Taken with the test against every box (before this change), on these meshes and boxes.
-    expect(hash([occ.count, [...occ.tri.subarray(0, occ.count * STRIDE)], [...occ.owner.subarray(0, occ.count)]])).toBe('PINNED');
+    expect(hash([occ.count, [...occ.tri.subarray(0, occ.count * STRIDE)], [...occ.owner.subarray(0, occ.count)]])).toBe('ce07255518406f92');
     const withGlass = occluders(meshes(8000, 41), plane, windows(6, 43), () => true, true);
-    expect(hash([withGlass.count, [...withGlass.tri.subarray(0, withGlass.count * STRIDE)], [...withGlass.owner.subarray(0, withGlass.count)]])).toBe('PINNED');
+    expect(hash([withGlass.count, [...withGlass.tri.subarray(0, withGlass.count * STRIDE)], [...withGlass.owner.subarray(0, withGlass.count)]])).toBe('e1e347fed3483332');
   });
 });

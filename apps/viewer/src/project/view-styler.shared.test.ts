@@ -93,6 +93,6 @@ describe('the pens of a drawing and of its refitted copy', () => {
     assert.ok(pens.length >= 2, 'cut lines and seen lines at least');
     assert.deepEqual(viewportPens(refitted(drawing), undefined, MM, 'down', []), pens);
     // Taken with the code before this change (a styler per drawing object, the merge by registration order), on this drawing.
-    assert.equal(hash(pens), 'PINNED');
+    assert.equal(hash(pens), 'e42e8d024e765c97');
   });
 });

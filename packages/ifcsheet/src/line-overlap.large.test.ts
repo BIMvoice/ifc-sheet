@@ -89,13 +89,13 @@ describe('the line merge on a large drawing', () => {
     const lines = facade(24000, 11);
     const out = drawn(lines);
     // Taken with the merge that read each cell's lists by registration order (before this change), on this drawing.
-    expect(hash(out)).toBe('PINNED');
+    expect(hash(out)).toBe('e6c24b45ee2d9449');
   });
 
   it('groups them into the same pens, and gives the same lines for the symbols to give way to', () => {
     const lines = facade(9000, 29);
-    expect(hash(penGroups([], lines, styler).map((g) => [g.key, g.lines.map((l) => [l.entityId, l.line])]))).toBe('PINNED');
-    expect(hash(coverLinesOf([...lines], styler))).toBe('PINNED');
+    expect(hash(penGroups([], lines, styler).map((g) => [g.key, g.lines.map((l) => [l.entityId, l.line])]))).toBe('c3cf4514b5027523');
+    expect(hash(coverLinesOf([...lines], styler))).toBe('9b8d7a574c7c53cf');
   });
 
   it('gives the same lines when the same drawing is merged again, from a new array', () => {
@@ -120,8 +120,8 @@ describe('the line merge on a large drawing', () => {
       };
     });
     const off = shapesOffLines(symbols, cover);
-    expect(hash(off)).toBe('PINNED');
+    expect(hash(off)).toBe('d2fee1730005ed67');
     const drawing = { lines: lines.map((l) => ({ ...l, depth: 0, modelIndex: 0 })) } as unknown as Pick<Drawing2D, 'lines'>;
-    expect(hash(withoutHiddenOnShapes(drawing, off.flatMap((s) => [...s.heavy, ...s.thin])).lines.map((l) => [l.entityId, l.line]))).toBe('PINNED');
+    expect(hash(withoutHiddenOnShapes(drawing, off.flatMap((s) => [...s.heavy, ...s.thin])).lines.map((l) => [l.entityId, l.line]))).toBe('259a4779877f97b7');
   });
 });
