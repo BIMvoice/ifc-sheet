@@ -17,8 +17,10 @@
  * gives -3, and the centroid is past 1 km, so the offset is (500000, 6000000, -3). The meshes are then 3 m higher than the model:
  * Nivel 1's floor at y = 0, Nivel 2's at 3, the slab's top at 3.3.
  *
- * Before the fix the marks read the drawing's y (`drawingToWorld(plane, p).y`): 0.00, +3.00 and +3.30, where the building says
- * -3.00, 0.00 and +0.30; the `toEqual` of the second test and the figures of the third break.
+ * Nivel 2 is the ground storey (its Elevation is nearest 0), so the facade elevations stand on a ground line at its floor and
+ * Nivel 1 is a basement: its walls are drawn hidden below that line and give LEVELALL no element (see the second test). The marks
+ * are Nivel 2's floor and the slab's top. Before the fix they read the drawing's y (`drawingToWorld(plane, p).y`): +3.00 and +3.30,
+ * where the building says 0.00 and +0.30; the `toEqual` of the second test and the figures of the third break.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -75,19 +77,23 @@ describe.skipIf(missing !== null)('level marks on the elevations of a model far 
     const elevations = new Set(set.document.views.filter((v) => v.kind === 'elevation').map((v) => v.id));
     const marks = done.all.flatMap((d) => (elevations.has(d.viewId) && d.shape.type === 'level' ? [d.shape] : []));
     expect(marks.length).toBeGreaterThan(0);
-    // Nivel 1's floor, Nivel 2's floor, the top of the slab. Before the fix: [0, 3, 3.3].
-    expect([...new Set(marks.map((m) => round(m.value)))].sort((a, b) => a - b)).toEqual([-3, 0, 0.3]);
-    for (const m of marks) {
-      const name = storeyNameOf(m, set.levels);
-      if (round(m.value) === -3) expect(name).toBe('Nivel 1');
-      if (round(m.value) === 0) expect(name).toBe('Nivel 2');
-    }
+    // Nivel 2's floor and the top of the slab. Before the fix: [3, 3.3].
+    // Nivel 1 (-3) has no mark, on main as here, and rightly: a facade elevation stands on a ground line at the ground storey's floor
+    // (`groundY: groundLevelY(levels)`, view-drawings.ts:202, the storey whose Elevation is nearest 0: Nivel 2), what lies below it is
+    // drawn hidden (`splitAtGround`, ground.ts:310), a hidden line is no element of the view (`viewElements`, labels/view-elements.ts:87),
+    // and LEVELALL marks only the levels within the height of the elements it sees (levelall/plan.ts:96). The basement's floor is
+    // below all of them.
+    expect([...new Set(marks.map((m) => round(m.value)))].sort((a, b) => a - b)).toEqual([0, 0.3]);
+    const ground = marks.filter((m) => round(m.value) === 0);
+    expect(ground.length).toBeGreaterThan(0);
+    for (const m of ground) expect(storeyNameOf(m, set.levels)).toBe('Nivel 2');
   });
 
   it('the sheets print those figures', async () => {
     const sheets = await sheetGraphics({ ...set, document: { ...set.document, sheets: done.sheets } }, model, { annotations: annotationsOf(done.all, 'en') });
     // A level mark's figure leads its text (`levelLabel`); the engine writes a level's minus as U+2212 (`formatLevel`).
     const figures = new Set(sheets.flatMap((s) => s.texts.map((t) => t.text.split(' ')[0])).filter((t) => /^[+±\u2212]\d+\.\d\d$/.test(t)));
-    expect(figures).toEqual(new Set(['\u22123.00', '±0.00', '+0.30']));
+    // Before the fix: +3.00 and +3.30.
+    expect(figures).toEqual(new Set(['±0.00', '+0.30']));
   }, 120_000);
 });
