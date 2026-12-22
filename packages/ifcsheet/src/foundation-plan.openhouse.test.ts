@@ -42,7 +42,7 @@ describe.skipIf(missing !== null)('the plan of IfcOpenHouse sees down to its foo
     const made = generateDefaultSet(model, { now: 0 });
     if (!made) throw new Error('no set: the model has no extent');
     set = made;
-    plans = set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan' && !v.site);
+    plans = set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan' && !v.site && !v.discipline);
   }, 300_000);
 
   it('the premise: one storey plan, and one footing whose underside is 2.0 m below its floor', () => {

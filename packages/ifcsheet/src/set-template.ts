@@ -109,11 +109,14 @@ export function ruledViews(views: readonly ProjectView[]): ProjectView[] {
   return views.filter((v) => !v.detail && (v.kind === 'plan' ? !v.site : v.kind === 'elevation' ? !v.interior : v.kind === 'section'));
 }
 
-/** The set's plans from the lowest storey up, and the index of the ground storey among them (-1 when there is no plan). */
+/**
+ * The set's plans from the lowest storey up, and the index of the ground storey among them (-1 when there is no plan). A
+ * discipline plan (the foundation plan a starting set draws for footings) is not a storey's plan: it is not counted, so a
+ * template saved from a set that has one names the storeys as one saved without it, and no rule names it.
+ */
 export function planStoreys(views: readonly ProjectView[]): { plans: PlanProjectView[]; ground: number } {
-  const ruled = ruledViews(views);
-  const plans = ruled.filter((v): v is PlanProjectView => v.kind === 'plan').sort((a, b) => a.level.elevation - b.level.elevation);
-  const ground = groundPlan(ruled);
+  const plans = ruledViews(views).filter((v): v is PlanProjectView => v.kind === 'plan' && !v.discipline).sort((a, b) => a.level.elevation - b.level.elevation);
+  const ground = groundPlan(plans);
   return { plans, ground: ground ? plans.indexOf(ground) : -1 };
 }
 
@@ -146,7 +149,7 @@ export function findByRule(rule: ViewRule, views: readonly ProjectView[]): Proje
   return ruled.filter((v) => v.kind === 'section')[rule.place] ?? null;
 }
 
-/** The rule that finds `view` again in `views`; null for a view no rule can name (3D, a drafting view, a detail, an interior elevation, the site plan). */
+/** The rule that finds `view` again in `views`; null for a view no rule can name (3D, a drafting view, a detail, an interior elevation, the site plan, a discipline plan). */
 export function ruleOf(view: ProjectView, views: readonly ProjectView[]): ViewRule | null {
   if (!ruledViews(views).includes(view)) return null;
   if (view.kind === 'plan') {

@@ -23,6 +23,7 @@ export {
   resolvePlanLevel, sameElevation, syncDefaultViews, uniqueViewName, type StoreyInput,
 } from '../view-defaults.js';
 export { foundationBottomOf, foundationReach, type FoundationReach } from '../foundation-plan.js';
+export { DISCIPLINES, defaultDisciplineLevel, disciplineViewFor, hasFootingsOrPiles, isFootingOrPile, startingFoundationPlan } from '../discipline-plans.js';
 export { drawingWithoutFarOverhead, drawingWithoutLowerFloor, OVERHEAD_REACH_M, viewCutOptions, viewShowsHidden, viewShowsLowerFloor, type ViewCutOptions } from '../view-cut-options.js';
 export { roofIdsOf } from '../roof-overhead.js';
 export { drawingWithOverheadRoof } from '../roof-framing.js';

@@ -16,7 +16,7 @@ import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
 import { buildDrawingSet, drawingArea, groundPlan, groupsThatDoNotFit, isSetSheet, placeViewports, SET_PAPER, sheetGroup, viewExtent, withViewHung, type ModelExtent, type Reason, type SetGroup } from './drawing-set';
-import { ensureFoundationReach } from './foundation-reach';
+import { ensureFoundations } from './foundation-reach';
 import { findTemplate, templateFields } from './sheet-templates';
 import { addSchedule } from '@/joinery/schedules';
 import { isFittedSchedule, isJoinerySchedule, pagesIn, paperHolding, syncSchedulePages } from './schedule-fit';
@@ -259,9 +259,11 @@ function ensureSheets(extent: AxisBounds, report: EnsureReport, setTemplate?: Se
  */
 export function ensureDrawingSet(meshes: MeshData[] | null, extent: AxisBounds, options: EnsureOptions = {}): EnsureReport {
   const report: EnsureReport = { viewsAdded: 0, viewsExisting: 0, sheetsAdded: 0, sheetsExisting: 0, addedSheetNumbers: [], notes: [] };
+  // Only a new set gains a foundation plan, never one already laid out (its sheets keep their numbers), nor a set template's (the template says what it holds).
+  const fresh = !state().sheets.some(isSetSheet) && !options.setTemplate;
   runAsOneUndoStep(() => {
     ensurePlans(extent, report);
-    ensureFoundationReach(meshes);
+    report.viewsAdded += ensureFoundations(meshes, fresh);
     ensureElevations(extent, report);
     ensurePlanScales(extent, options.setTemplate);
     ensureSections(meshes, extent, options, report);

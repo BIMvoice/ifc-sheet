@@ -16,6 +16,7 @@ import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, pa
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
+import { hasFootingsOrPiles } from './discipline-plans.js';
 import { foundationBottomOf } from './foundation-plan.js';
 import { farElementLabel, frameEntities } from './framing.js';
 import { buildingElementIds } from './building-ids.js';
@@ -79,6 +80,8 @@ export interface OpenedModel {
   includeFarElements: boolean;
   /** How far down the building's foundations take a plan (`foundationBottomOf`: the footings' underside, a pile's head), over the meshes the extent is framed on (`buildingMeshes` without `farElements`), in the meshes' frame, metres; absent when it has none. The plans of the set's lowest level see down to it (#1031). */
   foundationBottom?: number;
+  /** The building has footings or piles (`hasFootingsOrPiles`), over the same meshes as `foundationBottom`: its starting set draws a foundation plan. Absent when it has none. */
+  footingsOrPiles?: true;
   /** The rooms and stairs of `level` and the building's footprint, for the proposed sections; `null` without an extent. */
   proposalInput(level: ProjectLevel): ProposalInput | null;
   /** The parsed model, for reads the engine does not make itself. */
@@ -281,6 +284,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
   const buildingMeshes = meshes.filter((m) => inBuilding.has(m.expressId));
   // Over the meshes the extent is framed on: a stray footing the framing left out as far away decides no plan's depth.
   const foundationBottom = foundationBottomOf(framedMeshes);
+  const footingsOrPiles = hasFootingsOrPiles(framedMeshes);
   return {
     // An exporter's default ("Project Number") is not a name: the set is named by the next source (`isPlaceholder`).
     projectName: projectNameOf([project?.longName, project?.name], options.fileName),
@@ -292,6 +296,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
     farElements,
     includeFarElements,
     ...(foundationBottom !== undefined ? { foundationBottom } : {}),
+    ...(footingsOrPiles ? { footingsOrPiles: true as const } : {}),
     proposalInput: (level) => proposalInputOf(ds, meshes, extent, level),
     dataStore: ds,
     ...(frame ? { coordinateInfo: frame } : {}),

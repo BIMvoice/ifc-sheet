@@ -8,6 +8,8 @@
  * from the model yet, as the Wall's settled snapshot has it), the set is laid out by `startDrawingSet` once the levels
  * are in. The engine is the real `openModel` and `generateDefaultSet`. Before the fix the app measured the building as
  * the box of everything (site and ground around it) in that window: FZK-Haus came out on A2 and IfcOpenHouse at 1:100.
+ * IfcOpenHouse has a footing, so its starting set holds a foundation plan beside the plan of its one storey: two plans on
+ * A-101, side by side at 1:100 (at 1:50 they do not fit an A3), and the app and the engine make the same one.
  */
 
 import '@/test/setup-dom.js';
@@ -22,10 +24,17 @@ import { useViewerStore } from '@/store';
 import { startDrawingSet } from './drawing-set-actions';
 import { modelLevels } from './model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from './project-store';
-import type { ProjectSheet } from './types';
+import type { ProjectSheet, ProjectView } from './types';
 
 /** A sheet as the table of #618 reads it: number, paper and each viewport's scale. */
 const rowsOf = (sheets: readonly ProjectSheet[]) => sheets.map((s) => [s.number, s.paper, ...(s.viewports ?? []).map((vp) => vp.scale)].join(' '));
+
+/** The plans of a set by what they are (the ids are fresh on each side), and the sheets by the names of the views they hang. */
+function plansAndSheetsOf(views: readonly ProjectView[], sheets: readonly ProjectSheet[]) {
+  const plans = views.flatMap((v) => (v.kind === 'plan' && !v.site ? [{ name: v.name, level: v.level.name, cutHeight: v.cutHeight, viewDepth: v.viewDepth, discipline: v.discipline, graphics: v.graphics, scale: v.scale }] : []));
+  const hung = sheets.map((s) => [s.number, s.name, ...(s.viewports ?? []).map((vp) => views.find((v) => v.id === vp.viewId)?.name)]);
+  return { plans, hung };
+}
 
 /**
  * `models` with the box of everything their meshes hold (the site and the ground around the building included) as
@@ -49,13 +58,13 @@ function withBoxOfAll(models: ReturnType<typeof useViewerStore.getState>['models
 }
 
 const MODELS = [
-  { name: 'AC20-FZK-Haus', path: FZK_HAUS, rows: ['A-101 A3 100 100', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'] },
-  { name: 'IfcOpenHouse_IFC4', path: OPEN_HOUSE, rows: ['A-101 A3 50', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'] },
+  { name: 'AC20-FZK-Haus', path: FZK_HAUS, rows: ['A-101 A3 100 100', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'], foundationPlan: false },
+  { name: 'IfcOpenHouse_IFC4', path: OPEN_HOUSE, rows: ['A-101 A3 100 100', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'], foundationPlan: true },
 ] as const;
 
-for (const { name, path, rows } of MODELS) {
+for (const { name, path, rows, foundationPlan } of MODELS) {
   describe(`${name} has one paper and one scale per sheet, in the app and in the engine`, { skip: planModelMissing(path) }, () => {
-    it('the Wall start and `ifcsheet build` agree on the building, the sheet numbers, the paper and the scales', async () => {
+    it('the Wall start and `ifcsheet build` agree on the building, the sheet numbers, the paper and the scales, and on the foundation plan in the starting set', async () => {
       await loadPlanModel(path);
       // The Wall's moment: the geometry is in, the project has not read the model's levels yet.
       resetProject();
@@ -84,6 +93,14 @@ for (const { name, path, rows } of MODELS) {
       const engineRows = rowsOf(made.document.sheets);
       assert.deepEqual(engineRows, [...rows]);
       assert.deepEqual(rowsOf(useProjectStore.getState().sheets), engineRows);
+
+      // The foundation plan in the starting set: the same view on the same sheet in the app and the engine, made only for a model with footings.
+      const { views, sheets } = useProjectStore.getState();
+      const app = plansAndSheetsOf(views, sheets);
+      assert.deepEqual(app, plansAndSheetsOf(made.document.views, made.document.sheets));
+      const foundation = app.plans.filter((p) => p.discipline === 'foundation');
+      assert.equal(foundation.length, foundationPlan ? 1 : 0, 'a foundation plan exactly when the model has a footing');
+      if (foundationPlan) assert.deepEqual(app.hung[0], ['A-101', 'Floor plans', foundation[0].name, app.plans.find((p) => !p.discipline)!.name], 'first on the plans\' sheet');
     });
   });
 }

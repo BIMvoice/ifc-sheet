@@ -45,6 +45,10 @@ export const ENGINE_NAMES_EN = {
   'names.view.west': 'West Elevation',
   'names.view.section': 'Section {mark}-{mark}',
   'names.view.detail': 'Detail {number} - {source}',
+  // A discipline plan (`discipline-plans.ts`), `{level}` the name of its level.
+  'names.view.discipline.structural': 'Structural Plan - {level}',
+  'names.view.discipline.foundation': 'Foundation Plan - {level}',
+  'names.view.discipline.roof': 'Roof Plan - {level}',
   // The starting view templates (#44), one per kind of view.
   'names.viewTemplate.plan': 'Plans',
   'names.viewTemplate.section': 'Sections',
@@ -73,6 +77,9 @@ export const ENGINE_NAMES_RO: Record<EngineNameKey, string> = {
   'names.view.west': 'Fațada vest',
   'names.view.section': 'Secțiunea {mark}-{mark}',
   'names.view.detail': 'Detaliu {number} - {source}',
+  'names.view.discipline.structural': 'Plan de structură - {level}',
+  'names.view.discipline.foundation': 'Plan de fundații - {level}',
+  'names.view.discipline.roof': 'Plan de acoperiș - {level}',
   'names.viewTemplate.plan': 'Planuri',
   'names.viewTemplate.section': 'Secțiuni',
   'names.viewTemplate.elevation': 'Fațade',

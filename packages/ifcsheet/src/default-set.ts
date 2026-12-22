@@ -6,8 +6,9 @@
  * The drawing set a model starts with, made without a browser: the views the
  * app gives a new project (a plan per level, the four elevations, a 3D view),
  * completed the way the Wall completes them when the model opens (each
- * elevation's plane and depth, each plan's scale, the two proposed sections),
- * then hung on numbered sheets.
+ * elevation's plane and depth, each plan's scale, the two proposed sections,
+ * a foundation plan when the building has footings or piles), then hung on
+ * numbered sheets.
  *
  * It follows the Wall's start step by step (`ensureDrawingSet` in
  * `apps/viewer/src/project/drawing-set-actions.ts`) for a project that has no
@@ -19,6 +20,7 @@
 import { hasDrawableGeometry } from './drawable.js';
 import { buildDrawingSet, groundPlan, groupsThatDoNotFit, type ModelExtent, type SetGroup } from './drawing-set.js';
 import type { ElevationProjectView, NumberingScheme, PlanProjectView, ProjectDocument, ProjectLevel, ProjectView, SectionProjectView, SheetTemplate, TemplateSeries } from './document.js';
+import { startingFoundationPlan } from './discipline-plans.js';
 import { foundationReach } from './foundation-plan.js';
 import { freshProjectId } from './ids.js';
 import { nameLanguageOf, nameOf, withNameLanguage } from './names.js';
@@ -46,6 +48,8 @@ export interface SetModel {
   includeFarElements?: boolean;
   /** How far down the building's foundations take the lowest plans, in the levels' frame (`foundationBottomOf`: the footings' underside, a pile's head), metres; absent when it has none. */
   foundationBottom?: number;
+  /** The building has footings or piles (`hasFootingsOrPiles`, over the meshes the extent is framed on): a new set draws a foundation plan. Absent: it has none. */
+  footingsOrPiles?: boolean;
   proposalInput(level: ProjectLevel): ProposalInput | null;
 }
 
@@ -140,6 +144,12 @@ class Planner {
     for (const reach of foundationReach(this.views, this.levels, bottom)) this.patch(reach.viewId, { viewDepth: reach.viewDepth });
   }
 
+  /** The foundation plan, on the lowest level, of a building with footings or piles (`startingFoundationPlan`). */
+  foundationPlan(footingsOrPiles: boolean): void {
+    const plan = startingFoundationPlan(footingsOrPiles, this.views, this.levels);
+    if (plan) this.views.push({ ...plan, createdAt: this.now });
+  }
+
   /**
    * The site plan a template with a `site` rule draws: the ground storey's cut, flagged `site`, at the scale the rule
    * asks for. None when the project has one already (the app's `ensureSitePlan` keeps the first too) or has no plan.
@@ -224,6 +234,8 @@ function generateSet(model: SetModel, options: DefaultSetOptions): DefaultSet | 
   const planner = new Planner(levels, model.extent, now);
   planner.plans();
   planner.foundations(model.foundationBottom);
+  // A set template says itself which drawings the set holds: a foundation plan it does not ask for would hang on no sheet.
+  if (!options.setTemplate) planner.foundationPlan(model.footingsOrPiles === true);
   planner.elevations();
   planner.sitePlan(options.setTemplate);
   planner.planScales(templates, options.setTemplate);

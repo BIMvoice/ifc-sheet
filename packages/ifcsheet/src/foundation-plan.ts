@@ -13,7 +13,7 @@
  * already have: cut where the cut plane passes through one, solid where it is seen beside the slab, dashed where the slab
  * hides it (the hidden lines below the floor that `drawingWithoutLowerFloor` leaves out when the view asks). The reach is
  * stored as the plan's own `viewDepth`, the depth the plan's properties show and a person can change; a plan that has a
- * depth of its own keeps it. The engine's set (`default-set.ts`) and the app's (`ensureFoundationReach`) both ask here.
+ * depth of its own keeps it. The engine's set (`default-set.ts`) and the app's (`ensureFoundations`) both ask here.
  *
  * How far down: to the underside of the footings (`IfcFooting`: strip and pad footings, footing beams, pile caps), and
  * for a pile or another deep foundation to its head, never its toe. A plan shows a pile where it meets the building; a

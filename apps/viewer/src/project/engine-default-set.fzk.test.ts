@@ -45,6 +45,7 @@ describe('the engine and the Wall lay out the same set of AC20-FZK-Haus', { skip
   let app: { views: ProjectView[]; sheets: ProjectSheet[]; extent: ModelExtent; templates: ProjectViewTemplate[] };
   let engine: DefaultSet;
   let engineExtent: ModelExtent | null;
+  let footingsOrPiles: true | undefined;
 
   before(async () => {
     await loadPlanModel(FZK_HAUS);
@@ -61,6 +62,7 @@ describe('the engine and the Wall lay out the same set of AC20-FZK-Haus', { skip
 
     const model = await openModel(new Uint8Array(readFileSync(FZK_HAUS)));
     engineExtent = model.extent;
+    footingsOrPiles = model.footingsOrPiles;
     const made = generateDefaultSet(model);
     assert.ok(made, 'the engine lays out a set');
     engine = made;
@@ -92,6 +94,23 @@ describe('the engine and the Wall lay out the same set of AC20-FZK-Haus', { skip
         near(a.plane.custom?.distance, b.plane.custom?.distance, `${key} distance`);
         a.plane.custom?.normal.forEach((n, i) => near(n, b.plane.custom?.normal[i], `${key} normal[${i}]`));
       }
+    }
+  });
+
+  it('draws no foundation plan in the starting set of a model without footings or piles: its views and sheets are those it had before', () => {
+    assert.equal(footingsOrPiles, undefined, 'the premise: AC20-FZK-Haus has no footing and no pile');
+    for (const [who, set] of [['engine', engine.document], ['app', app]] as const) {
+      assert.deepEqual(set.views.filter((v) => v.kind === 'plan' && v.discipline).map((v) => v.name), [], `${who}: no discipline plan`);
+      assert.deepEqual([...byName(set.views).keys()].sort(), [
+        '3d {3D}', 'elevation East Elevation', 'elevation North Elevation', 'elevation South Elevation', 'elevation West Elevation',
+        'plan Dachgeschoss', 'plan Erdgeschoss', 'section Section A-A', 'section Section B-B',
+      ], `${who}: the views`);
+      assert.deepEqual(set.sheets.map((s) => [s.number, s.name, ...(s.viewports ?? []).map((vp) => set.views.find((v) => v.id === vp.viewId)?.name).sort()]), [
+        ['A-101', 'Floor plans', 'Dachgeschoss', 'Erdgeschoss'],
+        ['A-201', 'Elevations, south and north', 'North Elevation', 'South Elevation'],
+        ['A-202', 'Elevations, east and west', 'East Elevation', 'West Elevation'],
+        ['A-301', 'Sections', 'Section A-A', 'Section B-B'],
+      ], `${who}: the sheets`);
     }
   });
 

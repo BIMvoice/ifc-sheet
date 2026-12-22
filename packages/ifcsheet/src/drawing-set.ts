@@ -28,7 +28,7 @@ import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
 import { GAP_MM, PLAN_MARK_ROOM_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
 import { DEFAULT_SCHEME, nextNumber, numberGroupOf, numberSheets } from './numbering.js';
-import type { ElevationDirection, NumberingScheme, Paper, PaperSize, ProjectSheet, ProjectView, SheetTemplate, SheetViewport, TemplateSeries } from './document.js';
+import type { ElevationDirection, NumberingScheme, Paper, PaperSize, PlanProjectView, ProjectSheet, ProjectView, SheetTemplate, SheetViewport, TemplateSeries } from './document.js';
 
 /** The scales a set chooses among, most detailed first. */
 export const SET_SCALES = [50, 100, 200] as const;
@@ -235,7 +235,10 @@ export interface SetRow {
   members: ProjectView[];
 }
 
-/** The rows of the starting set, in reading order: plans bottom storey first, elevations in pairs, sections in pairs. A group with nothing to show has no row. */
+/**
+ * The rows of the starting set, in reading order: plans bottom storey first (on one level a foundation plan first: it shows
+ * what lies under that level's floor), elevations in pairs, sections in pairs. A group with nothing to show has no row.
+ */
 export function setRows(allViews: readonly ProjectView[]): SetRow[] {
   const rows: SetRow[] = [];
   // A detail, and the site plan, are hung where they are made, not by the starting set.
@@ -243,7 +246,8 @@ export function setRows(allViews: readonly ProjectView[]): SetRow[] {
   const add = (group: SetGroup, name: string, members: ProjectView[]): void => {
     if (members.length > 0) rows.push({ group, name, members });
   };
-  const plans = views.filter((v) => v.kind === 'plan').sort((a, b) => (a.kind === 'plan' && b.kind === 'plan' ? a.level.elevation - b.level.elevation : 0));
+  const underFirst = (v: PlanProjectView): number => (v.discipline === 'foundation' ? 0 : 1);
+  const plans = views.filter((v): v is PlanProjectView => v.kind === 'plan').sort((a, b) => a.level.elevation - b.level.elevation || underFirst(a) - underFirst(b));
   pairs(plans).forEach((pair, i) => add('plans', plans.length > 2 ? nameOf('names.sheet.plansN', { n: i + 1 }) : nameOf('names.sheet.plans'), pair));
   ELEVATION_PAIRS.forEach(({ directions, name }) => {
     add('elevations', nameOf(name), directions.flatMap((d) => views.filter((v) => v.kind === 'elevation' && v.direction === d && !v.interior)));

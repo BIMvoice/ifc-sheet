@@ -9,6 +9,9 @@
  * under a ground floor at 0, a first floor at 3.0 m); `foundation-plan.test.ts` there draws the plan. A second fixture
  * (`footings-and-a-far-one.ifc`) adds a stray footing 60 m below the building, which the framing leaves out of the set's
  * extent and which decides no depth.
+ *
+ * The foundation plan in the starting set: the footings give the Wall's new set, as the engine's, a foundation plan on the
+ * lowest level, first on the plans' sheet; a saved set reopened on the model gains none and keeps its sheets.
  */
 
 import '@/test/setup-dom.js';
@@ -25,10 +28,11 @@ import { useViewerStore } from '@/store';
 import { ensureDrawingSet, startDrawingSet } from './drawing-set-actions';
 import { buildingFraming } from './model-rooms';
 import { modelLevels } from './model-levels';
-import { addProjectView, resetProject, syncProjectWithModels, useProjectStore } from './project-store';
+import { PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, parseProjectFile } from './project-file';
+import { addProjectView, loadProjectDocument, resetProject, syncProjectWithModels, useProjectStore } from './project-store';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { AxisBounds } from '@/lib/section/section-distance';
-import type { ProjectView } from './types';
+import type { ProjectSheet, ProjectView } from './types';
 
 const FIXTURE = fileURLToPath(new URL('../../../../packages/ifcsheet/src/__fixtures__/footings-under-ground-floor.ifc', import.meta.url));
 
@@ -86,6 +90,20 @@ describe('the Wall\'s set sees the footings under the ground floor, as the engin
     }
   });
 
+  it('makes the engine\'s foundation plan in the starting set: on the lowest level, first on the plans\' sheet, set up alike', () => {
+    const shape = (views: readonly ProjectView[], sheets: readonly ProjectSheet[]) => ({
+      plans: views.filter((v): v is Plan => v.kind === 'plan' && v.discipline === 'foundation').map((v) => ({
+        name: v.name, level: { name: v.level.name, elevation: v.level.elevation, storeyGlobalIds: v.level.storeyGlobalIds },
+        cutHeight: v.cutHeight, viewDepth: v.viewDepth, orientation: v.orientation, graphics: v.graphics, scale: v.scale,
+      })),
+      sheets: sheets.filter((s) => s.number.startsWith('A-1')).map((s) => [s.number, s.name, ...(s.viewports ?? []).map((vp) => views.find((v) => v.id === vp.viewId)?.name)]),
+    });
+    const mine = shape(app, useProjectStore.getState().sheets);
+    assert.deepEqual(mine, shape(engine.document.views, engine.document.sheets));
+    assert.deepEqual(mine.plans.map((p) => [p.name, p.level.name]), [['Foundation Plan - Ground floor', 'Ground floor']]);
+    assert.deepEqual(mine.sheets, [['A-101', 'Floor plans 1', 'Foundation Plan - Ground floor', 'Ground floor'], ['A-102', 'Floor plans 2', 'First floor']]);
+  });
+
   // Last: it adds to the project the tests above read.
   it('a second plan of the ground floor, made later, gets the depth when the set is made whole again; the first keeps its own', () => {
     const ground = planOf(app, 'Ground floor');
@@ -118,5 +136,39 @@ describe('a stray footing far below the building does not set the depth of the W
   it('the ground plan sees 0.8 m below its floor, not 60 m, as the engine\'s does', async () => {
     assert.equal(planOf(app, 'Ground floor').viewDepth, 2.01);
     assert.equal(planOf((await engineSet(FAR)).document.views, 'Ground floor').viewDepth, 2.01);
+  });
+});
+
+describe('a saved set reopened on a model with footings keeps every sheet number and id: no foundation plan in the starting set is added to it', { skip: planModelMissing(FIXTURE) }, () => {
+  it('the Wall does not lay the set out again, and making it whole adds no foundation plan', async () => {
+    // A project saved before the starting set drew a foundation plan: the engine's set of the same model without one.
+    const model = await openModel(new Uint8Array(readFileSync(FIXTURE)));
+    assert.equal(model.footingsOrPiles, true, 'the premise: the model has footings');
+    const saved = generateDefaultSet({ ...model, footingsOrPiles: false });
+    assert.ok(saved, 'the engine lays out a set');
+    assert.equal(saved.document.views.some((v) => v.kind === 'plan' && v.discipline), false, 'the saved set has no foundation plan');
+
+    await loadPlanModel(FIXTURE);
+    resetProject();
+    loadProjectDocument(parseProjectFile(JSON.stringify({ ...saved.document, format: PROJECT_FILE_FORMAT, version: PROJECT_FILE_VERSION })));
+    syncProjectWithModels([{ key: 'm', name: 'm' }], modelLevels('m'));
+    const sheetRows = () => useProjectStore.getState().sheets.map((s) => [s.id, s.number, s.name]);
+    const hung = () => new Map(useProjectStore.getState().sheets.map((s) => [s.id, (s.viewports ?? []).map((vp) => vp.viewId)]));
+    const before = { sheets: sheetRows(), hung: hung(), views: useProjectStore.getState().views.map((v) => v.id) };
+    assert.deepEqual(before.sheets.map((r) => r[1]), saved.document.sheets.map((s) => s.number), 'opened as saved');
+
+    const { models, geometryResult } = useViewerStore.getState();
+    const meshes = [...models.values()].flatMap((m) => m.geometryResult?.meshes ?? []);
+    const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
+    assert.ok(extent, 'the app measures the building');
+    assert.equal(startDrawingSet(meshes, extent), false, 'a saved set is not laid out again');
+    assert.deepEqual({ sheets: sheetRows(), hung: hung() }, { sheets: before.sheets, hung: before.hung });
+
+    ensureDrawingSet(meshes, extent);
+    const after = useProjectStore.getState();
+    assert.deepEqual(after.views.filter((v) => v.kind === 'plan' && v.discipline).map((v) => v.name), [], 'no foundation plan');
+    assert.deepEqual(sheetRows().slice(0, before.sheets.length), before.sheets, 'every sheet keeps its id, number and name');
+    for (const [id, views] of before.hung) assert.deepEqual(hung().get(id)?.slice(0, views.length), views, `${id} keeps its views`);
+    assert.deepEqual(after.views.map((v) => v.id).slice(0, before.views.length), before.views, 'every view keeps its id');
   });
 });

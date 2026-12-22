@@ -9,6 +9,7 @@ DEFAULT_FRAME: value
 DEFAULT_PLAN_CUT_HEIGHT_M: value
 DEFAULT_SCHEME: value
 DEPTH_MARGIN_M: value
+DISCIPLINES: value
 ELEVATION_CLEARANCE_M: value
 ELEVATION_DIRECTIONS: value
 ELONGATED_MM: value
@@ -89,9 +90,11 @@ createEntityBoundsLookup: value
 createMeshOutlineProvider: value
 customPlaneCenter: value
 declaredVersion: value
+defaultDisciplineLevel: value
 defaultPlanCutHeight: value
 defaultViews: value
 detailedScaleThatFits: value
+disciplineViewFor: value
 drawingArea: value
 drawingAreaIn: value
 drawingWithOverheadRoof: value
@@ -119,9 +122,11 @@ getEntityBounds: value
 groundPlan: value
 groupOfView: value
 groupsThatDoNotFit: value
+hasFootingsOrPiles: value
 indexMeshesByEntity: value
 isCustom: value
 isElongated: value
+isFootingOrPile: value
 isOriginMarker: value
 isRescaledNote: value
 isSetSheet: value
@@ -169,6 +174,7 @@ sheetIsAsLaid: value
 sheetNoteLines: value
 sheetScaleReason: value
 sheetSeries: value
+startingFoundationPlan: value
 steppedUpNote: value
 storeyElementIds: value
 storeyFloorY: value
