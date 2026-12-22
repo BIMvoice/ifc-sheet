@@ -51,7 +51,7 @@ END-ISO-10303-21;
 
 const REASON = "has no building storeys: IfcSheet lays a drawing set out on a building's storeys, and this model's one element with geometry is not in one (IfcBuildingElementProxy).";
 
-type Reply = { result?: { isError?: boolean; structuredContent?: any; content?: { text: string }[] }; error?: unknown };
+type Reply = { result?: { isError?: boolean; structuredContent?: { message?: string; model_id?: string }; content?: { text: string }[] }; error?: unknown };
 
 describe.skipIf(missing)('ifcsheet_* tools on a model with no building storeys', () => {
   let tmp: string;
@@ -97,7 +97,7 @@ describe.skipIf(missing)('ifcsheet_* tools on a model with no building storeys',
     await call('initialize', { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'ifcsheet-test', version: '0' } });
     const opened = await tool('ifcsheet_open_model', { file_path: file });
     expect(opened.isError, JSON.stringify(opened.content)).toBeFalsy();
-    modelId = opened.structuredContent.model_id;
+    modelId = opened.structuredContent?.model_id ?? '';
   }, 120_000);
 
   afterAll(async () => {
