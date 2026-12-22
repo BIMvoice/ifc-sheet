@@ -27,6 +27,7 @@ import { JoineryDraftHost, type JoineryDraft } from '../joinery/JoineryDraftHost
 import { DraftingView } from '../drafting/DraftingView';
 import { DxfCard } from './DxfCard';
 import { printSheet } from '../sheets/sheet-export';
+import { whenPensDrawn } from '../sheets/pens-on-paper';
 import { useSheetContent } from '../sheets/useSheetContent';
 import { AddDrawing } from './AddDrawing';
 import { InfoCard } from './InfoCard';
@@ -283,7 +284,8 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
   const arrange = focusView ? arrangeActions(sheet.id, [], viewports, sheetContent.boxOf) : arrangeActions(sheet.id, picked, viewports, sheetContent.boxOf);
   // The sheet's own controls, which the keys share with the buttons; they show with no drawing in front.
   const fit = useCallback(() => setFitKey((k) => k + 1), []);
-  const print = useCallback(() => { if (paperRef.current) printSheet(paperRef.current, sheet); }, [sheet]);
+  // A heavy view's pens may still be coming from the pens worker: the print waits for them, and prints nothing without them.
+  const print = useCallback(() => { const paper = paperRef.current; if (paper) whenPensDrawn(paper, () => printSheet(paper, sheet)); }, [sheet]);
   const at = sheets.findIndex((s) => s.id === sheet.id);
   // Stepping to another sheet unmounts this one: never in the middle of a drafting command (a half-drawn
   // polyline would be lost) or with a drawing in front. Then PageUp / PageDown are not on offer and stay the browser's.

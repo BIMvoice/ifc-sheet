@@ -16,7 +16,7 @@ import { createRoot } from 'react-dom/client';
 import { WallSheet } from '@/components/viewer/wall/WallSheet';
 import { sheetDxf, sheetDxfViews } from '@/components/viewer/sheets/sheet-dxf';
 import { sheetSvgText } from '@/components/viewer/sheets/sheet-export';
-import { mergePendingNow } from '@/components/viewer/sheets/pens-ahead';
+import { pensOnPaper } from '@/components/viewer/sheets/pens-on-paper';
 import { activateDocumentTab, openProjectView } from '@/project/open-view';
 import { closeDocumentTab, useDocumentTabs } from '@/project/document-tabs';
 import { useProjectStore } from '@/project/project-store';
@@ -30,7 +30,7 @@ export const WAIT_MS = 120_000;
 const SETTLE_MS = 700;
 /** How long a sheet's paper may take to come out once its drawings are in: a heavy sheet is worked out in slices (a transition). */
 const PAPER_WAIT_MS = 60_000;
-/** How long a sheet's line merges may take in the pens worker (`pens-ahead.ts`) before the page does those still out itself. */
+/** How long a sheet's line merges may take in the pens worker (`pens-ahead.ts`) before the page does those still out itself (`pensOnPaper`, the wait every reader of a paper shares). */
 export const PENS_WAIT_MS = 30_000;
 /** How long the paper may take to draw its pens once the page has merged them itself, before the sheet is given up on. */
 const PENS_HERE_MS = 30_000;
@@ -49,19 +49,6 @@ async function until(done: () => boolean, ms: number, signal?: AbortSignal): Pro
     await sleep(100);
   }
   return true;
-}
-
-/**
- * Whether every viewport of the paper has its pens: none is still marked as waiting for its view's line merge
- * (`data-pens-pending`, `usePensAhead.ts`). Waits for the worker up to `ms`; then the page merges what is still out
- * (`mergePendingNow`) and the paper is given time to draw from it. False: a mark did not clear, or the person stopped the wait.
- */
-async function pensDrawn(paper: () => Element | null, ms: number, signal?: AbortSignal): Promise<boolean> {
-  const drawn = () => !paper()?.querySelector('[data-pens-pending]');
-  if (await until(drawn, ms, signal)) return true;
-  if (signal?.aborted) return false;
-  mergePendingNow();
-  return until(drawn, PENS_HERE_MS, signal);
 }
 
 export interface Captured {
@@ -153,10 +140,10 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       const found = await until(() => paperSvg() !== null, PAPER_WAIT_MS, options.signal);
       // A heavy view's pens come once a worker has merged its lines: the paper is not read while a viewport still waits for them,
       // before the settle and after it (a drawing may come in during it).
-      const pensWaitMs = options.pensWaitMs ?? PENS_WAIT_MS;
-      let pens = !found || await pensDrawn(paperSvg, pensWaitMs, options.signal);
+      const pensWait = { workerMs: options.pensWaitMs ?? PENS_WAIT_MS, hereMs: PENS_HERE_MS, signal: options.signal };
+      let pens = !found || await pensOnPaper(paperSvg, pensWait);
       await sleep(SETTLE_MS, options.signal);
-      if (found && pens) pens = await pensDrawn(paperSvg, pensWaitMs, options.signal);
+      if (found && pens) pens = await pensOnPaper(paperSvg, pensWait);
       paper();
       if (options.signal?.aborted) break;
       const svg = found ? paperSvg() : null;
