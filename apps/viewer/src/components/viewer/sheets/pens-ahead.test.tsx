@@ -23,6 +23,7 @@ import { SheetPaper } from './SheetPaper';
 import { hasMergedLines, type StyleItem, type ViewStyler } from '@bimvoice/ifcsheet';
 import { mergeOffThread, mergePendingNow, PENS_WORKER_FAILURES, PENS_WORKER_MIN_LINES, setPensWorkerForTests } from './pens-ahead';
 import { whenPensDrawn } from './pens-on-paper';
+import { useLinesMerged } from './usePensAhead';
 import { Toaster } from '@/components/ui/toast';
 
 let view: ProjectView;
@@ -252,7 +253,7 @@ describe('an export of a sheet on screen waits for its pens', () => {
   it('runs at once when no viewport waits', () => {
     const svg = mount(heavyDrawing(0, 400));
     let ran = false;
-    whenPensDrawn(svg, () => { ran = true; });
+    whenPensDrawn(svg, 'svg', () => { ran = true; });
     assert.equal(ran, true);
   });
 
@@ -262,7 +263,7 @@ describe('an export of a sheet on screen waits for its pens', () => {
     const svg = mount(heavyDrawing());
     assert.equal(waiting(svg), true);
     let written: ReturnType<typeof pens> | null = null;
-    whenPensDrawn(svg, () => { written = pens(svg); });
+    whenPensDrawn(svg, 'svg', () => { written = pens(svg); });
     assert.equal(written, null, 'not written from a paper without its pens');
     await waitFor(() => written !== null, 'the export ran once the pens were drawn');
     assert.deepEqual(written, expected);
@@ -272,7 +273,7 @@ describe('an export of a sheet on screen waits for its pens', () => {
   it('writes nothing, and says so, when a viewport still waits after the time allowed', async () => {
     const ui = render(<><Toaster /><svg><g data-pens-pending="true" /></svg></>);
     let ran = false;
-    whenPensDrawn(ui.querySelector('svg')!, () => { ran = true; }, 30);
+    whenPensDrawn(ui.querySelector('svg')!, 'svg', () => { ran = true; }, 30);
     await advance(120);
     assert.equal(ran, false);
     assert.match(ui.ownerDocument.body.textContent ?? '', /not exported/);
@@ -302,6 +303,37 @@ describe('the pens worker, when a view\'s merge fails on the page', () => {
     assert.equal(hasMergedLines(first, styler), true);
     assert.equal(hasMergedLines(bad, styler), false, 'the failing view is answered unmerged');
     assert.equal(hasMergedLines(after, styler), true, 'the view behind it is merged');
+  });
+
+  // Review of #1173: a view answered unmerged stayed marked for good (its viewport waited for a merge no one would bring), and every
+  // export of its sheet then failed for want of its pens. The answer is what the viewport waits for, merged or not.
+  it('draws a view answered unmerged rather than keeping it marked', async () => {
+    install();
+    const bad = linesOf(heavyDrawing(20)).map((l, i) => (i === 0 ? { ...l, line: { get start(): never { throw new Error('this line has no start'); }, end: { x: 0, y: 0 } } } : l));
+    function Probe() {
+      return <i data-merged={String(useLinesMerged(bad, styler))} />;
+    }
+    const ui = render(<Probe />);
+    await act(async () => { await settle(); });
+    assert.equal(hasMergedLines(bad, styler), false, 'the merge failed on the page');
+    assert.equal(ui.querySelector('i')?.getAttribute('data-merged'), 'true', 'the viewport is no longer waiting');
+  });
+
+  // Review of #1173: a merge taken from the worker by the page left the worker working on it, and the next merge, posted to the same
+  // worker, waited behind that work, its time allowed running meanwhile.
+  it('lets the worker go when the page takes its merge: the next merge has a fresh worker', async () => {
+    const made = installEach();
+    const first = linesOf(heavyDrawing()), second = linesOf(heavyDrawing(10));
+    void mergeOffThread(first, styler);
+    assert.equal(made.length, 1);
+    mergePendingNow();
+    assert.equal(made[0].terminated(), true, 'the worker still on the merge the page did is let go');
+    void mergeOffThread(second, styler);
+    assert.equal(made.length, 2, 'the next merge starts a fresh worker');
+    assert.equal(made[1].posts.length, 1);
+    made[1].answer(0);
+    await settle();
+    assert.equal(hasMergedLines(second, styler), true);
   });
 
   it('a worker that dies costs only the view it was on: those queued behind it go to the fresh worker, not to the page', async () => {

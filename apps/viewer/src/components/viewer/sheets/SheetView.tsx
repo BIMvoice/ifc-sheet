@@ -178,9 +178,9 @@ export function SheetView({ sheet }: { sheet: ProjectSheet }) {
         viewport={selectedVp}
         box={selectedVp ? boxOf(selectedVp) : null}
         viewportName={views.find((v) => v.id === selectedVp?.viewId)?.name ?? ''}
-        onExportSvg={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, () => exportSheetSvg(svg, sheet)); }}
-        onPrint={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, () => printSheet(svg, sheet)); }}
-        onExportDxf={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, () => exportSheetDxf(svg, sheet)); }}
+        onExportSvg={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, 'svg', () => exportSheetSvg(svg, sheet)); }}
+        onPrint={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, 'print', () => printSheet(svg, sheet)); }}
+        onExportDxf={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, 'dxf', () => exportSheetDxf(svg, sheet)); }}
       />
     </div>
   );

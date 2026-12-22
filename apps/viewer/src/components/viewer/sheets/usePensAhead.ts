@@ -15,15 +15,18 @@ import { mergeOffThread, mergesOffThread } from './pens-ahead';
 
 /**
  * Whether `lines` are merged for `styler`, so their pens cost no long task: at once for a small view or where no worker runs
- * (the pens then merge on the page, as before); for a heavy one, once the worker has answered, which draws the viewport again.
+ * (the pens then merge on the page, as before); for a heavy one, once its merge has been answered, which draws the viewport again.
+ * An answer that brought no merge (the merge failed on the page too) counts as well: the viewport then draws, its pens merging in
+ * its render, where a failure shows on that view as it did before the worker, rather than staying marked and stopping every export.
  */
 export function useLinesMerged(lines: readonly StyleItem[] | undefined, styler: ViewStyler): boolean {
-  const [, arrived] = useState(0);
-  const merged = !lines || !mergesOffThread(lines) || hasMergedLines(lines, styler);
+  const [answered, setAnswered] = useState<{ lines: readonly StyleItem[]; styler: ViewStyler } | null>(null);
+  const done = answered !== null && answered.lines === lines && answered.styler === styler;
+  const merged = !lines || !mergesOffThread(lines) || hasMergedLines(lines, styler) || done;
   useEffect(() => {
     if (merged || !lines) return undefined;
     let shown = true;
-    void mergeOffThread(lines, styler).then(() => { if (shown) arrived((n) => n + 1); });
+    void mergeOffThread(lines, styler).then(() => { if (shown) setAnswered({ lines, styler }); });
     return () => { shown = false; };
   }, [lines, styler, merged]);
   return merged;

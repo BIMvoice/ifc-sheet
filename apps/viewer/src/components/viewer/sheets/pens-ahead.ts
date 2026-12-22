@@ -107,6 +107,9 @@ function failed(why: unknown): void {
  */
 export function mergePendingNow(): void {
   clearTimeout(timer);
+  // The worker may still be working on the merge taken from it: it is let go (no failure counted), or the next merge would wait
+  // behind that work and could run out of its time allowed for it.
+  if (current) dropWorker();
   const jobs = [...(current ? [current] : []), ...queue.splice(0)];
   current = null;
   for (const job of jobs) answerHere(job);

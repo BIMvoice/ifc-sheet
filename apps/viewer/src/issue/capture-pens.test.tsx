@@ -11,7 +11,7 @@ import '@/test/setup-dom.js';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { heavyDrawing, heldWorker, type HeldWorker } from '@/test/pens-worker-fixture.js';
-import { setPensWorkerForTests } from '@/components/viewer/sheets/pens-ahead';
+import { mergesOffThread, setPensWorkerForTests } from '@/components/viewer/sheets/pens-ahead';
 import { addProjectView, resetProject, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
@@ -97,7 +97,9 @@ describe('an issue of a sheet whose view is merged in the pens worker', () => {
     const held = install(600_000);
     const out = await captureSheets([project()], { pensWaitMs: 400 });
     assert.equal(held.posts.length, 1);
-    assert.equal(held.terminated(), false, 'the worker was not given up on: the issue did the merge itself');
+    // The worker still on the merge the issue did is let go, but the session keeps its worker: the issue's own wait is no failure of it.
+    assert.equal(held.terminated(), true, 'the worker still on the merge the issue did is let go');
+    assert.equal(mergesOffThread(heavyDrawing().lines as never), true, 'the next heavy view still goes to a worker');
     assert.deepEqual(out.failed, []);
     assert.deepEqual(linePens(out.svgs.get('s1')), expected);
   });

@@ -124,4 +124,14 @@ describe('the sheet tab\'s exports while a heavy view waits for the pens worker'
     click(buttonNamed(ui, 'SVG'));
     assert.equal(writing.saved.length, 2);
   });
+
+  // Review of #1173: the one-click guard held the paper, not the export, so a print pressed while the SVG waited was dropped unsaid.
+  it('another export pressed while one waits is not ignored: the SVG and the print both come once the pens are drawn', async () => {
+    const ui = mountWaiting();
+    click(buttonNamed(ui, 'SVG'));
+    click(buttonNamed(ui, 'PDF / Print'));
+    assert.equal(writing.saved.length + writing.printed.length, 0);
+    await waitFor(() => writing.saved.length === 1 && writing.printed.length === 1, 'the SVG and the print were both written');
+    assert.ok(hasPens(linePens(writing.printed[0])), 'the print has the view\'s pens');
+  });
 });

@@ -23,7 +23,7 @@ export function DxfCard({ sheet, paper, onClose }: { sheet: ProjectSheet; paper:
       <p className="mb-3 mt-2 text-sm leading-relaxed text-sky-200">{t('wall.dxf.hint', { number: sheet.number })}</p>
       <div className="text-xs text-sky-100"><DxfOptions /></div>
       <div className="mt-3 flex gap-2">
-        <button type="button" className={WALL_PILL} onClick={() => { if (paper) whenPensDrawn(paper, () => exportSheetDxf(paper, sheet)); onClose(); }}>{t('wall.dxf.export')}</button>
+        <button type="button" className={WALL_PILL} onClick={() => { if (paper) whenPensDrawn(paper, 'dxf', () => exportSheetDxf(paper, sheet)); onClose(); }}>{t('wall.dxf.export')}</button>
         <button type="button" className={WALL_PILL} onClick={onClose}>{t('wall.tool.done')}</button>
       </div>
     </aside>

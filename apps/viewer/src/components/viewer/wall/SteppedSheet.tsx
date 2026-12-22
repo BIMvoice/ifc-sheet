@@ -285,7 +285,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
   // The sheet's own controls, which the keys share with the buttons; they show with no drawing in front.
   const fit = useCallback(() => setFitKey((k) => k + 1), []);
   // A heavy view's pens may still be coming from the pens worker: the print waits for them, and prints nothing without them.
-  const print = useCallback(() => { const paper = paperRef.current; if (paper) whenPensDrawn(paper, () => printSheet(paper, sheet)); }, [sheet]);
+  const print = useCallback(() => { const paper = paperRef.current; if (paper) whenPensDrawn(paper, 'print', () => printSheet(paper, sheet)); }, [sheet]);
   const at = sheets.findIndex((s) => s.id === sheet.id);
   // Stepping to another sheet unmounts this one: never in the middle of a drafting command (a half-drawn
   // polyline would be lost) or with a drawing in front. Then PageUp / PageDown are not on offer and stay the browser's.

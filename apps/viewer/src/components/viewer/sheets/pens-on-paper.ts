@@ -72,24 +72,29 @@ export async function pensOnPaper(paper: Paper, options: PensOnPaperOptions = {}
   return cleared(paper, hereMs, signal);
 }
 
-/** The papers an export is waiting on: a second press of an export button meanwhile is not a second file. */
-const awaited = new WeakSet<Element>();
+/** What is exported of a sheet on screen. */
+export type PaperExport = 'svg' | 'print' | 'dxf';
+
+/** The exports of each paper that are waiting for its pens: a second press of the same button meanwhile is not a second file. */
+const awaited = new WeakMap<Element, Set<PaperExport>>();
 
 /**
  * Runs an export of the sheet on screen once its pens are drawn. With no viewport waiting `run` is called here and now, in the
  * click's own turn (a print needs that); otherwise after `pensOnPaper`, and where that fails nothing is written and the person is told.
- * While one export of a paper waits, another asked of the same paper is ignored: one click gives one file. The paper is free
- * again once the export has run or been given up on.
+ * While an export of a paper waits, the same export asked again is ignored: one click gives one file. Another kind (a print
+ * pressed while the SVG waits) is not: it waits too, and runs. An export is free again once it has run or been given up on.
  */
-export function whenPensDrawn(paper: SVGSVGElement, run: () => void, ms = PENS_ON_PAPER_MS): void {
-  if (awaited.has(paper)) return;
+export function whenPensDrawn(paper: SVGSVGElement, kind: PaperExport, run: () => void, ms = PENS_ON_PAPER_MS): void {
+  const waiting = awaited.get(paper) ?? new Set<PaperExport>();
+  if (waiting.has(kind)) return;
   if (!pensPending(paper)) {
     run();
     return;
   }
-  awaited.add(paper);
+  waiting.add(kind);
+  awaited.set(paper, waiting);
   void pensOnPaper(paper, { hereMs: ms }).then((drawn) => {
-    awaited.delete(paper);
+    waiting.delete(kind);
     if (drawn) run();
     else toast.error(resolve('sheets.pensNotReady'), 'pens-not-ready');
   });
