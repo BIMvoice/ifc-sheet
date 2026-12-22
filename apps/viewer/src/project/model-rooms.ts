@@ -98,6 +98,8 @@ export interface BuildingFraming {
   /** With the building's square frame (`withSquareFrame`), as the engine's `openModel` reads it, when its site turns it. */
   extent: (AxisBounds & Pick<ModelExtent, 'square'>) | null;
   far: FarElementFact[];
+  /** The meshes the extent is framed on: the building's elements, without the far ones left out. */
+  framed: MeshData[];
 }
 
 /**
@@ -128,7 +130,7 @@ export function buildingFraming(levels: readonly ProjectLevel[], meshes: MeshDat
       owner.set(id + offset, { store, expressId: id });
     }
   }
-  if (ids.length === 0) return { extent: null, far: [] };
+  if (ids.length === 0) return { extent: null, far: [], framed: [] };
   const framing = frameEntities(meshes, ids, { includeFar });
   const far = framing.farElements.map((f) => {
     const at = owner.get(f.key);
@@ -140,7 +142,7 @@ export function buildingFraming(levels: readonly ProjectLevel[], meshes: MeshDat
   const inBuilding = new Set(ids);
   const framed = (meshes ?? []).filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
   const extent = framing.extent ? withSquareFrame(framing.extent, framed, drawingRotationOf(s.geometryResult)) : null;
-  return { extent, far };
+  return { extent, far, framed };
 }
 
 /** {@link buildingFraming}'s extent. */
