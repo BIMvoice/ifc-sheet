@@ -90,6 +90,20 @@ const signedArea = (ring: Ring): number => {
 const wound = (rings: readonly Ring[]): Ring[] =>
   rings.map((ring, i) => ((signedArea(ring) >= 0) === (i === 0) ? ring : [...ring].reverse()));
 
+/** How many faces, lines or hatch strokes are written into a pen's path between two places the work may stop. */
+export const STEP_PATHS = 4000;
+
+/** The path data of `items`, each written by `write`, one after the other: the same text as writing them all at once, in steps of `STEP_PATHS`. */
+function* joined<T>(items: readonly T[], write: (item: T) => string): Steps<string> {
+  let d = '';
+  for (let from = 0; from < items.length; from += STEP_PATHS) {
+    if (from > 0) yield;
+    const to = Math.min(from + STEP_PATHS, items.length);
+    for (let i = from; i < to; i++) d += write(items[i]);
+  }
+  return d;
+}
+
 /** Default pens, paper millimetres (the default graphic standard's; the overlays that do not take a standard yet draw with these). */
 export const PEN = DEFAULT_GRAPHIC_STANDARD.pens;
 
@@ -125,7 +139,9 @@ export function* viewportPenSteps(
   const out: Pen[] = [];
   // The coloured surfaces come first, in their own order: pens grouped by colour would paint a far face over a near one.
   if ('surfaceFills' in drawing && drawing.surfaceFills) {
+    let faces = 0;
     for (const f of drawing.surfaceFills) {
+      if (++faces % STEP_PATHS === 0) yield;
       if (!styler.face(f).visible) continue;
       const last = out[out.length - 1];
       const d = wound([f.polygon.outer]).map(loop).join('');
@@ -141,12 +157,14 @@ export function* viewportPenSteps(
     if (g.fill !== null) {
       // A scheme's colour and the cut faces' poché go into the DXF as solid hatches, the poché on its element's layer when the DXF is by element.
       const face = g.faces[0];
-      out.push({ d: g.faces.map((p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join('')).join(''), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' || g.layer === 'FILL' ? { solid: true } : {}), ...(g.layer === 'FILL' && face ? subject(face.ifcType, face.entityId).tags : {}) });
+      const d = yield* joined(g.faces, (p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join(''));
+      out.push({ d, stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' || g.layer === 'FILL' ? { solid: true } : {}), ...(g.layer === 'FILL' && face ? subject(face.ifcType, face.entityId).tags : {}) });
       continue;
     }
     const first = g.lines[0];
+    const d = yield* joined(g.lines, (l) => `M${pt(l.line.start)}L${pt(l.line.end)}`);
     out.push({
-      d: g.lines.map((l) => `M${pt(l.line.start)}L${pt(l.line.end)}`).join(''), stroke: g.stroke, width: g.width, fill: null,
+      d, stroke: g.stroke, width: g.width, fill: null,
       layer: g.layer, ...(g.dash ? { dash: g.dash } : {}), ...(first ? subject(first.ifcType, first.entityId).tags : {}),
     });
   }
@@ -167,7 +185,7 @@ export function* viewportPenSteps(
       if (pattern.solid) continue;
       const segments = hatchSegments(h.loops, pattern, { scale: schemeUnit, angleDeg: 0, maxSegments: 20000 }).segments;
       const known = hatches.get(`scheme:${pattern.name}`);
-      const d = segments.map((seg) => `M${pt(seg.a)}L${pt(seg.b)}`).join('');
+      const d = yield* joined(segments, (seg) => `M${pt(seg.a)}L${pt(seg.b)}`);
       const outline = h.loops.map(loop).join('');
       if (known?.schemeHatch) { known.d += d; known.schemeHatch.outline += outline; }
       else hatches.set(`scheme:${pattern.name}`, { d, stroke: h.color, width: h.width ?? base.hatch, fill: null, layer: 'HATCH', schemeHatch: { name: pattern.name, outline, unit: schemeUnit * t.scale } });
@@ -181,7 +199,7 @@ export function* viewportPenSteps(
     const segments = hatchSegments(h.loops, pattern, { scale: h.scale * HATCH_UNIT_M, angleDeg: 0, maxSegments: 20000 }).segments;
     const width = h.width ?? base.hatch;
     const who = subject(h.source?.ifcType, h.source?.entityId, h.source?.materialId);
-    add(`hatch:${color}:${width}${who.key}`, { stroke: color, width, fill: null, layer: 'HATCH', ...who.tags }, segments.map((s) => `M${pt(s.a)}L${pt(s.b)}`).join(''));
+    add(`hatch:${color}:${width}${who.key}`, { stroke: color, width, fill: null, layer: 'HATCH', ...who.tags }, yield* joined(segments, (s) => `M${pt(s.a)}L${pt(s.b)}`));
   }
   // Fills first, then hatches, then lines (hidden, seen, cut).
   return [...out, ...hatches.values()].sort((a, b) => penOrder(a, base.cut) - penOrder(b, base.cut));
