@@ -64,6 +64,9 @@ export function WallView() {
   const loaded = [...models.values()].filter((m) => m.loadState !== 'error');
   const allFailed = failed.length > 0 && loaded.length === 0;
   const noGeometry = loaded.length > 0 && !loading && !streaming && (settledMeshes?.length ?? 0) === 0;
+  // A file that is not IFC at all (plain text named .ifc) opens as a model with no entity in it: it was not read, which is not the
+  // same as a model that holds no geometry, and it is said so.
+  const unreadable = noGeometry && loaded.every((m) => m.ifcDataStore != null && m.ifcDataStore.entityCount === 0);
   // A file of the batch that never became a model is still named once the set is laid out from the others.
   const unread = models.size > 0 && batch?.done ? batch.files.filter((f) => f.state === 'failed' && !failed.some((m) => m.name === f.name)) : [];
   const failures = [
@@ -105,7 +108,7 @@ export function WallView() {
       ) : models.size === 0 && !legacy ? (
         <WallStart />
       ) : sheets.length === 0 ? (
-        <WallNoSet stuck={allFailed || noGeometry} message={allFailed ? failures.join(' ') : noGeometry ? t('wall.intro.noGeometry', { name: loaded[0]?.name ?? '' }) : t('wall.intro.waiting')} />
+        <WallNoSet stuck={allFailed || noGeometry} message={allFailed ? failures.join(' ') : unreadable ? t('wall.intro.unreadable', { name: loaded[0]?.name ?? '' }) : noGeometry ? t('wall.intro.noGeometry', { name: loaded[0]?.name ?? '' }) : t('wall.intro.waiting')} />
       ) : intro && extent ? (
         <WallIntro modelName={modelName} extent={extent} onHang={hang} onOpenSheet={(id) => { stepInto(id); hang(); }} />
       ) : steppedSheet ? (

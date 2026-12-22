@@ -9,7 +9,8 @@ import type { Locator, Page } from '@playwright/test';
 export async function openDemoSheet(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Skip (use demo)' }).click({ timeout: 30000 });
+  // The start page's demo button (the tour no longer opens by itself, #1035, so its "Skip (use demo)" is not there to press).
+  await page.getByRole('button', { name: /^No model at hand\? Open the demo project/ }).click({ timeout: 30000 });
   const hang = page.locator('[data-tour="wall-hang"]');
   await hang.waitFor({ timeout: 180000 });
   await hang.evaluate((e) => (e as HTMLElement).click());
