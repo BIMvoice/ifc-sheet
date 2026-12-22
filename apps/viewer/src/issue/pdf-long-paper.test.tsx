@@ -26,8 +26,14 @@ beforeEach(() => resetProject());
 describe('the issued PDF of a paper longer than 5080 mm', () => {
   it('has a page of the paper\'s size, with the title block on it', async () => {
     const paper = { kind: 'custom', widthMm: 6000, heightMm: 900 };
-    useProjectStore.setState({ sheets: [{ id: 's', number: 'A-101', name: 'Long section', createdAt: 0, paper, orientation: 'landscape', viewports: [] } as unknown as ProjectSheet] });
+    // A line drafted on the paper near its far end: a sheet with nothing on it is left out of an issue as empty.
+    useProjectStore.setState({
+      sheets: [{ id: 's', number: 'A-101', name: 'Long section', createdAt: 0, paper, orientation: 'landscape', viewports: [] } as unknown as ProjectSheet],
+      draftLayers: [{ id: 'L1', name: 'Notes', color: '#000000', visible: true, locked: false, lineWeight: 0.35 }],
+      drafts: [{ id: 'd1', viewId: 's', layerId: 'L1', shape: { type: 'line', a: { x: 5500, y: 450 }, b: { x: 5900, y: 450 } }, params: {} }],
+    });
     const plan = planFor({ name: 'P01', date: '2026-10-19', listFirst: false });
+    assert.equal(plan.sheets.length, 1, 'the long sheet is issued');
     const drawn = await captureSheets(plan.sheets.map((s) => s.sheet));
     assert.deepEqual(drawn.failed, []);
     const window = globalThis.window as unknown as { jspdf?: typeof jspdf };
