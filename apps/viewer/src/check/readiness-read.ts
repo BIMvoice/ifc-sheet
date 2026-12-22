@@ -34,15 +34,20 @@ export function currentModelFacts(): ModelFacts {
 /** What {@link currentModelFacts} reads, by identity: the facts stay the same while none of these changes. */
 interface FactsOf { models: unknown; mutationViews: unknown; mutationVersion: number; includeFar: boolean; levels: unknown }
 
-let held: { of: FactsOf; facts: ModelFacts } | null = null;
+/**
+ * The facts read, by the models they were read from. Held weakly: once a model is closed the store holds a new `models` map,
+ * the list stops asking (it shows no facts for no model), and the old map, with every store and mesh the facts were read
+ * from, is not kept here.
+ */
+let held = new WeakMap<object, { of: FactsOf; facts: ModelFacts }>();
 let readFacts: () => ModelFacts = currentModelFacts;
 
 /** For tests: replace how the facts are read (to count the reads), and forget the ones held. Returns the way back. */
 export function setModelFactsReaderForTests(reader: () => ModelFacts): () => void {
   const before = readFacts;
   readFacts = reader;
-  held = null;
-  return () => { readFacts = before; held = null; };
+  held = new WeakMap();
+  return () => { readFacts = before; held = new WeakMap(); };
 }
 
 /** The measure a read leaves when the issue's measure asked for them (`issue/turns.ts`, whose prefix this carries). */
@@ -58,11 +63,13 @@ export function heldModelFacts(): ModelFacts {
   const viewer = useViewerStore.getState();
   const project = useProjectStore.getState();
   const of: FactsOf = { models: viewer.models, mutationViews: viewer.mutationViews, mutationVersion: viewer.mutationVersion, includeFar: project.includeFarElements === true, levels: project.levels };
-  if (held && held.of.models === of.models && held.of.mutationViews === of.mutationViews && held.of.mutationVersion === of.mutationVersion && held.of.includeFar === of.includeFar && held.of.levels === of.levels) return held.facts;
+  const key = typeof of.models === 'object' && of.models !== null ? of.models : null;
+  const last = key ? held.get(key) : undefined;
+  if (last && last.of.mutationViews === of.mutationViews && last.of.mutationVersion === of.mutationVersion && last.of.includeFar === of.includeFar && last.of.levels === of.levels) return last.facts;
   const timed = (globalThis as { __ifcsheetIssueTimeline?: boolean }).__ifcsheetIssueTimeline === true && typeof performance !== 'undefined' && typeof performance.measure === 'function';
   const start = timed ? performance.now() : 0;
   const facts = readFacts();
   if (timed) performance.measure(FACTS_MEASURE, { start, end: performance.now() });
-  held = { of, facts };
+  if (key) held.set(key, { of, facts });
   return facts;
 }
