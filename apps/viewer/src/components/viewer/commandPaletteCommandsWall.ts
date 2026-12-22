@@ -52,7 +52,7 @@ const KEYWORDS: Record<WallKeyId, string> = {
   'wall.back': 'back all sheets leave', 'wall.leaveEdit': 'leave drawing back to sheet',
   'wall.comment': 'comment note review markup', 'wall.paper': 'paper size format a3 a1 orientation',
   'wall.titleBlock': 'title block cartouche', 'wall.revisions': 'revisions issue history',
-  'wall.printPreview': 'print preview pdf check', 'wall.exportDxf': 'export dxf cad autocad',
+  'wall.printPreview': 'print preview pdf check', 'wall.exportDxf': 'export dxf svg cad autocad',
   'wall.align.left': 'align left line up', 'wall.align.right': 'align right line up',
   'wall.align.top': 'align top line up', 'wall.align.bottom': 'align bottom line up',
   'wall.align.centreH': 'align centre center horizontal line up', 'wall.align.centreV': 'align centre center vertical line up',

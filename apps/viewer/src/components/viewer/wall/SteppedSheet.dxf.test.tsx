@@ -79,7 +79,7 @@ function addWall(ui: HTMLElement): void {
   paper.appendChild(g);
 }
 
-describe('the DXF button of a stepped-into sheet (#1055)', () => {
+describe('the Export button of a stepped-into sheet (#1055), its DXF options grouped apart from the SVG', () => {
   function mount(): HTMLElement {
     const sheet = useProjectStore.getState().sheets[1];
     return render(<SteppedSheet sheet={sheet} extent={HOUSE} proposals={[]} initialFocus={null} onBack={() => {}} onStep={() => {}} />);
@@ -87,17 +87,36 @@ describe('the DXF button of a stepped-into sheet (#1055)', () => {
 
   it('opens the options first and writes nothing until Export is pressed', () => {
     const ui = mount();
-    act(() => click(named(ui, 'DXF')!));
+    act(() => click(named(ui, 'Export')!));
     assert.equal(saved.length, 0);
-    assert.ok(ui.querySelector('aside[aria-label="DXF export"]'));
+    assert.ok(ui.querySelector('aside[aria-label="Export"]'));
+    // The DXF options sit under their own DXF line, so they plainly don't change the SVG; the SVG button is outside it.
+    const dxf = ui.querySelector('aside section[aria-label="DXF"]');
+    assert.ok(dxf, 'a DXF group');
+    assert.equal(dxf.querySelectorAll('select').length, ui.querySelectorAll('aside select').length);
+    assert.ok(named(dxf as HTMLElement, 'Export DXF'));
+    assert.equal(named(dxf as HTMLElement, 'Export SVG'), undefined);
     // Layers, units, and how a material pattern is written (a HATCH, or strokes for FreeCAD).
     assert.deepEqual([...ui.querySelectorAll('aside select')].map((s) => (s as HTMLSelectElement).value), ['pen', 'paper', 'pattern']);
+  });
+
+  it('exports the sheet as one SVG, as drawn, from the same card', async () => {
+    const ui = mount();
+    addWall(ui);
+    act(() => click(named(ui, 'Export')!));
+    act(() => click(named(ui, 'Export SVG')!));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].type, 'image/svg+xml');
+    const text = await saved[0].text();
+    assert.match(text, /^(<\?xml[^>]*>\s*)?<svg[\s>]/);
+    assert.match(text, /x2="300"/, 'the drawn wall is in the file');
+    assert.equal(ui.querySelector('aside[aria-label="Export"]'), null);
   });
 
   it('exports in model units with layers by element when those are chosen', async () => {
     const ui = mount();
     addWall(ui);
-    act(() => click(named(ui, 'DXF')!));
+    act(() => click(named(ui, 'Export')!));
     const [layers, units] = [...ui.querySelectorAll('aside select')] as HTMLSelectElement[];
     choose(layers, 'element');
     choose(units, 'model');
@@ -109,13 +128,13 @@ describe('the DXF button of a stepped-into sheet (#1055)', () => {
     const texts = files.map(([, data]) => new TextDecoder('latin1').decode(data));
     for (const text of texts) assert.match(text, /\$INSUNITS\s+70\s+6\b/);
     assert.equal(texts.filter((text) => /A-WALL-EXTR/.test(text)).length, 1, 'the wall is in its own view\'s file only');
-    assert.equal(ui.querySelector('aside[aria-label="DXF export"]'), null);
+    assert.equal(ui.querySelector('aside[aria-label="Export"]'), null);
   });
 
   it('still writes the print file (paper millimetres, layers by pen) when the options are left alone', async () => {
     const ui = mount();
     addWall(ui);
-    act(() => click(named(ui, 'DXF')!));
+    act(() => click(named(ui, 'Export')!));
     act(() => click(named(ui, 'Export DXF')!));
     const file = new TextDecoder('latin1').decode(await saved[0].arrayBuffer());
     assert.match(file, /\$INSUNITS\s+70\s+4\b/);

@@ -6,7 +6,7 @@ import type { TranslationValue } from '../types';
 
 /** The DXF card of a stepped-into sheet (#1055): the options of the export, then the export. */
 export const wallDxfCardEn = {
-  'wall.dxf.title': 'DXF export',
-  'wall.dxf.hint': 'Choose the layers and units of the file for sheet {number}, then export.',
+  'wall.dxf.title': 'Export',
+  'wall.dxf.hint': 'Sheet {number} as a DXF for a CAD program, or as an SVG, as it is drawn. The DXF options change only the DXF.',
   'wall.dxf.export': 'Export DXF',
 } as const satisfies Record<string, TranslationValue>;
