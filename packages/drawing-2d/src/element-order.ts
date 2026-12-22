@@ -57,7 +57,7 @@ const numbersOf = (item: object, field: string): Numbers | undefined => {
 /** Two numbers in order; a NaN has a place of its own, before every number, so the order is total (broken geometry does carry NaN vertices). */
 function compareNumber(x: number, y: number): number {
   if (x === y) return 0;
-  const xNaN = x !== x, yNaN = y !== y;
+  const xNaN = Number.isNaN(x), yNaN = Number.isNaN(y);
   if (xNaN || yNaN) return xNaN && yNaN ? 0 : xNaN ? -1 : 1;
   return x < y ? -1 : 1;
 }

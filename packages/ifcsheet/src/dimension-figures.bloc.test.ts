@@ -46,7 +46,12 @@ function printed(d: DraftEntity): { figure: Box; lines: Box[] } {
   };
 }
 
-const PLANS = { Parter: 158, 'Etaj 1': 156, 'Etaj 2': 156, 'Etaj 3': 156, 'Etaj 4': 156 };
+// The dimensions each annotated plan has. Recounted when a set began to read its meshes in element order (`inElementOrder`): the room
+// dimensions that fit were chosen in the order the meshes loaded, and the same ones are now chosen from the meshes in any order (checked
+// reversed and shuffled). On every plan the room at x 2.8 to 9.7 m gains its width, and its length line stands 0.25 m further in. On the
+// Etaj plans the 2.32 m width moves from the room at x 20 to 22.3 m to the one at x 0.35 to 2.67 m; on Parter the first has its length
+// instead, and the room at x 0.7 m gains its length. No figure lies on another. Before: Parter 158, each Etaj 156.
+const PLANS = { Parter: 160, 'Etaj 1': 157, 'Etaj 2': 157, 'Etaj 3': 157, 'Etaj 4': 157 };
 
 describe.skipIf(missing !== null)('the dimension figures of the annotated plans of bloc-p4', () => {
   const plans = new Map<string, DraftEntity[]>();
