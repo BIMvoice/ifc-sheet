@@ -179,3 +179,90 @@ export function syncExitShape(err) {
     stderr: err?.stderr,
   };
 }
+
+/**
+ * `pnpm exec` reports a tsc that died by a signal as its own plain exit 1, with this line in its output
+ * ("Command was killed with SIGABRT (Aborted): tsc ..."), so the signal is read from there when the exit carries none.
+ */
+const PNPM_KILLED_RE = /\bkilled with (SIG[A-Z0-9]+)\b/;
+const HEAP_RE = /heap out of memory|allocation failure|Ineffective mark-compacts/i;
+
+/** How many of tsc's last stderr lines a crash report shows. */
+export const CRASH_TAIL_LINES = 12;
+
+/**
+ * The report for a tsc that ran out of memory or crashed: it found no compile error, and nothing was measured. On
+ * 2026-12-22 the viewer's tsc aborted at Node's default heap and the check called the viewer "does not compile
+ * standalone", which sent the search after a compile error that did not exist.
+ *
+ * @param {string} dir the package
+ * @param {string} how the signal or exit status
+ * @param {string} stderr ANSI-stripped stderr, or the whole output when stderr is empty
+ * @returns {string[]}
+ */
+function crashReport(dir, how, stderr) {
+  const tail = stderr.trimEnd().split('\n').slice(-CRASH_TAIL_LINES);
+  return [
+    `❌ check-unused-locals: tsc ran out of memory or crashed in ${dir} (${how}).`,
+    '   It reported no compile error, and nothing was measured: no count from this run',
+    '   may be trusted or written to the baseline. Node\'s default heap is the usual cause;',
+    '   CI runs this check with NODE_OPTIONS=--max-old-space-size=8192.',
+    '',
+    `   The last ${tail.length} lines tsc printed:`,
+    ...tail.map((l) => `   ${l}`),
+  ];
+}
+
+/**
+ * What one failed (non-zero, or killed) tsc run means for the check:
+ * - `{ kind: 'measured', count }`: unused-locals diagnostics, every one of them;
+ * - `{ kind: 'does-not-compile', count }`: a real compile error, so the package is unmeasurable and the run fails;
+ * - `{ kind: 'fatal', lines }`: nothing can be measured, and the check prints `lines` and stops.
+ *
+ * A crash is told apart from a compile error: killed by a signal (directly, or behind `pnpm exec`), or a non-zero exit
+ * with no TS diagnostic at all, is "ran out of memory or crashed", never "does not compile".
+ *
+ * @param {string} dir the package, for the messages
+ * @param {ReturnType<typeof syncExitShape>} err
+ * @param {string} output ANSI-stripped stdout and stderr together
+ * @param {string} [stderr] ANSI-stripped stderr alone
+ */
+export function judgeTscFailure(dir, err, output, stderr = output) {
+  const tailSource = stderr.trim() ? stderr : output;
+  const heap = HEAP_RE.test(output) ? ", Node's heap ran out" : '';
+  if (err?.signal != null) return { kind: 'fatal', lines: crashReport(dir, `killed by ${err.signal}${heap}`, tailSource) };
+  const badExit = untrustworthyExitReason(err);
+  if (badExit) {
+    return {
+      kind: 'fatal',
+      lines: [
+        `❌ check-unused-locals could not run tsc to completion for ${dir}: ${badExit}.`,
+        '   Any diagnostics captured are a truncated prefix, not a complete count,',
+        '   so this run cannot be measured — and must never be written to the baseline.',
+        '\n   Raw (ANSI-stripped) partial output:\n',
+        output.split('\n').map((l) => `   ${l}`).join('\n'),
+      ],
+    };
+  }
+  const pnpmSignal = output.match(PNPM_KILLED_RE)?.[1];
+  if (pnpmSignal) return { kind: 'fatal', lines: crashReport(dir, `killed by ${pnpmSignal}${heap}`, tailSource) };
+  const result = classifyTscOutput(output);
+  if (result.kind === 'unparseable') {
+    return {
+      kind: 'fatal',
+      lines: [
+        `❌ check-unused-locals cannot parse tsc's output for ${dir}.`,
+        '   tsc reported at least one TS diagnostic that matched neither the',
+        '   unused-locals codes nor the generic "other error" pattern — this is a',
+        '   bug in the check\'s parsing, not a compile error in the package.',
+        '\n   Raw (ANSI-stripped) output:\n',
+        output.split('\n').map((l) => `   ${l}`).join('\n'),
+      ],
+    };
+  }
+  if (result.kind === 'no-diagnostics') {
+    return { kind: 'fatal', lines: crashReport(dir, `exit ${err.status}, no TS diagnostic${heap}`, tailSource) };
+  }
+  if (result.kind === 'does-not-compile') return { kind: 'does-not-compile', count: result.count };
+  return { kind: 'measured', count: result.count };
+}

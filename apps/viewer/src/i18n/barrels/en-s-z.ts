@@ -100,6 +100,8 @@ import { viewContainersEn } from '../catalogues/view-containers.en';
 import { webgpuTroubleshootingEn } from '../catalogues/webgpu-troubleshooting.en';
 import { wallDxfCardEn } from '../catalogues/wall-dxf-card.en';
 import { wallSvgExportEn } from '../catalogues/wall-svg-export.en';
+import { savedFileLineEn } from '../catalogues/saved-file-line.en';
+import { wallUnreadableEn } from '../catalogues/wall-unreadable.en';
 import { whatChangedEn } from '../catalogues/whatchanged.en';
 import { zonesPanelEn } from '../catalogues/zones-panel.en';
 import { selectMatchEn } from '../catalogues/select-match.en';
@@ -209,4 +211,6 @@ export const enSZ = {
   ...selectMatchEn,
   ...wallDxfCardEn,
   ...wallSvgExportEn,
+  ...savedFileLineEn,
+  ...wallUnreadableEn,
 } as const;
