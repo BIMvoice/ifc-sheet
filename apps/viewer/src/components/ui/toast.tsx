@@ -181,7 +181,7 @@ export interface ToasterProps {
 export function Toaster({ variant = 'fixed', portal }: ToasterProps = {}) {
   const items = useToasts();
   const { t } = useTranslation();
-  // IfcSheet's face covers the viewport. The engine's layout under it is `inert` (CoveredEngine, #295) and the Toaster is mounted in it, so a toast there was painted but could not be clicked: its cross and its action did nothing, and a click on it reached the drawing under it (#963). Under the face the stack therefore portals to the body, outside the inert tree, and sits at the top centre below the header: the right side is the tool card and panels, the left the tool column, the bottom the tool's command line and the hints.
+  // IfcSheet's face covers the viewport. The engine's layout under it is `inert` (CoveredEngine, #295) and the Toaster is mounted in it, so a toast there was painted but could not be clicked: its cross and its action did nothing, and a click on it reached the drawing under it (#963). Under the face the stack therefore portals to the body, outside the inert tree. It sits at the bottom right, 7rem up: the top centre (where it was) covered the Wall's heading wherever the header wraps or the window is short (1024 x 768, 1366 x 620), the top right holds the tool card and panels, the left the tool column, and lower down a running tool's bar ends in its Done and Cancel. Measured on the start page, the intro, the Wall and a sheet with a tool running at 1024 x 768, 1280 x 800 and 1366 x 620, it lies on no control there, only at times on a sheet's picture.
   const covered = useViewportCovered();
 
   const handleDismiss = useCallback((id: number) => dismiss(id), []);
@@ -232,7 +232,7 @@ export function Toaster({ variant = 'fixed', portal }: ToasterProps = {}) {
       data-toast-stack={covered ? 'face' : 'viewport'}
       className={cn(
         'z-(--z-toast) flex flex-col pointer-events-none max-w-sm',
-        covered ? 'fixed top-24 left-1/2 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2' : cn('right-4 bottom-4', variant === 'absolute' ? 'absolute' : 'fixed'),
+        covered ? 'fixed bottom-28 right-4 w-[min(24rem,calc(100vw-2rem))]' : cn('right-4 bottom-4', variant === 'absolute' ? 'absolute' : 'fixed'),
       )}
     >
       <div role="alert" aria-atomic="false" className="flex flex-col-reverse gap-2 pb-2 empty:pb-0">

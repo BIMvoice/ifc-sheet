@@ -32,6 +32,7 @@ import { AnnotateSet } from '../annotate/AnnotateSet';
 import { openDemoModel } from './demo-model';
 import { LanguagePicker } from './LanguagePicker';
 import { AutosaveSign } from './AutosaveSign';
+import { SavedFileLine } from './SavedFileLine';
 import { HelpMenu } from '@/onboarding/HelpMenu';
 import { EVENT_SHOW_SHORTCUTS } from '@/lib/tours/events';
 import { useIfcSheetTour } from './useIfcSheetTour';
@@ -113,6 +114,8 @@ export function IfcSheetShell() {
       {/* The status bar's credit sits under this face, so the face says it itself. Screen chrome only: no sheet, print or export reads it.
           The links sit at the top of a taller strip: a screen-sharing bar laid over the window's bottom edge covered them. */}
       <footer data-ifcsheet-credit className="flex h-12 shrink-0 items-start justify-end gap-4 border-t border-sky-300/10 px-4 pt-1.5">
+        {/* An export's "Saved ..." line, in the footer's free left part: in the flow, so it covers nothing. */}
+        <SavedFileLine className="mr-auto min-w-0 truncate text-xs text-sky-100" />
         <a
           href="/docs/"
           target="_blank"
