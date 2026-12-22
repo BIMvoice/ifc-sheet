@@ -210,53 +210,61 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   doc.setDisplayMode('fullwidth', 'continuous', 'UseOutlines');
   const oc = optionalContent(doc);
   const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn);
-  // The pages drawn so far are finished once the next thing starts a page of its own: they are compressed then, not all at the end.
-  let finished = 0;
-  const finishPages = async () => {
-    const done = phase('pdf-compress');
-    while (finished < doc.getNumberOfPages()) await streams.finish(++finished);
-    done();
-  };
-  let firstPage = true;
-  const nextPage = (w: number, h: number) => {
-    if (!firstPage) doc.addPage([w, h], w > h ? 'landscape' : 'portrait');
-    firstPage = false;
-  };
-  if (plan.listFirst) {
-    nextPage(210, 297);
-    listPage(doc, plan, projectName, labels, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
-    written.push(projectName, plan.name, ...plan.sheets.map(({ row }) => `${row.number} ${row.title} ${row.revision}`));
-    doc.outline.add(null, labels.title, { pageNumber: doc.getNumberOfPages() });
-    await finishPages();
+  // A set stopped on the way (a Cancel, a sheet that does not parse) ends the worker that compresses its pages.
+  let bytes: Uint8Array;
+  try {
+    // The pages drawn so far are finished once the next thing starts a page of its own: they are compressed then, not all at the end.
+    let finished = 0;
+    const finishPages = async () => {
+      // A turn first: the page's last layer run and the start of its compression are not one task.
+      if (finished < doc.getNumberOfPages()) await turn();
+      const done = phase('pdf-compress');
+      while (finished < doc.getNumberOfPages()) await streams.finish(++finished);
+      done();
+    };
+    let firstPage = true;
+    const nextPage = (w: number, h: number) => {
+      if (!firstPage) doc.addPage([w, h], w > h ? 'landscape' : 'portrait');
+      firstPage = false;
+    };
+    if (plan.listFirst) {
+      nextPage(210, 297);
+      listPage(doc, plan, projectName, labels, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
+      written.push(projectName, plan.name, ...plan.sheets.map(({ row }) => `${row.number} ${row.title} ${row.revision}`));
+      doc.outline.add(null, labels.title, { pageNumber: doc.getNumberOfPages() });
+      await finishPages();
+    }
+    if (options.opis) {
+      nextPage(PAC_OPIS_PAPER.w, PAC_OPIS_PAPER.h);
+      opisPage(doc, options.opis, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
+      written.push(options.opis.title, options.opis.law, options.opis.project, ...options.opis.rows.map((r) => `${r.point} ${r.name}`));
+      doc.outline.add(null, options.opis.title, { pageNumber: doc.getNumberOfPages() });
+      await finishPages();
+    }
+    for (const { sheet, row } of sheets) {
+      // A turn of the event loop before each sheet: the page answers between them (svg2pdf's awaits resolve as microtasks, so
+      // a set's pages ran back to back, 4 s on a large model's last ones, 2026-12-18). A Cancel stops the set here.
+      await turn();
+      const whole = phase('pdf-sheet', row.number);
+      const { w, h } = paperOf(sheet);
+      nextPage(w, h);
+      doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
+      const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded, turn);
+      written.push(page.text);
+      replaced ||= page.replaced;
+      await finishPages();
+      whole();
+    }
+    if (replaced) warn({ key: 'issue.msg.fontReplaced', params: {} });
+    const missing = embedded ? missingGlyphs(doc, written.join('\n')) : [];
+    if (missing.length > 0) warn({ key: 'issue.msg.missingGlyphs', params: { chars: missing.slice(0, QUOTED_GLYPHS).join(' ') + (missing.length > QUOTED_GLYPHS ? ' …' : '') } });
+    stopIfAborted(signal);
+    const wrote = phase('pdf-output');
+    bytes = await streams.output();
+    wrote();
+  } finally {
+    streams.dispose();
   }
-  if (options.opis) {
-    nextPage(PAC_OPIS_PAPER.w, PAC_OPIS_PAPER.h);
-    opisPage(doc, options.opis, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
-    written.push(options.opis.title, options.opis.law, options.opis.project, ...options.opis.rows.map((r) => `${r.point} ${r.name}`));
-    doc.outline.add(null, options.opis.title, { pageNumber: doc.getNumberOfPages() });
-    await finishPages();
-  }
-  for (const { sheet, row } of sheets) {
-    // A turn of the event loop before each sheet: the page answers between them (svg2pdf's awaits resolve as microtasks, so
-    // a set's pages ran back to back, 4 s on a large model's last ones, 2026-12-18). A Cancel stops the set here.
-    await turn();
-    const whole = phase('pdf-sheet', row.number);
-    const { w, h } = paperOf(sheet);
-    nextPage(w, h);
-    doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
-    const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded, turn);
-    written.push(page.text);
-    replaced ||= page.replaced;
-    await finishPages();
-    whole();
-  }
-  if (replaced) warn({ key: 'issue.msg.fontReplaced', params: {} });
-  const missing = embedded ? missingGlyphs(doc, written.join('\n')) : [];
-  if (missing.length > 0) warn({ key: 'issue.msg.missingGlyphs', params: { chars: missing.slice(0, QUOTED_GLYPHS).join(' ') + (missing.length > QUOTED_GLYPHS ? ' …' : '') } });
-  stopIfAborted(signal);
-  const wrote = phase('pdf-output');
-  const bytes = await streams.output();
-  wrote();
   // Writing the file took turns of its own: a Cancel during them leaves no bytes to save.
   stopIfAborted(signal);
   mark(PDF_MARKS.end);
