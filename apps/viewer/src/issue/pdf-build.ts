@@ -238,7 +238,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   }
   for (const { sheet, row } of sheets) {
     // A turn of the event loop before each sheet: the page answers between them (svg2pdf's awaits resolve as microtasks, so
-    // a set's pages ran back to back, 4 s on Holter's last ones, 2026-12-18). A Cancel stops the set here.
+    // a set's pages ran back to back, 4 s on a large model's last ones, 2026-12-18). A Cancel stops the set here.
     await turn();
     const whole = phase('pdf-sheet', row.number);
     const { w, h } = paperOf(sheet);
