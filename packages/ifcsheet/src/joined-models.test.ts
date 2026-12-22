@@ -95,7 +95,7 @@ describe('two models joined, the host not at the lowest offset (#994)', () => {
   });
 });
 
-describe('the site of models joined: every model's, as the app cuts them, the same ground twice once (#1186)', () => {
+describe('the sites of models joined: all of them, as the app cuts them, and the same ground twice only once (#1186)', () => {
   /** An id for the site in each file, below the next model's offset once moved. */
   const SITE = { arch: 40, str: 20 } as const;
 
