@@ -167,7 +167,7 @@ The folder `issue/` holds the PDF, `dxf/` with a DXF per sheet, `register.csv` (
 | `ifcsheet_load_project` | A set from a saved `.ifclite-project.json`. |
 | `ifcsheet_list_sheets` | The sheets, their views and scales, the views not yet on a sheet. |
 | `ifcsheet_add_view` | Adds a plan, elevation, section or axonometric view. |
-| `ifcsheet_annotate` | Annotates the set: dimensions and tags on plans, level marks on elevations and sections. |
+| `ifcsheet_annotate` | Annotates the set: dimensions and tags on plans; level marks, door and window tags and the tags of the rooms cut on elevations and sections. |
 | `ifcsheet_check_drawings` | Lists the drafting faults on the printed sheets, per sheet with their place on the paper. Read-only. |
 | `ifcsheet_fix_drawings` | Applies the safe fixes of the check to the set's drafts and proves none leaves a new fault. One undo step. |
 | `ifcsheet_place_view` | Puts a view on a sheet at a scale. |

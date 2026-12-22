@@ -13,7 +13,7 @@ import { tablesFace } from './draft-look.js';
 import type { ProjectSet } from './project-set.js';
 import type { ClassificationMapping } from './classification.js';
 import type { BoqArticle } from './boq.js';
-import { boqResult } from './cli-boq.js';
+import { boqResult } from './boq-result.js';
 import { boqSayFor } from './boq-words.js';
 import { layoutBoq } from './boq-layout.js';
 import { drawingRegisterRows, registerFitOn, registerPaper } from './drawing-register.js';

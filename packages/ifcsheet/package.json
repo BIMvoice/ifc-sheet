@@ -140,6 +140,11 @@
       "import": "./dist/project.js",
       "default": "./dist/project.js"
     },
+    "./drawing-check-run": {
+      "types": "./dist/drawing-check-run.d.ts",
+      "import": "./dist/drawing-check-run.js",
+      "default": "./dist/drawing-check-run.js"
+    },
     "./headless": {
       "types": "./dist/headless.d.ts",
       "import": "./dist/headless.js",

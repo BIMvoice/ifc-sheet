@@ -237,11 +237,14 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
 
   it('annotates the 1:100 elevations exactly as before elevation details were dimensioned (byte for byte)', async () => {
     // Hashes of every draft the whole set's annotation drafts on each elevation, taken on main before this rule was written, with the view's own (random) id left out.
-    const before: Record<string, string> = { 'North Elevation': '9aada38eb712f6e9', 'East Elevation': '5bed3c2ae0e56fcc', 'South Elevation': '65ba53879a75c625', 'West Elevation': 'e2d55cfb707a080b' };
+    // Since elevations carry door and window tags (#1028) the hash leaves out those marks and every draft's id (the marks come first and move the ids);
+    // the same values were taken with the sources before #1028, which draw no marks, so what this rule must not change is still pinned.
+    const before: Record<string, string> = { 'North Elevation': '7650ccd24f55d273', 'East Elevation': '62987e8208af5371', 'South Elevation': '934754fde857f3ac', 'West Elevation': '36931458b6a140e8' };
     const now: Record<string, string> = {};
     for (const v of set.document.views.filter((x) => x.kind === 'elevation')) {
       const result = await run(set.document.views, v.id);
-      const hash = createHash('sha256').update(JSON.stringify(result.all).split(v.id).join('VIEW')).digest('hex').slice(0, 16);
+      const kept = result.all.filter((d) => d.params?.atype !== 'tagall-mark').map(({ id: _id, ...rest }) => rest);
+      const hash = createHash('sha256').update(JSON.stringify(kept).split(v.id).join('VIEW')).digest('hex').slice(0, 16);
       console.log(`measure: ${v.name} ${hash}`);
       now[v.name] = hash;
     }

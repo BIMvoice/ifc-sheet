@@ -10,11 +10,11 @@
 
 import { readFile } from 'node:fs/promises';
 import { escapeCsvCell } from '@ifc-lite/export';
-import { BOQ_UNIT_TEXT, boqPropertyNames, type BoqArticle } from './boq.js';
-import { boqMissing, computeBoq, type BoqResult } from './boq-compute.js';
+import { BOQ_UNIT_TEXT } from './boq.js';
+import { boqMissing, type BoqResult } from './boq-compute.js';
 import { boqLineText, boqNotes, boqTable, describeBoqProblem, tidy, type BoqCell, type BoqTable } from './boq-table.js';
 import { boqSayFor } from './boq-words.js';
-import { readBoqElements, storeSource } from './boq-read.js';
+import { boqResult } from './boq-result.js';
 import { openModel, type OpenedModel } from './model.js';
 import { sheetNumber } from './sheet-number.js';
 import { sheetFormat } from './units-and-numbers.js';
@@ -52,10 +52,7 @@ export function boqCsv(table: BoqTable, locale: string): string {
   return `﻿${[line(table.header), ...table.rows.map(line), ...table.notes.map((n) => line([n]))].join('\r\n')}\r\n`;
 }
 
-/** The sums of `articles` over a model's entity tables: the one computation of `ifcsheet boq` and the MCP schedule. */
-export function boqResult(dataStore: OpenedModel['dataStore'], articles: readonly BoqArticle[]): BoqResult {
-  return computeBoq(readBoqElements(storeSource('model', dataStore), new Set(boqPropertyNames(articles))), articles);
-}
+export { boqResult };
 
 /** The sums as a JSON value: a figure is its plain number, a total nothing counted is null (never 0). */
 function resultJson(file: string, project: string, result: BoqResult, locale: string) {

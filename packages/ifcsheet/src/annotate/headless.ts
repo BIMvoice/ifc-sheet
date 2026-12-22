@@ -215,8 +215,10 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     }),
     tagall: (c) => {
       const onPlan = c.view.kind === 'plan';
-      const elements = onPlan ? viewElementsOf(c.drawing) : [];
-      const targets = elements.flatMap((e) => {
+      // A section or an elevation gives TAGALL every element of its drawing too: the doors and windows it shows are tagged (#1028).
+      const drawn = viewElementsOf(c.drawing);
+      const elements = onPlan ? drawn : [];
+      const targets = drawn.flatMap((e) => {
         const guid = guidOf(e.renderId);
         if (!guid) return [];
         byGuid.set(guid, e.renderId);
@@ -226,7 +228,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       for (const r of rooms) byGuid.set(r.guid, r.renderId);
       const [mark, room] = tagAllTypes ? [tagAllTypes.mark, tagAllTypes.room] : TAGALL_TYPES;
       return {
-        onPlan, elements, ...(onPlan ? {} : { cutElements: viewElementsOf(c.drawing).filter((e) => e.cut) }), targets, rooms, existing: c.placed, obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
+        onPlan, elements, ...(onPlan ? {} : { cutElements: drawn.filter((e) => e.cut) }), targets, rooms, existing: c.placed, ...(onPlan ? {} : { setDrafts: [...existing, ...(c.addedBefore ?? [])] }), obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
         // A detail tags only what its crop shows, as the app passes the view's own.
         ...(detailOf(c) ? { crop: detailOf(c) } : {}),
         env: { read, up: measureOf(c.drawing).frame.up, styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId },
@@ -248,7 +250,7 @@ export function annotatableViews(document: ProjectDocument, only?: ReadonlySet<s
   return { all, views: all.map((v) => ({ id: v.id, name: v.name, kind: v.kind, scale: v.scale, ...(v.detail ? { detail: v.detail } : {}) })) };
 }
 
-/** Annotate `set` of `model`: TAGALL and DIMALL on the plans, LEVELALL on the elevations and sections, as `choices` say. */
+/** Annotate `set` of `model`: TAGALL and DIMALL on the plans, TAGALL and LEVELALL on the elevations and sections, as `choices` say. */
 export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise<HeadlessAnnotateResult> {
   const { model, set, choices } = input;
   const existing = input.existing ?? [];

@@ -90,9 +90,4 @@ describe.skipIf(missing !== null)('planTagAll on the plans of AC20-FZK-Haus (#70
     expect(again.messages[0].key).toBe('drafting.msg.tagAllHave');
     expect(again.summary.already).toBe(first.add.length);
   });
-
-  it('on a section it tags rooms only', () => {
-    const cut = planTagAll({ ...inputs, onPlan: false });
-    expect(cut.summary.marks).toBe(0);
-  });
 });
