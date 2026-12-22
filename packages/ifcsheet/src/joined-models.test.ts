@@ -95,7 +95,7 @@ describe('two models joined, the host not at the lowest offset (#994)', () => {
   });
 });
 
-describe('the site of models joined: cut once, from the first model by offset that has one (#1186)', () => {
+describe('the site of models joined: every model's, as the app cuts them, the same ground twice once (#1186)', () => {
   /** An id for the site in each file, below the next model's offset once moved. */
   const SITE = { arch: 40, str: 20 } as const;
 
@@ -105,12 +105,20 @@ describe('the site of models joined: cut once, from the first model by offset th
     expect(joinModels(withSite, [without]).site.map((m) => m.expressId)).toEqual([ARCH_OFFSET + SITE.arch]);
   }, 120_000);
 
-  it('of two models that both carry a site, takes the first by offset only: the ground is not cut twice', async () => {
+  it('of two models with different ground (a plot and a landscape model), takes both: neither is dropped', async () => {
+    // The architecture's site stands 1 m along (its second element), the structure's at 0: two grounds.
+    const archSite = await part('arch.ifc', [[ARCH.wallA, 'IfcWall'], [SITE.arch, 'IfcSite']], ARCH_OFFSET);
+    const strSite = await part('str.ifc', [[SITE.str, 'IfcSite'], [STR.column, 'IfcColumn']], STR_OFFSET);
+    expect(joinModels(archSite, [strSite]).site.map((m) => m.expressId)).toEqual([STR_OFFSET + SITE.str, ARCH_OFFSET + SITE.arch]);
+  }, 120_000);
+
+  it('of two models that both carry the same ground, takes it once: it is not cut twice', async () => {
+    // Both sites stand 1 m along, vertex for vertex: one ground exported by both models.
     const archSite = await part('arch.ifc', [[ARCH.wallA, 'IfcWall'], [SITE.arch, 'IfcSite']], ARCH_OFFSET);
     const strSite = await part('str.ifc', [[STR.column, 'IfcColumn'], [SITE.str, 'IfcSite']], STR_OFFSET);
     const joined = joinModels(archSite, [strSite]);
     expect(joined.site.map((m) => m.expressId)).toEqual([STR_OFFSET + SITE.str]);
-    // Both sites are still among the meshes drawn as the model; only the cut beside the building takes one.
+    // Both are still among the meshes drawn as the model; only the cut beside the building takes one.
     expect(joined.whole.meshes.filter((m) => m.ifcType === 'IfcSite').length).toBe(2);
   }, 120_000);
 

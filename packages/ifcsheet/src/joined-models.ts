@@ -45,8 +45,8 @@ export interface JoinedModels {
   /** The terrain among `whole.meshes` (`isTerrainMesh`, each mesh read in its own model). */
   terrain: MeshData[];
   /**
-   * The site's own geometry a plan is cut from beside the building (`siteMeshesOf`): that of the first model, by offset, that has
-   * any, so a site two models both carry is cut once, not twice.
+   * The site's own geometry a plan is cut from beside the building (`siteMeshesOf`): every model's, as the app's plan cuts every
+   * open model's IfcSite, but the same ground carried twice (`sameGround`: two models of one project both exporting it) only once.
    */
   site: MeshData[];
 }
@@ -88,6 +88,21 @@ function largestId(meshes: readonly MeshData[]): number {
   return max;
 }
 
+/** How close two site meshes' vertices lie, metres, for the two to be one ground carried twice. */
+const SAME_GROUND_M = 0.001;
+
+/**
+ * Whether the site meshes `a` and `b` are the same ground: as many vertices and triangles, each vertex within `SAME_GROUND_M` of
+ * its own. Their positions are one world frame: every linked model is meshed in the host's (`drawProjectForCheck`'s `linked`).
+ */
+function sameGround(a: MeshData, b: MeshData): boolean {
+  const p = a.positions;
+  const q = b.positions;
+  if (p.length !== q.length || a.indices.length !== b.indices.length) return false;
+  for (let i = 0; i < p.length; i++) if (Math.abs(p[i] - q[i]) > SAME_GROUND_M) return false;
+  return true;
+}
+
 /**
  * `host` and the models `linked` to it as one model to draw. Throws when two models' ids overlap once moved by their offsets: a
  * drawing could then not tell whose element a line is, and would read it in the wrong model without saying so.
@@ -103,18 +118,20 @@ export function joinModels(host: ModelPart, linked: readonly ModelPart[]): Joine
   const meshes: MeshData[] = [];
   const terrain: MeshData[] = [];
   const site: MeshData[] = [];
+  const sites: MeshData[] = [];
   const buildingIds: number[] = [];
   parts.forEach((part, index) => {
     const typeOf = predefinedTypeReader(part.model.dataStore);
-    const ownSite: MeshData[] = [];
     for (const mesh of part.model.meshes) {
       const joined = meshAtOffset(mesh, part.idOffset, index);
       meshes.push(joined);
       // Read in its own model, by its own id: the joined id means nothing to a store.
       if (isTerrainMesh(mesh, typeOf)) terrain.push(joined);
-      if (isSiteType(mesh.ifcType)) ownSite.push(joined);
+      if (isSiteType(mesh.ifcType) && !sites.some((other) => sameGround(other, mesh))) {
+        sites.push(mesh);
+        site.push(joined);
+      }
     }
-    if (site.length === 0) site.push(...ownSite);
     // The building's elements of each model, as that model's own opening found them (`buildingElementIds`).
     const seen = new Set<number>();
     for (const mesh of part.model.buildingMeshes) {
