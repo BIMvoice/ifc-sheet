@@ -10,6 +10,10 @@
  * The engine opens each model by itself, so it is handed each model's meshes under that model's own express ids. A model the
  * federation moved onto its id space has meshes that carry global ids; they are brought home through the store's own resolver
  * (`resolveGlobalIdInModel`), and the model's `idOffset` is handed on so the engine's joined drawing carries the app's ids again.
+ *
+ * The app draws a plan of one model loaded scoped to the storey it cuts, and a plan of several loaded unscoped, whether the others
+ * are shown or hidden (`useDrawingGeneration`). So with more than one model loaded the engine is handed the models shown joined,
+ * even one alone, and its plans are the app's.
  */
 
 import type { GeometryResult, MeshData } from '@ifc-lite/geometry';
@@ -31,8 +35,10 @@ export interface CheckModel {
 
 export interface CheckModels {
   host: CheckModel;
-  /** The other models shown with the host, in the order they were loaded; empty for one model. */
+  /** The other models shown with the host, in the order they were loaded; empty for one model shown. */
   linked: CheckModel[];
+  /** More than one model is loaded, shown or hidden: the app then scopes no plan to one model's storeys, and the check draws them joined. */
+  several: boolean;
 }
 
 type Run = typeof import('@bimvoice/ifcsheet/drawing-check-run');
@@ -49,12 +55,12 @@ export function checkModels(): CheckModels | null {
   if (read.length > 0) {
     const roles = read.length > 1 ? modelDrawings(useProjectStore.getState().models, loadedModelKeys(state.models)) : null;
     const host = read.find((m) => roles?.get(m.key)?.role === 'host') ?? read[0];
-    return { host: plain(host), linked: read.filter((m) => m !== host).map(plain) };
+    return { host: plain(host), linked: read.filter((m) => m !== host).map(plain), several: state.models.size > 1 };
   }
   if (loaded.length > 0) return null;
   // A model held outside the models map has no record to name it: the file the last load read is its file, as the command line names a model.
   if (state.models.size === 0 && state.ifcDataStore && state.geometryResult) {
-    return { host: { id: '', name: state.loadingFileName ?? '', ds: state.ifcDataStore, geometry: state.geometryResult, idOffset: 0 }, linked: [] };
+    return { host: { id: '', name: state.loadingFileName ?? '', ds: state.ifcDataStore, geometry: state.geometryResult, idOffset: 0 }, linked: [], several: false };
   }
   return null;
 }
@@ -63,9 +69,9 @@ const plain = ({ id, name, ds, geometry, idOffset }: CheckModel): CheckModel => 
 
 const sameModel = (a: CheckModel, b: CheckModel): boolean => a.ds === b.ds && a.geometry === b.geometry && a.idOffset === b.idOffset;
 
-/** Whether two readings are of the same models: the same stores and geometry, the same host, the linked ones in the same order. */
+/** Whether two readings are of the same models: the same stores and geometry, the same host, the linked ones in the same order, as many loaded. */
 export function sameModels(a: CheckModels, b: CheckModels): boolean {
-  return sameModel(a.host, b.host) && a.linked.length === b.linked.length && a.linked.every((m, i) => sameModel(m, b.linked[i]));
+  return a.several === b.several && sameModel(a.host, b.host) && a.linked.length === b.linked.length && a.linked.every((m, i) => sameModel(m, b.linked[i]));
 }
 
 /** The names of the models read, the host first. */
@@ -93,10 +99,13 @@ export function ownMeshes(model: CheckModel): MeshData[] {
   return out;
 }
 
-/** What `drawProjectForCheck` takes of the models: the host opened by itself, and with several models the others and the offsets their ids carry. */
+/**
+ * What `drawProjectForCheck` takes of the models: the host opened by itself, and with several models loaded the others shown and the
+ * offsets their ids carry (`linked`, empty when the others are hidden: the host is still drawn as one of several, as the app draws it).
+ */
 export function openedForCheck(models: CheckModels, includeFarElements: boolean, modelOfStores: Run['modelOfStores']): { model: ModelPart['model']; modelName: string; idOffset?: number; linked?: ModelPart[] } {
   const open = (m: CheckModel): ModelPart['model'] => modelOfStores(m.ds, ownMeshes(m), m.geometry.coordinateInfo, { includeFarElements, ...(m.name ? { fileName: m.name } : {}) });
   const model = open(models.host);
-  if (models.linked.length === 0) return { model, modelName: models.host.name };
+  if (!models.several && models.linked.length === 0) return { model, modelName: models.host.name };
   return { model, modelName: models.host.name, idOffset: models.host.idOffset, linked: models.linked.map((m) => ({ model: open(m), name: m.name, idOffset: m.idOffset })) };
 }

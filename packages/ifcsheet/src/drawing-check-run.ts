@@ -11,7 +11,9 @@
  *
  * With several models open (`linked`, `joinModels`), the views are cut from all of them at once, as the app draws them: every
  * model's elements, an element's style and symbol read in its own model. The schedules still list the host model alone, which is
- * said through `onLeftOut` for each one a sheet shows; the title block, the north and the project's name are the host's.
+ * said through `onLeftOut` for each one a sheet shows; the title block, the north and the project's name are the host's. With
+ * several models open and only one of them shown, the app draws its plans as it draws several (none scoped to one model's
+ * storeys), so that one is handed over joined too (`linked` empty), and the check's plans are the app's.
  */
 
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
@@ -129,7 +131,12 @@ export interface DrawProjectForCheckInput {
   modelName: string;
   /** What is added to `model`'s express ids when it is drawn with `linked` (`ModelPart.idOffset`); default 0. Read only with `linked`. */
   idOffset?: number;
-  /** The other models open with `model`, each opened by itself and meshed in `model`'s frame. Absent or empty: `model` alone. */
+  /**
+   * The other models open with `model`, each opened by itself and meshed in `model`'s frame. Absent: `model` alone, as `ifcsheet
+   * check-drawings` reads one file, its plans scoped to the storey they cut. Present, even empty: `model` is one of several models
+   * open (the others hidden when it is empty), drawn joined with these as the app draws several: no plan is scoped to one model's
+   * storeys (the app scopes a plan only with one model loaded, `useDrawingGeneration`).
+   */
   linked?: readonly ModelPart[];
   /** The project file's text (what the app saves and `--project` reads). */
   projectText: string;
@@ -147,7 +154,7 @@ export async function drawProjectForCheck({ model, modelName, idOffset, linked, 
   const { project, tagAllTypes } = readCheckProject(projectText);
   const standard = buildStandard(undefined, project);
   if (!standard) return null;
-  const joined = linked?.length ? joinModels({ model, name: modelName, idOffset: idOffset ?? 0 }, linked) : undefined;
+  const joined = linked ? joinModels({ model, name: modelName, idOffset: idOffset ?? 0 }, linked) : undefined;
   if (!projectSetOf({ ...project }, joined?.whole ?? model)) return null;
   return drawForCheck({ model, ...(joined ? { joined } : {}), modelName, project, tagAllTypes, language: resolveLanguage({ project }).language, standard, ...(onLeftOut ? { onLeftOut } : {}), ...(turn ? { turn } : {}) });
 }
