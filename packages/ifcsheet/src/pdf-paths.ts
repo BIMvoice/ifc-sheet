@@ -120,3 +120,15 @@ export function pdfFileId(value: string): string {
   if (!/^[0-9a-fA-F]{32}$/.test(value)) throw new Error('A PDF file identifier is 32 hexadecimal digits.');
   return value.toUpperCase();
 }
+
+/**
+ * `date` as a PDF date in UTC (`D:YYYYMMDDHHmmss+00'00'`), the text jsPDF's `setCreationDate` takes as it is. Given a
+ * `Date`, jsPDF writes the machine's local time and offset, so one moment read two ways in two time zones and two files
+ * that differ. None for a year jsPDF's own check of that text refuses (before 1970, after 2037).
+ */
+export function pdfDateUtc(date: Date): string | undefined {
+  const year = date.getUTCFullYear();
+  if (!(year >= 1970 && year <= 2037)) return undefined;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `D:${year}${two(date.getUTCMonth() + 1)}${two(date.getUTCDate())}${two(date.getUTCHours())}${two(date.getUTCMinutes())}${two(date.getUTCSeconds())}+00'00'`;
+}
