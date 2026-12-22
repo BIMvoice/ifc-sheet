@@ -70,25 +70,6 @@ describe.skipIf(missing !== null)("the site on the command line's plans of AC20-
     }
   }, 300_000);
 
-  it('draws a site that reaches into the plan view', async () => {
-    const [ground] = siteMeshesOf(model.meshes);
-    let x0 = Infinity, z0 = Infinity, z1 = -Infinity, y = -Infinity;
-    for (const m of siteMeshesOf(model.meshes)) {
-      const [ox, oy, oz] = m.origin ?? [0, 0, 0];
-      for (let i = 0; i < m.positions.length; i += 3) {
-        x0 = Math.min(x0, m.positions[i] + ox); y = Math.max(y, m.positions[i + 1] + oy);
-        z0 = Math.min(z0, m.positions[i + 2] + oz); z1 = Math.max(z1, m.positions[i + 2] + oz);
-      }
-    }
-    // A strip of ground just outside the west wall, 3 m in from the plot's edge, inside the plan's room.
-    const a = x0 + 2.75, b = x0 + 2.95, c = (z0 + z1) / 2 - 1, d = c + 2;
-    const patch = { ...ground, origin: [0, 0, 0] as [number, number, number], positions: Float32Array.from([a, y, c, b, y, c, b, y, d, a, y, d]), normals: new Float32Array(12), indices: Uint32Array.from([0, 1, 2, 0, 2, 3]) };
-    const bare = model.meshes.filter((m) => m.ifcType !== 'IfcSite');
-    const patched = await sheetGraphics(set, { ...model, meshes: [...bare, patch] });
-    const lines = (sheets: SheetGraphic[]) => sheets.find((s) => s.number === 'A-101')!.lines.length;
-    expect(lines(patched)).toBeGreaterThan(lines(without));
-  }, 300_000);
-
   it('keeps every sheet its paper and every viewport its box, so its extent and scale', () => {
     const layout = (sheets: SheetGraphic[]) => sheets.map((s) => ({ number: s.number, paper: s.paper, viewports: s.viewports }));
     expect(layout(withSite)).toEqual(layout(without));

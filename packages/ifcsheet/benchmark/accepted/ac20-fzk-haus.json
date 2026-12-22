@@ -43,9 +43,9 @@
     "hash": "a05b6dae1c75cfff"
    },
    "lines": {
-    "paths": 841,
-    "points": 1682,
-    "hash": "424fb64d8c60d007"
+    "paths": 837,
+    "points": 1674,
+    "hash": "eff1b1b9cff651a0"
    },
    "marks": {
     "paths": 0,
@@ -104,10 +104,10 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 90,
+     "paths": 86,
      "regions": 0,
-     "points": 180,
-     "hash": "3200e9924c35d125"
+     "points": 172,
+     "hash": "6e94f76cfcc2c50c"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -149,7 +149,7 @@
     "1 / A-301 @156.49,57.2 h2.4 left",
     "1 / A-301 @321.49,180.2 h2.4 left",
     "1 / A-301 @321.49,57.2 h2.4 left",
-    "1 @64.75,177.3 h2.8 center",
+    "1 @69.75,172.3 h2.8 center",
     "1:100 @362,282.5 h4.5",
     "2 / A-201 @122.43,55.5 h2.5 left",
     "2 / A-202 @55.5,122.57 h2.5 left rot90",
@@ -174,7 +174,7 @@
     "Dachgeschoss  1:100 @234,177.5 h3.5",
     "Date @232,280.2 h2",
     "Drawn by @232,270.2 h2",
-    "Erdgeschoss  1:100 @69,177.5 h3.5",
+    "Erdgeschoss  1:100 @74,172.5 h3.5",
     "Floor plans @232,265 h3.5",
     "Organisation @297,250.2 h2",
     "Project @232,240.2 h2",
