@@ -14,8 +14,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dxfEntities, dxfLayers } from './__fixtures__/dxf-text.js';
+import { dxfEntities, dxfLayers, dxfText } from './__fixtures__/dxf-text.js';
 import { EXIT, run } from './cli.js';
+import { openModel, sheetGraphics } from './headless.js';
+import { generateDefaultSet } from './index.js';
 import { PEN_ONLY_LAYERS, UNOWNED_LAYERS } from './dxf-unowned-layers.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -92,9 +94,22 @@ describe.skipIf(missing !== null)('by element, what has no element in the set of
     expect(marks.length).toBe(on(pen.get('A-101.dxf') ?? '', 'REFERENCES').length);
   });
 
-  it('the north arrows and scale bars, where a sheet has them, are on A-ANNO-NRTH and no longer on SITE-SYMBOLS', () => {
+  // The starting set asks for no north arrow and no scale bar, so over the built files this compared 0 with 0 (review of 2026-12-22).
+  // The plans sheet is drawn again with both asked for on its viewports, as `viewport-marks.fzk.test.ts` does.
+  it('a north arrow and a scale bar asked for on the plans are on A-ANNO-NRTH, as many as by pen on SITE-SYMBOLS, and there are some', async () => {
+    const opened = await openModel(new Uint8Array(readFileSync(FZK)));
+    const set = generateDefaultSet(opened, { now: Date.UTC(2026, 11, 22) });
+    if (!set) throw new Error('no set: the model has no extent');
+    const sheets = set.document.sheets.map((s, i) => (i === 0 ? { ...s, viewports: (s.viewports ?? []).map((vp) => ({ ...vp, northArrow: true, scaleBar: true })) } : s));
+    const [plans] = await sheetGraphics({ ...set, document: { ...set.document, sheets } }, opened);
+    const byPen = on(dxfText(plans), 'SITE-SYMBOLS'), byElement = dxfText(plans, { layers: 'element' });
+    expect(byPen.length).toBeGreaterThan(0);
+    expect(byPen.some((e) => e.type === 'TEXT') && byPen.some((e) => e.type !== 'TEXT'), 'the arrow\'s lines and its N').toBe(true);
+    expect(on(byElement, 'A-ANNO-NRTH').length).toBe(byPen.length);
+    expect(on(byElement, 'SITE-SYMBOLS')).toEqual([]);
+    // The files the command line built ask for none, and have none on either layer.
     for (const [name, text] of element) expect(on(text, 'A-ANNO-NRTH').length, name).toBe(on(pen.get(name) ?? '', 'SITE-SYMBOLS').length);
-  });
+  }, 300_000);
 
   it('by pen nothing moved: the sheet\'s own layers are the pens\', and none is the standard\'s', () => {
     for (const [name, text] of pen) {

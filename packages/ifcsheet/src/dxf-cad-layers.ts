@@ -33,14 +33,15 @@ export interface TaggedPens { layer: PenSpec; own: PenSpec }
 /**
  * The layer an element is written on and its pens. `tag(name)` reads a
  * `data-dxf-<name>` value from the element's nearest tagged ancestor, `name`
- * is its `data-dxf-layer`, `colour` its own stroke or fill.
+ * is its `data-dxf-layer`, `colour` its own stroke or fill. `tag('pen')` is
+ * read where `data-dxf-layer` itself stands: it says whose name that is.
  */
 export function layerAndPens(
   rules: readonly CadLayerRule[], tag: (name: string) => string | undefined, name: string, colour: string,
 ): { name: string } & TaggedPens {
   const pens = pensOf(tag, colour);
   if (rules.length === 0) return { name, ...pens };
-  const choice = resolveCadLayer(rules, { source: name, kind: tag('kind'), ifcClass: tag('class'), material: tag('material'), ...(tag('external') === '1' ? { external: true } : tag('external') === '0' ? { external: false } : {}), ...(tag('curtain') === '1' ? { curtainPanel: true } : {}), ...(tag('sublayer') ? { sublayer: tag('sublayer') } : {}) });
+  const choice = resolveCadLayer(rules, { source: name, kind: tag('kind'), ifcClass: tag('class'), material: tag('material'), ...(tag('external') === '1' ? { external: true } : tag('external') === '0' ? { external: false } : {}), ...(tag('curtain') === '1' ? { curtainPanel: true } : {}), ...(tag('sublayer') ? { sublayer: tag('sublayer') } : {}), ...(tag('pen') === '1' ? { pen: true } : {}) });
   if (!choice) return { name, ...pens };
   const over = (p: PenSpec): PenSpec => ({
     ...p,

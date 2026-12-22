@@ -116,10 +116,11 @@ describe('CAD layer standard in the DXF', () => {
     assert.equal(write(nothing, false).text, today.text, 'a table of rules for other classes');
   });
 
-  it('leaves the SVG tags as they were without a standard: no class or material tags, pens not split', () => {
+  // `data-dxf-pen` is on every pen, with a standard or without: it says the layer tag is a pen's, not a name a person gave a layer.
+  it('leaves the SVG tags without a standard at the pen\'s own: no class or material tags, pens not split', () => {
     const pens = viewportPens(drawing, undefined, { scale: 1000, ...T }, 'down', []);
     assert.equal(pens.length, 2, 'one CUT pen and one SEEN pen');
-    for (const p of pens) assert.deepEqual(Object.keys(JSON.parse(JSON.stringify(penTags(p.layer, p.width, !!p.dash, p.stroke ?? '#000000', p)))).sort(), ['data-dxf-color', 'data-dxf-layer', 'data-dxf-ltype', 'data-dxf-lw']);
+    for (const p of pens) assert.deepEqual(Object.keys(JSON.parse(JSON.stringify(penTags(p.layer, p.width, !!p.dash, p.stroke ?? '#000000', p)))).sort(), ['data-dxf-color', 'data-dxf-layer', 'data-dxf-ltype', 'data-dxf-lw', 'data-dxf-pen']);
   });
 
   it('writes the ISO-style starter: cut and seen walls on their own layers', () => {

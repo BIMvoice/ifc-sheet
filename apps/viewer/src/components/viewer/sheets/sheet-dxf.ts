@@ -55,7 +55,14 @@ function faceOf(el: Element): DxfTextFace | undefined {
   return font === 'sans' || font === 'serif' || font === 'mono' ? { font, italic: el.hasAttribute('data-dxf-italic') } : undefined;
 }
 
-const tag = (el: Element, name: string) => el.closest(`[data-dxf-${name}]`)?.getAttribute(`data-dxf-${name}`) ?? undefined;
+/**
+ * A `data-dxf-<name>` value of the element's nearest tagged ancestor. `pen` (whether the layer tag is a pen's of the drawing itself,
+ * `penTags`) is read where the layer tag itself stands and nowhere above it: a drafted line or a DXF underlay's line inside a pen's
+ * group is the person's or the file's layer, never the pen's.
+ */
+const tag = (el: Element, name: string) => (name === 'pen'
+  ? el.closest('[data-dxf-layer]')?.getAttribute('data-dxf-pen')
+  : el.closest(`[data-dxf-${name}]`)?.getAttribute(`data-dxf-${name}`)) ?? undefined;
 
 function strokeOf(el: Element): string | null {
   const stroke = getComputedStyle(el).stroke;

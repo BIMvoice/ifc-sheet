@@ -109,7 +109,8 @@ export function elementLayerRules(): CadLayerRule[] {
     // is the one layer nothing should be drawn on, so it goes with the other drafted marks.
     one('anno-0', 'A-ANNO-SYMB', { source: DEFAULT_DRAFT_LAYER.name }),
     // What no element, kind or mark above claimed, by the tag of the pen that draws it: the frame, the title block, the view titles, a
-    // legend, a grid, a hatch no element owns. Last, so an element's hatch or symbol stays on its element's layer.
+    // legend, a grid, a hatch no element owns. Last, so an element's hatch or symbol stays on its element's layer; a pen's tag only, so
+    // a drafting layer or an underlay layer of the same name keeps it.
     ...unownedLayerRules(),
   ];
 }

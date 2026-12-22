@@ -4,9 +4,10 @@
 
 /**
  * The last item of CAD-ready DXF (ROADMAP, milestone 2): by element, what carries no element was on the layer of the pen that draws it
- * (FRAME, TITLEBLOCK, VIEWPORT-LABELS, HATCH, GRID, ...). Each is now on a layer named for what it is (`dxf-unowned-layers.ts`), and only
- * a line or a cut face with no element keeps its pen layer. By pen nothing changes. The files `ifcsheet build --dxf` writes from
- * AC20-FZK-Haus are in `dxf-unowned-layers.fzk.test.ts`.
+ * (FRAME, TITLEBLOCK, VIEWPORT-LABELS, HATCH, GRID, ...). Each is now on a layer named for what it is (`dxf-unowned-layers.ts`). What
+ * keeps its pen layer: a line or a cut face with no element, and an element whose class has no row. What keeps its own name: a drafting
+ * layer or an underlay layer named like a pen. By pen nothing changes. The files `ifcsheet build --dxf` writes from AC20-FZK-Haus are
+ * in `dxf-unowned-layers.fzk.test.ts`; the app's own tags in `apps/viewer/src/components/viewer/sheets/unowned-layers.app.test.tsx`.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -32,16 +33,6 @@ describe('by element, what has no element is on a layer named for what it is', (
     expect(layerOf(penTags(source, 0.25), dxfCadRules(undefined, 'pen'))).toBe(source);
   });
 
-  it('names the things an office asks for: the frame, the title block, a view title, a grid, a hatch with no owner', () => {
-    const named = new Map(UNOWNED_LAYERS.map(([source, layer]) => [source, layer]));
-    expect(named.get('FRAME')).toBe('A-ANNO-TTLB-BORD');
-    expect(named.get('TITLEBLOCK')).toBe('A-ANNO-TTLB');
-    expect(named.get('VIEWPORT-LABELS')).toBe('A-ANNO-TITL');
-    expect(named.get('GRID')).toBe('A-GRID');
-    expect(named.get('HATCH')).toBe('A-ANNO-PATT');
-    expect(named.get('LEGEND')).toBe('A-ANNO-LEGN');
-  });
-
   it('every name is a layer name of the standard: a discipline, then fields of capitals and digits, and no pen\'s name', () => {
     const layers = UNOWNED_LAYERS.map(([, layer]) => layer);
     for (const layer of layers) expect(layer).toMatch(/^[AC](-[A-Z0-9]{2,4})+$/);
@@ -60,6 +51,47 @@ describe('by element, what has no element is on a layer named for what it is', (
     expect(layerOf(layerTags(DEFAULT_DRAFT_LAYER, 'hatch'))).toBe('A-ANNO-PATT');
     // A layer a person named is theirs: it keeps its name.
     expect(layerOf(lineTags({ ...DEFAULT_DRAFT_LAYER, id: 'd', name: 'Demolition' }, {}))).toBe('Demolition');
+  });
+
+  // Review of 2026-12-22 (B1): the rows matched by the tag's text alone, case ignored, so a person's layer "Grid" went to A-GRID and
+  // a structural "frame" to the sheet's border. A row is for a pen of the drawing itself only.
+  describe('a layer a person or another file named with a pen\'s word keeps its name', () => {
+    const drafted = (name: string) => ({ ...DEFAULT_DRAFT_LAYER, id: `layer-${name}`, name });
+    /** What a DXF underlay's line carries in the app's sheet: its file's layer name and colour, nothing else. */
+    const underlay = (layer: string): DxfTags => ({ 'data-dxf-layer': layer, 'data-dxf-color': '#ff0000', 'data-dxf-lw': undefined, 'data-dxf-ltype': undefined });
+
+    it('drafting layers "Grid" and "frame", and an underlay\'s layer HATCH, where the pens GRID, FRAME and HATCH are on the standard\'s', () => {
+      expect(layerOf(lineTags(drafted('Grid'), {}))).toBe('Grid');
+      expect(layerOf(lineTags(drafted('frame'), {}))).toBe('frame');
+      expect(layerOf(underlay('HATCH'))).toBe('HATCH');
+      // The pens of the same words, beside them.
+      expect(layerOf(penTags('GRID', 0.18))).toBe('A-GRID');
+      expect(layerOf(penTags('FRAME', 0.5))).toBe('A-ANNO-TTLB-BORD');
+      expect(layerOf(penTags('HATCH', 0.13))).toBe('A-ANNO-PATT');
+    });
+
+    it.each(SOURCES.map((s) => [s]))('%s: as a drafting layer in any case, with or without a kind, and as an underlay layer', (source) => {
+      const title = source[0] + source.slice(1).toLowerCase();
+      for (const name of [source, source.toLowerCase(), title]) {
+        expect(layerOf(lineTags(drafted(name), {})), name).toBe(name);
+        expect(layerOf(underlay(name)), `underlay ${name}`).toBe(name);
+      }
+      // A drafted text, dimension or hatch on such a layer is still an annotation of its kind, as on any other layer.
+      expect(layerOf(layerTags(drafted(title), 'text'))).toBe('A-ANNO-TEXT');
+    });
+  });
+
+  // Review of 2026-12-22 (S1): IfcRamp has no row, and its hatch went to A-ANNO-PATT, the layer of "a hatch no element owns".
+  it('an element whose class has no row keeps its pens: its hatch, symbol and colour are not on the layers of what has no element', () => {
+    const ramp = { ifcType: 'IfcRamp' };
+    expect(layerOf(penTags('CUT', 0.5, false, '#000000', ramp))).toBe('CUT');
+    expect(layerOf(penTags('HATCH', 0.13, false, '#000000', ramp))).toBe('HATCH');
+    expect(layerOf(penTags('COLOUR', 0, false, '#ff0000', ramp))).toBe('COLOUR');
+    expect(layerOf(penTags('SYMBOLS', 0.25, false, '#000000', ramp))).toBe('SYMBOLS');
+    // With no element at all the same pens are on the rows' layers.
+    expect(layerOf(penTags('HATCH', 0.13))).toBe('A-ANNO-PATT');
+    expect(layerOf(penTags('COLOUR', 0, false, '#ff0000'))).toBe('A-AREA-PATT');
+    expect(layerOf(penTags('SYMBOLS', 0.25))).toBe('A-ANNO-SYMB-OPNG');
   });
 
   it('an element still decides: its hatch, its symbol and its colour are on its own layer, not on the unowned one', () => {
@@ -141,6 +173,29 @@ describe('a sheet written by element', () => {
     expect(layers).toEqual([
       'A-ANNO-LEGN', 'A-ANNO-NRTH', 'A-ANNO-PATT', 'A-ANNO-SYMB', 'A-ANNO-SYMB-OPNG', 'A-ANNO-TITL', 'A-ANNO-TTLB', 'A-ANNO-TTLB-BORD', 'A-AREA-PATT', 'A-DETL-MEMB', 'A-WALL-EXTR',
     ]);
+  });
+
+  it('a ramp, whose class has no row, is whole on its pens\' layers, and a line drafted on a layer named "Grid" or "frame" is on that layer', () => {
+    const named = (name: string) => lineTags({ ...DEFAULT_DRAFT_LAYER, id: name, name }, {});
+    const ramp: SheetGraphic = {
+      ...sheet,
+      fills: [{ loops: [ring(100, 100, 140, 130)], colour: '#ffcc00', ifcType: 'IfcRamp' }],
+      pens: [
+        { layer: 'CUT', stroke: '#000000', width: 0.5, fill: null, runs: [run(100)], regions: [], ifcType: 'IfcRamp' },
+        { layer: 'HATCH', stroke: '#000000', width: 0.13, fill: null, runs: [run(105)], regions: [], ifcType: 'IfcRamp' },
+      ],
+      strokes: [
+        { colour: '#000000', width: 0.25, runs: [run(150)], dxf: named('Grid') },
+        { colour: '#000000', width: 0.25, runs: [run(160)], dxf: named('frame') },
+      ],
+      symbols: { strokes: [], solids: [] }, marks: [], texts: [],
+    };
+    const text = dxfText(ramp, { layers: 'element' });
+    const count = (layer: string) => dxfEntities(text).filter((e) => e.layer === layer).length;
+    expect(dxfLayers(text)).toEqual(['A-ANNO-TTLB', 'A-ANNO-TTLB-BORD', 'COLOUR', 'CUT', 'Grid', 'HATCH', 'frame']);
+    expect([count('CUT'), count('HATCH'), count('COLOUR'), count('Grid'), count('frame')]).toEqual([1, 1, 1, 1, 1]);
+    // The sheet's own frame is still on the border's layer, one outline: the drafted "frame" did not join it.
+    expect(count('A-ANNO-TTLB-BORD')).toBe(1);
   });
 
   it('by pen the same sheet is on the pens\' layers, as before', () => {

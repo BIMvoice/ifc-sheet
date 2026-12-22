@@ -220,11 +220,8 @@ describe(`at most ${SUBLAYER_CAP} sublayers a model`, () => {
   });
 });
 
-describe('by element, a line or a cut face with no element keeps its pen layer', () => {
-  it.each(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'SHEET'])('%s', (source) => {
-    expect(layerOfTags(penTags(source, 0.25))).toBe(source);
-  });
-
+// That a line or a cut face with no element keeps its pen layer (CUT, SEEN, HIDDEN, FILL, SHEET) is held by `dxf-unowned-layers.test.ts`.
+describe('by element, what is drafted with no layer of its own is with the drafted marks', () => {
   it('a line drafted on the app\'s layer "0", or on a layer that is gone, is with the drafted marks, not on layer 0', () => {
     expect(layerOfTags(lineTags(DEFAULT_DRAFT_LAYER, {}))).toBe('A-ANNO-SYMB');
     expect(layerOfTags(layerTags(undefined))).toBe('A-ANNO-SYMB');

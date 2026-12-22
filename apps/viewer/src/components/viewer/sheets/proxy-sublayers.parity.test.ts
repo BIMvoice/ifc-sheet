@@ -78,16 +78,7 @@ describe('by element, the app and the engine put a proxy on the same sublayer', 
     assert.deepEqual(app, ['CUT', 'X-ELEM-CHAIR']);
   });
 
-  // The last item of CAD-ready DXF: what has no element but is known for what it is goes on a layer named for that, through the one
-  // rule table the app's DXF walker and the engine's sheet writer both resolve a layer with (`elementLayerRules`).
-  it('what has no element is on the layer named for what it is, from the tags the app\'s sheet puts on it', () => {
-    const named = (source: string, subject: Parameters<typeof penTags>[4] = {}) => layerOf(source, 0.25, false, '#000000', subject).name;
-    assert.deepEqual(['FRAME', 'TITLEBLOCK', 'REVISION-TABLE', 'VIEWPORT-LABELS', 'SITE-SYMBOLS', 'LEGEND', 'SCHEDULE', 'KEY-PLAN', 'GRID', 'MEMBRANE', 'ROOF'].map((s) => named(s)),
-      ['A-ANNO-TTLB-BORD', 'A-ANNO-TTLB', 'A-ANNO-REVS', 'A-ANNO-TITL', 'A-ANNO-NRTH', 'A-ANNO-LEGN', 'A-ANNO-SCHD', 'A-ANNO-KEYP', 'A-GRID', 'A-DETL-MEMB', 'A-ROOF-OTLN']);
-    // A hatch with no owner has no class, so it is with the drafted hatches; a wall's stays the wall's.
-    assert.equal(named('HATCH'), 'A-ANNO-PATT');
-    assert.equal(named('HATCH', { ifcType: 'IfcWall', external: true }), 'A-WALL-EXTR');
-  });
+  // What has no element (the frame, a schedule, the grid, ...) is held from the app's own components in `unowned-layers.app.test.tsx`.
 
   describe('through the edit overlay', () => {
     let held: Pick<ReturnType<typeof useViewerStore.getState>, 'mutationViews' | 'undoStacks' | 'redoStacks' | 'mutationBatchTags' | 'dirtyModels' | 'mutationVersion' | 'collabRole' | 'editEnabled'>;

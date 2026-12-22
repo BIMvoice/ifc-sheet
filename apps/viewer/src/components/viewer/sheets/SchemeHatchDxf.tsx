@@ -16,5 +16,5 @@ export const dxfIgnore = (pen: Pen): { 'data-export-ignore-dxf'?: 'true' } => (p
 export function SchemeHatchDxf({ pen }: { pen: Pen }) {
   if (!pen.schemeHatch) return null;
   const { name, outline, unit } = pen.schemeHatch;
-  return <path data-dxf-pattern={name} data-dxf-pattern-unit={unit} data-dxf-layer={pen.layer} data-dxf-color={pen.stroke ?? '#000000'} d={outline} fill="none" stroke="none" />;
+  return <path data-dxf-pattern={name} data-dxf-pattern-unit={unit} data-dxf-layer={pen.layer} data-dxf-pen="1" data-dxf-color={pen.stroke ?? '#000000'} d={outline} fill="none" stroke="none" />;
 }

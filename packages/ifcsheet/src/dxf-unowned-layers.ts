@@ -10,16 +10,25 @@
  * under A-ANNO, what belongs to the building or the site under its discipline.
  *
  * The drawing knows these things only by the layer tag their pen carries (`data-dxf-layer`, `penTags`), so the table is by that tag,
- * and `unownedLayerRules` turns it into CAD layer rules matched by `source` (`cad-layers.ts`). They go last in `elementLayerRules`:
- * an element's class, a drafted annotation's kind and the reference marks are all asked first, so a window pane's hatch is still on
- * A-GLAZ and a room's colour on A-AREA. One table for the engine's sheets and the app's, which resolve a layer through the same rules.
+ * and `unownedLayerRules` turns it into CAD layer rules (`cad-layers.ts`) matched by `source` and by `pen`: the tag must be a pen's of
+ * the drawing itself (`data-dxf-pen`, which only `penTags` sets). A drafting layer's tag is the name a person gave it and a DXF
+ * underlay's is its file's layer name, and either may be one of these words in any case ("Grid", "frame", "HATCH", "ROAD"): neither is
+ * a pen, so each keeps its name. The rules go last in `elementLayerRules`: an element's class, a drafted annotation's kind and the
+ * reference marks are all asked first, so a window pane's hatch is still on A-GLAZ and a room's colour on A-AREA. One table for the
+ * engine's sheets and the app's, which resolve a layer through the same rules; the app's tags are held to it by
+ * `apps/viewer/src/components/viewer/sheets/unowned-layers.app.test.tsx`, which draws them with the app's own components.
  *
- * What still keeps its pen layer by element, because nothing more is known about it (`PEN_ONLY_LAYERS`):
- * - CUT, SEEN, HIDDEN and FILL with no element: a line or a cut face the drawing has no element for. It is part of the model, not an
- *   annotation, and no element's layer can be told for it; a guessed one would be wrong (a symbol of no class once went to the doors).
- * - SHEET: what the sheet drew with no tag at all.
- * A drafting layer a person named keeps that name (it is their own layer, not a pen), and a DXF underlay's lines keep the layers of the
- * file they came from.
+ * What still keeps its pen layer by element, because nothing more is known about it:
+ * - CUT, SEEN, HIDDEN and FILL with no element (`PEN_ONLY_LAYERS`): a line or a cut face the drawing has no element for. It is part of
+ *   the model, not an annotation, and no element's layer can be told for it; a guessed one would be wrong (a symbol of no class once
+ *   went to the doors).
+ * - SHEET (`PEN_ONLY_LAYERS`): what the sheet drew with no tag at all. In the engine that includes a DXF underlay's lines, which
+ *   `ifcsheet build --dxf` writes untagged; only the app's DXF keeps the layers of the underlay's file.
+ * - An element whose class the standard has no row for (IfcRamp, IfcPile, IfcChimney, ...): its lines keep CUT, SEEN and HIDDEN, and
+ *   its hatch, symbol and colour keep HATCH, SYMBOLS and COLOUR beside them. The rows for those three tags are for what has no
+ *   element at all (`NO_ELEMENT_ONLY`).
+ * - A road drawing's own tags (C-ROAD-AXIS, C-ROAD-GRID, C-ROAD-TEXT, ...: the app's profile and cross sections): already names in the
+ *   standard's style, with no row here, written as they are.
  */
 
 import type { CadLayerRule } from './cad-layers.js';
@@ -57,11 +66,22 @@ export const UNOWNED_LAYERS: readonly (readonly [source: string, layer: string])
 
 /**
  * The layer tags that stay as they are by element when no element is known: the drawing's own pens for a line or a cut face it has no
- * element for, and the sheet's untagged rest. Everything else a sheet tags has a row in `UNOWNED_LAYERS`.
+ * element for, and the sheet's untagged rest. Not the whole of what has no row in `UNOWNED_LAYERS`: a road drawing's own tags
+ * (C-ROAD-...) have none either and are written as they are (the header says why).
  */
 export const PEN_ONLY_LAYERS: readonly string[] = ['CUT', 'SEEN', 'HIDDEN', 'FILL', 'SHEET'];
 
-/** `UNOWNED_LAYERS` as rules of the element layer standard, one per layer tag, matched by `source` alone. */
+/**
+ * The tags an element's pen carries too (its material hatch, its opening symbol, a scheme's fill of it): their rows are only for what
+ * has no element at all. An element whose class has no row keeps the pen's layer for them, as its cut and seen lines do, and is not
+ * moved to the layer of "a hatch no element owns".
+ */
+const NO_ELEMENT_ONLY: ReadonlySet<string> = new Set(['SYMBOLS', 'HATCH', 'COLOUR']);
+
+/**
+ * `UNOWNED_LAYERS` as rules of the element layer standard, one per layer tag: matched by `source` on a pen of the drawing itself
+ * (`pen`), never on a drafting layer's or an underlay layer's name, and for `NO_ELEMENT_ONLY` only with no IFC class (`noElement`).
+ */
 export function unownedLayerRules(): CadLayerRule[] {
-  return UNOWNED_LAYERS.map(([source, layer]) => ({ id: `aia-unowned-${source.toLowerCase()}`, source, layer }));
+  return UNOWNED_LAYERS.map(([source, layer]) => ({ id: `aia-unowned-${source.toLowerCase()}`, source, pen: true, ...(NO_ELEMENT_ONLY.has(source) ? { noElement: true } : {}), layer }));
 }

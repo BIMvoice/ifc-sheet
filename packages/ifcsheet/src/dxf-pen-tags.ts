@@ -12,7 +12,7 @@ import type { CadKind } from './cad-layers.js';
 import type { LineType } from './draft-look.js';
 import type { DraftLayer } from './draft-types.js';
 
-export type DxfTags = Record<`data-dxf-${'layer' | 'color' | 'lw' | 'ltype'}`, string | undefined> & Partial<Record<`data-dxf-${'own-lw' | 'own-ltype' | 'print'}`, string | undefined>> & Partial<Record<`data-dxf-${'class' | 'material' | 'kind' | 'external' | 'curtain' | 'sublayer' | 'mark' | 'field'}`, string | undefined>>;
+export type DxfTags = Record<`data-dxf-${'layer' | 'color' | 'lw' | 'ltype'}`, string | undefined> & Partial<Record<`data-dxf-${'own-lw' | 'own-ltype' | 'print'}`, string | undefined>> & Partial<Record<`data-dxf-${'class' | 'material' | 'kind' | 'external' | 'curtain' | 'sublayer' | 'mark' | 'field' | 'pen'}`, string | undefined>>;
 
 /**
  * What the CAD layer standard (`project/cad-layers.ts`) matches on, beyond the
@@ -23,14 +23,17 @@ export type DxfTags = Record<`data-dxf-${'layer' | 'color' | 'lw' | 'ltype'}`, s
  */
 export interface DxfSubject { ifcType?: string; material?: string; kind?: string; external?: boolean; curtainPanel?: boolean; /** A generic element's sublayer (`elementSublayersOf`). */ sublayer?: string }
 
-/** A role layer's tags (the generated drawing's pens). */
+/**
+ * A role layer's tags (the generated drawing's pens). Only these carry `data-dxf-pen` (`1`: the layer tag is a pen's of the drawing itself, not a name a person or another file gave a layer): the element layer standard's rows for what has
+ * no element (`dxf-unowned-layers.ts`) match a pen alone, so a drafting layer named "Grid" or an underlay's layer HATCH keeps its name.
+ */
 export function penTags(layer: string, widthMm: number, dashed: boolean | LineType = false, color = '#000000', subject: DxfSubject = {}): DxfTags {
   const lineType = typeof dashed === 'string' ? dashed : dashed ? 'dashed' : 'continuous';
-  return { 'data-dxf-class': subject.ifcType, 'data-dxf-material': subject.material, 'data-dxf-external': subject.external === undefined ? undefined : subject.external ? '1' : '0', 'data-dxf-curtain': subject.curtainPanel ? '1' : undefined, 'data-dxf-sublayer': subject.sublayer || undefined, 'data-dxf-kind': subject.kind, 'data-dxf-layer': layer, 'data-dxf-color': color, 'data-dxf-lw': String(widthMm), 'data-dxf-ltype': lineType };
+  return { 'data-dxf-class': subject.ifcType, 'data-dxf-material': subject.material, 'data-dxf-external': subject.external === undefined ? undefined : subject.external ? '1' : '0', 'data-dxf-curtain': subject.curtainPanel ? '1' : undefined, 'data-dxf-sublayer': subject.sublayer || undefined, 'data-dxf-kind': subject.kind, 'data-dxf-pen': '1', 'data-dxf-layer': layer, 'data-dxf-color': color, 'data-dxf-lw': String(widthMm), 'data-dxf-ltype': lineType };
 }
 
 
-/** A drafting layer's tags: the layer's name, colour, pen weight and line type, and whether it prints; `kind` is what a drafted annotation is. */
+/** A drafting layer's tags: the layer's name, colour, pen weight and line type, and whether it prints; `kind` is what a drafted annotation is. No `data-dxf-pen`: the name is the person's. */
 export function layerTags(layer: DraftLayer | undefined, kind?: string): DxfTags {
   return {
     'data-dxf-kind': kind,
