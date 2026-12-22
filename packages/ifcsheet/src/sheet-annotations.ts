@@ -25,6 +25,7 @@ import { clipPolyline, pointInBox } from './clip.js';
 import { cadKindOf, layerTags, lineTags, type DxfTags } from './dxf-pen-tags.js';
 import { dimLayoutOptions, dimensionLayout, layoutRuns } from './dimension-figure.js';
 import { sheetDimension } from './sheet-dimension.js';
+import { sheetCurved } from './sheet-dimension-curved.js';
 import { entityPen, layerPrints, layerShows, lookOf, type CustomLineType, type LayerGroup, type StyleBook } from './draft-look.js';
 import { AXIS_NAME } from './drawing-frame.js';
 import { isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
@@ -148,7 +149,7 @@ export function viewportAnnotations(
       // The sheet's widths for a dimension on paper (`strokeScale` 0.25): lines 0.75 of it, ticks 1.5.
       const { straight, arc } = layoutRuns(layout);
       const lineRuns = straight.flatMap((l) => dimClip([at(l.a), at(l.b)]));
-      out.strokes.push({ colour: ink, width: 0.1875, runs: lineRuns, ref: ref('line'), ...(sized.type === 'dimension' ? sheetDimension(sized, layout, lineRuns, at, dim) : {}) });
+      out.strokes.push({ colour: ink, width: 0.1875, runs: lineRuns, ref: ref('line'), ...(sized.type === 'dimension' ? sheetDimension(sized, layout, lineRuns, at, dim) : sized.type === 'radial' || sized.type === 'angular' ? sheetCurved(sized, layout, lineRuns, at, dim) : {}) });
       // An arc leader is one run, an arc to the DXF while nothing crops it.
       if (arc) {
         const run = arc.map(at);

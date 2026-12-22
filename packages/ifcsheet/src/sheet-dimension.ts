@@ -17,6 +17,11 @@ type Pt = { x: number; y: number };
 
 const dist = (p: Point2D, q: Point2D) => Math.hypot(q.x - p.x, q.y - p.y);
 
+/** Whether the layout's lines were drawn as laid out: each one run with the ends it was laid out with, none cut by a viewport's box. */
+export function drawnWhole(layout: DimensionLayout, runs: readonly (readonly Point2D[])[], at: (p: Pt) => Point2D): boolean {
+  return layout.lines.length === runs.length && layout.lines.every((l, i) => runs[i].length === 2 && dist(runs[i][0], at(l.a)) < 1e-9 && dist(runs[i][1], at(l.b)) < 1e-9);
+}
+
 /** `{ dimension }` for the line stroke of `shape` laid out as `layout`, or nothing when its lines were cut (`runs` are what was drawn). */
 export function sheetDimension(
   shape: { a: Pt; b: Pt; variant: 'aligned' | 'linear' }, layout: DimensionLayout, runs: readonly (readonly Point2D[])[], at: (p: Pt) => Point2D,
@@ -24,9 +29,7 @@ export function sheetDimension(
 ): { dimension: SheetDimension } | Record<string, never> {
   const [extA, , line] = layout.lines;
   if (!extA || !line || layout.arc) return {};
-  // Drawn whole: the extension lines and the dimension line are each one run with the ends they were laid out with.
-  const whole = layout.lines.length === runs.length && layout.lines.every((l, i) => runs[i].length === 2 && dist(runs[i][0], at(l.a)) < 1e-9 && dist(runs[i][1], at(l.b)) < 1e-9);
-  if (!whole) return {};
+  if (!drawnWhole(layout, runs, at)) return {};
   const from = at(line.a), to = at(line.b);
   return {
     dimension: {
