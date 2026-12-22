@@ -4,8 +4,9 @@
 
 import type { TranslationValue } from '../types';
 
-/** The SVG export of one sheet, offered in the export card of a stepped-into sheet beside the DXF. */
+/** The export card of a stepped-into sheet: its bar button, and the SVG beside the DXF. */
 export const wallSvgExportEn = {
+  'wall.export.open': 'Export',
   'wall.svg.export': 'Export SVG',
   'wall.svg.hint': 'An SVG keeps the sheet as it is drawn, for a web page or an illustration program.',
 } as const satisfies Record<string, TranslationValue>;
