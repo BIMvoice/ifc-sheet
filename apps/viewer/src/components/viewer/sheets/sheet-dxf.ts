@@ -143,7 +143,9 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     return { x0: x, x1: x + w, y0: h - (y + hh), y1: h - y };
   };
   // In a working file the sheet's own parts (frame, title block, notes) and a viewport's title are left out: they are not the building.
-  const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS' || (only !== undefined && !only.some((g) => g.contains(el)))));
+  // A cut face's pattern: one HATCH (its strokes skipped), or with `hatches: 'strokes'` its strokes as lines and no HATCH (`dxfIgnore`).
+  const strokes = useDxfExportOptions.getState().hatches === 'strokes';
+  const skip = (el: Element) => !!el.closest(`[data-export-ignore="true"], [data-export-ignore-dxf="true"], ${strokes ? '' : '[data-export-ignore-dxf="pattern"], '}clipPath, defs`) || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS' || (only !== undefined && !only.some((g) => g.contains(el)))));
   // Paper millimetres of an element's size in the file's units: one in paper, 1/s of a metre in a model.
   const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
@@ -243,7 +245,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   const draw = (el: SVGGraphicsElement): void => {
     if (firstScale) writer.setEntityLineTypeScale(firstScale / (frameOf(el, units)?.s ?? firstScale));
     if (el instanceof SVGPathElement && el.hasAttribute('data-dxf-pattern')) {
-      patternHatch(el);
+      if (!(strokes && el.hasAttribute('data-dxf-pattern-axes'))) patternHatch(el);
       return;
     }
     if (el.getAttribute('data-dxf-fill') === 'solid') {

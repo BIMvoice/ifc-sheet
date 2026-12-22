@@ -148,7 +148,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     ...(standard.openingLines ? { joinery: { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING, openingLines: standard.openingLines } } : {}),
     ...(annotations ? { annotations } : {}),
     // The set offers its DXFs (`dxf()`) from these sheets, so they keep the hatched faces, as `ifcsheet build --dxf` does.
-    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units), hatchPatterns: true },
+    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units), hatchPatterns: dxfWanted.hatches !== 'strokes' },
     onEmptyView: (view: ProjectView) => void emptyViews.push(view.name),
   });
 

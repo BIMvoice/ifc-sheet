@@ -21,16 +21,25 @@ import type { SheetPattern } from './dxf-hatch-pattern.js';
 export type DxfLayerScheme = 'pen' | 'element';
 /** `paper`: the sheet in millimetres. `model`: each view at its model size in metres; `model-mm`: the same in millimetres (#1078). */
 export type DxfUnits = 'paper' | 'model' | 'model-mm';
+/**
+ * How a cut face's material pattern is written: `pattern` (the default), one HATCH of the pattern per face, its lines defined in the
+ * file; `strokes`, the lines the sheet draws it with, as before. For a reader that drops HATCH patterns: FreeCAD 1.1.3 imports a file
+ * with them but shows no pattern.
+ */
+export type DxfHatches = 'pattern' | 'strokes';
 
 export interface DxfExportOptions {
   layers: DxfLayerScheme;
   units: DxfUnits;
+  /** Absent: `pattern`. */
+  hatches?: DxfHatches;
 }
 
 export const DEFAULT_DXF_EXPORT: DxfExportOptions = { layers: 'pen', units: 'paper' };
 
 export const DXF_LAYER_SCHEMES: readonly DxfLayerScheme[] = ['pen', 'element'];
 export const DXF_UNITS: readonly DxfUnits[] = ['paper', 'model', 'model-mm'];
+export const DXF_HATCHES: readonly DxfHatches[] = ['pattern', 'strokes'];
 
 /** Whether a DXF is a CAD working file: each view at its model size, not the sheet. */
 export const isModelUnits = (units: DxfUnits | undefined): boolean => units === 'model' || units === 'model-mm';

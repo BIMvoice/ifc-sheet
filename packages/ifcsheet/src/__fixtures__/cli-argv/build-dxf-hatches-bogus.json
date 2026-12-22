@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "s.pdf",
+  "--dxf",
+  "d",
+  "--dxf-hatches",
+  "lines"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build --dxf-layers is one of pen, element, --dxf-units one of paper, model, model-mm and --dxf-hatches one of pattern, strokes.\n"
+}

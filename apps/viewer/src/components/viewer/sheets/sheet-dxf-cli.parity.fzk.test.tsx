@@ -33,6 +33,8 @@ import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
+import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
+import { useDxfExportOptions } from './dxf-export-options';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 
 /** One entity of a DXF text: its type, layer and TEXT value, read from the group codes. */
@@ -80,7 +82,10 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     publishDrawingRuntime(null);
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
-  afterEach(() => resetProject());
+  afterEach(() => {
+    resetProject();
+    useDxfExportOptions.setState({ ...DEFAULT_DXF_EXPORT }, true);
+  });
 
   // happy-dom has no layout and does not map presentation attributes to computed style, which the DXF walker needs: a screen CTM (the identity: the sheet's units are
   // millimetres, only the layers and the text are compared here, not the places) and the stroke and fill an element's attributes give.
@@ -142,12 +147,12 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   }
 
   /** `ifcsheet build FZK --dxf`: the file the CLI wrote for A-101. */
-  async function cliDxf(project = false): Promise<string> {
+  async function cliDxf(project = false, more: readonly string[] = []): Promise<string> {
     const out = mkdtempSync(join(dir, 'run-'));
     const err: string[] = [];
     // The project the app holds now, saved as the app saves it (`build --project`): its drafts, the section marks and the hand-drawn line among them.
     const saved = project ? ['--project', (writeFileSync(join(out, 'set.ifcsheet'), serializeProject(projectDocument())), join(out, 'set.ifcsheet'))] : [];
-    const code = await run(['build', FZK_HAUS, ...saved, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf')], { stdout: () => undefined, stderr: (t) => void err.push(t) });
+    const code = await run(['build', FZK_HAUS, ...saved, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf'), ...more], { stdout: () => undefined, stderr: (t) => void err.push(t) });
     assert.equal(code, EXIT.ok, err.join(''));
     return readFileSync(join(out, 'dxf', 'A-101.dxf')).toString('latin1');
   }
@@ -300,7 +305,49 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.deepEqual(data(app), data(cli));
     assert.ok(cli.hatches.every((h) => h.scale > 0 && h.families.every((f) => f.angle === -45)), `the pattern as the plan shows it (${data(cli).join('; ')})`);
   });
+
+  // The way back for a reader that shows no HATCH pattern (FreeCAD 1.1.3 imports the file and draws none): `--dxf-hatches strokes` and
+  // the app's DXF option "Strokes" write the pattern as the lines the sheet draws it with, as before the pattern HATCH, and the same lines.
+  it('with hatches as strokes, write the wall\'s pattern as its strokes and no pattern HATCH, the same on both sides', async () => {
+    useDxfExportOptions.setState({ hatches: 'strokes' });
+    const app = await appDxf(undefined, 'BRICKCUT2');
+    const cli = await cliDxf(true, ['--dxf-hatches', 'strokes']);
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.deepEqual(patternHatchesOf(file).hatches, [], `${side}: no pattern HATCH`);
+      assert.ok(hatchStrokesOf(file).length > 50, `${side}: the pattern's strokes are on the hatch layer (${hatchStrokesOf(file).length})`);
+    }
+    // The same strokes, segment by segment to a fiftieth of a millimetre: the app may write two strokes that meet in line as one polyline
+    // where the CLI writes two lines, and an end may differ in the last written digit.
+    const left = hatchStrokesOf(cli);
+    const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 0.02);
+    for (const seg of hatchStrokesOf(app)) {
+      const at = left.findIndex((c) => near(c, seg) || near(c, [seg[2], seg[3], seg[0], seg[1]]));
+      assert.ok(at >= 0, `the app's stroke ${seg.map((v) => v.toFixed(2)).join(' ')} is one of the CLI's`);
+      left.splice(at, 1);
+    }
+    assert.deepEqual(left, [], 'every stroke of the CLI is one of the app\'s');
+  });
 });
+
+/** The stroke segments on the hatch layer of a DXF (`x0 y0 x1 y1`), a polyline's taken segment by segment. */
+function hatchStrokesOf(dxf: string): number[][] {
+  const l = dxf.split(/\r?\n/).map((v) => v.trim());
+  const start = l.findIndex((v, i) => v === 'ENTITIES' && l[i - 1] === '2');
+  const out: number[][] = [];
+  let type = '', codes: [string, string][] = [];
+  const flush = () => {
+    if (codes.find(([c]) => c === '8')?.[1] !== 'HATCH' || (type !== 'LINE' && type !== 'LWPOLYLINE')) return;
+    const n = (c: string) => codes.filter(([k]) => k === c).map(([, v]) => Number(v));
+    if (type === 'LINE') { out.push([n('10')[0], n('20')[0], n('11')[0], n('21')[0]]); return; }
+    const xs = n('10'), ys = n('20');
+    for (let i = 1; i < xs.length; i++) out.push([xs[i - 1], ys[i - 1], xs[i], ys[i]]);
+  };
+  for (let i = start + 1; i + 1 < l.length && !(l[i] === '0' && l[i + 1] === 'ENDSEC'); i += 2) {
+    if (l[i] === '0') { flush(); type = l[i + 1]; codes = []; } else codes.push([l[i], l[i + 1]]);
+  }
+  flush();
+  return out;
+}
 
 /** Each ATTRIB of a DXF: the block its INSERT places (the one before it), its tag and its value. */
 function attribsOf(dxf: string): { block: string; tag: string; value: string }[] {

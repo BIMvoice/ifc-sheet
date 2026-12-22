@@ -15,8 +15,12 @@
 import { penTags } from './dxf-tags';
 import type { Pen } from './viewport-pens';
 
-/** The attribute that keeps a pattern hatch's strokes out of the DXF. */
-export const dxfIgnore = (pen: Pen): { 'data-export-ignore-dxf'?: 'true' } => (pen.schemeHatch || pen.surface || pen.patterns?.length ? { 'data-export-ignore-dxf': 'true' } : {});
+/**
+ * The attribute that keeps a pattern hatch's strokes out of the DXF. A cut face's strokes are marked `pattern`: with the DXF option
+ * `hatches: 'strokes'` they are written as lines and its pattern HATCH is not (`sheet-dxf.ts`).
+ */
+export const dxfIgnore = (pen: Pen): { 'data-export-ignore-dxf'?: 'true' | 'pattern' } =>
+  pen.schemeHatch || pen.surface ? { 'data-export-ignore-dxf': 'true' } : pen.patterns?.length ? { 'data-export-ignore-dxf': 'pattern' } : {};
 
 export function SchemeHatchDxf({ pen }: { pen: Pen }) {
   if (pen.patterns?.length) {
