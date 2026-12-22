@@ -33,6 +33,7 @@ import { projectSetOf } from './project-set.js';
 import { projectSheetOptionsWithViews, type LeftOut } from './project-sheets.js';
 import { sheetGraphics, type DrawTurn } from './set-sheets.js';
 import type { SheetGraphic } from './sheet-graphic.js';
+import type { SheetSchedules } from './sheet-schedules.js';
 import { withTypedProjectName } from './title-block-fields.js';
 import { sheetFormat } from './units-and-numbers.js';
 
@@ -96,7 +97,7 @@ export async function drawForCheck({ model, joined, modelName, project, tagAllTy
   const document = typed ? { ...set.document, titleBlock: typed } : set.document;
   const format = sheetFormat(language, standard.unitsAndNumbers);
   const extras: Partial<Awaited<ReturnType<typeof projectSheetOptionsWithViews>>> = own && project ? await projectSheetOptionsWithViews(project, model, language, format, modelName, onLeftOut) : {};
-  if (joined && own && project && onLeftOut) schedulesOfHostAlone(project, onLeftOut);
+  if (joined && own && project && onLeftOut) schedulesOfHostAlone(project, extras.schedules, onLeftOut);
   let annotations = extras.annotations;
   let sheets = document.sheets;
   if (annotate) {
@@ -111,14 +112,18 @@ export async function drawForCheck({ model, joined, modelName, project, tagAllTy
   return { sheets: await drawWith(undefined, turn), language, drafts: [...(annotations?.drafts ?? [])], redraw: (drafts, between) => drawWith(drafts, between) };
 }
 
-/** Says, for each schedule a sheet shows, that it lists the host model alone: the other models' rows are not printed yet, so the check did not see them. */
-function schedulesOfHostAlone(project: ProjectFacts, onLeftOut: (left: LeftOut) => void): void {
+/**
+ * Says, for each schedule a sheet prints (`printed`), that it lists the host model alone: the other models' rows are not printed yet,
+ * so the check did not see them. A schedule the sheets do not print at all is already said to be left out, whole
+ * (`projectSheetOptions`), and is not said again.
+ */
+function schedulesOfHostAlone(project: ProjectFacts, printed: SheetSchedules | undefined, onLeftOut: (left: LeftOut) => void): void {
   const said = new Set<string>();
   for (const sheet of project.set.sheets) {
     for (const vp of sheet.viewports ?? []) {
       // The drawing register lists the set's own sheets, not a model.
       const schedule = project.schedules.find((s) => s.id === vp.viewId && s.kind !== 'register');
-      if (!schedule || said.has(`${sheet.id}\n${schedule.id}`)) continue;
+      if (!schedule || !(printed?.tables.has(schedule.id) || printed?.pages?.has(schedule.id)) || said.has(`${sheet.id}\n${schedule.id}`)) continue;
       said.add(`${sheet.id}\n${schedule.id}`);
       onLeftOut({ sheet: `${sheet.number} ${sheet.name}`.trim(), what: `the rows of the linked models in the ${schedule.kind} schedule "${schedule.name}"` });
     }
