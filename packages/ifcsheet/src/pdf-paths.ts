@@ -168,7 +168,7 @@ export function trueSizePage(doc: jsPDF, w: number, h: number): () => void {
   if (unit === 1) return () => {};
   const version = (doc as unknown as { __private__: { getPdfVersion(): string; setPdfVersion(v: string): void } }).__private__;
   if (version.getPdfVersion() < '1.6') version.setPdfVersion('1.6');
-  const context = doc.internal.getCurrentPageInfo().pageContext as unknown as { userUnit: number; mediaBox: { topRightX: number; topRightY: number } };
+  const context = doc.getCurrentPageInfo().pageContext as unknown as { userUnit: number; mediaBox: { topRightX: number; topRightY: number } };
   const size = (by: number) => {
     context.mediaBox.topRightX = (w * PT_PER_MM) / by;
     context.mediaBox.topRightY = (h * PT_PER_MM) / by;
