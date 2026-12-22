@@ -111,3 +111,12 @@ export function paintRegions(doc: jsPDF, regions: readonly (readonly Polyline[])
   }
   c.flush();
 }
+
+/**
+ * A PDF file identifier (`/ID`) as jsPDF's `setFileId` takes it: 32 hexadecimal digits. jsPDF answers any other text with a
+ * random identifier, silently, so a caller that pins the identifier (two PDFs of one set, the same byte for byte) is told.
+ */
+export function pdfFileId(value: string): string {
+  if (!/^[0-9a-fA-F]{32}$/.test(value)) throw new Error('A PDF file identifier is 32 hexadecimal digits.');
+  return value.toUpperCase();
+}

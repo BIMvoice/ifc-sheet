@@ -72,6 +72,14 @@ You need `--out`, `--handover`, or both. The options:
 | `--annotate` | Draft the dimensions, tags and level marks of "Annotate the set" before writing: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. `--annotate=dimension,tag` picks commands (`dimension`, `tag`, `level`); `--annotate="Name"` runs an annotation preset of the `--project`. What the project already drew is kept, and a second run adds only what is missing. |
 | `--include-far-elements` | Frame the views on everything, including small objects far from the building. |
 
+Two runs on the same model draw the same sheets. The PDF files still differ in two places: the creation date and the file identifier, which every PDF carries. To get the same file byte for byte, set `SOURCE_DATE_EPOCH` (seconds since 1970) for both runs:
+
+```bash
+SOURCE_DATE_EPOCH=1792454400 ifcsheet build AC20-FZK-Haus.ifc --out set.pdf
+```
+
+The PDF then states that time as its creation date, and its identifier is made from that time and the set's name. The date in the title blocks stays today's.
+
 ### The office template
 
 In the app, the project drawer's **My template** saves the open project as one office template: how the set is made (sheets, scales, numbering, schedules, title block), the library it is drawn with (layers, text and dimension styles, hatch patterns, materials, annotation types, symbols, view templates), the units, pens and hatch defaults, and the pattern, scale, text height, styles and layer you draw with at that moment. The model, the drawn sheets and the annotations are never in it. Turn on **Use for new projects** and a model with no project of its own starts from it; the switch is also on the start page, and the page the set arrives on lists what came from the template. **Update my template** shows what the open project would change in it before anything is written. The template is one `.bvset` file you can send to a colleague. Templates saved before this read as they did, and an older version of the app applies the sheet rules of a new one and ignores the rest. The command line applies the sheet rules and the numbering, not the library and the drafting settings.

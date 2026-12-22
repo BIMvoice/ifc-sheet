@@ -28,6 +28,7 @@ import { underlayNotes } from '../cli-underlays.js';
 import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
 import { type CliIo } from '../cli-command.js';
+import { pdfStampsOf } from '../cli-pdf-stamps.js';
 import { EXIT, type CliCommand } from '../cli-command.js';
 
 interface BuildArgs {
@@ -194,7 +195,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   // A working file per view (`sheetDxfFiles`) is named by its view.
   const viewName = (id: string) => set.document.views.find((v) => v.id === id)?.name;
   const dxfOptions = { ...(project?.set.cadLayers ? { cadLayers: project.set.cadLayers } : {}), lineTypes: project?.set.lineTypes ?? [], ...(args.dxfOptions ?? {}) };
-  const pdf = await exportPdf(args.pac ? pacPages(sheets, set, language, args.intervention, pacMode) : sheets, { title: set.document.name });
+  const pdf = await exportPdf(args.pac ? pacPages(sheets, set, language, args.intervention, pacMode) : sheets, { title: set.document.name, ...pdfStampsOf(set.document.name, process.env.SOURCE_DATE_EPOCH) });
   // What the template's rules met in this model (the other notes are the app's to show).
   for (const note of set.notes) if (note.key.startsWith('setTemplate.')) io.stdout(`${describeTemplateNote({ key: note.key as TemplateNoteKey, params: note.params }, language)}\n`);
   if (args.out) {

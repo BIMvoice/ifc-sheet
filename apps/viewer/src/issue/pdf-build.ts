@@ -24,6 +24,7 @@ import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
 import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
+import { pdfFileId } from '@bimvoice/ifcsheet/pdf-paths';
 import { lineWork, type LineWork } from './pdf-direct';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
 import { optionalContent, pdfText, type LayerName, type OptionalContent } from './pdf-ocg';
@@ -46,6 +47,11 @@ export interface PdfOptions {
   opis?: PacOpis;
   /** The creation date; now when omitted. */
   created?: Date;
+  /**
+   * The file's identifier (`/ID`), 32 hexadecimal digits; a random one when omitted. With `created`, the only bytes that
+   * differ between two PDFs of the same issue: given both, the file is the same byte for byte.
+   */
+  fileId?: string;
   /** How the embedded font files are read (the browser fetches them from `public/fonts/`). */
   loadFont?: FontLoader;
   /** Told what the PDF could not write as asked; the PDF is made anyway. */
@@ -207,6 +213,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   doc.setProperties({ title: fold(`${projectName} ${plan.name}`.trim()), subject: fold(`${labels.issue}: ${plan.name} (${plan.date})`), creator: 'IfcSheet' });
   if (options.archival) archival(doc, jsPDF.version, `${projectName} ${plan.name}`.trim(), created);
   else doc.setCreationDate(created);
+  if (options.fileId !== undefined) doc.setFileId(pdfFileId(options.fileId));
   doc.setDisplayMode('fullwidth', 'continuous', 'UseOutlines');
   const oc = optionalContent(doc);
   const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn);
