@@ -185,8 +185,12 @@ describe('PDF compression off the main thread, in an issue', () => {
     // The first page is handed over whole: the page takes no further turn and only waits for the worker.
     await until(() => log.finals.includes(true), 'the first page handed to the worker whole');
     const posts = log.posts.length;
+    const cancelledAt = performance.now();
     control.abort();
     await assert.rejects(building, isAbort);
+    // At once, not when the worker's time (10 s) runs out and the page takes the set back.
+    const tookMs = performance.now() - cancelledAt;
+    assert.ok(tookMs < 2000, `the PDF ended ${Math.round(tookMs)} ms after the Cancel`);
     assert.equal(log.ended, 1, 'the worker, in the middle of the set, is ended');
     assert.equal(log.posts.length, posts, 'nothing more is handed over');
     assert.equal(log.answers.length, 0, 'the worker never answered');
