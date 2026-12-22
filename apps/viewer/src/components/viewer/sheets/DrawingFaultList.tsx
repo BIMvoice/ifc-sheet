@@ -94,21 +94,21 @@ export function DrawingFaultList({ nav, skin, onLeave }: Props) {
         {safe > 0 ? <button type="button" className={skin.button} disabled={busy} title={t('drawingCheck.fixHint')} onClick={() => void fix()}>{t('drawingCheck.fix', { count: safe })}</button> : null}
       </div>
       {busy ? (
-        <div role="status" className={`${skin.note} flex flex-wrap items-center gap-2`}>
-          <span>{progress ? t(`drawingCheck.progress.${progress.phase}` as TranslationKey, { done: Math.min(progress.done + 1, progress.total), total: progress.total }) : t('drawingCheck.busy')}</span>
+        <div className={`${skin.note} flex flex-wrap items-center gap-2`}>
+          <output>{progress ? t(`drawingCheck.progress.${progress.phase}` as TranslationKey, { done: Math.min(progress.done + 1, progress.total), total: progress.total }) : t('drawingCheck.busy')}</output>
           <button type="button" className={skin.button} onClick={() => running.current?.abort()}>{t('drawingCheck.cancel')}</button>
         </div>
       ) : null}
-      {shown.state === 'stopped' && !busy ? <p role="status" className={skin.note}>{t('drawingCheck.stopped')}</p> : null}
+      {shown.state === 'stopped' && !busy ? <output className={`${skin.note} block`}>{t('drawingCheck.stopped')}</output> : null}
       {shown.state === 'refused' ? <p role="alert" className={skin.note}>{t(`drawingCheck.refused.${shown.why}` as TranslationKey)}</p> : null}
       {shown.state === 'failed' ? <p role="alert" className={skin.note}>{t('drawingCheck.failed', { reason: shown.reason })}</p> : null}
       {shown.state === 'done' ? (
         <>
           {shown.fixed ? (
-            <p role="status" className={skin.note}>
+            <output className={`${skin.note} block`}>
               {shown.fixed.applied.length > 0 ? t('drawingCheck.fixed', { count: shown.fixed.applied.length }) : t('drawingCheck.nothingFixed')}
               {shown.fixed.reverted.length > 0 ? ` ${t('drawingCheck.reverted', { count: shown.fixed.reverted.length })}` : ''}
-            </p>
+            </output>
           ) : null}
           <p className={skin.note}>{faults.length === 0 ? t('drawingCheck.none', { count: shown.result.sheets }) : t('drawingCheck.count', { count: faults.length })}</p>
           {faultsBySheet(faults).map((g) => (
