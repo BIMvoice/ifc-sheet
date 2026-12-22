@@ -21,7 +21,9 @@ export const GROUND_TOLERANCE_M = 0.3;
  * every plan is above (a site elevation as datum) that is the lowest.
  */
 export function groundPlan(views: readonly ProjectView[]): PlanProjectView | null {
-  const plans = views.filter((v): v is PlanProjectView => v.kind === 'plan' && !v.site);
+  // A discipline plan (foundation, structural, roof) draws its own level for one discipline: it is never the
+  // plan the marks point from, even when it shares the level of the only storey.
+  const plans = views.filter((v): v is PlanProjectView => v.kind === 'plan' && !v.site && !v.discipline);
   const byElevation = [...plans].sort((a, b) => a.level.elevation - b.level.elevation);
   return byElevation.find((v) => v.level.elevation >= -GROUND_TOLERANCE_M) ?? byElevation[byElevation.length - 1] ?? null;
 }

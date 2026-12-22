@@ -36,6 +36,13 @@ describe('the plan that carries the elevation marks and sections (#244)', () => 
     expect(pick(plan('-2', -6), plan('-1', -3))).toBe('-1');
   });
 
+  it('is never a discipline plan: a lone storey below ground keeps the marks on its own plan, not on the foundation plan of the same level', () => {
+    const foundation = plan('Basement foundation', -1, { discipline: 'foundation' } as Partial<ProjectView>);
+    expect(pick(plan('Basement', -1), foundation)).toBe('Basement');
+    expect(pick(foundation, plan('Basement', -1))).toBe('Basement');
+    expect(pick(plan('Level 1', 0), plan('Level 1 roof', 0, { discipline: 'roof' } as Partial<ProjectView>))).toBe('Level 1');
+  });
+
   it('ignores site plans and returns null with no plan', () => {
     expect(pick(plan('Site', 0, { site: true } as Partial<ProjectView>), plan('Level 1', 0.5))).toBe('Level 1');
     expect(groundPlan([])).toBeNull();
