@@ -43,6 +43,8 @@ export class MeshView {
   private readonly nz: number;
   private readonly offset: number;
   private readonly up: boolean;
+  /** Whether the view is seen from the other side: taken with the rest of the plane, so a call reads one plane throughout. */
+  private readonly flipped: boolean;
   /** A cardinal, unturned plane: x and y are two of the corner's own coordinates (`worldToDrawing`'s last lines). */
   private readonly cardinal: boolean;
   private readonly iu: 0 | 1 | 2;
@@ -56,6 +58,7 @@ export class MeshView {
     this.nz = custom ? custom.normal.z : plane.axis === 'z' ? 1 : 0;
     this.offset = custom ? custom.distance : plane.position;
     this.up = looksUp(plane);
+    this.flipped = plane.flipped;
     this.cardinal = !custom && turnOf(plane) === 0;
     // The in-plane axes of a cardinal plane: x sees (z, y), y sees (x, z), z sees (x, y).
     this.iu = plane.axis === 'x' ? 2 : 0;
@@ -78,8 +81,7 @@ export class MeshView {
       const size = Math.max(Math.ceil(n), this.px.length * 2);
       this.px = new Float64Array(size); this.py = new Float64Array(size); this.pd = new Float64Array(size);
     }
-    const { px, py, pd, plane, nx, ny, nz, offset, up, cardinal, iu, iv } = this;
-    const flipped = plane.flipped;
+    const { px, py, pd, plane, nx, ny, nz, offset, up, cardinal, iu, iv, flipped } = this;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < n; i++) {
       const wx = positions[i * 3] + ox, wy = positions[i * 3 + 1] + oy, wz = positions[i * 3 + 2] + oz;
