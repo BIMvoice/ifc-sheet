@@ -22,6 +22,7 @@ import { planOverheadRo } from '../catalogues/plan-overhead.ro';
 import { norwayRo } from '../catalogues/norway.ro';
 import { officeTemplateRo } from '../catalogues/office-template.ro';
 import { offlineRo } from '../catalogues/offline.ro';
+import { narrowWindowRo } from '../catalogues/narrow-window.ro';
 import { onboardingRo } from '../catalogues/onboarding.ro';
 import { pacRo } from '../catalogues/pac.ro';
 import { panelTitlesRo } from '../catalogues/panel-titles.ro';
@@ -128,6 +129,7 @@ export const roMZ = {
   ...norwayRo,
   ...officeTemplateRo,
   ...offlineRo,
+  ...narrowWindowRo,
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,
