@@ -31,9 +31,14 @@ export async function loadHouse(): Promise<LoadedPlanModel> {
 /** A new project with the set the Wall lays out for the house. */
 export function layOutHouseSet(): void {
   resetProject();
+  syncProjectWithModels([{ key: 'm', name: 'm' }], modelLevels('m'));
+  layOutLoadedSet();
+}
+
+/** The set the Wall lays out for the models loaded now, on the project as it stands (its models and levels already read): one model or several. */
+export function layOutLoadedSet(): void {
   clearDraftHistory();
   useViewDrawings.setState({ byView: {} });
-  syncProjectWithModels([{ key: 'm', name: 'm' }], modelLevels('m'));
   const { models, geometryResult } = useViewerStore.getState();
   const meshes = [...models.values()].flatMap((m) => m.geometryResult?.meshes ?? []);
   const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
@@ -53,4 +58,17 @@ export function drawTextOverText(): { viewId: string; ids: [string, string] } {
   commitDrafts([...useProjectStore.getState().drafts, a, b]);
   clearDraftHistory();
   return { viewId, ids: [a.id, b.id] };
+}
+
+/**
+ * A short plain text across the edge of a cut face that faces `+x` (`box` is the face's box on the view's drawing, metres), on a
+ * layer of its own: its baseline starts just inside the face and runs out over the edge, at mid height, so it crosses that edge
+ * and no other. The check lists it as a text over a cut outline. History is cleared after.
+ */
+export function drawTextOverCutEdge(viewId: string, box: { minY: number; maxX: number; maxY: number }, words: string): string {
+  const layerId = addLayer('A-ANNO-NOTE');
+  const note = newDraft(viewId, layerId, { type: 'text', p: { x: box.maxX - 0.04, y: (box.minY + box.maxY) / 2 }, text: words, height: 0.1, rotation: 0 });
+  commitDrafts([...useProjectStore.getState().drafts, note]);
+  clearDraftHistory();
+  return note.id;
 }
