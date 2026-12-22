@@ -45,7 +45,8 @@ const icon = HEADER_ICON_PILL;
 
 export function IfcSheetShell() {
   const { t } = useTranslation();
-  const files = useFileCommands();
+  // Preferred owner: the ribbon sits under this face, in an inert subtree.
+  const files = useFileCommands({ preferOwner: true });
   const reopenTour = useIfcSheetTour();
   const sheets = useProjectStore((s) => s.sheets);
   const dirty = useProjectStore((s) => s.dirty);
