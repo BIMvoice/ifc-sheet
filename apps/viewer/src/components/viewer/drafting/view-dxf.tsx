@@ -84,7 +84,8 @@ export function ViewSvg({ view, drawing, axis, drafts, layers, extraPatterns, ov
           <SchemeHatchDxf pen={p} />
         </Fragment>
       ))}
-      <OverlayPaths overlays={symbolsOnce} transform={MM} axis={axis} />
+      {/* This SVG is in model millimetres: a paper millimetre of a label is the view's scale of them, as on its sheet. */}
+      <OverlayPaths overlays={symbolsOnce} transform={MM} axis={axis} textScale={view.scale ?? 100} />
       {inDrawOrder(drafts, layers).map((e) => {
         const color = colour.get(e.layerId);
         if (color === null) return null;

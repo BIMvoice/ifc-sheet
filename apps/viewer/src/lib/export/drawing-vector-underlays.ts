@@ -2,19 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { centredTextDrop } from '@bimvoice/ifcsheet';
 import { DXF_TEXT_LINE_HEIGHT_FACTOR } from '@/lib/drawing/dxf-text-layout';
 import type { DxfUnderlayRenderData } from '@/hooks/useDxfUnderlay';
 import type { DXFUnderlayOptions } from '@ifc-lite/drawing-2d';
 import type { jsPDF } from 'jspdf';
 
-/** Map a DXF vertical justification onto an SVG dominant-baseline. */
-function dxfValignToBaseline(valign: 'baseline' | 'bottom' | 'middle' | 'top'): string {
-  switch (valign) {
-    case 'bottom': return 'text-after-edge';
-    case 'middle': return 'central';
-    case 'top': return 'text-before-edge';
-    default: return 'alphabetic';
-  }
+/** How far under its DXF anchor a text's baseline stands: the SVG places it itself, not every reader knows `dominant-baseline`. */
+function baselineDrop(valign: 'baseline' | 'bottom' | 'middle' | 'top', size: number): number {
+  return valign === 'top' ? size : valign === 'middle' ? centredTextDrop(size) : 0;
 }
 
 /** The package facade accepts metre geometry. Placement has already run once. */
@@ -149,7 +145,7 @@ export function buildDxfUnderlaySvg(
         .split('\n')
         .map((line, i) => `<tspan x="${anchor.x.toFixed(4)}" dy="${i === 0 ? 0 : (fontSize * DXF_TEXT_LINE_HEIGHT_FACTOR).toFixed(4)}">${escapeXml(line)}</tspan>`)
         .join('');
-      svg += `      <text x="${anchor.x.toFixed(4)}" y="${anchor.y.toFixed(4)}" font-family="Arial, sans-serif" font-size="${fontSize.toFixed(4)}" fill="${text.color}" text-anchor="${anchorAttr}" dominant-baseline="${dxfValignToBaseline(text.valign)}" transform="rotate(${angle.toFixed(2)} ${anchor.x.toFixed(4)} ${anchor.y.toFixed(4)})">${content}</text>\n`;
+      svg += `      <text x="${anchor.x.toFixed(4)}" y="${(anchor.y + baselineDrop(text.valign, fontSize)).toFixed(4)}" font-family="Arial, sans-serif" font-size="${fontSize.toFixed(4)}" fill="${text.color}" text-anchor="${anchorAttr}" transform="rotate(${angle.toFixed(2)} ${anchor.x.toFixed(4)} ${anchor.y.toFixed(4)})">${content}</text>\n`;
     }
 
     svg += '    </g>\n';
