@@ -11,19 +11,24 @@
  * between slices, and its strings are let go; jsPDF keeps a one-line stand-in for it, and when it writes the file it
  * is handed the bytes already made.
  *
+ * The deflating itself is done by a worker where one can run (`pdf-deflate.worker.ts`): the page only turns the
+ * strings to bytes, a batch at a time with a turn after each, and hands them over. Where none can run (Node, where the
+ * tests drive this) or the worker fails, the page deflates them itself, a slice at a time with a turn between slices.
+ * Both feed the deflater the same way (`pdf-deflate.ts`), so the stream is the same bytes whichever made it.
+ *
  * The file is the same to a reader: each stream inflates to exactly the bytes jsPDF would have deflated (the page's
  * strings joined by a line feed, a byte a character), at the same level, as one zlib stream under `/FlateDecode`.
- * The deflated bytes themselves can differ by a few, since a stream fed in pieces ends its blocks elsewhere.
+ * The deflated bytes themselves can differ by a few from jsPDF's, since a stream fed in pieces ends its blocks elsewhere.
  */
 
-import { Zlib } from 'fflate';
 import type { jsPDF } from 'jspdf';
-import { pageTurn, type Turn } from './turns';
+import { CHUNK, zlibFeed, type DeflateWorker, type ZlibFeed } from './pdf-deflate';
+import { isAbort, pageTurn, type Turn } from './turns';
 
-/** The bytes handed to the deflater at a time (the size its buffer is made for). */
-const CHUNK = 65536;
-/** The bytes deflated between two turns of the event loop: some tens of milliseconds of work. */
-export const SLICE_BYTES = 8 * CHUNK;
+/** The bytes the page deflates between two turns of the event loop: two units of work, some milliseconds. */
+export const SLICE_BYTES = 2 * CHUNK;
+/** The bytes the page hands the worker at a time, with a turn after each: only turned from characters here, not deflated. */
+export const WORKER_BATCH_BYTES = 4 * CHUNK;
 /** The characters of the written file turned to bytes between two turns. */
 const OUTPUT_SLICE = 4 * 1024 * 1024;
 /** What a finished page holds in jsPDF in place of its content: a PDF comment no drawing writes. */
@@ -37,39 +42,102 @@ function binary(bytes: Uint8Array): string {
 }
 
 /**
- * `strings` joined by line feeds, deflated as one zlib stream (a byte a character, as jsPDF reads a page), with a
- * turn of the event loop after every `sliceBytes` of them. Returns the stream as a string of one character a byte.
+ * `strings` joined by line feeds as bytes (a byte a character, as jsPDF reads a page), handed to `take` a full
+ * `batch` at a time and then what is left, even nothing, as the last. `fresh`: each batch is a buffer of its own,
+ * for a taker that keeps it or gives it away.
  */
-export async function deflateStrings(strings: readonly string[], turn: Turn = pageTurn, sliceBytes = SLICE_BYTES): Promise<string> {
-  const out: string[] = [];
-  // No options: the level jsPDF's own `zlibSync` call takes.
-  const deflater = new Zlib((data) => { out.push(binary(data)); });
-  const buffer = new Uint8Array(CHUNK);
+async function inBatches(strings: readonly string[], batch: number, fresh: boolean, take: (bytes: Uint8Array, final: boolean) => Promise<void>): Promise<void> {
+  let buffer = new Uint8Array(batch);
   let fill = 0;
-  let sinceTurn = 0;
-  const flush = async () => {
-    deflater.push(buffer.subarray(0, fill));
-    sinceTurn += fill;
+  const full = async () => {
+    await take(buffer, false);
+    if (fresh) buffer = new Uint8Array(batch);
     fill = 0;
-    if (sinceTurn >= sliceBytes) {
-      sinceTurn = 0;
-      await turn();
-    }
   };
   for (let n = 0; n < strings.length; n++) {
     if (n > 0) {
       buffer[fill++] = 10;
-      if (fill === CHUNK) await flush();
+      if (fill === batch) await full();
     }
     const s = strings[n];
     for (let i = 0; i < s.length;) {
-      const end = Math.min(s.length, i + CHUNK - fill);
+      const end = Math.min(s.length, i + batch - fill);
       while (i < end) buffer[fill++] = s.charCodeAt(i++);
-      if (fill === CHUNK) await flush();
+      if (fill === batch) await full();
     }
   }
-  deflater.push(buffer.subarray(0, fill), true);
+  await take(buffer.subarray(0, fill), true);
+}
+
+/**
+ * `strings` joined by line feeds, deflated here as one zlib stream, with a turn of the event loop after every
+ * `sliceBytes` of them. Returns the stream as a string of one character a byte. `feed` is the stream being written.
+ */
+export async function deflateStrings(strings: readonly string[], turn: Turn = pageTurn, sliceBytes = SLICE_BYTES, feed: ZlibFeed = zlibFeed()): Promise<string> {
+  const out: string[] = [];
+  let sinceTurn = 0;
+  await inBatches(strings, CHUNK, false, async (bytes, final) => {
+    out.push(binary(feed(bytes, final)));
+    if (final) return;
+    sinceTurn += bytes.length;
+    if (sinceTurn >= sliceBytes) {
+      sinceTurn = 0;
+      await turn();
+    }
+  });
   return out.join('');
+}
+
+/**
+ * The same stream as {@link deflateStrings}, deflated by `worker`: the page turns the strings to bytes a batch of
+ * `WORKER_BATCH_BYTES` at a time, gives each away and takes a turn, and joins what the worker sends back. Rejects
+ * when the worker fails or `turn` does (a Cancel); the worker is then in the middle of a stream and must be ended.
+ */
+export async function deflateStringsOffThread(strings: readonly string[], worker: DeflateWorker, turn: Turn = pageTurn): Promise<string> {
+  const out: string[] = [];
+  let posted = 0;
+  let answered = 0;
+  let ended = false;
+  let failure: Error | null = null;
+  const answers = new Promise<void>((resolve, reject) => {
+    const fail = (why: string) => {
+      failure = new Error(why);
+      reject(failure);
+    };
+    worker.onmessage = ({ data }) => {
+      if ('error' in data) return fail(data.error);
+      out.push(binary(data.data));
+      answered++;
+      if (ended && answered === posted) resolve();
+    };
+    worker.onerror = (event) => fail(event.message ?? 'The worker that compresses the PDF failed.');
+  });
+  const handed = inBatches(strings, WORKER_BATCH_BYTES, true, async (bytes, final) => {
+    // The worker has failed: nothing more is handed to it.
+    if (failure) throw failure;
+    posted++;
+    ended = final;
+    worker.postMessage({ bytes, final }, [bytes.buffer as ArrayBuffer]);
+    if (!final) await turn();
+  });
+  try {
+    await Promise.all([handed, answers]);
+  } finally {
+    worker.onmessage = null;
+    worker.onerror = null;
+  }
+  return out.join('');
+}
+
+let makeWorker: (() => DeflateWorker) | null = typeof Worker === 'undefined'
+  ? null
+  : () => new Worker(new URL('./pdf-deflate.worker.ts', import.meta.url), { type: 'module' }) as unknown as DeflateWorker;
+
+/** For tests: replace how the worker is made (`null` = none can run). Returns the way back. */
+export function setDeflateWorkerFactoryForTests(factory: (() => DeflateWorker) | null): () => void {
+  const before = makeWorker;
+  makeWorker = factory;
+  return () => { makeWorker = before; };
 }
 
 interface Filtered { data: string; reverseChain: string }
@@ -81,6 +149,8 @@ export interface PageStreams {
   finish(n: number): Promise<void>;
   /** The file's bytes: what `doc.output('arraybuffer')` gives, with the finished pages' streams as they were made. */
   output(): Promise<Uint8Array>;
+  /** Ends the worker, if one was started. `output` does it too; this is for a set that is stopped before its file is written. */
+  dispose(): void;
 }
 
 const flateOnly = (chain: string | string[]) => Array.isArray(chain) && chain.length === 1 && chain[0] === 'FlateEncode';
@@ -90,17 +160,42 @@ export function pageStreams(doc: jsPDF, filters: StreamFilters, turn: Turn = pag
   const pages = (doc.internal as unknown as { pages: string[][] }).pages;
   /** A finished page's stand-in, with its page and its stream. */
   const made = new Map<string, { n: number; stream: string }>();
+  /** How a worker is made, until one fails: the rest of the set is then compressed here. */
+  let factory = makeWorker;
+  let worker: DeflateWorker | null = null;
+  const dispose = () => {
+    worker?.terminate();
+    worker = null;
+  };
+  /** The page's stream from the worker; null when none can run or it failed, and the page compresses it itself. */
+  const offThread = async (page: readonly string[]): Promise<string | null> => {
+    if (!factory) return null;
+    try {
+      worker ??= factory();
+      return await deflateStringsOffThread(page, worker, turn);
+    } catch (err) {
+      // Stopped in the middle of a stream: the worker is ended, and the next page starts another.
+      dispose();
+      if (isAbort(err)) throw err;
+      console.warn('[issue] the PDF compression worker failed, compressing on the page', err);
+      factory = null;
+      return null;
+    }
+  };
   return {
+    dispose,
     async finish(n) {
       const page = pages[n];
       if (!page || (page.length === 1 && made.has(page[0]))) return;
       const standIn = `${STAND_IN}${n}`;
-      made.set(standIn, { n, stream: await deflateStrings(page, turn) });
+      made.set(standIn, { n, stream: (await offThread(page)) ?? (await deflateStrings(page, turn)) });
       // In place: jsPDF holds this very list as the page.
       page.length = 0;
       page.push(standIn);
     },
     async output() {
+      // Every page is finished by now: the worker has nothing left to do.
+      dispose();
       const drawnOn = () => new Error('A PDF page was drawn on after it was finished, or the document is not compressed.');
       for (const [standIn, { n }] of made) if (pages[n].length !== 1 || pages[n][0] !== standIn) throw drawnOn();
       const own = filters.processDataByFilters;
