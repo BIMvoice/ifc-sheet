@@ -72,6 +72,7 @@ import { ionUploadRo } from '../catalogues/ion-upload.ro';
 import { issueChangesRo } from '../catalogues/issue-changes.ro';
 import { issueProgressRo } from '../catalogues/issue-progress.ro';
 import { issueRo } from '../catalogues/issue.ro';
+import { issuePensRo } from '../catalogues/issue-pens.ro';
 import { joineryRo } from '../catalogues/joinery.ro';
 import { keyboardShortcutsRo } from '../catalogues/keyboard-shortcuts.ro';
 import { ifcClassRo } from '../catalogues/ifc-class.ro';
@@ -156,6 +157,7 @@ export const roAL = {
   ...issueChangesRo,
   ...issueProgressRo,
   ...issueRo,
+  ...issuePensRo,
   ...joineryRo,
   ...keyboardShortcutsRo,
   ...joineryCellRo,
