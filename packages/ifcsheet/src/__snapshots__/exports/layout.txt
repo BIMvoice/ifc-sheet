@@ -19,6 +19,7 @@ FRAME_MARGIN_MM: value
 FRAMING_RULE: value
 FarElement: type (type-only)
 Footprint: type (type-only)
+FoundationReach: type (type-only)
 FrameProblem: type (type-only)
 FramedElement: type (type-only)
 Framing: type (type-only)
@@ -106,6 +107,8 @@ fitViewportBox: value
 fitsScale: value
 fittingScale: value
 formatNumber: value
+foundationBottomOf: value
+foundationReach: value
 frameElements: value
 frameEntities: value
 frameOf: value

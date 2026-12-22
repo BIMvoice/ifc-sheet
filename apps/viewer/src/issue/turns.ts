@@ -37,6 +37,30 @@ export function breather(ms = 50, turn: Turn = pageTurn): Turn {
   };
 }
 
+/** What a stopped piece of the issue rejects with: an `AbortError`, as a stopped `fetch` does. A cancel, not a failure. */
+export const abortError = (): Error => new DOMException('The issue was cancelled.', 'AbortError');
+
+/** Throws an `AbortError` once `signal` is aborted. */
+export function stopIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw abortError();
+}
+
+/** Whether `err` is a cancel (an `AbortError`), which is said as one and not as something that went wrong. */
+export const isAbort = (err: unknown): boolean => typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError';
+
+/**
+ * `turn`, stopped by `signal`: a Cancel arrives during a turn, so it is read right after one, and once it has
+ * arrived no further turn is taken. The work that awaits it ends there, with an `AbortError`.
+ */
+export function stoppable(turn: Turn, signal: AbortSignal | undefined): Turn {
+  if (!signal) return turn;
+  return async () => {
+    stopIfAborted(signal);
+    await turn();
+    stopIfAborted(signal);
+  };
+}
+
 /** The prefix of the measures `phase` leaves on the performance timeline (`tests/e2e/issue-pdf-measure.e2e.spec.ts` reads them). */
 export const PHASE_PREFIX = 'ifcsheet:issue:';
 

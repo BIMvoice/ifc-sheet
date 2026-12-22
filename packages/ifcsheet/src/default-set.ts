@@ -19,6 +19,7 @@
 import { hasDrawableGeometry } from './drawable.js';
 import { buildDrawingSet, groundPlan, groupsThatDoNotFit, type ModelExtent, type SetGroup } from './drawing-set.js';
 import type { ElevationProjectView, NumberingScheme, PlanProjectView, ProjectDocument, ProjectLevel, ProjectView, SectionProjectView, SheetTemplate, TemplateSeries } from './document.js';
+import { foundationReach } from './foundation-plan.js';
 import { freshProjectId } from './ids.js';
 import { nameLanguageOf, nameOf, withNameLanguage } from './names.js';
 import { DEFAULT_SCHEME } from './numbering.js';
@@ -43,6 +44,8 @@ export interface SetModel {
   extent: ModelExtent | null;
   /** The extent was framed on everything, far-away small elements included; the document records the setting. */
   includeFarElements?: boolean;
+  /** How far down the building's foundations take the lowest plans, in the levels' frame (`foundationBottomOf`: the footings' underside, a pile's head), metres; absent when it has none. */
+  foundationBottom?: number;
   proposalInput(level: ProjectLevel): ProposalInput | null;
 }
 
@@ -132,6 +135,11 @@ class Planner {
     }
   }
 
+  /** The plans of the lowest level see down to the footings below its floor (`foundationReach`, #1031); a plan with a depth of its own keeps it. */
+  foundations(bottom: number | undefined): void {
+    for (const reach of foundationReach(this.views, this.levels, bottom)) this.patch(reach.viewId, { viewDepth: reach.viewDepth });
+  }
+
   /**
    * The site plan a template with a `site` rule draws: the ground storey's cut, flagged `site`, at the scale the rule
    * asks for. None when the project has one already (the app's `ensureSitePlan` keeps the first too) or has no plan.
@@ -215,6 +223,7 @@ function generateSet(model: SetModel, options: DefaultSetOptions): DefaultSet | 
   const levels = levelsFromStoreys(model.storeys);
   const planner = new Planner(levels, model.extent, now);
   planner.plans();
+  planner.foundations(model.foundationBottom);
   planner.elevations();
   planner.sitePlan(options.setTemplate);
   planner.planScales(templates, options.setTemplate);
