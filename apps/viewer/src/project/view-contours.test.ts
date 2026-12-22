@@ -58,6 +58,20 @@ describe('a LandXML model on a site plan (#182)', () => {
     assert.deepEqual(terrainMeshes(new Map(), [typed, { ...mesh, ifcType: 'IfcWall' }]), [typed]);
   });
 
+  it('reads the terrain meshes in the model\'s order, whatever order they were delivered in', { skip: missing }, () => {
+    // Before, the terrain kept the order the geometry workers delivered it in, so a site plan's contour lines came out in another order from one load to the next.
+    const mesh = sampleMesh();
+    const low = { ...mesh, expressId: 3 }, high = { ...mesh, expressId: 8, positions: mesh.positions.map((v, i) => (i % 3 === 1 ? v + 0.2 : v)) };
+    const loaded = (meshes: MeshData[]): ReadonlyMap<string, TerrainSource> => new Map([['terrain', { landXmlDocument: {}, geometryResult: { meshes } }]]);
+    assert.deepEqual(terrainMeshes(loaded([high, low]), undefined).map((m) => m.expressId), [3, 8]);
+    assert.deepEqual(terrainMeshes(loaded([low, high]), undefined).map((m) => m.expressId), [3, 8]);
+    const geographic = [{ ...high, ifcType: 'IfcGeographicElement' }, { ...low, ifcType: 'IfcGeographicElement' }];
+    assert.deepEqual(terrainMeshes(new Map(), geographic).map((m) => m.expressId), [3, 8]);
+    const drawn = (meshes: MeshData[]) => withViewContours(halfCut(), plan(), loaded(meshes), { meshes });
+    assert.ok(drawn([low, high]).lines.length > drawn([low]).lines.length, 'both surfaces give contours');
+    assert.deepEqual(drawn([high, low]), drawn([low, high]));
+  });
+
   it('draws contours in place of the half-height cut, on the sheet pens', { skip: missing }, () => {
     const mesh = sampleMesh();
     const raw = halfCut();

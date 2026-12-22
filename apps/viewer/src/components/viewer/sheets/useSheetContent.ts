@@ -23,6 +23,7 @@ import { registerViewportBoxes } from '@/project/sheet-viewport-boxes';
 import { useSetExtent } from '@/project/set-extent';
 import { autoFits, setPlanSlots, viewportBox } from '@/project/sheets';
 import { useViewDrawings } from '@/project/view-drawings';
+import { heldInModelOrder } from '@/lib/drawing/generation/model-order';
 import { draftsOfView } from '@/drafting/draft-store';
 import { settleLevelDrafts } from '@/drafting/level-sync';
 import { levelResolverFor } from '@/drafting/level-resolver';
@@ -155,13 +156,15 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         // The detail level (#444) at the viewport's scale, the function the headless sheets call (`sheetGraphic`).
         const detail = resolveDetailLevel(graphics, vp.scale);
         const kept = raw ? atBelowGround(atDetailLevel(withViewPlanSymbols(withoutHiddenElements(withViewContours(raw, view, loadedModels, geometryResult, { scale: vp.scale, locale: sheetLocale }), graphics, renderIdGlobalId), view, graphics), detail), resolveBelowGround(graphics)) : null;
-        const symbolMeshes = withoutHiddenElementMeshes(phaseMeshes(geometryResult?.meshes, phases), graphics, renderIdGlobalId);
+        // In the model's order, as the cut's meshes are (`heldInModelOrder`): the symbols and the surfaces come out in the order of the meshes they are read from.
+        const modelMeshes = heldInModelOrder(geometryResult?.meshes);
+        const symbolMeshes = withoutHiddenElementMeshes(phaseMeshes(modelMeshes, phases), graphics, renderIdGlobalId);
         const symbols = view && kept ? planOverlays(view, kept.config.plane, symbolMeshes, flips, hiddenClasses(graphics), kept, vp.scale, standard.pens, detail, graphics, extraPatterns) : [];
         // No hidden line is drawn through a plan's window (#557): cut at the frames its symbols draw, as the engine's sheets do (`window-hidden.ts`).
         const windows = view?.kind === 'plan' && view.discipline !== 'roof' ? symbols.filter((o) => o.ifcType === 'IfcWindow').flatMap((o) => closedOutlines(o.shapes)) : [];
         // Nor under a symbol's solid line (`withoutHiddenOnShapes`): the symbol draws that edge as seen.
         const plain = kept ? withoutHiddenOnShapes(withoutHiddenInWindows(kept, windows), solidSymbolShapes(symbols)) : null;
-        const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, geometryResult?.meshes), renderIdGlobalId, cutMaterialName) : null;
+        const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, modelMeshes), renderIdGlobalId, cutMaterialName) : null;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
         const overlays = [...symbols, ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];

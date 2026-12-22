@@ -215,7 +215,7 @@
    "lines": {
     "paths": 382,
     "points": 764,
-    "hash": "fcbb74b3b0aadbd5"
+    "hash": "e5b8587d085f0560"
    },
    "marks": {
     "paths": 0,
@@ -245,7 +245,7 @@
      "paths": 213,
      "regions": 0,
      "points": 426,
-     "hash": "02cd59db8d449b09"
+     "hash": "4b5562297504f715"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -253,7 +253,7 @@
      "paths": 154,
      "regions": 0,
      "points": 308,
-     "hash": "55f113185bcc0cb5"
+     "hash": "48b696ab36324001"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -341,7 +341,7 @@
    "lines": {
     "paths": 897,
     "points": 1794,
-    "hash": "a45fa1a6f1b2e5ca"
+    "hash": "b964e621844deb51"
    },
    "marks": {
     "paths": 0,
@@ -368,18 +368,18 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 297,
+     "paths": 305,
      "regions": 0,
-     "points": 594,
-     "hash": "6aecb6753d43c437"
+     "points": 610,
+     "hash": "91220e887b7ac31a"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
      "dash": "",
-     "paths": 361,
+     "paths": 369,
      "regions": 0,
-     "points": 722,
-     "hash": "1258a28fa068e236"
+     "points": 738,
+     "hash": "5bdc4298df5b961c"
     },
     "SEEN stroke=#000000 fill=- #3": {
      "width": 0.5,
@@ -467,7 +467,7 @@
    "lines": {
     "paths": 2259,
     "points": 4518,
-    "hash": "d10bd68cec39bbbd"
+    "hash": "1565554e3904d927"
    },
    "marks": {
     "paths": 0,
@@ -510,10 +510,10 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 609,
+     "paths": 604,
      "regions": 0,
-     "points": 1218,
-     "hash": "281a0be45a508378"
+     "points": 1208,
+     "hash": "23e9fe592e211dec"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
@@ -521,7 +521,7 @@
      "paths": 200,
      "regions": 0,
      "points": 400,
-     "hash": "537536d51eacae69"
+     "hash": "5848aed022d4a8dd"
     }
    },
    "texts": [

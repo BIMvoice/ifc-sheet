@@ -28,7 +28,7 @@
  * along the vertical.
  */
 
-import { vec3, type CameraFrame, type Drawing2D, type Vec3 } from '@ifc-lite/drawing-2d';
+import { inElementOrder, vec3, type CameraFrame, type Drawing2D, type Vec3 } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ProjectLevel, ProjectView } from './document.js';
 import { generateCameraDrawing } from './camera-drawing.js';
@@ -161,6 +161,9 @@ export async function drawAxonometricView(
   /** Called often while the drawing is made (`GeneratorOptions.onTick`): the drawing worker's heartbeat (#863). */
   onTick?: () => void,
 ): Promise<Drawing2D> {
+  // By element (`inElementOrder`), as a set's views are cut (`generateViewDrawings`): the engine's set, the app's drawing worker
+  // and a caller with the meshes in the order they loaded draw the same view, polygon for polygon.
+  meshes = inElementOrder([...meshes]);
   const camera = axonometricCamera(view);
   const scaleFactor = view.scale ?? 100;
   const clip = cutawayClipOf(view, levels);
