@@ -44,11 +44,16 @@ describe.skipIf(missing !== null)('foundations: a category and pen of their own,
     expect(new Set([...plan, ...sections].map((l) => categoryIdOf(l.ifcType)))).toEqual(new Set(['foundation']));
   });
 
-  it('foundations: a category and pen of their own draws the footing heavy where cut, and seen or hidden as other structure', () => {
+  it('foundations: a category and pen of their own draws the footing\'s cut with the foundations\' pen, not `other`\'s', () => {
     const s = viewStyler({ graphics: undefined });
     const cut = sections.filter((l) => l.category === 'cut');
     expect(cut.length).toBeGreaterThan(0);
-    for (const l of cut) expect(s.line(l).weight).toBe(PEN_TABLE.weights.heavy.cut);
+    const light = viewStyler({ graphics: { categories: { foundation: { lineWeight: 'light' } } } });
+    const otherLight = viewStyler({ graphics: { categories: { other: { lineWeight: 'light' } } } });
+    for (const l of cut) {
+      expect(light.line(l).weight).toBe(PEN_TABLE.weights.light.cut);
+      expect(otherLight.line(l)).toEqual(s.line(l));
+    }
     for (const l of plan) expect(s.line(l)).toEqual(s.line({ ...l, ifcType: 'IfcColumn' }));
   });
 

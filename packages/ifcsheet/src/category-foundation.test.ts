@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Foundations: a category and pen of their own. IfcFooting and IfcPile leave `other`; a cut one takes the heavy pen, and an
+ * Foundations: a category and pen of their own. IfcFooting and IfcPile leave `other`, keeping the look they had there; and an
  * older file that hides or restyles `other` still does so to them.
  */
 
@@ -23,22 +23,23 @@ describe('foundations: a category and pen of their own', () => {
     expect(VIEW_CATEGORY_CLASSES.find((c) => c.id === 'other')?.classes).toEqual(['IfcBuildingElementProxy', 'IfcPlate']);
   });
 
-  it('foundations: a category and pen of their own cuts with the heavy pen; seen and hidden lines as other structure', () => {
+  it('foundations: a category and pen of their own keeps the look footings had: seen and hidden lines as other structure', () => {
     const s = viewStyler({ graphics: undefined });
     for (const ifcType of ['IfcFooting', 'IfcPile']) {
-      expect(s.face(face(ifcType)).weight).toBe(PEN_TABLE.weights.heavy.cut);
-      expect(s.line(line(ifcType, 'cut')).weight).toBe(PEN_TABLE.weights.heavy.cut);
       for (const category of ['projection', 'silhouette', 'hidden']) {
         expect(s.line(line(ifcType, category))).toEqual(s.line(line('IfcColumn', category)));
       }
     }
-    // Other elements keep the plain cut pen.
-    expect(s.line(line('IfcPlate', 'cut')).weight).toBe(PEN_TABLE.pens.cut);
   });
 
   it('foundations: a category and pen of their own gives way to the view\'s weight for it', () => {
     const s = viewStyler({ graphics: { categories: { foundation: { lineWeight: 'light' } } } });
     expect(s.line(line('IfcFooting', 'cut')).weight).toBe(PEN_TABLE.weights.light.cut);
+    // Its own pen: the foundations' weight leaves `other` alone, and `other`'s leaves a footing alone.
+    const plain = viewStyler({ graphics: undefined });
+    expect(s.line(line('IfcPlate', 'cut'))).toEqual(plain.line(line('IfcPlate', 'cut')));
+    const otherLight = viewStyler({ graphics: { categories: { other: { lineWeight: 'light' } } } });
+    expect(otherLight.line(line('IfcFooting', 'cut'))).toEqual(plain.line(line('IfcFooting', 'cut')));
   });
 
   it('foundations: a category and pen of their own follows `other` in a file from before, and not in one from after', () => {

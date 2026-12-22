@@ -9,8 +9,6 @@
  *
  * The layers, each later one winning field by field:
  *
- *   0. the category's own pen, where it has one: a foundation is cut with the `heavy` pen. Seen and hidden lines take the
- *      same pens as other structure;
  *   1. the view's graphic override preset (`presetId`), including its property rules (`FireRating >= 60`): they read the
  *      element's properties through `propertiesOf`;
  *   2. the cut face's building material (`materialFill`, a fill only);
@@ -187,17 +185,12 @@ export interface ViewStyler {
 /** What the preset's rules say of one element: only the fields a matched rule set. */
 interface Ruled { stroke?: string; fill?: string; weight?: CategoryLineWeight | number }
 
-/** The weight word a category's cut takes when no layer says one. */
-const CATEGORY_CUT_WEIGHT: Readonly<Record<string, CategoryLineWeight>> = { foundation: 'heavy' };
-
 const NO_ELEMENT = Object.freeze({}) as ElementStyle['own'];
 
 /** What the layers say of one element (by entity, class and phase): resolved once, shared by all its faces and lines. */
 interface Entity {
   visible: boolean;
   category: CategoryGraphics | undefined;
-  /** The category's own cut pen (`CATEGORY_CUT_WEIGHT`). */
-  cutDefault: CategoryLineWeight | undefined;
   /** The view's own word on the category, which the template's mapping does not beat (the category itself when there is no mapping). */
   viewCategory: CategoryGraphics | undefined;
   classStyle: StyleRuleStyle;
@@ -249,7 +242,6 @@ export function viewStyler(inputs: ViewStyleInputs): ViewStyler {
     e = {
       visible: element ? element.visible : elementShown(graphics, globalId, item.ifcType),
       category,
-      cutDefault: categoryId ? CATEGORY_CUT_WEIGHT[categoryId] : undefined,
       viewCategory: styleRules ? (categoryId ? graphics?.ownCategories?.[categoryId] : undefined) : category,
       classStyle,
       materialStyle,
@@ -274,7 +266,7 @@ export function viewStyler(inputs: ViewStyleInputs): ViewStyler {
       weight = pens.pens.hidden;
       dash = HIDDEN_DASH_MM;
     } else {
-      const word = (kind === 'cut' ? own.cutWeight : own.projectionWeight) ?? phase?.lineWeight ?? viewCategory?.lineWeight ?? classStyle.lineWeight ?? category?.lineWeight ?? rule.weight ?? (kind === 'cut' ? e.cutDefault : undefined);
+      const word = (kind === 'cut' ? own.cutWeight : own.projectionWeight) ?? phase?.lineWeight ?? viewCategory?.lineWeight ?? classStyle.lineWeight ?? category?.lineWeight ?? rule.weight;
       weight = word !== undefined ? mm(word, kind) : kind === 'cut' ? pens.pens.cut : item.category === 'silhouette' ? pens.pens.outline : pens.pens.seen;
       dash = own.lineStyle ? (own.lineStyle === 'dashed' ? DASH_MM : []) : phase?.dashed ? DASH_MM : [];
     }
