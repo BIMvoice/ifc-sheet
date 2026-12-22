@@ -17,6 +17,7 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { OpeningRect } from './opening-symbols.js';
 import { drawingProjector } from './drawing-frame.js';
+import { planPoints, type PlanPoints } from './mesh-plan-reads.js';
 
 /** How far beyond the opening's ends the wall's thickness is read, in metres: a wall's two faces run past the jambs. */
 const READ_BEYOND = 0.3;
@@ -53,22 +54,29 @@ function jambOf(vs: readonly { s: number; h: number }[], cut: number): number | 
   return mean(jambs.reduce((best, g) => (g.length > best.length || (g.length === best.length && Math.abs(mean(g)) < Math.abs(mean(best))) ? g : best)));
 }
 
-/** `rect` fitted to the wall `host` (its meshes) the door stands in; `rect` itself when the wall does not show the opening. */
-export function fitToHostWall(rect: OpeningRect, host: readonly MeshData[], plane: SectionPlaneConfig, standsProud = false): OpeningRect {
-  const at: { s: number; t: number; h: number }[] = [];
-  const project = drawingProjector(plane);
+/**
+ * `rect` fitted to the wall `host` (its meshes) the door stands in; `rect` itself when the wall does not show the opening.
+ * `pointsOf` gives the wall's vertices on the plan (`planPoints`): a plan's symbols share one, so a wall is projected once for
+ * all its doors and windows, and only the vertices near this opening are kept.
+ */
+export function fitToHostWall(rect: OpeningRect, host: readonly MeshData[], plane: SectionPlaneConfig, standsProud = false, pointsOf: PlanPoints = planPoints(plane)): OpeningRect {
+  const half = rect.width / 2;
+  const near: { s: number; t: number; h: number }[] = [];
+  let t0 = Infinity, t1 = -Infinity;
   for (const mesh of host) {
-    const [ox, oy, oz] = mesh.origin ?? [0, 0, 0];
-    const p = mesh.positions;
-    for (let i = 0; i + 2 < p.length; i += 3) {
-      const { x, y } = project(ox + p[i], oy + p[i + 1], oz + p[i + 2]);
-      at.push({ s: (x - rect.c.x) * rect.u.x + (y - rect.c.y) * rect.u.y, t: (x - rect.c.x) * rect.n.x + (y - rect.c.y) * rect.n.y, h: oy + p[i + 1] });
+    const oy = mesh.origin?.[1] ?? 0;
+    const p = mesh.positions, xy = pointsOf(mesh);
+    for (let i = 0, k = 0; i + 2 < p.length; i += 3, k += 2) {
+      const x = xy[k], y = xy[k + 1];
+      const s = (x - rect.c.x) * rect.u.x + (y - rect.c.y) * rect.u.y;
+      if (!(Math.abs(s) <= half + READ_BEYOND)) continue;
+      const t = (x - rect.c.x) * rect.n.x + (y - rect.c.y) * rect.n.y;
+      near.push({ s, t, h: oy + p[i + 1] });
+      t0 = Math.min(t0, t);
+      t1 = Math.max(t1, t);
     }
   }
-  const half = rect.width / 2;
-  const near = at.filter((v) => Math.abs(v.s) <= half + READ_BEYOND);
   if (near.length === 0) return rect;
-  const t0 = Math.min(...near.map((v) => v.t)), t1 = Math.max(...near.map((v) => v.t));
   // The door must stand in the wall, else this is not the wall it is cut in: the wall's band holds the door's middle line, its frame
   // standing proud of either face by any amount (a casing or a wrap-around frame does, by 55 to 85 mm in the models measured for #831),
   // or, for a door thinner than 2 x PROUD, the band reaches within PROUD of both its faces.
@@ -211,6 +219,33 @@ function leafHolding(meshes: readonly MeshData[], rect: OpeningRect, plane: Sect
   return read.filter((r) => r.t0 > r.t1 || (r.t0 >= leaf.t0 - EPS && r.t1 <= leaf.t1 + EPS)).map((r) => r.mesh);
 }
 
+/** The meshes of a model by element, the walls' apart, and the walls as each plan asked for so far cuts them (`wallBands`). */
+interface MeshIndex { length: number; anyById: Map<number, MeshData[]>; byId: Map<number, MeshData[]>; bands: Map<string, WallBand[]> }
+
+/**
+ * A mesh list's index, made once per list: every plan of a set is given the model's one list, and each made the index again,
+ * a pass over every mesh of the model with a new array per mesh. A list that grew since (a model still loading) is read again.
+ */
+const meshIndexes = new WeakMap<readonly MeshData[], MeshIndex>();
+
+function meshIndexOf(all: readonly MeshData[]): MeshIndex {
+  const held = meshIndexes.get(all);
+  if (held && held.length === all.length) return held;
+  const anyById = new Map<number, MeshData[]>(), byId = new Map<number, MeshData[]>();
+  const add = (map: Map<number, MeshData[]>, m: MeshData) => {
+    const list = map.get(m.expressId);
+    if (list) list.push(m); else map.set(m.expressId, [m]);
+  };
+  for (const m of all) {
+    if ((m.geometryClass ?? 0) === 2) continue;
+    add(anyById, m);
+    if (/^IFCWALL/i.test(m.ifcType ?? '')) add(byId, m);
+  }
+  const made = { length: all.length, anyById, byId, bands: new Map<string, WallBand[]>() };
+  meshIndexes.set(all, made);
+  return made;
+}
+
 /**
  * The meshes of the wall each door stands in, for `openingSymbols`: `hostOf` names the wall or curtain wall (`openingHostsOf`), `partsOf`
  * a curtain wall's parts (`curtainPartsOf`), and `all` is every mesh of the model, the walls among them (a plan's symbols are made from the doors' and windows' meshes alone, which hold no wall). For a
@@ -219,31 +254,34 @@ function leafHolding(meshes: readonly MeshData[], rect: OpeningRect, plane: Sect
 export function hostWallMeshes(
   all: readonly MeshData[], hostOf: (id: number) => number | undefined, partsOf: (host: number) => readonly number[] = () => [],
 ): (id: number, read?: OpeningRect, plane?: SectionPlaneConfig) => readonly MeshData[] {
-  let byId: Map<number, MeshData[]> | undefined;
-  let anyById: Map<number, MeshData[]> | undefined;
+  let index: MeshIndex | undefined;
   const bands = new Map<SectionPlaneConfig, WallBand[]>();
+  const hostMeshes = new Map<number, readonly MeshData[]>();
   return (id, read, plane) => {
-    if (!byId || !anyById) {
-      byId = new Map();
-      anyById = new Map();
-      for (const m of all) {
-        if ((m.geometryClass ?? 0) === 2) continue;
-        anyById.set(m.expressId, [...(anyById.get(m.expressId) ?? []), m]);
-        if (/^IFCWALL/i.test(m.ifcType ?? '')) byId.set(m.expressId, [...(byId.get(m.expressId) ?? []), m]);
-      }
-    }
+    index ??= meshIndexOf(all);
+    const { byId, anyById } = index;
     const host = hostOf(id);
     // A door in a curtain wall (an aggregated part of it, `openingHostsOf`) is fitted to the curtain wall: its own meshes and its parts'
     // (`curtainPartsOf`). Its own mesh may hold more than its frame: a double-acting door in the Hybrid BIM-office model carries its open
     // leaves, 3.3 m across the glass wall, and drawn on that footprint its swing landed 2.5 m out of the building.
     if (host !== undefined) {
-      const meshesOf = anyById;
-      const own = (meshesOf.get(host) ?? []).filter((m) => /^IFC(WALL|CURTAINWALL)/i.test(m.ifcType ?? ''));
-      return [...own, ...partsOf(host).flatMap((part) => meshesOf.get(part) ?? [])];
+      // One list per host, so every door and window of a wall is given the same one and what is read from it is read once (`openingSymbols`).
+      let meshes = hostMeshes.get(host);
+      if (!meshes) {
+        const own = (anyById.get(host) ?? []).filter((m) => /^IFC(WALL|CURTAINWALL)/i.test(m.ifcType ?? ''));
+        hostMeshes.set(host, (meshes = [...own, ...partsOf(host).flatMap((part) => anyById.get(part) ?? [])]));
+      }
+      return meshes;
     }
     if (!read || !plane) return [];
     let cut = bands.get(plane);
-    if (!cut) bands.set(plane, (cut = wallBands(byId, plane)));
+    if (!cut) {
+      // By what the bands are read from (the plane's own numbers), not by the plane object: a plane changed in place is another key.
+      const key = JSON.stringify(plane);
+      cut = index.bands.get(key);
+      if (!cut) index.bands.set(key, (cut = wallBands(byId, plane)));
+      bands.set(plane, cut);
+    }
     return leafHolding(wallsAround(cut, read), read, plane);
   };
 }
