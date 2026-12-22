@@ -14,9 +14,11 @@
  *   pdftoppm -r 60 -f 1 -l 1 -png set.pdf a101 && cwebp -lossless a101-1.png -o apps/viewer/public/start/a-101.webp
  */
 
-import { useState, type DragEvent, type MouseEvent } from 'react';
+import { useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 import { FileUp, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '@/i18n';
+import { getRecentFiles } from '@/lib/recent-files';
+import { hasKeptWork } from '@/project/kept-work';
 import { handlesFromDataTransfer, openIfcFilesWithHandles, supportsFileSystemAccess } from '@/services/file-system-access';
 import { useSetTemplates } from '@/set-template/store';
 import { openDemoModel } from '../ifcsheet/demo-model';
@@ -39,6 +41,8 @@ export function WallStart() {
   const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [templates, setTemplates] = useState(false);
+  // Read once, when the page comes up: a project autosaved on an earlier visit, and the files opened here before (three at most).
+  const kept = useMemo(() => (hasKeptWork() ? getRecentFiles().flatMap((f) => (typeof f?.name === 'string' ? [f.name] : [])).slice(0, 3).join(', ') : null), []);
 
   /** Open every IFC file among these (`openIfcFiles`); say why not when none is IFC. */
   const open = (files: readonly File[]): void => {
@@ -118,6 +122,13 @@ export function WallStart() {
             />
           </label>
           {refused ? <p role="alert" className="m-0 mt-3 text-sm text-amber-300">{t('wall.start.notIfc', { name: refused, formats: IFC_FORMATS })}</p> : null}
+
+          {kept !== null ? (
+            <p data-kept-work className="m-0 mt-4 rounded-md border border-sky-300/30 bg-sky-400/5 px-4 py-2.5 text-sm leading-relaxed text-sky-100/90">
+              <strong className="font-medium text-white">{t('keptWork.title')}</strong> {t('keptWork.body')}
+              {kept ? <span className="mt-1 block text-xs text-sky-200/70">{t('keptWork.recent', { names: kept })}</span> : null}
+            </p>
+          ) : null}
 
           <MyTemplateStart />
 

@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { feedbackEn } from '../catalogues/feedback.en';
+import { keptWorkEn } from '../catalogues/kept-work.en';
 import { federationFallbackEn } from '../catalogues/federation-fallback.en';
 import { fillMaskEn } from '../catalogues/fill-mask.en';
 import { filterGroupsEn } from '../catalogues/filter-groups.en';
@@ -95,4 +96,5 @@ export const enFL = {
   ...labelPresetsMatchEn,
   ...labelAllTypeEn,
   ...listsEn,
+  ...keptWorkEn,
 } as const;
