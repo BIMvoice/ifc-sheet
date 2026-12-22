@@ -22,6 +22,8 @@ const held = new WeakMap<object, { length: number; ordered: readonly unknown[] }
  * sheet reads beside its views' drawings (the door and window symbols, the coloured surfaces, a colour scheme's rooms) comes
  * out in the order of the meshes it is read from, so those are put in the same order as the cut's. The model's own list is
  * left as it is: the 3D view and the generation worker hold it by identity.
+ * A list is read again only when its length changes: the store replaces `geometryResult.meshes` or appends to it, and never
+ * edits a mesh in place.
  */
 export function heldInModelOrder<T extends { expressId: number; modelIndex?: number }>(meshes: readonly T[]): readonly T[];
 export function heldInModelOrder<T extends { expressId: number; modelIndex?: number }>(meshes: readonly T[] | undefined): readonly T[] | undefined;
