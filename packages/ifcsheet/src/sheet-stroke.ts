@@ -53,6 +53,8 @@ export interface SheetStroke extends ModelTags {
   arc?: boolean;
   /** The DXF tags of the drafting layer this was drawn on (`layerTags`, `lineTags`); the DXF writes it on that layer as the app's sheet does (#619). */
   dxf?: DxfTags;
+  /** The DXF layer the app's sheet puts this on when it is no drafted thing: a schedule's rules (`SCHEDULE`); absent: the sheet's own. */
+  layer?: 'SCHEDULE';
   /** The drafted entity this belongs to (`SheetRef`); absent for what the sheet draws of itself. */
   ref?: SheetRef;
   /** On a linear dimension's lines, drawn whole: the points it measures, for a DXF DIMENSION (`sheet-dimension.ts`). */

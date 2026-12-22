@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dxfEntities, dxfLayerExtent, dxfLayers } from './__fixtures__/dxf-text.js';
 import { EXIT, run } from './cli.js';
+import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
+import { PLAIN_LAYERS } from './dxf-export-options.js';
 import { openModel } from './model.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -236,7 +238,38 @@ describe.skipIf(missing !== null)('ifcsheet build --dxf-layers / --dxf-units, on
 
   it('a model-unit file leaves out the sheet\'s frame and title block', () => {
     const layers = layersOf(model);
-    for (const name of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS']) expect(layers.has(name), name).toBe(false);
+    for (const name of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'A-ANNO-TTLB', 'A-ANNO-TTLB-BRDR', 'A-ANNO-TITL']) expect(layers.has(name), name).toBe(false);
+  });
+
+  // By element the lines that are no element stayed on the pen layers (FRAME, TITLEBLOCK, VIEWPORT-LABELS, ...) beside A-WALL-EXTR: a file
+  // of two standards. Each now has a named layer for what it is (`PLAIN_LAYERS`), and by pen nothing changes.
+  it('by element nothing is left on a pen layer: the frame, the title block and the view titles are on their named layers', () => {
+    const plain = new Set(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'COLOUR', 'HATCH', 'MEMBRANE', 'SYMBOLS', 'SHEET', '0', REFERENCE_LAYER.name, ...PLAIN_LAYERS.map(([source]) => source)]);
+    for (const files of [element, model, modelMm]) {
+      for (const [name, text] of files) expect(dxfLayers(text).filter((l) => plain.has(l)), name).toEqual([]);
+    }
+    const sheet = dxfEntities(element.get('A-101.dxf') ?? '');
+    const on = (layer: string) => sheet.filter((e) => e.layer === layer);
+    // The frame is one closed outline; the title block's rules and texts and the view titles are where the pen file has them.
+    const pen = dxfEntities(paper.get('A-101.dxf') ?? '');
+    const count = (list: typeof pen, layer: string) => list.filter((e) => e.layer === layer).length;
+    expect(on('A-ANNO-TTLB-BRDR')).toHaveLength(count(pen, 'FRAME'));
+    expect(count(pen, 'FRAME')).toBeGreaterThan(0);
+    expect(on('A-ANNO-TTLB')).toHaveLength(count(pen, 'TITLEBLOCK'));
+    expect(count(pen, 'TITLEBLOCK')).toBeGreaterThan(0);
+    expect(on('A-ANNO-TITL')).toHaveLength(count(pen, 'VIEWPORT-LABELS'));
+    expect(on('A-ANNO-TITL').some((e) => e.type === 'TEXT')).toBe(true);
+    expect(on('A-ANNO-NRTH')).toHaveLength(count(pen, 'SITE-SYMBOLS'));
+    expect(on('A-ANNO-LEGN')).toHaveLength(count(pen, 'LEGEND'));
+    // Every layer by element is a named one: a discipline letter, a dash, a name.
+    for (const layer of layersOf(element)) expect(layer).toMatch(/^[ACSX]-[A-Z0-9]+(-[A-Z0-9]+)*$/);
+  });
+
+  it('by pen the layers are the pen and sheet layers they were, none of the named ones', () => {
+    const known = new Set(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'COLOUR', 'HATCH', 'MEMBRANE', 'SYMBOLS', 'SHEET', REFERENCE_LAYER.name, 'FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'SITE-SYMBOLS', 'LEGEND']);
+    const layers = layersOf(paper);
+    expect([...layers].filter((l) => !known.has(l))).toEqual([]);
+    for (const name of ['CUT', 'FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS']) expect(layers.has(name), name).toBe(true);
   });
 
   // The DXF audit of 2026-12-18: an element layer took the pen of the first line written on it, the dashed hidden one, and every cut

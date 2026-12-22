@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { resolveCadLayer } from './cad-layers.js';
-import { elementLayerRules, GENERIC_LAYER } from './dxf-export-options.js';
+import { elementLayerRules, GENERIC_LAYER, NO_ELEMENT_LAYER } from './dxf-export-options.js';
 
 const layerOf = (ifcClass: string, source = 'SEEN') => resolveCadLayer(elementLayerRules(), { source, ifcClass })?.name;
 
@@ -42,7 +42,7 @@ describe('the element layer standard has a layer for every class of the mileston
     expect(layerOf(ifcClass)).toBe(layer);
   });
 
-  it('a line of no class stays on its pen layer', () => {
-    expect(layerOf('')).toBeUndefined();
+  it('a line of no class has a named layer too, never its pen layer (`dxf-plain-layers.test.ts`)', () => {
+    expect(layerOf('')).toBe(NO_ELEMENT_LAYER);
   });
 });
