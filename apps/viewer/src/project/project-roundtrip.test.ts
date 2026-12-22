@@ -237,8 +237,8 @@ const civil: Required<ProjectCivilDrawing> = {
 };
 const material: Required<ProjectMaterial> = { id: 'm1', name: 'Mineral wool', hatch: 'INSULATION', hatchScale: 1.5, fill: '#ffeeaa', hatchPen: 'light', membrane: true };
 
-// `external` and `curtainPanel` are not stored in project files: the element-layer preset sets them.
-const cadRule: Required<Omit<CadLayerRule, 'external' | 'curtainPanel'>> = {
+// `external`, `curtainPanel`, `anyClass`, `byName` and `nameSuffix` are not stored in project files: the element-layer preset sets them.
+const cadRule: Required<Omit<CadLayerRule, 'external' | 'curtainPanel' | 'anyClass' | 'byName' | 'nameSuffix'>> = {
   id: 'cad1', source: 'CUT', kind: 'text', ifcClasses: ['IfcWall', 'IfcWallStandardCase'], material: 'Beton armat', layer: 'A-WALL-CUT', color: '#7f1d1d', lineWeight: 0.5, lineType: 'dashed',
 };
 
