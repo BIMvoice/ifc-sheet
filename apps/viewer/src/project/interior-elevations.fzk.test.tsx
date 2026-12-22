@@ -163,12 +163,12 @@ describe('facade elevations and sections are unchanged', () => {
     // their face (x 2.49249 for 2.4925) and drew as two pieces each, now one; s2's 16 window lines of 49831 move 10 µm. Before:
     // east '377/0/0/-1749710729', west '513/0/0/1135987581', east-deep '387/0/0/-418904377', west-deep '523/0/0/-924649453',
     // s1 '485/65/0/-1766524038', s2 '1040/32/0/-1068402662'.
-    north: '175/0/0/846989538', south: '215/0/0/-94731038', east: '375/0/0/-471362465', west: '512/0/0/481569337',
+    north: '175/0/0/-2139282718', south: '215/0/0/301686782', east: '375/0/0/2058604351', west: '512/0/0/1502031497',
     // The four deep views and s1 to s3 re-recorded for #749: a line behind the plane is left out where it lies inside a cut face, so
     // the pieces behind the walls and slabs a section or a deep view cuts are gone. The cut faces are the same. Before: north-deep
     // '161/0/0/-588991310', south-deep '221/0/0/2015243806', east-deep '389/0/0/2056835847', west-deep '525/0/0/779790265',
     // s1 '621/65/0/929328739', s2 '2062/32/0/1176559827', s3 '2071/39/0/707328083'.
-    'north-deep': '162/0/0/875176878', 'south-deep': '222/0/0/2045296710', 'east-deep': '385/0/0/1955740687', 'west-deep': '522/0/0/-1096616317',
+    'north-deep': '162/0/0/1208306094', 'south-deep': '222/0/0/1411996842', 'east-deep': '385/0/0/-889555217', 'west-deep': '522/0/0/1507574851',
     // s1 and s3 re-recorded for #749: s1 stands on the roof's ridge and on the middle of two windows, s3 runs through the corner
     // the walls meet at. A vertex on the plane now counts on the side the section does not look at, so a part touching the
     // plane from behind is not cut and a face on the plane is cut once (s1 was '712/84/0/1814603118', s3 '1901/43/0/-787997569').
@@ -194,7 +194,14 @@ describe('facade elevations and sections are unchanged', () => {
     // keep the one doubled segment each they had). Before: north '175/0/0/-2023011026', south '215/0/0/1427430510', east
     // '375/0/0/995772469', west '512/0/0/1581911469', north-deep '162/0/0/-1562013134', south-deep '222/0/0/285256314', east-deep
     // '385/0/0/-1279825275', west-deep '522/0/0/-1041441961', s1 '483/65/0/1669820890', s2 '1038/32/0/-1181551718', s3 '698/39/0/887074448'.
-    s1: '483/65/0/-1099435558', s2: '1038/32/0/-1922057646', s3: '700/39/0/1186341258',
+    // All eleven re-recorded when the meshes of one element began to be read in element order, by their geometry (`inElementOrder`).
+    // Compared as sets by element, category, visibility and end points against main's sources, every line of all eleven is the same, in
+    // another order, and so is every face but one: s1 cuts window 66459 through its middle, where two of its frame pieces touch the plane
+    // and a face on the plane is cut once. Which piece gave it (x 0.095 to 0.125 m, or 0.125 to 0.155 m, 7 to 10 cm high) was decided by
+    // the order the meshes came in, and is now decided by their geometry. Before: north '175/0/0/846989538', south '215/0/0/-94731038',
+    // east '375/0/0/-471362465', west '512/0/0/481569337', north-deep '162/0/0/875176878', south-deep '222/0/0/2045296710', east-deep
+    // '385/0/0/1955740687', west-deep '522/0/0/-1096616317', s1 '483/65/0/-1099435558', s2 '1038/32/0/-1922057646', s3 '700/39/0/1186341258'.
+    s1: '483/65/0/-367317384', s2: '1038/32/0/1685715834', s3: '700/39/0/1961727770',
   };
   const s = Math.SQRT1_2;
   const OFFSETS: Record<ElevationDirection, number> = { north: -12, south: 1, west: -2, east: 14 };
