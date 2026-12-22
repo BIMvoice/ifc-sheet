@@ -297,7 +297,7 @@ The app runs the same check on the project it has open: under "What is missing",
 | Code | Meaning |
 | --- | --- |
 | 0 | It worked. For `check`: nothing would weaken the drawings. |
-| 1 | The work failed: the file cannot be read, the model has no geometry, a unit does not fit. For `check`: something would weaken the drawings. |
+| 1 | The work failed: the file cannot be read, no drawing set can be laid out on the model (it has no geometry, or nothing in its storeys), a unit does not fit. For `check`: something would weaken the drawings. |
 | 2 | The command line is wrong: an unknown command, an unknown standard, `build` without `--out`. |
 
 Check the code in a script with `ifcsheet check model.ifc || echo "not ready"`.
