@@ -24,7 +24,7 @@
   "dependencies": {
     "@ifc-lite/sandbox": "workspace:^",
     "@ifc-lite/extensions": "workspace:^",
-    "@traqula/parser-sparql-1-1": "^1.5.0",
+    "@traqula/parser-sparql-1-1": "^1.6.0",
     "ajv": "^8.17.1",
     "jsonld": "^9.0.0",
     "n3": "^2.13.12",
