@@ -16,6 +16,10 @@
  * is replaced by its order of first appearance in the text. Attribute order, whitespace and numbers are compared as
  * written.
  *
+ * Each way styles and pens from cold (the drawings are given as new objects before each), so neither reads what the
+ * other worked out. Two more cases: a paper whose line work cannot be put back in the text is drawn again React's way
+ * and reads the same, and a Cancel in the middle of a value's steps stops there and keeps nothing half made.
+ *
  * Not on this set, so not compared here: road drawings, a site plan with its key plan, pictures and DXF linework under
  * a view, a colour scheme's hatch and coloured surfaces.
  */
@@ -26,7 +30,7 @@ import assert from 'node:assert/strict';
 import { annotateSet } from '@/annotate-set/annotate-set';
 import { ALL_CHOICES } from '@/annotate-set/choices';
 import { addBoqArticle, updateBoqArticle } from '@/boq/boq-actions';
-import { PEN_DATA_ATTRIBUTE } from '@/components/viewer/sheets/paper-capture';
+import { PEN_DATA_ATTRIBUTE, PenData } from '@/components/viewer/sheets/paper-capture';
 import { setExtent } from '@/draft-set/body';
 import { clearDraftHistory } from '@/drafting/draft-store';
 import { addListScheduleToSet } from '@/joinery/list-schedule-actions';
@@ -60,6 +64,21 @@ function firstDifference(a: string, b: string): string | null {
   const around = (s: string) => JSON.stringify(s.slice(Math.max(0, i - 120), i + 120));
   return `at character ${i} (lengths ${a.length} and ${b.length})\n  sliced: ${around(a)}\n  react:  ${around(b)}`;
 }
+
+/** The same drawings as new objects: nothing worked out for them is held (the memos are per drawing object), so whoever draws next styles and pens from cold. */
+function drawingsFromCold(): void {
+  useViewDrawings.setState((s) => ({ byView: Object.fromEntries(Object.entries(s.byView).map(([id, e]) => [id, e.drawing ? { ...e, drawing: { ...e.drawing } } : e])) }));
+}
+
+/** A holder whose path data cannot be put back in the text: the capture must draw the paper again with it in the page. */
+class NeverRestored extends PenData {
+  override restoredIn(): string | null {
+    return null;
+  }
+}
+
+/** What a capture leaves in the page when it has cleaned up after itself: no paper, and the body's children as they were (its host is one while it draws). */
+const inPage = (): [papers: number, children: number] => [document.querySelectorAll('svg[data-sheet-id]').length, document.body.children.length];
 
 describe('a sheet drawn in slices is the sheet drawn by React, on AC20-FZK-Haus', { skip: planModelMissing(FZK_HAUS) }, () => {
   let model: LoadedPlanModel;
@@ -118,11 +137,13 @@ describe('a sheet drawn in slices is the sheet drawn by React, on AC20-FZK-Haus'
     await layOutTheSet();
     // Once first, so whatever drawing a sheet settles in the project (a sheet of plans sized to its plans) is settled before the two are compared.
     assert.deepEqual((await captureSheets(useProjectStore.getState().sheets)).failed, []);
-    // The same drawings as new objects: nothing worked out for them is held, so the slices have their work to do.
-    useViewDrawings.setState((s) => ({ byView: Object.fromEntries(Object.entries(s.byView).map(([id, e]) => [id, e.drawing ? { ...e, drawing: { ...e.drawing } } : e])) }));
+    // The slices have their work to do.
+    drawingsFromCold();
     const sheets = useProjectStore.getState().sheets;
     const how = new Map<string, { passes: number; later: Record<string, number>; pens: number }>();
     const sliced = await captureSheets(sheets, { paper: 'sliced', onSliced: (sheet, h) => how.set(sheet.id, h) });
+    // And React its own: it would otherwise read the styled drawings the slices made, and compare them with themselves.
+    drawingsFromCold();
     const react = await captureSheets(sheets, { paper: 'react' });
     const settled = useProjectStore.getState().sheets === sheets ? '' : ' (the project\'s sheets changed while the two were drawn: the difference may be theirs)';
     assert.deepEqual([sliced.failed, react.failed], [[], []]);
@@ -152,6 +173,62 @@ describe('a sheet drawn in slices is the sheet drawn by React, on AC20-FZK-Haus'
       const d = [...(sliced.svgs.get(sheet.id) ?? '').matchAll(/<path\b[^>]*\sd="([^"]*)"/g)].map((m) => m[1].length);
       assert.ok(d.some((n) => n > 100), `${sheet.number}: its line work is in the text`);
     }
+  });
+
+  /** A sheet with a drawing, drawn once so what it settles in the project is settled; read again, since settling may replace it. */
+  async function settledSheetWithDrawing(): Promise<ProjectSheet> {
+    await layOutTheSet();
+    const has = (s: ProjectSheet) => (s.viewports ?? []).some((vp) => useViewDrawings.getState().byView[vp.viewId]?.drawing);
+    const first = useProjectStore.getState().sheets.find(has)!;
+    assert.deepEqual((await captureSheets([first])).failed, []);
+    return useProjectStore.getState().sheets.find((s) => s.id === first.id)!;
+  }
+
+  it('a paper whose line work cannot be put back in the text is drawn again the React way, and reads the same', async () => {
+    const sheet = await settledSheetWithDrawing();
+    drawingsFromCold();
+    const before = inPage();
+    const how: { passes: number; pens: number }[] = [];
+    const sliced = await captureSheets([sheet], { paper: 'sliced', slices: { pens: () => new NeverRestored() }, onSliced: (_, h) => how.push(h) });
+    assert.deepEqual(inPage(), [0, before[1]], 'nothing of the capture is left in the page');
+    drawingsFromCold();
+    const react = await captureSheets([sheet], { paper: 'react' });
+    assert.deepEqual([sliced.failed, react.failed, sliced.cancelled], [[], [], false]);
+    // It was drawn in slices first, and none of its path data was put back from outside the page.
+    assert.equal(how.length, 1);
+    assert.ok(how[0].passes >= 3 && how[0].pens === 0, JSON.stringify(how[0]));
+    const a = sliced.svgs.get(sheet.id);
+    const b = react.svgs.get(sheet.id);
+    assert.ok(a && b, `${sheet.number} was drawn both ways`);
+    assert.ok(!a.includes(PEN_DATA_ATTRIBUTE), 'no mark is left in the text');
+    assert.ok([...a.matchAll(/<path\b[^>]*\sd="([^"]*)"/g)].some((m) => m[1].length > 100), 'its line work is in the text');
+    assert.equal(firstDifference(withoutGeneratedIds(a), withoutGeneratedIds(b)), null);
+  });
+
+  it('a Cancel in the middle of a value\'s steps stops the issue there: no text for the sheet, nothing left in the page, nothing half made kept', async () => {
+    const sheet = await settledSheetWithDrawing();
+    const other = useProjectStore.getState().sheets.find((s) => s.id !== sheet.id)!;
+    drawingsFromCold();
+    const before = inPage();
+    const stop = new AbortController();
+    const steps: string[] = [];
+    // Stopped at the first step of the first pens: after a styled drawing was worked out, inside the next value on the queue.
+    const stopped = await captureSheets([sheet, other], {
+      paper: 'sliced', signal: stop.signal,
+      slices: { step: (label) => { steps.push(label); if (label === 'pens') stop.abort(); } },
+    });
+    assert.equal(stopped.cancelled, true);
+    assert.deepEqual([[...stopped.svgs.keys()], stopped.failed], [[], []], 'the sheet has no text and is not reported as failed; the next is not started');
+    assert.ok(steps.includes('style'), 'a value before it on the queue was worked out');
+    assert.equal(steps.filter((l) => l === 'pens').length, 1, 'the pens went no further than the step the Cancel came at');
+    assert.deepEqual(inPage(), [0, before[1]], 'the paper and its host are out of the page');
+    // The pens stopped half way were not kept: the same drawings, drawn again, have them worked out from their first step,
+    // and the drawing styled before the Cancel is found (it was whole).
+    const again: string[] = [];
+    const whole = await captureSheets([sheet], { paper: 'sliced', slices: { step: (label) => void again.push(label) } });
+    assert.deepEqual([whole.failed, whole.cancelled], [[], false]);
+    assert.ok(again.filter((l) => l === 'pens').length > 1, `the pens were worked out again: ${again.join(' ')}`);
+    assert.ok(!whole.svgs.get(sheet.id)!.includes(PEN_DATA_ATTRIBUTE));
   });
 
   it('a set issued as DXF is drawn by React whatever is asked, and its DXF is written', async () => {

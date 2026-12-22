@@ -9,9 +9,11 @@
  *
  * 1. The paper is drawn with a queue. A viewport's styled drawing, its pens and its symbols off the wall lines are not
  *    worked out in the render, which React cannot stop inside one component; the render takes "not there yet" and
- *    leaves the work on the queue.
+ *    leaves the work on the queue. A viewport that took one draws nothing in that drawing of the paper: its elements
+ *    are first put in the page when all three are there, so they are written as a paper drawn in one go writes them.
  * 2. The queue is worked out here, one value at a time, a turn of the page between two values and between the steps
- *    of one (`turns.ts`), each under its own measure (`paper-style`, `paper-pens`, `paper-symbols`).
+ *    of one (`turns.ts`), each under its own measure (`paper-style`, `paper-pens`, `paper-symbols`). A Cancel is seen
+ *    at every step: the value being worked out is dropped, never kept half made.
  * 3. The paper is drawn again and finds the values; a drawing that has arrived asks for its pens, so this repeats
  *    until a drawing leaves the queue empty. A last drawing, with no queue, is the one that is read: whatever a later
  *    render of it needs is worked out in that render, as on the Wall, so nothing "not there yet" can be read.
@@ -42,6 +44,17 @@ export interface SlicedPaper {
   later: Record<string, number>;
 }
 
+/** What a test puts in the place of the capture's own (`CaptureOptions.slices`). */
+export interface SlicedSeams {
+  /** Makes the holder of the pens' path data. */
+  pens?: () => PenData;
+  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn. */
+  step?: (label: string) => void;
+}
+
+/** What a value's turn throws when the person has stopped the issue: the value is left unmade. */
+const STOPPED = new Error('the issue was stopped');
+
 let drawings = 0;
 
 /** Tells when the drawing numbered `n` is in the page. */
@@ -54,8 +67,8 @@ function InPage({ n, done }: { n: number; done: (n: number) => void }): null {
  * Draws `paper` (a `WallSheet`) into `root` in slices. `timeout`: a drawing did not reach the page within `waitMs`;
  * `aborted`: the person stopped it. Either way what is in the page must not be read.
  */
-export async function drawSliced(root: Root, paper: ReactElement, waitMs: number, signal?: AbortSignal): Promise<SlicedPaper | 'timeout' | 'aborted'> {
-  const pens = new PenData();
+export async function drawSliced(root: Root, paper: ReactElement, waitMs: number, signal?: AbortSignal, seams: SlicedSeams = {}): Promise<SlicedPaper | 'timeout' | 'aborted'> {
+  const pens = seams.pens?.() ?? new PenData();
   const pending: { label: string; run: (turn: () => Promise<void>) => Promise<void> }[] = [];
   const queue: MemoQueue = { later: (label, run) => void pending.push({ label, run }) };
   const later: Record<string, number> = {};
@@ -88,8 +101,21 @@ export async function drawSliced(root: Root, paper: ReactElement, waitMs: number
       await pageTurn();
       if (signal?.aborted) return 'aborted';
       const made = phase(`paper-${work.label}`);
-      await work.run(breather(STEP_MS));
-      made();
+      const breathe = breather(STEP_MS);
+      // The turn between two steps of the value: it refuses to go on once the issue is stopped, so `run` rejects before it keeps anything.
+      const turn = async () => {
+        seams.step?.(work.label);
+        await breathe();
+        if (signal?.aborted) throw STOPPED;
+      };
+      try {
+        await work.run(turn);
+      } catch (error) {
+        if (error === STOPPED) return 'aborted';
+        throw error;
+      } finally {
+        made();
+      }
       later[work.label] = (later[work.label] ?? 0) + 1;
     }
     await pageTurn();

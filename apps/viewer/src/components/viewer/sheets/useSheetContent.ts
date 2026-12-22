@@ -68,7 +68,7 @@ function rasterOf(view: ProjectView | undefined): ViewRaster | undefined {
 interface StyledViewport { drawing: Drawing2D | null; overlays: PlanOverlay[] }
 
 const styledMemo = sharedMemo<StyledViewport>();
-/** A viewport whose drawing is being styled between two renders (`paper-capture.ts`): it shows as one with no drawing yet. */
+/** A viewport whose drawing is being styled between two renders (`paper-capture.ts`): its content says `pending` and the paper leaves it out. */
 const NOT_STYLED: StyledViewport = { drawing: null, overlays: [] };
 const fittedMemo = sharedMemo<Drawing2D>();
 const crossRefMemo = sharedMemo<PlanCrossRefInput>();
@@ -267,6 +267,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     styleOf,
     // Waiting for the sheet's other plans (`awaitsPlanSlots`): the first says so, the rest are not drawn.
     ...(holding ? { held: vp.id === sheet.viewports?.[0]?.id ? 'label' as const : 'quiet' as const } : {}),
+    ...(styled.get(vp.viewId) === NOT_STYLED ? { pending: true as const } : {}),
   }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf, holding, sheet.viewports]);
 
   const boxOf = useCallback((v: SheetViewport) => {

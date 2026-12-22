@@ -41,4 +41,9 @@ export interface ViewportContent {
    * which says so in the middle of the drawing area; `quiet` on the others.
    */
   held?: 'label' | 'quiet';
+  /**
+   * The view's drawing is being styled between two renders (the issue's sliced capture, `paper-capture.ts`): the viewport is
+   * not drawn at all until it is there, so each of its elements is first put in the page as it will be read.
+   */
+  pending?: true;
 }

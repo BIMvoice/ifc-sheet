@@ -27,7 +27,7 @@ import { useProjectStore } from '@/project/project-store';
 import { useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
 import type { TranslationKey } from '@/i18n';
-import { drawSliced, paperText, type SlicedPaper } from './capture-sliced';
+import { drawSliced, paperText, type SlicedPaper, type SlicedSeams } from './capture-sliced';
 import { phase } from './turns';
 
 /** How long one sheet's drawings may take before the sheet is given up on. */
@@ -77,11 +77,15 @@ export interface CaptureOptions {
   /**
    * How a sheet's paper is drawn: `react` (the default) or `sliced` (`capture-sliced.ts`). With `dxf` it is always
    * `react`: the DXF is measured on the paper in the page (`sheet-dxf.ts`), which needs the line work there.
-   * Default: `react`, or what the page says (`__ifcsheetPaper = 'sliced'` on the window, set by a measure).
+   * Default: `react`, or what the page says (`__ifcsheetPaper = 'sliced'` on the window, set by a measure). That switch
+   * is the page's, not one caller's: while it is set, every capture that names no `paper` is drawn in slices, the PDF
+   * and print issue (`run.ts`) and the annotated IFC (`annotated-ifc.ts`) as well as the measure.
    */
   paper?: 'react' | 'sliced';
   /** Called for each sheet drawn in slices, with how (`SlicedPaper`): for a measure or a test. */
   onSliced?: (sheet: ProjectSheet, how: Omit<SlicedPaper, 'pens'> & { pens: number }) => void;
+  /** For a test of the sliced drawing: its own holder of the pens' path data, and a call at each step of a value. */
+  slices?: SlicedSeams;
 }
 
 const pagePaper = (): 'react' | 'sliced' => ((globalThis as { __ifcsheetPaper?: string }).__ifcsheetPaper === 'sliced' ? 'sliced' : 'react');
@@ -146,7 +150,7 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
       const element = createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate });
       // In slices: the paper's heavy values are worked out between renders, each under its own measure (`capture-sliced.ts`).
-      const slices = sliced ? await drawSliced(root, element, PAPER_WAIT_MS, options.signal) : null;
+      const slices = sliced ? await drawSliced(root, element, PAPER_WAIT_MS, options.signal, options.slices) : null;
       if (slices === 'aborted') break;
       if (slices === 'timeout') {
         failed.push({ sheet, reason: 'blank' });

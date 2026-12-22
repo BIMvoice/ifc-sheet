@@ -40,7 +40,7 @@ import { dxfIgnore, SchemeHatchDxf } from './SchemeHatchDxf';
 import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
 import { memoOnLater } from './shared-memo';
-import { NO_OVERLAYS, NO_PENS, offLinesMemo, pensMemo, sharedCoverLines } from './sheet-memos';
+import { NO_OVERLAYS, NO_PENS, OVERLAYS_LATER, PENS_LATER, offLinesMemo, pensMemo, sharedCoverLines } from './sheet-memos';
 import { PaperCaptureContext, pathData } from './paper-capture';
 import { AXIS_NAME, dxfMarkTag, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout, withReferenceLayer } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
@@ -144,10 +144,11 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const styler = useMemo(() => appViewStyler(graphics, drawing, standard, content.styleOf), [graphics, drawing, standard, content.styleOf, models, mutationVersion]);
   // Shared with every other component that pens this drawing the same way (`shared-memo.ts`): opening a sheet reuses the Wall's pens (#154).
   // The issue's sliced capture works the pens out between two renders and keeps their path data out of the page (`paper-capture.ts`).
+  // Until they and the symbols are there the viewport draws nothing (the `return null` below): this instance, and so its styler, stays.
   const capture = useContext(PaperCaptureContext);
   const pens = useMemo(
     () => (drawing ? memoOnLater(pensMemo, drawing, [graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
-      () => viewportPenSteps(drawing, graphics, viewportTransform(vp, drawing, axis), axis, extraPatterns, cadPenContext(cadLayers), content.styleOf, standard, styler, vp.scale / 1000), capture?.queue ?? null, NO_PENS, 'pens') : NO_PENS),
+      () => viewportPenSteps(drawing, graphics, viewportTransform(vp, drawing, axis), axis, extraPatterns, cadPenContext(cadLayers), content.styleOf, standard, styler, vp.scale / 1000), capture?.queue ?? null, PENS_LATER, 'pens') : NO_PENS),
     [drawing, graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler, capture],
   );
   const box = viewportBox(vp, drawing?.bounds ?? null);
@@ -194,7 +195,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
     const cover = sharedCoverLines(drawing, styler);
     yield;
     return symbolsOffLines(content.overlays ?? [], cover);
-  }, capture?.queue ?? null, NO_OVERLAYS, 'symbols')), [keyPlan, content.overlays, drawing, styler, capture]); // symbols off the wall lines, as the engine's sheets
+  }, capture?.queue ?? null, OVERLAYS_LATER, 'symbols')), [keyPlan, content.overlays, drawing, styler, capture]); // symbols off the wall lines, as the engine's sheets
   // A window's painted panes (#980) go over the surfaces and cut fills and under every line.
   const panes = overlays.filter((o) => o.fill !== undefined);
   const isFill = (p: (typeof pens)[number]) => p.surface || p.fill !== null;
@@ -215,6 +216,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   };
   const titleBox = viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }); const title = viewTitleLayout(titleBox, standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h, slot: { x: left, w: box.width } });
   const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : { title: { box: titleBox, layout: title, text: titleText, size: standard.type.viewTitle, marks: markBoxes } }) });
+  if (pens === PENS_LATER || overlays === OVERLAYS_LATER) return null; // every element is first mounted as it will be read (attribute order)
   return (
     <g data-viewport-id={vp.id} data-dxf-frame={dxfFrame}>
       <clipPath id={clipId}><rect x={clip.x} y={clip.y} width={clip.width} height={clip.height} /></clipPath>
@@ -373,7 +375,7 @@ export const SheetPaper = forwardRef<SVGSVGElement, SheetPaperProps>(function Sh
         if (c.held) return <HeldPlans key={vp.id} label={c.held === 'label'} area={drawingArea} />;
         return c.schedule
           ? <ScheduleViewport key={vp.id} vp={vp} layout={c.schedule} selected={vp.id === selectedViewportId} />
-          : <ViewportGraphic key={vp.id} sheetId={sheet.id} lookup={lookup} vp={vp} content={c} layers={layers} extraPatterns={extraPatterns} selected={vp.id === selectedViewportId} drawingArea={drawingArea} highlight={keyedExtent(sheet, vp, content, c)} />;
+          : c.pending ? null : <ViewportGraphic key={vp.id} sheetId={sheet.id} lookup={lookup} vp={vp} content={c} layers={layers} extraPatterns={extraPatterns} selected={vp.id === selectedViewportId} drawingArea={drawingArea} highlight={keyedExtent(sheet, vp, content, c)} />;
       })}
       <RevisionTable revisions={own} block={titleBlockRect({ w, h }, frameOf(sheet))} strip={frameOf(sheet).titleBlock === 'right'} />
       <g data-sheet-notes="" {...penTags('VIEWPORT-LABELS', 0.25)}>

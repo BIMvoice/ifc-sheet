@@ -9,6 +9,8 @@
  * - `queue`: the heavy values of a viewport (its styled drawing, its pens, its symbols off the wall lines) are not worked
  *   out inside a render, which React cannot stop in the middle. The render takes "not there yet" and leaves the work on
  *   the queue (`memoOnLater`); the issue works it out in turns and draws the paper again, which then finds them.
+ *   A viewport with a value "not there yet" is not drawn at all (`ViewportContent.pending`, `PENS_LATER`): an element put
+ *   in the page early and changed later could write its attributes in another order than one put there whole.
  * - `pens`: a pen's line work is megabytes of path data on a large model. It is kept out of the page: the path carries a
  *   short mark in the place of its `d` (same position among its attributes), and the issue puts the data back in the SVG
  *   text (`withPenData`). The browser neither parses nor lays out the line work of a paper nobody sees.
@@ -28,7 +30,7 @@ const NOT_PLAIN = /[&<>"\t\n\r\u00a0]/;
 /** The pens' path data kept out of the page, each under the mark its path carries. */
 export class PenData {
   /** Part of every mark, so no text on a sheet can be taken for one. */
-  readonly nonce = `p${Math.random().toString(36).slice(2, 10)}`;
+  readonly nonce = `p${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`; // always eight after the p: 0.5 alone gives one
   private readonly values: string[] = [];
   private readonly marks = new WeakMap<object, string | null>();
 

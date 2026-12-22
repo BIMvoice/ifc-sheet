@@ -17,13 +17,17 @@ import type { viewportPens } from './viewport-pens';
 
 /** A viewport's pens, per drawing and its inputs. */
 export const pensMemo = sharedMemo<ReturnType<typeof viewportPens>>();
-/** No pens: a viewport with no drawing, or one whose pens are being worked out between two renders (`paper-capture.ts`). */
+/** No pens: a viewport with no drawing. */
 export const NO_PENS: ReturnType<typeof viewportPens> = [];
+/** Pens being worked out between two renders (`paper-capture.ts`): the viewport is not drawn until they are there. Never drawn, never kept. */
+export const PENS_LATER: ReturnType<typeof viewportPens> = [];
 
 /** A viewport's symbols off its wall lines (`symbolsOffLines`), per drawing, its overlays and its styler. */
 export const offLinesMemo = sharedMemo<PlanOverlay[]>();
-/** No overlays: a key plan, or a viewport whose symbols are being taken off its lines between two renders. */
+/** No overlays: a key plan. */
 export const NO_OVERLAYS: PlanOverlay[] = [];
+/** Symbols being taken off the wall lines between two renders: as `PENS_LATER`. */
+export const OVERLAYS_LATER: PlanOverlay[] = [];
 
 const covers = sharedMemo<ReturnType<typeof coverLinesOf>>();
 
