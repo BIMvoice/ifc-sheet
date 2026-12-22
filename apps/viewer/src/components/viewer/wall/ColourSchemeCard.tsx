@@ -30,6 +30,8 @@ import { WALL_FIELD, WALL_PILL } from './wall-type';
 
 const field = WALL_FIELD;
 const ALL = '*';
+/** The class list's value for a saved list of classes that matches no category. */
+const PICKED = '=';
 
 /** Views that have a cut to paint: a plan (rooms or elements), a section or an elevation (elements). */
 export const canBeColoured = (view: ProjectView | undefined): view is ProjectView => view?.kind === 'plan' || view?.kind === 'section' || view?.kind === 'elevation';
@@ -91,7 +93,10 @@ export function ColourSchemeCard({ sheet, view }: { sheet: ProjectSheet; view: P
   const summary = scheme?.off ? t('wall.scheme.summaryHidden') : scheme ? `${t('wall.scheme.summary', { property: schemeHeading(scheme, attributeLabeller(t)) })}, ${t('wall.scheme.valueCount', { count: entries.length })}` : t('wall.scheme.summaryOff');
   const start = (): void => setColourScheme(view.id, view.kind === 'plan' ? { property: 'LongName', target: 'rooms' } : { property: 'ObjectType', target: 'elements' });
   const picked = scheme?.classes ?? [];
-  const classesValue = picked.length > 0 ? VIEW_CATEGORIES.find((c) => c.classes.length === picked.length && c.classes.every((k) => picked.includes(k)))?.id ?? ALL : ALL;
+  // A scheme saved with classes no category has now (the old Other, before footings and piles had their own) keeps colouring
+  // those classes, so the list shows them as they are rather than claiming every class.
+  const matched = picked.length > 0 ? VIEW_CATEGORIES.find((c) => c.classes.length === picked.length && c.classes.every((k) => picked.includes(k)))?.id : undefined;
+  const classesValue = picked.length === 0 ? ALL : matched ?? PICKED;
   const typed = useRef<HTMLInputElement>(null);
   const editedProperty = (property: string): void => {
     if (scheme && property.trim() && property.trim() !== scheme.property) patchColourScheme(view.id, { property: property.trim() });
@@ -117,9 +122,10 @@ export function ColourSchemeCard({ sheet, view }: { sheet: ProjectSheet; view: P
               {t('wall.scheme.classes')}
               <select
                 className={field} value={classesValue}
-                onChange={(e) => patchColourScheme(view.id, { classes: e.target.value === ALL ? undefined : [...(VIEW_CATEGORIES.find((c) => c.id === e.target.value)?.classes ?? [])] })}
+                onChange={(e) => { if (e.target.value !== PICKED) patchColourScheme(view.id, { classes: e.target.value === ALL ? undefined : [...(VIEW_CATEGORIES.find((c) => c.id === e.target.value)?.classes ?? [])] }); }}
               >
                 <option value={ALL}>{t('wall.scheme.classesAll')}</option>
+                {classesValue === PICKED ? <option value={PICKED}>{picked.join(', ')}</option> : null}
                 {VIEW_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{t(c.labelKey as TranslationKey)}</option>)}
               </select>
             </label>
