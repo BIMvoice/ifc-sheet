@@ -25,12 +25,13 @@ import { inElementOrder } from '@ifc-lite/drawing-2d';
 import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
-import { planOpeningSymbols, viewOpeningSymbols } from './plan-openings.js';
 import type { OpeningSymbol } from './opening-symbols.js';
-import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
 import { planSymbolsOn, readPlanSymbols, withPlanSymbols } from './plan-symbols.js';
-import { propertySetsOf, type JoineryProject } from './joinery-schedule.js';
-import { PEN_TABLE, elementProperties, viewStyler, type PenTable } from './view-style.js';
+import type { JoineryProject } from './joinery-schedule.js';
+import { PEN_TABLE, viewStyler, type PenTable } from './view-style.js';
+import { headlessMaterialOf, headlessPropertiesOf } from './headless-reads.js';
+import { joinedReads, modelOpenings } from './set-sheets-joined.js';
+import type { JoinedModels } from './joined-models.js';
 import type { SurfaceFill } from './surface-fills.js';
 import { headlessMaterialSource, meshMaterialName, viewSurfaceFills } from './material-colour.js';
 import { materialResolver } from './material-drawing.js';
@@ -38,6 +39,8 @@ import type { ProjectMaterial } from './materials.js';
 import { resolveViewGraphics } from './view-templates.js';
 import type { SheetAnnotations } from './sheet-annotations.js';
 import type { SheetSchedules } from './sheet-schedules.js';
+
+export { headlessMaterialOf, headlessPropertiesOf };
 
 export interface SheetGraphicsOptions {
   /** Cut each view's drawing from the meshes (default true); without it the sheets carry their frames and titles only. */
@@ -66,6 +69,11 @@ export interface SheetGraphicsOptions {
   dxf?: { byElement?: boolean; modelFrames?: boolean; hatchPatterns?: boolean };
   /** The caller's turn between two views and between two sheets (`DrawTurn`); absent, the set is drawn in one go. */
   turn?: DrawTurn;
+  /**
+   * The models the given one is joined from (`joinModels`, #994): its meshes then carry joined ids, and what the sheets read of an
+   * element is read in the model it belongs to (`set-sheets-joined.ts`). Absent: the given model is one model, read as always.
+   */
+  joined?: Pick<JoinedModels, 'parts' | 'terrain'>;
 }
 
 /**
@@ -75,24 +83,6 @@ export interface SheetGraphicsOptions {
  */
 export type DrawTurn = (at: { phase: 'views' | 'sheets'; done: number; total: number }) => Promise<void> | void;
 
-/** An element's properties as a preset's property rules read them (`view-style.ts`), from a model opened here: each element's sets read once, only when a view's rules ask. */
-export function headlessPropertiesOf(dataStore: NonNullable<OpenedModel['dataStore']>): (expressId: number) => Record<string, Record<string, unknown>> {
-  const props = new Map<number, Record<string, Record<string, unknown>>>();
-  return (id) => {
-    let p = props.get(id);
-    if (!p) props.set(id, (p = elementProperties(propertySetsOf({ dataStore, view: null }, id))));
-    return p;
-  };
-}
-
-/** The name of the IfcMaterial `materialId` is (its first attribute), for a template's material rules (#31). */
-export function headlessMaterialOf(dataStore: NonNullable<OpenedModel['dataStore']>): (entityId: number, materialId: number) => string | null {
-  return (_entityId, materialId) => {
-    const raw = dataStore.getEntity(materialId)?.attributes?.[0];
-    return typeof raw === 'string' && raw.trim() ? raw : null;
-  };
-}
-
 /** Every sheet of `set` as shapes on its paper, in set order, the drawings cut from the building's meshes and clipped to the room the layout made for them. */
 export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'buildingMeshes' | 'extent'> & Partial<Pick<OpenedModel, 'meshes' | 'dataStore' | 'coordinateInfo'>>, options: SheetGraphicsOptions = {}): Promise<SheetGraphic[]> {
   const { document: doc, levels } = set;
@@ -101,19 +91,24 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   // schemes are read from the same meshes, and come out in their order (the door drawn first, the face painted first of two
   // at one depth). A set is then the same from the meshes in any order; meshes in that order already are left as they are.
   const model: typeof given = { ...given, buildingMeshes: inElementOrder(given.buildingMeshes), ...(given.meshes ? { meshes: inElementOrder(given.meshes) } : {}) };
-  const terrain = terrainMeshesOf(model.meshes, model.dataStore);
+  // Several models joined are read each in its own store; one model, in the given store as always.
+  const joined = options.joined ? joinedReads(options.joined, model.coordinateInfo) : null;
+  const terrain = joined ? joined.terrain : terrainMeshesOf(model.meshes, model.dataStore);
   // A view limited to spatial containers (#933) reads symbols, contours, rooms and surfaces from what they keep, as the drawing is.
-  const containers = model.dataStore ? containerIndexOf(model.dataStore) : undefined;
+  const containers = joined ? joined.containers : model.dataStore ? containerIndexOf(model.dataStore) : undefined;
   const hung = new Set(doc.sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawings = options.drawings === false || !model.extent ? new Map()
-    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })));
+    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView,
+      // A plan of several models is not scoped to one model's storey floors (as the app, which scopes a single model only).
+      joined ? null : storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, joined ? null : model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })),
+      joined ? { containers: joined.containers, isRoof: joined.isRoof } : undefined);
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's.
   for (const view of terrain.length > 0 ? doc.views : []) {
     const drawing = drawings.get(view.id);
     if (drawing) drawings.set(view.id, withContours(drawing, view, [...meshesOfView(terrain, view.graphics, containers)], model.coordinateInfo?.originShift?.y ?? 0));
   }
   // A plan draws the 2D symbol of an element that has one in place of its body (#489), as the app's plans do; a view can switch it off.
-  const symbols = model.dataStore && drawings.size > 0 ? readPlanSymbols(model.dataStore, model.coordinateInfo).symbols : null;
+  const symbols = drawings.size === 0 ? null : joined ? joined.symbols() : model.dataStore ? readPlanSymbols(model.dataStore, model.coordinateInfo).symbols : null;
   for (const view of symbols?.size ? doc.views : []) {
     const drawing = drawings.get(view.id);
     if (drawing && view.kind === 'plan' && planSymbolsOn(resolveViewGraphics(view, doc.viewTemplates))) drawings.set(view.id, withPlanSymbols(drawing, symbols!));
@@ -124,28 +119,26 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   for (const view of dataStore ? doc.views : []) {
     const drawing = drawings.get(view.id);
     if (!drawing || (view.kind !== 'plan' && view.kind !== 'elevation' && view.kind !== 'section')) continue;
-    const sources = { live: { dataStore: dataStore!, view: null }, project: options.joinery ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }, frame: model.coordinateInfo };
     const graphics = resolveViewGraphics(view, doc.viewTemplates);
-    // An elevation or section keeps its drawing, cut included, and the symbols go over it (`elevation-openings.ts`).
-    const made = view.kind === 'plan' ? planOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, sources, graphics, view.level) : viewOpeningSymbols(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config.plane, drawing, sources, graphics);
-    // Each with its GlobalId, which names its DXF block so the name survives a model update (`openingPens`).
-    openings.set(view.id, made.map((s) => { const globalId = dataStore!.entities?.getGlobalId(s.id); return globalId ? { ...s, globalId } : s; }));
+    openings.set(view.id, joined
+      ? joined.openings(view, drawing, graphics, options.joinery, model.buildingMeshes)
+      : modelOpenings({ dataStore: dataStore!, buildingMeshes: model.buildingMeshes, containers, frame: model.coordinateInfo }, options.joinery, view, drawing, graphics));
   }
   // The views coloured by a property (#92): what each paints, from the same rules the app uses (`colour-fills.ts`).
   const schemes = new Map<string, SchemeResult>();
   for (const view of doc.views) {
     const scheme = activeColourScheme(view, doc.viewTemplates);
     const drawing = drawings.get(view.id);
-    const valueOf = scheme && model.dataStore ? propertyValueReader({ dataStore: model.dataStore, view: null }, scheme.property) : null;
+    const valueOf = !scheme ? null : joined ? joined.valueReader(scheme.property) : model.dataStore ? propertyValueReader({ dataStore: model.dataStore, view: null }, scheme.property) : null;
     if (!scheme || !drawing || !valueOf) continue;
     // The rooms are the spaces among the model's meshes: the building's own leave them out (a space is aggregated into its storey, not contained).
     schemes.set(view.id, resolveScheme(scheme, { meshes: meshesOfView(model.meshes ?? model.buildingMeshes, view.graphics, containers), cutPolygons: drawing.cutPolygons, plan: planHeights(view, levels), valueOf }));
   }
   // The drawings carry express ids; a view names its elements by GlobalId (#32, #33).
   const entities = model.dataStore?.entities;
-  const globalIdOf = entities ? (id: number) => entities.getGlobalId(id) || undefined : undefined;
-  const propertiesOf = model.dataStore ? headlessPropertiesOf(model.dataStore) : undefined;
-  const materialOf = model.dataStore ? headlessMaterialOf(model.dataStore) : undefined;
+  const globalIdOf = joined ? joined.globalIdOf : entities ? (id: number) => entities.getGlobalId(id) || undefined : undefined;
+  const propertiesOf = joined ? joined.propertiesOf : model.dataStore ? headlessPropertiesOf(model.dataStore) : undefined;
+  const materialOf = joined ? joined.materialOf : model.dataStore ? headlessMaterialOf(model.dataStore) : undefined;
   // The elevations and sections in the coloured style (#499): the surfaces the building's meshes show, minus what the view hides.
   const surfaces = new Map<string, SurfaceFill[]>();
   for (const view of doc.views) {
@@ -154,7 +147,7 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
     if (!drawing || (view.kind !== 'elevation' && view.kind !== 'section')) continue;
     const styler = viewStyler({ graphics, pens: options.pens ?? PEN_TABLE, globalIdOf, propertiesOf, materialOf });
     const fills = viewSurfaceFills(meshesOfView(model.buildingMeshes, view.graphics, containers), drawing.config, {
-      switch: !!graphics?.colouredSurfaces, table: options.materials ?? [], materialNameOf: (mesh) => (model.dataStore ? meshMaterialName(model.dataStore, mesh.expressId, mesh.materialId) : null),
+      switch: !!graphics?.colouredSurfaces, table: options.materials ?? [], materialNameOf: (mesh) => (joined ? joined.materialNameOf(mesh) : model.dataStore ? meshMaterialName(model.dataStore, mesh.expressId, mesh.materialId) : null),
       shown: (entityId, ifcType) => styler.face({ entityId, ifcType }).visible,
     });
     if (fills.length > 0) surfaces.set(view.id, fills);
@@ -171,10 +164,15 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   // a large set no longer holds every view's drawing until its last sheet is done.
   const last = lastSheetOfViews(sized.sheets);
   const byView: readonly { delete(viewId: string): boolean }[] = [drawings, schemes, surfaces, openings];
+  // What a DXF by element reads of an element: in its own model when several are joined, whose ids no one store knows.
+  const dxfReads = !options.dxf ? {} : joined ? joined.dxf : {
+    ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}),
+    ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore), layerKeyOf: elementLayerKeyReader(model.dataStore) } : {}),
+  };
   const graphics: SheetGraphic[] = [];
   for (const [i, sheet] of sized.sheets.entries()) {
     if (turn) await turn({ phase: 'sheets', done: i, total: sized.sheets.length });
-    const graphic = sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}), ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore), layerKeyOf: elementLayerKeyReader(model.dataStore) } : {}) });
+    const graphic = sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, joined ? materialResolver(joined.materialSource, options.materials ?? []) : model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...dxfReads });
     for (const vp of sheet.viewports ?? []) if (last.get(vp.viewId) === i) for (const held of byView) held.delete(vp.viewId);
     graphics.push(graphic);
   }

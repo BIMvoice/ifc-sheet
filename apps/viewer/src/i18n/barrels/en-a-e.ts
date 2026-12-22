@@ -6,6 +6,8 @@ import { axisChoicesEn } from '../catalogues/axis-choices.en';
 import { dimensionLeadersEn } from '../catalogues/dimension-leaders.en';
 import { drawingMenuEn } from '../catalogues/drawing-menu.en';
 import { drawingCheckEn } from '../catalogues/drawing-check.en';
+import { drawingCheckModelsEn } from '../catalogues/drawing-check-models.en';
+import { drawingCheckHiddenEn } from '../catalogues/drawing-check-hidden.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { docsLinksEn } from '../catalogues/docs-links.en';
@@ -183,6 +185,8 @@ export const enAE = {
   ...draftSetEn,
   ...drawingMenuEn,
   ...drawingCheckEn,
+  ...drawingCheckModelsEn,
+  ...drawingCheckHiddenEn,
   ...draftingStandardsEn,
   ...draftingEn,
   ...drawOrderEn,
