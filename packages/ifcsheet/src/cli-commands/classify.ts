@@ -4,10 +4,9 @@
 
 /** `ifcsheet classify`: the model's types with their classification code (#89). The argument checks and the call, as `run` in `cli.ts` had them before the commands became a registry. */
 
-import { basename } from 'node:path';
 import { classify } from '../cli-classify.js';
 import { localeProblem } from '../cli-language.js';
-import { EXIT, type CliCommand } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 
 export const classifyCommand: CliCommand = {
   name: 'classify',
@@ -30,8 +29,7 @@ export const classifyCommand: CliCommand = {
     try {
       return await classify({ model: rest[0], project: values.project, ...(values.system !== undefined ? { system: values.system } : {}), csv: values.csv === true, json: values.json === true, ...(values.locale !== undefined ? { locale: values.locale } : {}) }, io);
     } catch (error) {
-      io.stderr(`ifcsheet: classify of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('classify', rest[0], error, io);
     }
   },
 };

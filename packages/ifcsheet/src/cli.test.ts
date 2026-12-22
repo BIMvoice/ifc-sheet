@@ -105,10 +105,10 @@ describe.skipIf(!existsSync(FZK))('ifcsheet check, on AC20-FZK-Haus', () => {
 });
 
 describe('the ifcsheet command line', () => {
-  it('exits 1 for a file with no entities at all: nothing to draw (#604), where it once said the model lacked nothing', async () => {
+  it('exits 1 for a model with a project and nothing else: nothing to draw (#604), where it once said the model lacked nothing; a file with no entities at all is refused before this as holding no IFC data', async () => {
     const dir = scratch();
     const file = join(dir, 'empty.ifc');
-    writeFileSync(file, 'ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((\'ViewDefinition [CoordinationView]\'),\'2;1\');\nFILE_NAME(\'e.ifc\',\'\',(\'\'),(\'\'),\'\',\'\',\'\');\nFILE_SCHEMA((\'IFC4\'));\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n');
+    writeFileSync(file, 'ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((\'ViewDefinition [CoordinationView]\'),\'2;1\');\nFILE_NAME(\'e.ifc\',\'\',(\'\'),(\'\'),\'\',\'\',\'\');\nFILE_SCHEMA((\'IFC4\'));\nENDSEC;\nDATA;\n#1=IFCPROJECT(\'2O2Fr$t4X7Zf8NOew3FLOH\',$,\'Empty\',$,$,$,$,$,$);\nENDSEC;\nEND-ISO-10303-21;\n');
     const c = capture();
     expect(await run(['check', file, '--json'], c.io)).toBe(EXIT.failed);
     expect(JSON.parse(c.out())).toMatchObject({ file, ready: false, findings: [{ kind: 'noGeometry', missing: 'The model has no geometry to draw.' }] });

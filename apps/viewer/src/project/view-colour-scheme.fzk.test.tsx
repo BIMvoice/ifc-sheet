@@ -298,6 +298,16 @@ describe('the colour section of the viewport card', { skip }, () => {
     assert.ok(ui.querySelector('input[type="color"][aria-label="Culoarea pentru Bad"]'));
   });
 
+  it('shows a class list saved before footings and piles left Other as it is, not as every class', () => {
+    const oldOther = ['IfcBuildingElementProxy', 'IfcPlate', 'IfcFooting', 'IfcPile'];
+    setColourScheme(view.id, { property: 'Name', target: 'elements', classes: oldOther });
+    const ui = render(<Live />);
+    openSection(ui, 'Colour by property');
+    const list = [...ui.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Elements of'))!.querySelector('select')!;
+    assert.equal(list.selectedOptions[0]!.textContent, oldOther.join(', '));
+    assert.deepEqual(useProjectStore.getState().views[0]!.graphics?.colourScheme?.classes, oldOther, 'showing it changes nothing');
+  });
+
   it('takes the colouring off again', () => {
     const ui = render(<Live />);
     act(() => setColourScheme(view.id, ROOMS));

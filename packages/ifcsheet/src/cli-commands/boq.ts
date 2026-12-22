@@ -4,10 +4,9 @@
 
 /** `ifcsheet boq`: the bill of quantities (#75). The argument checks and the call, as `run` in `cli.ts` had them before the commands became a registry. */
 
-import { basename } from 'node:path';
 import { boq } from '../cli-boq.js';
 import { localeProblem } from '../cli-language.js';
-import { EXIT, type CliCommand } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 
 export const boqCommand: CliCommand = {
   name: 'boq',
@@ -30,8 +29,7 @@ export const boqCommand: CliCommand = {
     try {
       return await boq({ model: rest[0], project: values.project, csv: values.csv === true, json: values.json === true, detail: values.detail === true, ...(values.locale !== undefined ? { locale: values.locale } : {}) }, io);
     } catch (error) {
-      io.stderr(`ifcsheet: boq of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('boq', rest[0], error, io);
     }
   },
 };

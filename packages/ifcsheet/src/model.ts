@@ -18,6 +18,7 @@ import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
 import { farElementLabel } from './framing.js';
 import { buildingElementIds } from './building-ids.js';
+import { holdsStepData } from './ifc-data.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import { storeyFloorY } from './storey-origin.js';
@@ -187,6 +188,14 @@ export class ModelRefusal extends Error {
   }
 }
 
+/** A file with nothing to read in it: empty, not STEP or IFCX, or a STEP header with no entity. */
+export class NoIfcData extends ModelRefusal {
+  constructor(fileName?: string) {
+    super(`${fileName ?? 'the file'} could not be read: it holds no IFC data.`);
+    this.name = 'NoIfcData';
+  }
+}
+
 /**
  * The format of a model by its content, never by its file name: `ifcx` for an IFC5 JSON document (a JSON object,
  * `detectFormat`'s rule; the reader then checks its `header.ifcxVersion`), `ifc` for everything else, which the STEP
@@ -233,6 +242,7 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
     ds = ifcx.ds;
     if (options.geometry !== false) meshes = ifcx.meshes;
   } else {
+    if (!holdsStepData(bytes)) throw new NoIfcData(options.fileName);
     ds = await new IfcParser().parseColumnar(buffer);
     if (options.geometry !== false) {
       const processor = new GeometryProcessor();
