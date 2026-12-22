@@ -21,7 +21,7 @@
  * All along, the pens' path data stays out of the page (`PenData`); `paperText` puts it back in the SVG text.
  */
 
-import { createElement, Fragment, startTransition, useEffect, type ReactElement } from 'react';
+import { createElement, Fragment, startTransition, useEffect, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { EDITING_AIDS, sheetSvgText } from '@/components/viewer/sheets/sheet-export';
 import { PaperCaptureContext, PEN_DATA_ATTRIBUTE, PenData, type PaperCapture } from '@/components/viewer/sheets/paper-capture';
@@ -36,8 +36,8 @@ const STEP_MS = 30;
 
 /** How a sheet's paper was drawn in slices. */
 export interface SlicedPaper {
-  /** The pens' path data, to put back in the text (`paperText`). */
-  pens: PenData;
+  /** The pens' path data, to put back in the text (`paperText`); null when it was left where the components put it (`keepPensOut` off). */
+  pens: PenData | null;
   /** How many times the paper was drawn. */
   passes: number;
   /** How many pieces of work were taken off the queue between two drawings, by kind (`style`, `pens`, `symbols`). */
@@ -48,8 +48,10 @@ export interface SlicedPaper {
 export interface SlicedSeams {
   /** Makes the holder of the pens' path data. */
   pens?: () => PenData;
-  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn. */
+  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn; and at each step of the text being written (`text`, `capture-text.ts`). */
   step?: (label: string) => void;
+  /** How many nodes the text writer writes in one step (`capture-text.ts`); default: its own. */
+  textNodes?: number;
 }
 
 /** What a value's turn throws when the person has stopped the issue: the value is left unmade. */
@@ -65,10 +67,11 @@ function InPage({ n, done }: { n: number; done: (n: number) => void }): null {
 
 /**
  * Draws `paper` (a `WallSheet`) into `root` in slices. `timeout`: a drawing did not reach the page within `waitMs`;
- * `aborted`: the person stopped it. Either way what is in the page must not be read.
+ * `aborted`: the person stopped it. Either way what is in the page must not be read. `keepPensOut` off: the pens' path
+ * data stays where the components put it (a paper with no element in the page, `capture-text.ts`).
  */
-export async function drawSliced(root: Root, paper: ReactElement, waitMs: number, signal?: AbortSignal, seams: SlicedSeams = {}): Promise<SlicedPaper | 'timeout' | 'aborted'> {
-  const pens = seams.pens?.() ?? new PenData();
+export async function drawSliced(root: Root, paper: ReactNode, waitMs: number, signal?: AbortSignal, seams: SlicedSeams = {}, keepPensOut = true): Promise<SlicedPaper | 'timeout' | 'aborted'> {
+  const pens = keepPensOut ? seams.pens?.() ?? new PenData() : null;
   const pending: { label: string; run: (turn: () => Promise<void>) => Promise<void> }[] = [];
   const queue: MemoQueue = { later: (label, run) => void pending.push({ label, run }) };
   const later: Record<string, number> = {};

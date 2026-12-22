@@ -10,9 +10,11 @@
  * and the tabs this opened are closed again and the one the person was on is
  * brought back. Each paper is read as the SVG the export buttons use.
  *
- * A paper is drawn in one of two ways (`CaptureOptions.paper`), by the same components either way: `react`, in one
- * transition, or `sliced` (`capture-sliced.ts`), its heavy values worked out between renders and its line work kept
- * out of the page, for a large model. Both give the same SVG text (`capture-parity.fzk.test.tsx`).
+ * A paper is drawn in one of three ways (`CaptureOptions.paper`), by the same components each way: `react`, in one
+ * transition; `sliced` (`capture-sliced.ts`), its heavy values worked out between renders and its line work kept
+ * out of the page, for a large model; or `text` (`capture-text.ts`), as `sliced` but with no element put in the page
+ * at all, the text written from what the components returned. All give the same SVG text
+ * (`capture-parity.fzk.test.tsx`, `capture-text.fzk.test.tsx`).
  */
 
 import { createElement, startTransition } from 'react';
@@ -28,6 +30,7 @@ import { useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
 import type { TranslationKey } from '@/i18n';
 import { drawSliced, paperText, type SlicedPaper, type SlicedSeams } from './capture-sliced';
+import { drawText, type TextPaper } from './capture-text';
 import { phase } from './turns';
 
 /** How long one sheet's drawings may take before the sheet is given up on. */
@@ -75,20 +78,27 @@ export interface CaptureOptions {
   /** Stops the drawing between two sheets, or while a sheet waits for its drawings. */
   signal?: AbortSignal;
   /**
-   * How a sheet's paper is drawn: `react` (the default) or `sliced` (`capture-sliced.ts`). With `dxf` it is always
-   * `react`: the DXF is measured on the paper in the page (`sheet-dxf.ts`), which needs the line work there.
-   * Default: `react`, or what the page says (`__ifcsheetPaper = 'sliced'` on the window, set by a measure). That switch
-   * is the page's, not one caller's: while it is set, every capture that names no `paper` is drawn in slices, the PDF
+   * How a sheet's paper is drawn: `react` (the default), `sliced` (`capture-sliced.ts`) or `text` (`capture-text.ts`).
+   * With `dxf` it is always `react`: the DXF is measured on the paper in the page (`sheet-dxf.ts`), which needs the line work there.
+   * Default: `react`, or what the page says (`__ifcsheetPaper = 'sliced'` or `'text'` on the window, set by a measure). That switch
+   * is the page's, not one caller's: while it is set, every capture that names no `paper` is drawn that way, the PDF
    * and print issue (`run.ts`) and the annotated IFC (`annotated-ifc.ts`) as well as the measure.
    */
-  paper?: 'react' | 'sliced';
+  paper?: PaperMode;
   /** Called for each sheet drawn in slices, with how (`SlicedPaper`): for a measure or a test. */
   onSliced?: (sheet: ProjectSheet, how: Omit<SlicedPaper, 'pens'> & { pens: number }) => void;
+  /** Called for each sheet asked for as `text`: how its text was written, or what in it made the capture draw it into the page instead (`needsReact`). */
+  onText?: (sheet: ProjectSheet, how: Omit<TextPaper, 'text'> | { needsReact: string }) => void;
   /** For a test of the sliced drawing: its own holder of the pens' path data, and a call at each step of a value. */
   slices?: SlicedSeams;
 }
 
-const pagePaper = (): 'react' | 'sliced' => ((globalThis as { __ifcsheetPaper?: string }).__ifcsheetPaper === 'sliced' ? 'sliced' : 'react');
+export type PaperMode = 'react' | 'sliced' | 'text';
+
+const pagePaper = (): PaperMode => {
+  const asked = (globalThis as { __ifcsheetPaper?: string }).__ifcsheetPaper;
+  return asked === 'sliced' || asked === 'text' ? asked : 'react';
+};
 
 export interface CaptureFailure {
   sheet: ProjectSheet;
@@ -120,7 +130,8 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
   host.style.cssText = 'position:fixed;left:-100000px;top:0;width:1200px;pointer-events:none';
   document.body.appendChild(host);
   const root = createRoot(host);
-  const sliced = (options.paper ?? pagePaper()) === 'sliced' && !options.dxf;
+  const mode: PaperMode = options.dxf ? 'react' : options.paper ?? pagePaper();
+  const sliced = mode === 'sliced';
   const paperIn = (id: string) => host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(id)}"]`);
   try {
     for (const [i, sheet] of sheets.entries()) {
@@ -149,6 +160,25 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
       // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
       const element = createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate });
+      if (mode === 'text') {
+        // No element in the page: the text is written from what the paper's components returned (`capture-text.ts`).
+        const written = await drawText(root, element, sheet, PAPER_WAIT_MS, () => sleep(SETTLE_MS, options.signal), options.signal, options.slices);
+        if (written === 'aborted') break;
+        if (written === 'timeout' || written === 'blank') {
+          failed.push({ sheet, reason: 'blank' });
+          whole();
+          continue;
+        }
+        if ('text' in written) {
+          const { text, ...how } = written;
+          svgs.set(sheet.id, text);
+          options.onText?.(sheet, how);
+          whole();
+          continue;
+        }
+        // The paper holds something the writer does not write: this sheet is drawn into the page, below.
+        options.onText?.(sheet, written);
+      }
       // In slices: the paper's heavy values are worked out between renders, each under its own measure (`capture-sliced.ts`).
       const slices = sliced ? await drawSliced(root, element, PAPER_WAIT_MS, options.signal, options.slices) : null;
       if (slices === 'aborted') break;
@@ -166,8 +196,9 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       if (!svg) failed.push({ sheet, reason: 'blank' });
       else {
         const read = phase('draw-svg-text');
-        let text = slices ? paperText(svg, sheet, slices.pens) : sheetSvgText(svg, sheet);
-        if (slices) options.onSliced?.(sheet, { passes: slices.passes, later: slices.later, pens: text === null ? 0 : slices.pens.count });
+        const pens = slices?.pens ?? null;
+        let text = pens ? paperText(svg, sheet, pens) : sheetSvgText(svg, sheet);
+        if (slices) options.onSliced?.(sheet, { passes: slices.passes, later: slices.later, pens: text === null || !pens ? 0 : pens.count });
         if (text === null) {
           // The line work could not all be put back in the text: the paper is drawn with it in the page, the other way.
           startTransition(() => root.render(element));

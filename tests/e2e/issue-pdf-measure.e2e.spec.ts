@@ -23,6 +23,8 @@
  *   IFCSHEET_PDF_OUT      where the PDF is saved (default: test-results/issue-pdf-measure.pdf)
  *   IFCSHEET_PDF_MINUTES  how long the whole run may take (default: 30)
  *   IFCSHEET_PDF_PAPER    `sliced`: the sheets' papers are drawn in slices (`apps/viewer/src/issue/capture-sliced.ts`);
+ *                         `text`: their text is written with no element in the page (`capture-text.ts`; the pieces are
+ *                         `paper-render`, `paper-style`, `paper-pens`, `paper-symbols`, `paper-settle`, `paper-text`);
  *                         default: in one React transition each
  *   IFCSHEET_PDF_ANNOTATE=1  annotate the whole set (tags, dimensions, levels) before issuing it
  *   IFCSHEET_PDF_GC=1     also record the browser's garbage collections and print the largest heap one found and one
@@ -85,7 +87,8 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   // The first-run tour would sit over the wall.
   await page.addInitScript(() => localStorage.setItem('ifc-lite:tours:v1', JSON.stringify({ notices: { 'ifcsheet-tour': '2026-01-01' }, tours: {} })));
   // How the issue draws a sheet's paper (`CaptureOptions.paper`), when the run names one.
-  if (process.env.IFCSHEET_PDF_PAPER === 'sliced') await page.addInitScript(() => { (window as unknown as { __ifcsheetPaper?: string }).__ifcsheetPaper = 'sliced'; });
+  const paper = process.env.IFCSHEET_PDF_PAPER;
+  if (paper === 'sliced' || paper === 'text') await page.addInitScript((mode) => { (window as unknown as { __ifcsheetPaper?: string }).__ifcsheetPaper = mode; }, paper);
   // The issue leaves a measure per piece of its work, and every long task of the page is kept.
   await page.addInitScript(() => {
     const w = window as unknown as { __ifcsheetIssueTimeline?: boolean; __ifcsheetLongTasks?: { start: number; duration: number }[] };
@@ -197,6 +200,7 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   };
   console.log('--- issue PDF measure ---');
   console.log(`model            ${MODEL}`);
+  console.log(`paper            ${paper === 'sliced' || paper === 'text' ? paper : 'react'}`);
   console.log(`PDF saved        ${OUT} (${MB(result.pdfBytes)})`);
   console.log(`issue, in all    ${(wallMs / 1000).toFixed(1)} s (drawing the sheets, then the PDF)`);
   console.log(`PDF step         ${(pdfMs / 1000).toFixed(2)} s`);
