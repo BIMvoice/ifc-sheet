@@ -22,7 +22,7 @@ import type { ProjectSheet } from '@/project/types';
 import { openPdf } from '@/test/pdf-read.js';
 import type { ExportLabelSet } from '@/components/viewer/wall/schedule-export-read';
 import { scheduleWorkbooks } from './handover-collect.js';
-import { buildHandover } from './handover.js';
+import { handoverFiles } from './handover.js';
 import { planFor, runIssue } from './run.js';
 
 const vp = (id: string, viewId: string, y: number) => ({ id, viewId, x: 100, y, scale: 100, width: 150, height: 60, center: null });
@@ -171,7 +171,7 @@ describe('the names, with the app\'s sheets', () => {
     useProjectStore.setState({ sheets: sheets.map(([n, t], i) => sheet(`x${i}`, n, t, 'v')) });
     const plan = planFor({ name: 'Issue 1', date: '2026-10-25', listFirst: false });
     const dxfs = new Map(plan.sheets.map((s) => [s.sheet.id, new Uint8Array([1])]));
-    return buildHandover({ pattern, project: 'Casa', plan, pdf: new Uint8Array([2]), dxfs, models: [], schedules: [], register: { name: 'Issue 1 drawing list', xlsx: new Uint8Array([3]) } }).files.map((f) => f.name);
+    return handoverFiles({ pattern, project: 'Casa', plan, pdf: new Uint8Array([2]), dxfs, models: [], schedules: [], register: { name: 'Issue 1 drawing list', xlsx: new Uint8Array([3]) } }).map((f) => f.name);
   };
   const withDrawing = (): void => { useViewDrawings.setState({ byView: { v: { ...EMPTY_VIEW_DRAWING, drawing: DRAWING, status: 'ready' } } }); };
 

@@ -4,8 +4,8 @@
 
 /**
  * The handover package of an issue (#83): which files go in it and what each is called. Pure: the sheets are drawn and the schedules
- * read elsewhere (`handover-collect.ts`), and the names and the archive are the engine's one builder
- * (`@bimvoice/ifcsheet/handover`, which `ifcsheet build --handover` uses too).
+ * read elsewhere (`handover-collect.ts`), the names are the engine's one namer (`@bimvoice/ifcsheet/handover`, which
+ * `ifcsheet build --handover` uses too), and the archive is written by the issue's ZIP, off the page (`issue-zip.ts`).
  *
  * The tokens of a pattern (`{project} {number} {sheet} {revision} {date} {issue}`) are read per file. A sheet's DXF has all of them;
  * a file of the set as a whole (the PDF, the IFC, a schedule, the register) has no number or revision, and its `{sheet}` is its own
@@ -13,7 +13,7 @@
  * names the files as an issue always has: `A-101 Ground floor.dxf`, `Issue 1.pdf`.
  */
 
-import { buildHandoverZip, type HandoverFile, type HandoverPart, type HandoverTokens } from '@bimvoice/ifcsheet/handover';
+import { nameHandoverFiles, type HandoverFile, type HandoverPart, type HandoverTokens } from '@bimvoice/ifcsheet/handover';
 import type { IssuePlan } from './plan';
 
 export interface HandoverModel {
@@ -64,7 +64,7 @@ export function handoverParts(src: HandoverSource): HandoverPart[] {
   return parts;
 }
 
-/** The package as one ZIP, with the names it holds. */
-export function buildHandover(src: HandoverSource): { zip: Uint8Array; files: HandoverFile[] } {
-  return buildHandoverZip(src.pattern, handoverParts(src));
+/** The files of the package, named by the pattern, in the order the ZIP lists them. */
+export function handoverFiles(src: HandoverSource): HandoverFile[] {
+  return nameHandoverFiles(src.pattern, handoverParts(src));
 }

@@ -16,7 +16,7 @@ import { addProjectView, resetProject, useProjectStore } from '@/project/project
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
 import { addRevisionToSheets } from './changes-actions.js';
-import { buildHandover } from './handover.js';
+import { handoverFiles } from './handover.js';
 import { planFor, runIssue } from './run.js';
 import { todayText } from './plan.js';
 
@@ -76,8 +76,8 @@ describe('the issue date', () => {
   it('names the files of the handover package through {date}', () => {
     const plan = planFor({ name: 'Issue 1', date: '2026-11-03', listFirst: false });
     const dxfs = new Map(plan.sheets.map((s) => [s.sheet.id, new Uint8Array([1])]));
-    const built = buildHandover({ pattern: '{number} {date}', project: 'Casa', plan, pdf: new Uint8Array([2]), dxfs, models: [], schedules: [], register: { name: 'Issue 1 drawing list', xlsx: new Uint8Array([3]) } });
-    assert.ok(built.files.some((f) => f.name === 'A-101 2026-11-03.dxf'), built.files.map((f) => f.name).join(' | '));
+    const named = handoverFiles({ pattern: '{number} {date}', project: 'Casa', plan, pdf: new Uint8Array([2]), dxfs, models: [], schedules: [], register: { name: 'Issue 1 drawing list', xlsx: new Uint8Array([3]) } });
+    assert.ok(named.some((f) => f.name === 'A-101 2026-11-03.dxf'), named.map((f) => f.name).join(' | '));
   });
 });
 
