@@ -141,5 +141,6 @@ export function withoutElements(node: ReactNode, records: PaperRecords): ReactNo
     records.refuse(`the component ${nameOf(type)}`);
     return node;
   }
-  return createElement(recorderOf(type, render), { key, element: node, records });
+  // No key at all for an element that had none: a null one would be read as the key "null".
+  return createElement(recorderOf(type, render), key === null ? { element: node, records } : { key, element: node, records });
 }
