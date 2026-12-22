@@ -74,6 +74,7 @@ import { textWrapRo } from '../catalogues/text-wrap.ro';
 import { toursRo } from '../catalogues/tours.ro';
 import { unitsNumbersRo } from '../catalogues/units-numbers.ro';
 import { viewCoveringsRo } from '../catalogues/view-coverings.ro';
+import { viewFoundationRo } from '../catalogues/view-foundation.ro';
 import { viewTemplatesRo } from '../catalogues/view-templates.ro';
 import { windowPanesRo } from '../catalogues/window-panes.ro';
 import { viewerShellRo } from '../catalogues/viewer-shell.ro';
@@ -188,6 +189,7 @@ export const roMZ = {
   ...toursRo,
   ...unitsNumbersRo,
   ...viewCoveringsRo,
+  ...viewFoundationRo,
   ...viewTemplatesRo,
   ...windowPanesRo,
   ...viewerShellRo,
