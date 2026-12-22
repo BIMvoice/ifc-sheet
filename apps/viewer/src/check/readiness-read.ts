@@ -30,3 +30,39 @@ export function currentModelFacts(): ModelFacts {
   const estimated = estimatedAreas(collectRoomRecords(project.levels).rooms);
   return { ...facts, ...(far.length > 0 ? { farElements: far } : {}), ...(estimated ? { estimatedAreas: estimated } : {}) };
 }
+
+/** What {@link currentModelFacts} reads, by identity: the facts stay the same while none of these changes. */
+interface FactsOf { models: unknown; mutationViews: unknown; mutationVersion: number; includeFar: boolean; levels: unknown }
+
+let held: { of: FactsOf; facts: ModelFacts } | null = null;
+let readFacts: () => ModelFacts = currentModelFacts;
+
+/** For tests: replace how the facts are read (to count the reads), and forget the ones held. Returns the way back. */
+export function setModelFactsReaderForTests(reader: () => ModelFacts): () => void {
+  const before = readFacts;
+  readFacts = reader;
+  held = null;
+  return () => { readFacts = before; held = null; };
+}
+
+/** The measure a read leaves when the issue's measure asked for them (`issue/turns.ts`, whose prefix this carries). */
+const FACTS_MEASURE = 'ifcsheet:issue:readiness-facts';
+
+/**
+ * {@link currentModelFacts}, read once per state of the models: the same models, edit (`mutationVersion`), levels and
+ * framing choice give back the facts already read. A read walks every element and room of every model, and the list
+ * that shows them is asked again for other reasons (a sheet, a view or a revision changed; the list was mounted
+ * again), several times while a set is issued: those are answered from here.
+ */
+export function heldModelFacts(): ModelFacts {
+  const viewer = useViewerStore.getState();
+  const project = useProjectStore.getState();
+  const of: FactsOf = { models: viewer.models, mutationViews: viewer.mutationViews, mutationVersion: viewer.mutationVersion, includeFar: project.includeFarElements === true, levels: project.levels };
+  if (held && held.of.models === of.models && held.of.mutationViews === of.mutationViews && held.of.mutationVersion === of.mutationVersion && held.of.includeFar === of.includeFar && held.of.levels === of.levels) return held.facts;
+  const timed = (globalThis as { __ifcsheetIssueTimeline?: boolean }).__ifcsheetIssueTimeline === true && typeof performance !== 'undefined' && typeof performance.measure === 'function';
+  const start = timed ? performance.now() : 0;
+  const facts = readFacts();
+  if (timed) performance.measure(FACTS_MEASURE, { start, end: performance.now() });
+  held = { of, facts };
+  return facts;
+}
