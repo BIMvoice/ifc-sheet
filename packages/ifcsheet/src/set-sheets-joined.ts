@@ -18,6 +18,9 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { propertyValueReader } from './colour-scheme-read.js';
 import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
+import { curtainPanelTest } from './curtain-panel.js';
+import type { DxfSheetOptions } from './dxf-export-options.js';
+import { elementLayerKeyReader } from './dxf-element-name.js';
 import type { ProjectView } from './document.js';
 import { headlessMaterialOf, headlessPropertiesOf } from './headless-reads.js';
 import { homeId, partIndexOfId, type JoinedModels, type ModelPart } from './joined-models.js';
@@ -76,6 +79,8 @@ export interface JoinedReads {
   materialOf(entityId: number, materialId: number): string | null;
   materialNameOf(mesh: Pick<MeshData, 'expressId' | 'materialId'>): string | null;
   materialSource: MaterialSource;
+  /** What a DXF by element reads of an element (`sheetGraphic`'s last argument): its name, whether it is a curtain wall's panel, and what its layer is split by. */
+  dxf: Required<Pick<DxfSheetOptions, 'nameOf' | 'curtainPanelOf' | 'layerKeyOf'>>;
 }
 
 /** `joined` as `sheetGraphics` reads it. `frame` is the one frame the models' meshes are in (the host's). */
@@ -89,6 +94,7 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
   const stores = parts.map((p) => p.model.dataStore);
   const indexes = stores.map((store) => containerIndexOf(store));
   const roofs: (ReadonlySet<number> | undefined)[] = [];
+  const panels: ((id: number) => boolean)[] = [];
   const properties = stores.map((store) => headlessPropertiesOf(store));
   const materials = stores.map((store) => headlessMaterialOf(store));
   const sources = stores.map((store) => headlessMaterialSource(store));
@@ -137,6 +143,11 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
     materialSource: {
       nameOf: (p, naming) => inPart<string | null>(p.entityId, null, (part, index, home) => sources[index].nameOf({ ...p, entityId: home, ...(p.materialId !== undefined ? { materialId: homeId(part, p.materialId) } : {}) }, naming)),
       layers: () => null,
+    },
+    dxf: {
+      nameOf: (id) => inPart<string | undefined>(id, undefined, (part, _index, home) => part.model.dataStore.entities.getName(home) || undefined),
+      curtainPanelOf: (id) => inPart(id, false, (part, index, home) => (panels[index] ??= curtainPanelTest(part.model.dataStore))(home)),
+      layerKeyOf: (id) => inPart<string | undefined>(id, undefined, (part, _index, home) => elementLayerKeyReader(part.model.dataStore)(home)),
     },
   };
 }

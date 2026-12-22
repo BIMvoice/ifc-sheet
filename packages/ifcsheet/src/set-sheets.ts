@@ -164,10 +164,15 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   // a large set no longer holds every view's drawing until its last sheet is done.
   const last = lastSheetOfViews(sized.sheets);
   const byView: readonly { delete(viewId: string): boolean }[] = [drawings, schemes, surfaces, openings];
+  // What a DXF by element reads of an element: in its own model when several are joined, whose ids no one store knows.
+  const dxfReads = !options.dxf ? {} : joined ? joined.dxf : {
+    ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}),
+    ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore), layerKeyOf: elementLayerKeyReader(model.dataStore) } : {}),
+  };
   const graphics: SheetGraphic[] = [];
   for (const [i, sheet] of sized.sheets.entries()) {
     if (turn) await turn({ phase: 'sheets', done: i, total: sized.sheets.length });
-    const graphic = sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, joined ? materialResolver(joined.materialSource, options.materials ?? []) : model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}), ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore), layerKeyOf: elementLayerKeyReader(model.dataStore) } : {}) });
+    const graphic = sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, joined ? materialResolver(joined.materialSource, options.materials ?? []) : model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...dxfReads });
     for (const vp of sheet.viewports ?? []) if (last.get(vp.viewId) === i) for (const held of byView) held.delete(vp.viewId);
     graphics.push(graphic);
   }
