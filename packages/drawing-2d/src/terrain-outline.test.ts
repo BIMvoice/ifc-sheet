@@ -34,10 +34,24 @@ function ground(y: (x: number, z: number) => number): Triangle[] {
   return out;
 }
 
-async function plan(meshes: MeshData[]): Promise<DrawingLine[]> {
+async function plan(meshes: MeshData[], includeHiddenLines = false): Promise<DrawingLine[]> {
   const generator = new Drawing2DGenerator();
   const config = createSectionConfig('y', 1.2, { projectionDepth: 10, scale: 100 });
-  return (await generator.generate(meshes, config, { useGPU: false, includeHiddenLines: false })).lines;
+  return (await generator.generate(meshes, config, { useGPU: false, includeHiddenLines })).lines;
+}
+
+/** A closed box of `ifcType`, every face wound outward. */
+function box(expressId: number, ifcType: string, [x0, y0, z0]: P, [x1, y1, z1]: P): MeshData {
+  const corner = (i: number): P => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
+  // Each face by its four corners in order round it.
+  const faces = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]];
+  const centre: P = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+  const triangles = faces.flatMap(([a, b, c, d]) => quad(corner(a), corner(b), corner(c), corner(d))).map(([a, b, c]): Triangle => {
+    const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    return n.reduce((sum, v, k) => sum + v * (a[k] - centre[k]), 0) >= 0 ? [a, b, c] : [a, c, b];
+  });
+  return { ...site(triangles), expressId, ifcType };
 }
 
 const length = (lines: DrawingLine[]) => lines.reduce((sum, { line }) => sum + Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y), 0);
@@ -100,5 +114,81 @@ describe('a plan draws a terrain by its outline, not its triangles', () => {
     const lines = await plan([0, 1, 2, 3].map(slab));
     for (const l of lines) expect(onSquare(l, -3, -3, 15, 13) || onSquare(l, 0, 0, 12, 10)).toBe(true);
     expect(length(lines)).toBeCloseTo(68 + 44, 3);
+  });
+
+  it('terrain draws its outline, not its triangles: a ground of about 60,000 triangles draws, and only its rim', async () => {
+    // 173 x 173 cells of 0.5 m on a slope, no vertex shared. Its seen corners were once passed as arguments (`push(...faces)`),
+    // which Node refuses from about 126,000 of them: the plan of any large site threw a RangeError.
+    const cells = 173, size = 0.5, side = cells * size;
+    const positions = new Float32Array(cells * cells * 18);
+    let o = 0;
+    const put = (x: number, z: number): void => { positions[o++] = x; positions[o++] = -2 + 0.02 * x; positions[o++] = z; };
+    for (let i = 0; i < cells; i++) {
+      for (let j = 0; j < cells; j++) {
+        const x0 = i * size, z0 = j * size, x1 = x0 + size, z1 = z0 + size;
+        put(x0, z0); put(x1, z0); put(x1, z1);
+        put(x0, z0); put(x1, z1); put(x0, z1);
+      }
+    }
+    const ground: MeshData = {
+      expressId: 1, ifcType: 'IfcSite', positions, normals: new Float32Array(positions.length),
+      indices: Uint32Array.from({ length: positions.length / 3 }, (_, i) => i), color: [1, 1, 1, 1],
+    };
+    expect(ground.indices.length / 3).toBeGreaterThan(59_000);
+    const lines = await plan([ground]);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.every((l) => onSquare(l, 0, 0, side, side))).toBe(true);
+    expect(length(lines)).toBeCloseTo(4 * side, 2);
+  }, 60_000);
+
+  // Two patches of one ground, side by side, the second with its shared side split at the middle (a T-junction): the
+  // patches share no whole edge there, so welding vertex to vertex left the side as the rim of each.
+  const split = (rise: number): MeshData[] => {
+    const y = -6;
+    const left = site(quad([0, y, 0], [5, y, 0], [5, y, 10], [0, y, 10]));
+    const far = y + rise;
+    const right = site([[[5, y, 0], [10, far, 0], [5, y, 5]], [[5, y, 5], [10, far, 0], [10, far, 10]], [[5, y, 5], [10, far, 10], [5, y, 10]]]);
+    return [left, right];
+  };
+
+  it('terrain draws its outline, not its triangles: no seam where two patches split their shared side differently', async () => {
+    const lines = await plan(split(0));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(onSquare(l, 0, 0, 10, 10)).toBe(true);
+    expect(length(lines)).toBeCloseTo(40, 3);
+  });
+
+  it('terrain draws its outline, not its triangles: a 40 degree fold along a side split differently is drawn once', async () => {
+    const lines = await plan(split(5 * Math.tan((40 * Math.PI) / 180)));
+    const fold = lines.filter((l) => !onSquare(l, 0, 0, 10, 10));
+    for (const { line } of fold) {
+      expect(line.start.x).toBeCloseTo(5, 3);
+      expect(line.end.x).toBeCloseTo(5, 3);
+    }
+    expect(length(fold)).toBeCloseTo(10, 3);
+    expect(length(lines)).toBeCloseTo(40 + 10, 3);
+  });
+});
+
+describe('a wide terrain and the hidden lines of the building on it', () => {
+  it('leaves the building its hidden and seen lines: the raster is laid over the building, not the plot', async () => {
+    // A footing reaching 0.37 m out from under a slab: its outline is hidden under the slab and seen beyond it. The ground
+    // is 220 m wide, 50 times the building, and lies under both, hiding nothing of them. With the hidden-line raster laid
+    // over the ground too, a pixel was 0.2 m and the footing's lines changed from hidden to seen some 4 cm off the slab's edge.
+    const building = [box(2, 'IfcSlab', [0, 0, 0], [4, 0.2, 4]), box(3, 'IfcFooting', [3, -1, 1], [4.37, -0.5, 2])];
+    const ground = site(quad([-108, -5, -108], [112, -5, -108], [112, -5, 112], [-108, -5, 112]));
+    const ofBuilding = (lines: DrawingLine[]) => lines.filter((l) => l.ifcType !== 'IfcSite').map(({ line, ifcType, visibility }) => {
+      const ends = [[line.start.x, line.start.y], [line.end.x, line.end.y]].map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`).sort();
+      return `${ifcType} ${visibility} ${ends.join(' ')}`;
+    }).sort();
+    const alone = ofBuilding(await plan(building, true));
+    expect(alone.some((l) => l.startsWith('IfcFooting hidden'))).toBe(true);
+    expect(alone.some((l) => l.startsWith('IfcFooting visible'))).toBe(true);
+    const onGround = await plan([...building, ground], true);
+    expect(ofBuilding(onGround)).toEqual(alone);
+    // And the ground beyond the raster is drawn, seen.
+    const rim = onGround.filter((l) => l.ifcType === 'IfcSite');
+    expect(rim.every((l) => l.visibility === 'visible' && onSquare(l, -108, -108, 112, 112))).toBe(true);
+    expect(length(rim)).toBeCloseTo(4 * 220, 2);
   });
 });

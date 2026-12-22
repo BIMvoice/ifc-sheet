@@ -43,7 +43,7 @@ import { meshSilhouetteLines } from './silhouette-lines.js';
 import { obliqueCreaseLines } from './oblique-creases.js';
 import { roofBands, roofCreaseLines } from './roof-plan.js';
 import { isFeatureElementType } from './feature-elements.js';
-import { isPlanTerrain, terrainOutlineLines } from './terrain-outline.js';
+import { hiddenLineBounds, isPlanTerrain, terrainOutlineLines } from './terrain-outline.js';
 import { projectionBandPieces, clipMeshToProjectionWindow, type ProjectionBandPiece } from './projection-clip.js';
 import { removeCoveredOverhead } from './projection-overlap.js';
 import { dropInsideCutFaces } from './cut-face-occlusion.js';
@@ -242,7 +242,7 @@ export class Drawing2DGenerator {
             projectionLines.push(...roofCreaseLines(mesh, config.plane, reach)); // a roof's ridges, hips and valleys (#490)
           }
         }
-        projectionLines.push(...terrainOutlineLines(this.edgeExtractor, meshes, config.plane, bands));
+        projectionLines = projectionLines.concat(terrainOutlineLines(this.edgeExtractor, meshes, config.plane, bands)); // never spread: a terrain's lines are many
       }
 
       // Drop artifact lines abnormally longer than the drawing (cut area ∪ mesh footprint).
@@ -266,8 +266,8 @@ export class Drawing2DGenerator {
     if ((opts.includeHiddenLines || config.clipProjectionBands) && classifiable.length > 0) {
       report('hidden', 0);
 
-      // Compute bounds for depth buffer
-      const bounds = this.computeBounds(allLines);
+      // The depth buffer's bounds: a plan's terrain is left out, so a wide plot does not coarsen the building's pixels.
+      const bounds = hiddenLineBounds(allLines, config.plane);
 
       // The band's own edge allowance (#628): a plan's floor slab exactly at the band's bottom is in the lines' band, so
       // it occludes too. Without it the app's cut (1.2000000000000002 m) clipped the slab top out of the raster while the

@@ -14,7 +14,7 @@
  */
 
 import { containerIndexOf, meshesOfView } from './container-index.js';
-import { createSectionConfig, Drawing2DGenerator, inElementOrder, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
+import { createSectionConfig, Drawing2DGenerator, inElementOrder, isSiteType, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
 import type { ElevationDirection, PlanProjectView, ProjectLevel, ProjectView, SectionProjectPlane } from './document.js';
@@ -137,7 +137,7 @@ export function terrainMeshesOf(meshes: readonly MeshData[] | undefined, dataSto
 
 /** The site's own geometry among `meshes` (the ground an IfcSite is modelled with), which a plan is cut from beside the building. */
 export function siteMeshesOf(meshes: readonly MeshData[] | undefined): MeshData[] {
-  return (meshes ?? []).filter((m) => m.ifcType?.toUpperCase() === 'IFCSITE');
+  return (meshes ?? []).filter((m) => isSiteType(m.ifcType));
 }
 
 /**

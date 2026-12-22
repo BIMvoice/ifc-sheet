@@ -5901,6 +5901,7 @@
     "isGPUComputeAvailable: function",
     "isIfcTypeVisible: function",
     "isOpeningElement: function",
+    "isSiteType: function",
     "lineDirection: function",
     "lineLength: function",
     "lineMidpoint: function",

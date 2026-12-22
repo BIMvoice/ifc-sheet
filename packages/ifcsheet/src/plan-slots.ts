@@ -14,7 +14,7 @@
  * A sheet arranged by hand (`sheetIsAsLaid`) is left as it is, and one already sized is not sized again.
  */
 
-import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { isSiteType, type Drawing2D } from '@ifc-lite/drawing-2d';
 import type { ProjectSheet, ProjectView } from './document.js';
 import { placeViewports, viewExtent, type ModelExtent } from './drawing-set.js';
 import { membersOf, sheetIsAsLaid } from './sheet-relayout.js';
@@ -97,7 +97,7 @@ export function drawnBoundsOf(drawing: Pick<Drawing2D, 'lines' | 'cutPolygons' |
   const take = (p: { x: number; y: number }): void => {
     b.min.x = Math.min(b.min.x, p.x); b.min.y = Math.min(b.min.y, p.y); b.max.x = Math.max(b.max.x, p.x); b.max.y = Math.max(b.max.y, p.y);
   };
-  for (const l of drawing.lines) if (l.ifcType !== 'IfcSite') { take(l.line.start); take(l.line.end); }
-  for (const p of [...drawing.cutPolygons, ...drawing.projectionPolygons]) if (p.ifcType !== 'IfcSite') for (const q of p.polygon.outer) take(q);
+  for (const l of drawing.lines) if (!isSiteType(l.ifcType)) { take(l.line.start); take(l.line.end); }
+  for (const p of [...drawing.cutPolygons, ...drawing.projectionPolygons]) if (!isSiteType(p.ifcType)) for (const q of p.polygon.outer) take(q);
   return finite(b) ? b : null;
 }
