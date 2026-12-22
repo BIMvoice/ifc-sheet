@@ -46,6 +46,23 @@ describe('a model with nothing to draw (#604)', () => {
   });
 });
 
+describe('a model with geometry and no building storeys', () => {
+  it('lacks storeys, not geometry, and is told that no set can be laid out', () => {
+    for (const elements of [100, 0]) {
+      const found = modelReadiness({ ...COMPLETE, storeys: 0, spaces: 0, elements, drawable: false, meshed: true });
+      expect(found.map((f) => f.kind)).not.toContain('noGeometry');
+      const storeys = found.filter((f) => f.kind === 'noStoreys');
+      expect(storeys).toHaveLength(1);
+      expect(describeReadiness(storeys[0]).effect).toContain('No drawing set can be laid out');
+      expect(describeReadiness(storeys[0], 'ro').effect).toContain('Nu se poate alcătui niciun set de planșe');
+    }
+  });
+
+  it('is still told it has no geometry when it has none', () => {
+    expect(kinds({ drawable: false, meshed: false, storeys: 0 })).toEqual(['noGeometry', 'noStoreys']);
+  });
+});
+
 describe('describeReadiness', () => {
   it('says, for every finding, what is missing and what is weaker, in English with the counts filled in', () => {
     const all = modelReadiness({ storeys: 0, spaces: 0, elements: 10, elementsWithoutStorey: 3, elementsWithoutMaterial: 4, elementsWithoutQuantities: 5, duplicateGlobalIds: 1, duplicatedEntities: 2 });
@@ -56,8 +73,8 @@ describe('describeReadiness', () => {
       expect(effect, f.kind).not.toMatch(/^ready\.|\{/);
     }
     expect(describeReadiness(all[3]).missing).toBe('4 of 10 elements have no material.');
-    // 36 model catalogue keys (the rural scope's and the title block's, ISO 7200's among them), and 20 of the ByggesaksBIM check (ten findings, each with its effect line).
-    expect(Object.keys(READINESS_EN)).toHaveLength(36 + 20);
+    // 37 model catalogue keys (the rural scope's and the title block's, ISO 7200's among them), and 20 of the ByggesaksBIM check (ten findings, each with its effect line).
+    expect(Object.keys(READINESS_EN)).toHaveLength(37 + 20);
   });
 });
 

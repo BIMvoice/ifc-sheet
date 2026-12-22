@@ -30,6 +30,8 @@ export interface ModelFacts {
   elements: number;
   /** Whether the model can be drawn (`hasDrawableGeometry`); absent: not judged, as in the app's per-model counts. */
   drawable?: boolean;
+  /** Whether the model holds any geometry, in a storey or not; read with `drawable`, to say why it cannot be drawn. */
+  meshed?: boolean;
   elementsWithoutStorey: number;
   elementsWithoutMaterial: number;
   elementsWithoutQuantities: number;
@@ -54,7 +56,7 @@ export interface ReadinessFinding {
   kind: ReadinessKind;
   /** Catalogue keys: what is missing (`ready.<kind>`) and what is weaker because of it (`ready.<kind>.effect`). */
   key: `ready.${ReadinessKind}`;
-  effectKey: `ready.${ReadinessKind}.effect`;
+  effectKey: `ready.${ReadinessKind}.effect` | 'ready.noStoreys.noSetEffect';
   params: Record<string, number | string>;
   /** The elements concerned, GlobalIds, when a finding names some (the ByggesaksBIM ones do: "go to" selects the first). Not part of the sentence. */
   guids?: readonly string[];
@@ -100,9 +102,13 @@ export function modelReadiness(f: ModelFacts, subReports: readonly SubReportChec
   // A value cut short on a sheet is the project's, not the model's: said even when the model is empty.
   const cut = titleBlock.map(titleBlockFinding);
   // A model with nothing to draw is not ready, whatever else it holds (#604): `build` refuses it by the same rule.
-  const out: ReadinessFinding[] = f.drawable === false ? [finding('noGeometry', {})] : [];
+  // With geometry and no storeys it is the storeys that are missing, not the geometry, and no set is laid out at all: said here,
+  // before the empty-model return, since the geometry may belong to nothing that is counted as an element.
+  const unstoried = f.drawable === false && f.meshed === true && f.storeys === 0;
+  const out: ReadinessFinding[] = unstoried ? [{ ...finding('noStoreys', {}), effectKey: 'ready.noStoreys.noSetEffect' }]
+    : f.drawable === false ? [finding('noGeometry', {})] : [];
   if (f.elements === 0 && f.spaces === 0 && f.storeys === 0) return [...out, ...cut];
-  if (f.storeys === 0) out.push(finding('noStoreys', {}));
+  if (f.storeys === 0 && !unstoried) out.push(finding('noStoreys', {}));
   if (f.spaces === 0) out.push(finding('noSpaces', {}));
   if (f.elements > 0) {
     if (f.elementsWithoutStorey > 0) out.push(finding('noStorey', { count: f.elementsWithoutStorey, total: f.elements }));
@@ -167,6 +173,7 @@ export const READINESS_EN = {
   'ready.noGeometry.effect': 'No drawing set can be laid out (there is nothing to measure the sheets on), and the schedules that read areas and quantities from geometry stay empty.',
   'ready.noStoreys': 'The model has no building storeys.',
   'ready.noStoreys.effect': 'The set starts with no floor plans (one is made per storey) and sections get no level marks.',
+  'ready.noStoreys.noSetEffect': 'No drawing set can be laid out: a set is laid out on the elements in a building\'s storeys, and this model has no storey.',
   'ready.noSpaces': 'The model has no rooms (IfcSpace).',
   'ready.noSpaces.effect': 'TAGALL has no rooms to label, so room labels and the check for unlabelled rooms have nothing to work on.',
   'ready.noStorey': '{count} of {total} elements are on no storey.',
@@ -209,6 +216,7 @@ export const READINESS_RO: Record<keyof typeof READINESS_EN, string> = {
   'ready.noGeometry.effect': 'Nu se poate alcătui niciun set de planșe (nu există ce măsura pentru așezarea foilor), iar listele care citesc suprafețe și cantități din geometrie rămân goale.',
   'ready.noStoreys': 'Modelul nu are niveluri de clădire.',
   'ready.noStoreys.effect': 'Setul pornește fără planuri de nivel (se face unul pe nivel), iar secțiunile nu primesc cote de nivel.',
+  'ready.noStoreys.noSetEffect': 'Nu se poate alcătui niciun set de planșe: setul se așază pe elementele din nivelurile unei clădiri, iar modelul nu are niciun nivel.',
   'ready.noSpaces': 'Modelul nu are încăperi (IfcSpace).',
   'ready.noSpaces.effect': 'TAGALL nu are încăperi de etichetat, deci etichetele de încăperi și verificarea încăperilor fără etichetă nu au pe ce lucra.',
   'ready.noStorey': 'Elemente fără nivel: {count} din {total}.',

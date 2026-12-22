@@ -55,7 +55,7 @@ const notedIn = (notes: readonly string[]): string => (notes.length ? ` Not prin
 export const ifcsheetApplyTemplate: Tool = {
   name: 'ifcsheet_apply_template',
   description:
-    'Lay out the drawing set of an opened model by a set template (.bvset, the file the app saves from a finished set): which sheets, which views on them, at which scale, on which paper, numbered by the template\'s scheme. The same as `ifcsheet build --template`. Give template_path (a .bvset file on the server) or template_json (its text). A rule that finds no view in this model (a third storey it does not have) is skipped and said in notes; so are views the template did not foresee and schedules it carries (add those with ifcsheet_add_schedule). Returns a new document_id, the sheets and the notes. Fails if the model has no geometry. With dry_run true no set is made (document_id is null): the sheets and notes it would give are returned.',
+    'Lay out the drawing set of an opened model by a set template (.bvset, the file the app saves from a finished set): which sheets, which views on them, at which scale, on which paper, numbered by the template\'s scheme. The same as `ifcsheet build --template`. Give template_path (a .bvset file on the server) or template_json (its text). A rule that finds no view in this model (a third storey it does not have) is skipped and said in notes; so are views the template did not foresee and schedules it carries (add those with ifcsheet_add_schedule). Returns a new document_id, the sheets and the notes. Fails, and says why, if no drawing set can be laid out on the model: it has no geometry, or nothing in any building storey (the sheets are measured on what the storeys hold). With dry_run true no set is made (document_id is null): the sheets and notes it would give are returned.',
   scope: 'read',
   inputSchema: {
     type: 'object',
@@ -311,7 +311,7 @@ export const ifcsheetLoadProject: Tool = {
   },
   async handler(input, ctx) {
     const entry = getSheetModel(ctx, text(input, 'model_id'));
-    if (!entry.model.extent) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: `Model '${entry.id}' has no geometry, so a project cannot be drawn on it.` });
+    if (!entry.model.extent) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: `Model '${entry.id}' ${noDrawingSetReason(entry.model)}` });
     const given = await pathOrInline(input, ctx, 'project', 'project');
     let parsed: unknown;
     try {

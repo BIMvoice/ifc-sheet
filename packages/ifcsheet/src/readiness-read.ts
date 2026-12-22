@@ -92,5 +92,5 @@ export function readinessOfModel(model: { dataStore: IfcDataStore; storeys: read
   const far = (model.farElements ?? []).map(({ label, distance }) => ({ label, distance }));
   // The rooms measured from geometry, through the same helper the app asks (`room-estimates.ts`).
   const estimated = estimatedAreas(readRooms(model.dataStore, model.meshes ?? []).rooms);
-  return modelReadiness({ ...facts, ...('extent' in model && model.geometryRead !== false ? { drawable: hasDrawableGeometry({ extent: model.extent }) } : {}), ...(far.length > 0 ? { farElements: far } : {}), ...(estimated ? { estimatedAreas: estimated } : {}) }, subReports, boq, titleBlock, rural);
+  return modelReadiness({ ...facts, ...('extent' in model && model.geometryRead !== false ? { drawable: hasDrawableGeometry({ extent: model.extent }), meshed: (model.meshes?.length ?? 0) > 0 } : {}), ...(far.length > 0 ? { farElements: far } : {}), ...(estimated ? { estimatedAreas: estimated } : {}) }, subReports, boq, titleBlock, rural);
 }

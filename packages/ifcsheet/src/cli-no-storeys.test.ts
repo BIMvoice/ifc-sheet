@@ -80,6 +80,16 @@ describe.skipIf(missing)('a model that cannot be drawn is told why: no storeys, 
     }
   }
 
+  it('check: says no storeys and no set, not no geometry', async () => {
+    const file = join(dir, 'check-no-storeys.ifc');
+    writeFileSync(file, step(PROXY_IN_SITE));
+    let out = '';
+    await run(['check', file, '--json', '--locale', 'en'], { stdout: (text) => void (out += text), stderr: () => undefined });
+    const { findings } = JSON.parse(out) as { findings: { kind: string; effect: string }[] };
+    expect(findings.map((f) => f.kind)).not.toContain('noGeometry');
+    expect(findings.find((f) => f.kind === 'noStoreys')?.effect).toContain('No drawing set can be laid out');
+  }, 120_000);
+
   it('drawingSetFromIfc refuses with the same reason (no storeys, not no geometry)', async () => {
     await expect(drawingSetFromIfc(new TextEncoder().encode(step(PROXY_IN_SITE)))).rejects.toThrow(`The model ${NO_STOREYS}`);
   }, 120_000);

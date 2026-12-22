@@ -25,7 +25,7 @@
  },
  {
   "name": "ifcsheet_generate_set",
-  "description": "Lay out the default drawing set of an opened model: a floor plan per storey, elevations, and proposed sections, hung on numbered sheets (A-101 plans, A-201/A-202 elevations, A-301 sections). Returns document_id (pass it to ifcsheet_export_pdf), the sheets (number, name, paper, the views on each), the views (kind, level), and the full project document as JSON. Fails if the model has no geometry.",
+  "description": "Lay out the default drawing set of an opened model: a floor plan per storey, elevations, and proposed sections, hung on numbered sheets (A-101 plans, A-201/A-202 elevations, A-301 sections). Returns document_id (pass it to ifcsheet_export_pdf), the sheets (number, name, paper, the views on each), the views (kind, level), and the full project document as JSON. Fails, and says why, if no drawing set can be laid out on the model: it has no geometry, or nothing in any building storey (the sheets are measured on what the storeys hold).",
   "scope": "read",
   "inputSchema": {
    "type": "object",
@@ -453,7 +453,7 @@
  },
  {
   "name": "ifcsheet_apply_template",
-  "description": "Lay out the drawing set of an opened model by a set template (.bvset, the file the app saves from a finished set): which sheets, which views on them, at which scale, on which paper, numbered by the template's scheme. The same as `ifcsheet build --template`. Give template_path (a .bvset file on the server) or template_json (its text). A rule that finds no view in this model (a third storey it does not have) is skipped and said in notes; so are views the template did not foresee and schedules it carries (add those with ifcsheet_add_schedule). Returns a new document_id, the sheets and the notes. Fails if the model has no geometry. With dry_run true no set is made (document_id is null): the sheets and notes it would give are returned.",
+  "description": "Lay out the drawing set of an opened model by a set template (.bvset, the file the app saves from a finished set): which sheets, which views on them, at which scale, on which paper, numbered by the template's scheme. The same as `ifcsheet build --template`. Give template_path (a .bvset file on the server) or template_json (its text). A rule that finds no view in this model (a third storey it does not have) is skipped and said in notes; so are views the template did not foresee and schedules it carries (add those with ifcsheet_add_schedule). Returns a new document_id, the sheets and the notes. Fails, and says why, if no drawing set can be laid out on the model: it has no geometry, or nothing in any building storey (the sheets are measured on what the storeys hold). With dry_run true no set is made (document_id is null): the sheets and notes it would give are returned.",
   "scope": "read",
   "inputSchema": {
    "type": "object",
