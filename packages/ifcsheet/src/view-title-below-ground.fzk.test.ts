@@ -5,8 +5,8 @@
 /**
  * Milestone 1 review (#557): an elevation's title stood on the dashed lines under its ground line. A facade's foundation and
  * basement are drawn hidden (dashed) below the ground, and the title, placed under what the drawing prints since #1064, was placed
- * under the visible lines only, so on every model with a foundation it was crossed by them (FZK, bloc, duplex, HouseZ, rvt01, C20,
- * BIMcollab, schependomlaan, skolebygg). A dashed line is printed too: the title stands under it.
+ * under the visible lines only, so on every model with a foundation it was crossed by them (FZK, bloc, models A to F and
+ * a second large model (6 sheets)). A dashed line is printed too: the title stands under it.
  */
 
 import { existsSync, readFileSync } from 'node:fs';

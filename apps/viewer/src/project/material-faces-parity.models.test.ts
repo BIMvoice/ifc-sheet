@@ -4,7 +4,7 @@
 
 /**
  * The cut bands of a section or plan are filled and hatched by their material the same on the app's sheet and in the engine's
- * headless sheets (#645). `duplex.ifc` (fetched to `tests/models/ara3d/` by `pnpm fixtures`) has walls and slabs of several layers. It is
+ * headless sheets (#645). A sample model (fetched to `tests/models/ara3d/` by `pnpm fixtures`) has walls and slabs of several layers. It is
  * loaded into the app's stores (`viewMaterials` names a band's material through the loaded model) and opened by the engine
  * (`sheetGraphics`, which names it through `headlessMaterialSource`); both read the generated set's drawings with the same materials
  * table. The rows are the plans and sections of the set, for two tables. Each row compares what the app's `viewMaterials` makes of the
@@ -42,7 +42,7 @@ const summary = (m: MaterialDrawing | null, drawing: Drawing2D) => ({
   polygons: drawing.cutPolygons.length,
 });
 
-describe('the cut bands of duplex take their material the same in the app and the engine', { skip: planModelMissing(DUPLEX) || (existsSync(DUPLEX) ? false : 'duplex.ifc not found: run `pnpm fixtures`') }, () => {
+describe('the cut bands of a sample model take their material the same in the app and the engine', { skip: planModelMissing(DUPLEX) || (existsSync(DUPLEX) ? false : 'duplex.ifc not found: run `pnpm fixtures`') }, () => {
   let engine: OpenedModel;
   let set: DefaultSet;
   let drawings: Map<string, Drawing2D>;

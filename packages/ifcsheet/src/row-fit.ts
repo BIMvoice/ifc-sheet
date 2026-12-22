@@ -5,13 +5,13 @@
 /**
  * Whether a row of drawings fits a sheet's drawing area at a scale, and the gap it is laid out with. The gap between the
  * drawings and round them is 25 mm. A row that misses by a little at that gap is tightened, down to 15 mm, before it is
- * given a larger paper or a coarser scale, never to draw it finer than 1:100 (#557: HouseZ's two 25 m plans needed 575 mm
+ * given a larger paper or a coarser scale, never to draw it finer than 1:100 (#557: model A's two 25 m plans needed 575 mm
  * of A2's 574 and took the whole set to A1). The choice of paper and scale and the placement read the same gap, so a
  * tightened row is placed as it was fitted.
  *
  * Two or more drawings that do not fit side by side on a landscape area at 1:100 or coarser, even tightened, are
- * stacked one above the other when that fits, before a larger paper or a coarser scale (2026-12-17 reprint: C20's and
- * rvt01's 43 m plans side by side needed 955 mm of A1's 821 and took both sets to A0; stacked they need 490 x 503 mm of
+ * stacked one above the other when that fits, before a larger paper or a coarser scale (2026-12-17 reprint: model B's and
+ * model C's 43 m plans side by side needed 955 mm of A1's 821 and took both sets to A0; stacked they need 490 x 503 mm of
  * its 821 x 524). As with the gap, never to draw finer than 1:100.
  */
 

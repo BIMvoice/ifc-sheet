@@ -4,7 +4,7 @@
 
 /**
  * A plan much smaller than the building gets a slot sized to what it draws, shared by the plans of its sheet (decided
- * 2026-12-18; rvt01's upper floors drew 18 to 20 m in a 43 m slot). Only the slots tighten: scale, paper and sheets stay.
+ * 2026-12-18; a sample model's upper floors drew 18 to 20 m in a 43 m slot). Only the slots tighten: scale, paper and sheets stay.
  */
 
 import { describe, expect, it } from 'vitest';

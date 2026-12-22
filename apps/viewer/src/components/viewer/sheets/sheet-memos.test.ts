@@ -4,7 +4,7 @@
 
 /**
  * The cover lines a sheet's door and window symbols give way to are merged once per drawing and styler, then shared: every
- * sheet that shows a view (the Wall's, the issue's) merged them again, 25 s of Holter's issue (2026-12-18). The shared value
+ * sheet that shows a view (the Wall's, the issue's) merged them again, 25 s of the issue of a large model (28 sheets), 2026-12-18. The shared value
  * is the same lines `coverLinesOf` gives, and a new styler (the view's graphics or standard changed) merges them anew. `appViewStyler` gives one styler for the same
  * inputs, which is why sheets of the same view share them.
  */

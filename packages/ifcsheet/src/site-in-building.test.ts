@@ -4,9 +4,9 @@
 
 /**
  * A wall the model contains in its IfcSite but that stands inside the building is drawn with it (#557): Rhino's ASIFC export of
- * ISSUE_034_HouseZ holds 42 of its walls in the site, and its ground plan showed only a few wall stubs. A hand-written model: an
+ * A sample model holds 42 of its walls in the site, and its ground plan showed only a few wall stubs. A hand-written model: an
  * L of two 3 m walls (6 m and 5 m) in the storey, an inner wall inside that L contained in the site, standing from 0.5 m under
- * the floor as HouseZ's lower walls do, and a 1.2 m garden wall 16 m east of the house, also in the site.
+ * the floor as that model's lower walls do, and a 1.2 m garden wall 16 m east of the house, also in the site.
  */
 
 import { existsSync, readFileSync } from 'node:fs';

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A room tag keeps off the fixtures of its room where there is a place for it. Measured on the school (ISSUE_068, plan 01, 1:200):
+ * A room tag keeps off the fixtures of its room where there is a place for it. Measured on the school (a second large model, 6 sheets; plan 01, 1:200):
  * the tag "01044 / hcwc / 5.25 m²" stood at the deepest point of its 2.28 m by 2.31 m WC over the pan, the basin, their fittings and
  * two grab rails, its number alone having 276 places off every line. It was "in no trouble" (over no text and no cut), so nothing
  * shorter was tried; and the ground its door may sweep, taken as a square on both sides of the wall, left no place in the search either.
@@ -66,7 +66,7 @@ const boxOf = (d: DraftEntity): Rect => {
 const FIXTURES = [rect(0.1, 1.5, 0.5, 2.55), rect(0.7, 1.5, 1.2, 2.55), rect(0.55, 1.5, 0.62, 2.55), rect(1.3, 1.5, 1.37, 2.55), rect(1.5, 1.5, 1.9, 2.55)];
 const over = (d: DraftEntity, fixtures: readonly Pt[][]) => fixtures.filter((f) => rectHitsRing(boxOf(d), f)).length;
 
-describe('a room tag off the fixtures of its room (ISSUE_068, WC 01044)', () => {
+describe('a room tag off the fixtures of its room (second large model, WC 01044)', () => {
   it('cuts the tag down to its number when the whole tag lies over several fixtures and the number has a clear place', () => {
     const tag = wc(FIXTURES);
     expect(over(tag, FIXTURES)).toBe(0);

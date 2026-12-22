@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * #642: gaps in a building's walls wider than a wall, that something else the plan cuts stands in. On rvt01 the boards of
+ * #642: gaps in a building's walls wider than a wall, that something else the plan cuts stands in. On a sample model the boards of
  * a column's casing (IfcCovering) fill the corners and the steps of the facade; on the IfcOpenHouse the mullions and panes
- * of its windows (IfcMember, IfcPlate) turn the south-west corner; on rvt01's ground floor a door stands against a corner
+ * of its windows (IfcMember, IfcPlate) turn the south-west corner; on its ground floor a door stands against a corner
  * with no wall above it. Each plan is a 10 x 6 m house of 0.2 m walls; the outline must be the whole of it and every
  * string must stand outside it. An empty gap that wide stays open (#715's limit).
  */
@@ -103,7 +103,7 @@ describe('a gap something stands in is closed, an empty one is not (#642)', () =
     assert.ok(area(plan(parts.slice(0, -1)).outline) < 30, 'without the casing the step is open');
   });
 
-  it('closes the corner a door leaves where it stands against a wall with none above it (rvt01, ground floor)', () => {
+  it('closes the corner a door leaves where it stands against a wall with none above it (a sample model, ground floor)', () => {
     const parts = [
       part('wall', box(0, 0, 10, 0.2)),
       part('wall', box(9.8, 0.2, 10, 5.1)),

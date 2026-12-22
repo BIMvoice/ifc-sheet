@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * An origin marker is neither framed nor drawn. schependomlaan's "ROOT nulpunt", a 1 m cube against the corner of its ground
+ * An origin marker is neither framed nor drawn. A sample model's "ROOT nulpunt", a 1 m cube against the corner of its ground
  * floor, printed as an empty square beside the plan's title on A-101. A hand-written model: a 6 m wall along x, the marker
  * cube west of its start (x -1..0) and a planter of the same size and class east of its end (x 6..7), named otherwise.
  */

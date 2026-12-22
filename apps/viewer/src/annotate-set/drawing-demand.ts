@@ -50,7 +50,7 @@ export type DrawingResult = EngineDrawingResult<Drawing2D>;
 /**
  * The drawing is not coming: no host made it in this long, so the view is skipped and named in the summary instead of
  * holding up the rest of the set (#869). Measured from asked to ready with every view of the set generating at once:
- * the slowest view took 10 s on the demo project, 21 s on the school building (ISSUE_068 skolebygg, 56 MB) and 7 s on
+ * the slowest view took 10 s on the demo project, 21 s on the school building of a second large model (6 sheets, 56 MB) and 7 s on
  * the largest fixture (342 MB, 25 views); two minutes leaves room for a machine several times slower.
  */
 export const DRAWING_WAIT_MS = 2 * 60_000;

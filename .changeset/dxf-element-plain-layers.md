@@ -1,0 +1,5 @@
+---
+"@bimvoice/ifcsheet": minor
+---
+
+A DXF by element (`--dxf-layers element`, the app's element layers) leaves nothing on a pen layer. What is no element has a named layer for what it is: the frame on `A-ANNO-TTLB-BRDR`, the title block on `A-ANNO-TTLB`, the view titles and sheet notes on `A-ANNO-TITL`, the north arrow and scale bar on `A-ANNO-NRTH`, a legend on `A-ANNO-LEGN`, a schedule on `A-ANNO-SCHD`, the revision table on `A-ANNO-REVS`, a key plan on `A-ANNO-KEYP`, the grid on `A-GRID`, a site plan's footprint and setbacks on `C-BLDG` and `C-PROP-STBK`, a colour scheme's fills on `A-ANNO-COLR`, a hatch with no element on `A-ANNO-PATT`, a membrane line on `X-MEMB`. An element of a class the table does not name goes on `X-ELEM` (hidden lines on `X-ELEM-HIDD`), drawing linework that names no element on `X-LINE` (`X-LINE-HIDD`), and what a sheet carries untagged on `A-ANNO-MISC`. A drafted line keeps its drafting layer. By pen, and with a project's own CAD layer rules, the files are as before. `@bimvoice/ifcsheet/dxf` exports `PLAIN_LAYERS`, `NO_ELEMENT_LAYER`, `UNNAMED_SHEET_LAYER` and `SCHEME_LAYER`; `CadLayerRule` has `anyClass`.

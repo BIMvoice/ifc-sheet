@@ -116,7 +116,7 @@ function lengthUnitScaleOf(ds: IfcDataStore): number {
  * spatial hierarchy, unsorted, each with its floor in the meshes' frame
  * (`floorY`) when its placement resolves. `Elevation` alone is not that
  * height: a model that keeps its real height in the site's placement (the
- * Skolebygg sample: RefElevation 131.2 m) is meshed at it, and a plan cut at
+ * a second large model (6 sheets): RefElevation 131.2 m) is meshed at it, and a plan cut at
  * `elevation + 1.2` would pass below the whole building.
  */
 function storeysOf(ds: IfcDataStore, frame: GeometryResult['coordinateInfo'] | undefined): StoreyInput[] {
@@ -273,7 +273,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
   const inBuilding = new Set(ids);
   // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
   const left = new Set(farElements.map((f) => f.expressId));
-  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: HouseZ turns its walls, not its site).
+  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: a sample model turns its walls, not its site).
   const framedMeshes = meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
   const squared = framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(frame?.buildingRotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;

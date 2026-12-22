@@ -4,7 +4,7 @@
 
 /**
  * The values Revit writes into an untouched project ("Project Number", "Project Status", "Enter address here",
- * "<Default>"; seen in Office_A_20110811 and eight other models) are not the architect's data: the title block treats
+ * "<Default>"; seen in model A and eight other models) are not the architect's data: the title block treats
  * them as not in the model (falls back, or reports the field missing). A value the person typed is never filtered.
  * The app's side, over the same STEP text, is `apps/viewer/src/project/title-block-placeholders.test.tsx`.
  */
@@ -14,7 +14,7 @@ import { openModel } from './model.js';
 import { readStoreFacts } from './title-block-records.js';
 import { fieldsWithoutSource, isPlaceholder, projectTitleFields, resolvedTitleBlock } from './title-block-sources.js';
 
-/** Office_A's own records, reduced: Name "Project Number", LongName empty, Phase "Project Status", the default address. */
+/** Model A's own records, reduced: Name "Project Number", LongName empty, Phase "Project Status", the default address. */
 export const REVIT_DEFAULTS = `ISO-10303-21;
 HEADER;FILE_SCHEMA(('IFC2X3'));ENDSEC;
 DATA;
@@ -43,7 +43,7 @@ DATA;
 ENDSEC;
 END-ISO-10303-21;`;
 
-/** The project number in Name, Revit's own default in LongName (ISSUE_098, 1269): the field falls back to the next source. */
+/** The project number in Name, Revit's own default in LongName (model B and model C): the field falls back to the next source. */
 const DEFAULT_LONG_NAME = REAL.replace("'Casa Taran'", "'Project Name'");
 /** Revit's address line beside a real town and state (the "Enter address here" / Chicago, IL rows): only the line goes. */
 const PARTLY_DEFAULT_ADDRESS = REAL.replace("('Strada Pacii 12'),$,'Cluj-Napoca',$,'400000','Romania'", "('Enter address here'),$,'Chicago','IL','','USA'");
@@ -51,7 +51,7 @@ const PARTLY_DEFAULT_ADDRESS = REAL.replace("('Strada Pacii 12'),$,'Cluj-Napoca'
 const facts = async (step: string) => readStoreFacts((await openModel(new TextEncoder().encode(step), { geometry: false })).dataStore);
 
 describe('exporter defaults are not the architect\'s data (title block)', () => {
-  it('Office_A\'s untouched project prints nothing for project, phase, organisation and address', async () => {
+  it('a sample model\'s untouched project prints nothing for project, phase, organisation and address', async () => {
     const f = await facts(REVIT_DEFAULTS);
     const fields = projectTitleFields(undefined, undefined, f);
     expect(fields.project).toBeUndefined();

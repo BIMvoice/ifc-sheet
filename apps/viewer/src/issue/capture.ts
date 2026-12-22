@@ -133,7 +133,7 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
         continue;
       }
       // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
-      // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
+      // where a heavy sheet held the main thread for seconds at a time (4 s on a large model (28 sheets), 2026-12-18).
       const paper = phase('draw-paper');
       startTransition(() => root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate })));
       const paperSvg = () => host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`);

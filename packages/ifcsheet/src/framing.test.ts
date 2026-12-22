@@ -41,7 +41,7 @@ class Scene {
     }
   }
 
-  /** The 1.8 x 5 x 2.5 m survey cube of the Skolebygg sample, its west face at x. */
+  /** The 1.8 x 5 x 2.5 m survey cube of a second large model (6 sheets), its west face at x. */
   marker(x: number, z = 0): number {
     return this.add(box(x, 0, z, x + 1.8, 5, z + 2.5));
   }

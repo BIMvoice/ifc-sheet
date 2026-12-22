@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Milestone 1 review (#557): schependomlaan's 36 `liftdeur` doors (IFC2X3, ArchiCAD, an IfcDoorStyle '60 RVS' whose OperationType is
+ * Milestone 1 review (#557): a sample model's 36 `liftdeur` doors (IFC2X3, ArchiCAD, an IfcDoorStyle '60 RVS' whose OperationType is
  * NOTDEFINED) were drawn as a pair of swinging leaves opening into the lift shaft. Nothing in the model states how they open, but their name
  * says they are lift doors, and a lift door slides. A door that states no operation, by itself or by its type, and whose Name or type Name
  * names a lift door is read as DOUBLE_DOOR_SLIDING; a stated operation still wins, a USERDEFINED one still states no hand, and another

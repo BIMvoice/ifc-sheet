@@ -82,7 +82,7 @@ describe('CEILTAG run twice', () => {
   });
 });
 
-/** Two coverings with the very same face (the Duplex has them: 187462 and 187470), and a third beside them. */
+/** Two coverings with the very same face (a sample model has them: 187462 and 187470), and a third beside them. */
 function loadCoveringPair(): void {
   const slab = (renderId: number, x: number) => ({
     expressId: renderId, ifcType: 'IfcCovering',

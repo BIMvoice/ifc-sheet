@@ -75,7 +75,7 @@ describe('the floor-plan command and the storey menu cut like the sheet plan (#2
     assert.deepEqual(distance!.snaps.map((v) => Math.round(v * 1e9) / 1e9).sort((a, b) => a - b), [0.5, 2.2]);
   });
 
-  it('the Duplex T/FDN storey (-1.25 m, Level 1 at 0.0 m) is cut at -0.5 m', () => {
+  it('the T/FDN storey of a sample model (-1.25 m, Level 1 at 0.0 m) is cut at -0.5 m', () => {
     const [fdn] = mount([-1.25, 0]);
     act(() => activate!(fdn));
     assert.ok(Math.abs(metres() + 0.5) < 1e-9, `got ${metres()}`);

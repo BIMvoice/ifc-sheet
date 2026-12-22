@@ -8,7 +8,7 @@
  * line where the two slopes meet, and the roof reads as a flat box. That line is taken from the geometry, never from a
  * bounding box: an edge of one piece's upper surface that lies on an edge of another piece's upper surface (within
  * `TOUCH`), where the two surfaces fold (`MIN_FOLD`). Two flat slabs side by side do not fold, and their seam stays
- * undrawn. Nor is the seam between two facets of a curved roof a ridge: C20-Institute's barrel vaults, 21 slabs, fold
+ * undrawn. Nor is the seam between two facets of a curved roof a ridge: a sample model's barrel vaults, 21 slabs, fold
  * 7.5 to 8.6 degrees from one to the next (and their upper edges do not touch, so nothing is drawn there either).
  *
  * World coordinates, Y up; a line in plan is `(x, z)`, as a downward plan projects (`projectTo2D` on `y`).

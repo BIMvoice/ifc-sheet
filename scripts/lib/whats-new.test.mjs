@@ -4,7 +4,7 @@
 // The rules of the "What's new" log, on the shapes of real merged pull requests (numbers are this repository's).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildChanges, categorise, groupByWeek, isoWeek, plainTitle, shouldInclude } from './whats-new.mjs';
+import { TITLE_OVERRIDES, buildChanges, categorise, groupByWeek, isoWeek, plainTitle, shouldInclude } from './whats-new.mjs';
 
 const pr = (over) => ({ number: 1, title: 'x', mergedAt: '2026-12-01T10:00:00Z', author: 'petruconduraru', labels: [], files: ['apps/viewer/src/a.ts'], ...over });
 
@@ -76,5 +76,17 @@ describe('plainTitle', () => {
     assert.equal(plainTitle('makeDraft (Refs #707, step 1c)'), 'makeDraft');
     assert.equal(plainTitle('Paint fills non-zero (#849)'), 'Paint fills non-zero');
     assert.equal(plainTitle('Level 3 (#2) of the roof stays'), 'Level 3 (#2) of the roof stays');
+  });
+});
+
+describe('a title the log rewrites', () => {
+  it('shows the override for its pull request and the plain title for the others', () => {
+    const rows = buildChanges([pr({ number: 7, title: 'A named model draws (#7)' }), pr({ number: 8, title: 'Kept as it is (#8)' })], '2026-11-01', { 7: 'A model draws' });
+    assert.deepEqual(rows.map((r) => [r.number, r.title]), [[8, 'Kept as it is'], [7, 'A model draws']]);
+  });
+  it('by default, the two merged titles that named a test model which is not public are described instead', () => {
+    const rows = buildChanges([pr({ number: 825, title: 'the merged title' }), pr({ number: 820, title: 'the merged title' })], '2026-11-01');
+    assert.deepEqual(rows.map((r) => r.title), [TITLE_OVERRIDES[825], TITLE_OVERRIDES[820]]);
+    assert.ok(rows.every((r) => r.title !== 'the merged title'));
   });
 });

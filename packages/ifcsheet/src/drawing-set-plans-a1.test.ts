@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Plans print in pairs, but not at the price of A0 (decided 2026-12-18). BIMcollab's example building, 46.3 x 23.7 m: two plans
+ * Plans print in pairs, but not at the price of A0 (decided 2026-12-18). A sample model's building, 46.3 x 23.7 m: two plans
  * stacked need 583 mm of height where A1 has 524, so its whole set went on A0. Now each plan has an A1 sheet of its own at 1:100.
  */
 
@@ -17,7 +17,7 @@ const views = [plan('p0', 0), plan('p1', 3), plan('p2', 6), ...(['south', 'north
 const plansOf = (sheets: ReturnType<typeof buildDrawingSet>) => sheets.filter((s) => s.series === 'plans');
 
 describe('plans one per A1 sheet rather than in pairs on A0', () => {
-  // The footprint of BIMcollab's example building (x by z), 9 m tall.
+  // The footprint of a sample model's building (x by z), 9 m tall.
   const bimcollab: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 46.3, y: 9, z: 23.7 } };
 
   it('premise: two plans need A0, one fits A1', () => {
