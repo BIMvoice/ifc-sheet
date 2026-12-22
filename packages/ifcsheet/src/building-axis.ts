@@ -15,6 +15,7 @@
  * The one reader for the engine (`openModel`) and the app (`project/building-rotation.ts`).
  */
 
+import { inElementOrder } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import { squareTurn } from './plan-orientation.js';
 
@@ -40,8 +41,11 @@ export function wallAxisRotation(meshes: readonly MeshData[]): number | null {
   const weights: number[] = [];
   const bins = new Float64Array(BINS);
   let total = 0;
-  for (const mesh of meshes) {
-    if (!mesh.ifcType || !AXIS_WALL_TYPES.has(mesh.ifcType)) continue;
+  // The walls by element (`inElementOrder`), not as the meshes came: the areas are added up, and a sum of the same numbers in
+  // another order ends in other last digits. The app's meshes come from its geometry workers in the order they finish, so one
+  // model gave a rotation that differed in its last digit from one load to the next, and with it every point of a plan drawn square.
+  const walls = inElementOrder(meshes.filter((mesh) => mesh.ifcType && AXIS_WALL_TYPES.has(mesh.ifcType)));
+  for (const mesh of walls) {
     const p = mesh.positions, ix = mesh.indices;
     for (let t = 0; t + 2 < ix.length; t += 3) {
       const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
