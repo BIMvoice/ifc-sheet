@@ -48,6 +48,7 @@ import { removeCoveredOverhead } from './projection-overlap.js';
 import { dropInsideCutFaces } from './cut-face-occlusion.js';
 import { dropOutlierProjectionLines } from './projection-outliers.js';
 import { boundsEmpty, boundsExtendLine } from './math.js';
+import { inElementOrder } from './element-order.js';
 
 export type { GeneratorOptions, GeneratorProgress } from './generator-options.js';
 
@@ -99,9 +100,9 @@ export class Drawing2DGenerator {
     const opts = { ...DEFAULT_OPTIONS, ...options };
     const startTime = performance.now();
 
-    const report = (stage: string, progress: number) => {
-      opts.onProgress?.(stage, progress);
-    };
+    const report = (stage: string, progress: number) => opts.onProgress?.(stage, progress);
+    // By element, whatever order they came in: a tie between two meshes falls the same way every time (`element-order.ts`).
+    [meshes, profiles] = [inElementOrder(meshes), profiles && inElementOrder(profiles)];
     const tick = opts.onTick;
 
     // ─────────────────────────────────────────────────────────────────────────

@@ -19,32 +19,44 @@ interface ContentOut { write(value: string): void }
 
 /**
  * A number as jsPDF writes it in a content stream: its `hpf` at the default float precision (16 decimals, trailing
- * zeros dropped, `5.` for five). Not a NaN, as jsPDF refuses one.
+ * zeros dropped, `5.` for five). Not a NaN or an infinity: jsPDF refuses a NaN, and an infinity would write the text `Infinity` into the page.
  */
 const hpf = (n: number): string => {
-  if (Number.isNaN(n)) throw new Error('A PDF coordinate is not a number.');
+  if (!Number.isFinite(n)) throw new Error('A PDF coordinate is not a finite number.');
   return n.toFixed(16).replace(/0+$/, '');
 };
 
 /** Lines handed to jsPDF in one string at most: bounds the parts held while a very long pen is joined. */
 const CHUNK = 8192;
 
-/** Collects one page's operators and hands them to jsPDF a chunk at a time, in the order given. */
-class Content {
+/**
+ * Where a path's points are given. `page`: in the document's unit from the page's top left, as jsPDF's own drawing
+ * calls take them; each is scaled to points and flipped about the page's height here. `matrix`: in the units of a
+ * matrix the caller has set on the page (jsPDF's advanced API, which svg2pdf draws in); each is written as it is.
+ */
+export type PathSpace = 'page' | 'matrix';
+
+/**
+ * Collects one page's operators and hands them to jsPDF a chunk at a time, in the order given. The app's issued PDF
+ * writes a sheet's line work through it too (`apps/viewer/src/issue/pdf-direct.ts`).
+ */
+export class PathContent {
   private parts: string[] = [];
   private readonly k: number;
   private readonly h: number;
+  private readonly flip: boolean;
   private readonly out: ContentOut;
 
-  constructor(doc: jsPDF) {
-    this.k = doc.internal.scaleFactor;
+  constructor(doc: jsPDF, space: PathSpace = 'page') {
+    this.flip = space === 'page';
+    this.k = this.flip ? doc.internal.scaleFactor : 1;
     // jsPDF flips y about the current page's height, in the document's unit (`transformScaleY`).
     this.h = doc.internal.pageSize.getHeight();
     this.out = doc.internal as unknown as ContentOut;
   }
 
   point(x: number, y: number, op: 'm' | 'l'): void {
-    this.push(`${hpf(x * this.k)} ${hpf((this.h - y) * this.k)} ${op}`);
+    this.push(this.flip ? `${hpf(x * this.k)} ${hpf((this.h - y) * this.k)} ${op}` : `${hpf(x)} ${hpf(y)} ${op}`);
   }
 
   push(line: string): void {
@@ -71,7 +83,7 @@ class Content {
  * does: the points are walked by their differences from the first, so every number is the one jsPDF would write.
  */
 export function strokeRuns(doc: jsPDF, runs: readonly Polyline[]): void {
-  const c = new Content(doc);
+  const c = new PathContent(doc);
   for (const pts of runs) {
     if (pts.length < 2) continue;
     let x = pts[0].x;
@@ -92,7 +104,7 @@ export function strokeRuns(doc: jsPDF, runs: readonly Polyline[]): void {
  * `path(ops).fill()` (`f`), `.fillEvenOdd()` (`f*`) and `.fillStroke()` (`B`) write it.
  */
 export function paintRegions(doc: jsPDF, regions: readonly (readonly Polyline[])[], op: 'f' | 'f*' | 'B'): void {
-  const c = new Content(doc);
+  const c = new PathContent(doc);
   for (const loops of regions) {
     for (const pts of loops) c.loop(pts);
     c.push(op);

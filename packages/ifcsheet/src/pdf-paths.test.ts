@@ -169,4 +169,13 @@ describe('a pen drawn into the PDF as one string', () => {
     expect(added.length).toBeLessThanOrEqual(4);
     expect(added.join('\n').split('\n')).toHaveLength(30000);
   });
+
+  // Review of the direct PDF lines (2026-12-21): an infinity was written as the text `Infinity`, which no reader can draw.
+  it('refuses a point that is not a finite number rather than writing it into the page', async () => {
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF({ unit: 'mm', format: [420, 297], orientation: 'landscape' });
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => strokeRuns(doc, [[{ x: 0, y: 0 }, { x: bad, y: 1 }]])).toThrow(/finite/);
+    }
+  });
 });

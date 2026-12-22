@@ -20,6 +20,7 @@ export const viewerAliases = {
       '@bimvoice/ifcsheet/project': path.resolve(__dirname, '../../packages/ifcsheet/src/project.ts'),
       '@bimvoice/ifcsheet/cli': path.resolve(__dirname, '../../packages/ifcsheet/src/cli.ts'),
       '@bimvoice/ifcsheet/dxf': path.resolve(__dirname, '../../packages/ifcsheet/src/dxf.ts'),
+      '@bimvoice/ifcsheet/pdf-paths': path.resolve(__dirname, '../../packages/ifcsheet/src/pdf-paths.ts'),
       '@bimvoice/ifcsheet/headless': path.resolve(__dirname, '../../packages/ifcsheet/src/headless.ts'),
       '@bimvoice/ifcsheet': path.resolve(__dirname, '../../packages/ifcsheet/src'),
       '@ifc-lite/parser/browser': path.resolve(__dirname, '../../packages/parser/src/browser.ts'),
