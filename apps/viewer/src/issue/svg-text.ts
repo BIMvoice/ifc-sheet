@@ -72,7 +72,7 @@ const written = (value: unknown): string => '' + (value as string);
  * The attributes React gives an SVG element with `props`, in the order it sets them (the props' own). `paper`: the
  * paper's own `<svg>`, which also says its namespace.
  */
-export function attributesOf(props: Readonly<Props>, paper = false): [name: string, value: string][] {
+function attributesOf(props: Readonly<Props>, paper = false): [name: string, value: string][] {
   const out: [string, string][] = [];
   for (const key of Object.keys(props)) {
     const value = props[key];
@@ -130,7 +130,7 @@ function escaper(asWritten: (ch: string) => string): (value: string) => string {
 let asked: Dialect | null = null;
 
 /** The serializer's ways, asked of it once: one small element written with each character that may be escaped. */
-export function dialect(): Dialect {
+function dialect(): Dialect {
   if (asked) return asked;
   const serializer = new XMLSerializer();
   const outer = document.createElementNS(SVG_NS, 'g');

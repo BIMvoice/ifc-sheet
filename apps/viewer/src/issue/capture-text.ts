@@ -24,7 +24,7 @@ import { documentAround, NeedsReact, paperElement, SvgTextWriter } from './svg-t
 import { breather, phase } from './turns';
 
 /** Nodes (an element, a text, a component's result) written in one step. An element's own cost is its attributes: a pen's path data is one of them, megabytes copied once. */
-export const TEXT_NODES = 400;
+const TEXT_NODES = 400;
 /** The longest the steps run before the page gets a turn, ms. */
 const STEP_MS = 30;
 

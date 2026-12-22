@@ -91,7 +91,7 @@ const wound = (rings: readonly Ring[]): Ring[] =>
   rings.map((ring, i) => ((signedArea(ring) >= 0) === (i === 0) ? ring : [...ring].reverse()));
 
 /** How many faces, lines or hatch strokes are written into a pen's path between two places the work may stop. */
-export const STEP_PATHS = 4000;
+const STEP_PATHS = 4000;
 
 /** The path data of `items`, each written by `write`, one after the other: the same text as writing them all at once, in steps of `STEP_PATHS`. */
 function* joined<T>(items: readonly T[], write: (item: T) => string): Steps<string> {
