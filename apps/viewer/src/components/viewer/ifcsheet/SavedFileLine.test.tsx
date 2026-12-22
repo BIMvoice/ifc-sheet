@@ -14,7 +14,8 @@ import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { act } from 'react';
 import { cleanup, render } from '@/test/render.js';
-import { resolve, setLocale } from '@/i18n/registry';
+import { registerLocale, resolve, setLocale } from '@/i18n/registry';
+import ro from '@/i18n/locales/ro';
 import { downloadBlob } from '@/lib/export/download';
 import { SAVED_LINE_MS, SAVED_TOGETHER_MS, SavedFileLine } from './SavedFileLine.js';
 
@@ -58,6 +59,7 @@ describe('the line that says an export is done', () => {
   });
 
   it('is in Romanian, with its plural', () => {
+    registerLocale('ro', ro);
     setLocale('ro');
     assert.equal(resolve('savedFile.line', { count: 1, files: 'A-101.dxf' }), 'S-a salvat A-101.dxf');
     assert.equal(resolve('savedFile.line', { count: 2, files: 'a.pdf, b.csv' }), 'S-au salvat 2 fișiere: a.pdf, b.csv');
