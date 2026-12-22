@@ -24,6 +24,7 @@ import type { HatchPattern } from './hatch-pattern.js';
 import { patternCodes, patternFrame, type PatternAxes } from './dxf-hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
 import { blockBody, blockRecord, dimensionCodes, dimStyleKey, dimStyleRecord, figureStyle, measuredOf, type DimensionPoints, type DimStyleSpec } from './dxf-dimension.js';
+import { curvedCodes, type CurvedPoints } from './dxf-dimension-curved.js';
 import { INTER, textStyleName, textStyleRecord, type DxfTextFace } from './dxf-text-style.js';
 import { aciOf, dxfLineWeight, trueColor } from './dxf-colour.js';
 
@@ -293,20 +294,21 @@ export class DxfR2000 {
   }
 
   /**
-   * A real DIMENSION (the DXF audit's item 5): `draw` writes the dimension as it is drawn, which becomes its anonymous block, and the
+   * A real DIMENSION, linear, radial or angular (the DXF audit's item 5): `draw` writes the dimension as it is drawn, which becomes its anonymous block, and the
    * entity points at it and at a DIMSTYLE of `style` in the file's units. Its figure is the measured one when the style writes `label`
    * the same (`figureStyle`), otherwise `label` itself.
    */
-  dimension(points: DimensionPoints, style: Omit<DimStyleSpec, 'factor' | 'decimals' | 'comma'>, label: string, layer: string, pen: PenSpec | undefined, draw: () => void): void {
+  dimension(points: DimensionPoints | CurvedPoints, style: Omit<DimStyleSpec, 'factor' | 'decimals' | 'comma'>, label: string, layer: string, pen: PenSpec | undefined, draw: () => void): void {
     const name = `*D${++this.dimensions}`;
     this.into(name, name, true, draw);
-    const figure = figureStyle(label, measuredOf(points));
+    // A radial or angular dimension always carries its figure as text (`dxf-dimension-curved.ts`).
+    const figure = 'kind' in points ? null : figureStyle(label, measuredOf(points));
     const spec: DimStyleSpec = { ...style, ...(figure ?? { factor: 1, decimals: 2, comma: false }) };
     const key = dimStyleKey(spec);
     const known = this.dimStyles.get(key) ?? { name: `IFCSHEET-${this.dimStyles.size + 1}`, spec };
     this.dimStyles.set(key, known);
     this.textStyle(INTER);
-    this.out.push(...this.head('DIMENSION', layer, pen), ...dimensionCodes(points, name, known.name, figure ? null : escapeDxfText(label)));
+    this.out.push(...this.head('DIMENSION', layer, pen), ...('kind' in points ? curvedCodes(points, name, known.name, escapeDxfText(label)) : dimensionCodes(points, name, known.name, figure ? null : escapeDxfText(label))));
   }
 
   private dimensions = 0;

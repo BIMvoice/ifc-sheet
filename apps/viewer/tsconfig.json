@@ -19,6 +19,7 @@
       "@bimvoice/ifcsheet/project": ["../../packages/ifcsheet/src/project"],
       "@bimvoice/ifcsheet/cli": ["../../packages/ifcsheet/src/cli"],
       "@bimvoice/ifcsheet/dxf": ["../../packages/ifcsheet/src/dxf"],
+      "@bimvoice/ifcsheet/pdf-paths": ["../../packages/ifcsheet/src/pdf-paths"],
       "@bimvoice/ifcsheet/headless": ["../../packages/ifcsheet/src/headless"],
       "@bimvoice/ifcsheet/list-projection": ["../../packages/ifcsheet/src/list-projection"],
       "@bimvoice/ifcsheet/list-words": ["../../packages/ifcsheet/src/list-words"],

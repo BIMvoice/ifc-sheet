@@ -27,6 +27,7 @@ import { penTags, type DxfSubject, type DxfTags } from './dxf-pen-tags.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { FILL_HATCH } from './sheet-colours.js';
 import type { Polyline, SheetGraphic, SheetPen, SheetText } from './sheet-graphic.js';
+import { mapCurved } from './dxf-dimension-curved.js';
 import { dimensionGroups, type DimensionGroup } from './sheet-dxf-dimensions.js';
 import type { SheetStroke } from './sheet-stroke.js';
 import { dxfMarkField, dxfMarkNames } from './dxf-mark.js';
@@ -165,17 +166,20 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   };
   const marks = new Map<string, string>(), markName = dxfMarkNames();
   const placeMarks = () => { for (const [mark, layer] of marks) writer.insertBlock(mark, layer); };
-  /** A whole linear dimension as a DIMENSION entity whose block draws it as the sheet does, its style's sizes in the file's units. */
+  /** A whole dimension (linear, radius, diameter or angular) as a DIMENSION entity whose block draws it as the sheet does, its style's sizes in the file's units. */
   const dimension = (g: DimensionGroup, frame?: ModelFrame) => {
-    const d = g.line.dimension, unit = 1 / (frame?.s ?? 1);
+    const d = g.line.dimension, c = g.line.curved, unit = 1 / (frame?.s ?? 1);
     const to = frame ? (q: Point2D) => modelPoint(frame, q) : flip;
     const { layer, own } = pen('SHEET', g.line.width, g.line.colour, !!g.line.dash, {}, g.line.dxf);
-    writer.dimension({ a: to(d.a), b: to(d.b), from: to(d.from), to: to(d.to), text: to(g.figure.at), aligned: d.aligned },
-      { textHeight: g.figure.size * TEXT_HEIGHT * unit, arrowSize: d.arrowSize * unit, tick: d.tick, extGap: d.extGap * unit, extOver: d.extOver * unit, above: d.above },
-      g.figure.text, layer, own, () => {
-        for (const s of g.strokes) stroke(s, frame);
-        text(g.figure, frame);
-      });
+    const draw = () => {
+      for (const s of g.strokes) stroke(s, frame);
+      text(g.figure, frame);
+    };
+    const textHeight = g.figure.size * TEXT_HEIGHT * unit, figure = to(g.figure.at);
+    if (d) writer.dimension({ a: to(d.a), b: to(d.b), from: to(d.from), to: to(d.to), text: figure, aligned: d.aligned },
+      { textHeight, arrowSize: d.arrowSize * unit, tick: d.tick, extGap: d.extGap * unit, extOver: d.extOver * unit, above: d.above }, g.figure.text, layer, own, draw);
+    else if (c) writer.dimension({ ...mapCurved(c.shape, to), text: figure },
+      { textHeight, arrowSize: c.arrowSize * unit, tick: c.tick, extGap: 0, extOver: 0, above: c.above }, g.figure.text, layer, own, draw);
   };
 
   if (model) {
@@ -193,7 +197,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     // to read at the sheet's scale: a 2.5 mm text on a 1:100 sheet is 0.25 m high. The view's title, scale bar and north arrow are the sheet's.
     const mine = <T extends ModelTags>(list: readonly T[]) => list.filter((x): x is T & { frame: ModelFrame } => x.frame !== undefined && (options.viewId === undefined || x.viewId === options.viewId));
     const strokes = mine(sheet.strokes ?? []), texts = mine(sheet.texts);
-    // A whole linear dimension is a DIMENSION entity here too, measured in the file's units.
+    // A whole dimension is a DIMENSION entity here too, measured in the file's units.
     const dims = dimensionGroups(strokes, texts);
     for (const s of strokes) {
       writer.setEntityLineTypeScale((firstFrame?.s ?? s.frame.s) / s.frame.s);
@@ -223,7 +227,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }
   runs(sheet.marks, 'LEGEND', LEGEND_PEN);
-  // A whole linear dimension is one DIMENSION entity, its lines, ticks and figure in its block (`dimensionGroups`); the rest is loose.
+  // A whole dimension is one DIMENSION entity, its lines, ticks and figure in its block (`dimensionGroups`); the rest is loose.
   const dims = dimensionGroups(sheet.strokes ?? [], sheet.texts);
   for (const s of sheet.strokes ?? []) {
     const group = dims.byLine.get(s);

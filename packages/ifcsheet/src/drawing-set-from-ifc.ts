@@ -47,7 +47,7 @@ export interface DrawingSetFromIfcOptions {
   standard?: string;
   /**
    * Draft annotation on the views before the sheets are made: `true` for all of it (dimension strings and tags on the
-   * plans, level marks on the elevations and sections), or a list of `dimension`, `tag`, `level`. Default: none.
+   * plans; level marks, door and window tags and the tags of the rooms cut on the elevations and sections), or a list of `dimension`, `tag`, `level`. Default: none.
    */
   annotate?: boolean | string;
   /** Frame the set on everything, far-away small elements included; default: they are left out of the extent. */

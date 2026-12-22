@@ -16,6 +16,7 @@ import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
 import { buildDrawingSet, drawingArea, groundPlan, groupsThatDoNotFit, isSetSheet, placeViewports, SET_PAPER, sheetGroup, viewExtent, withViewHung, type ModelExtent, type Reason, type SetGroup } from './drawing-set';
+import { ensureFoundationReach } from './foundation-reach';
 import { findTemplate, templateFields } from './sheet-templates';
 import { addSchedule } from '@/joinery/schedules';
 import { isFittedSchedule, isJoinerySchedule, pagesIn, paperHolding, syncSchedulePages } from './schedule-fit';
@@ -260,6 +261,7 @@ export function ensureDrawingSet(meshes: MeshData[] | null, extent: AxisBounds, 
   const report: EnsureReport = { viewsAdded: 0, viewsExisting: 0, sheetsAdded: 0, sheetsExisting: 0, addedSheetNumbers: [], notes: [] };
   runAsOneUndoStep(() => {
     ensurePlans(extent, report);
+    ensureFoundationReach(meshes);
     ensureElevations(extent, report);
     ensurePlanScales(extent, options.setTemplate);
     ensureSections(meshes, extent, options, report);

@@ -307,34 +307,49 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     }
     };
 
-  // A whole linear dimension (`data-dxf-dimension`, the drafting graphics' tag) is one DIMENSION entity whose block holds its paths and
-  // figure as drawn; one its viewport clips stays loose lines and text, as a DIMENSION cannot be partly drawn.
+  // A whole dimension (`data-dxf-dimension` for a linear one, `data-dxf-curved` for a radius, diameter or angle: the drafting graphics' tags)
+  // is one DIMENSION entity whose block holds its paths and figure as drawn; one its viewport clips stays loose lines and text, as a
+  // DIMENSION cannot be partly drawn.
   const dimension = (group: SVGGraphicsElement): void => {
     const parts = Array.from(group.querySelectorAll<SVGGraphicsElement>('path, line, polyline, polygon, rect, circle, text')).filter((el) => !skip(el));
-    const v = (group.getAttribute('data-dxf-dimension') ?? '').split(' ').map(Number);
+    const curved = (group.getAttribute('data-dxf-curved') ?? '').split(' ');
+    const v = curved.length > 1 ? curved.slice(1).map(Number) : (group.getAttribute('data-dxf-dimension') ?? '').split(' ').map(Number);
+    const kind = curved.length > 1 ? curved[0] : null;
+    const count = kind === 'angular' ? 10 : kind ? 6 : 12;
     const line = parts.find((el): el is SVGPathElement => el instanceof SVGPathElement);
     const figure = parts.find((el): el is SVGTextElement => el instanceof SVGTextElement);
     const label = figure?.textContent?.trim();
-    if (v.length !== 12 || !v.every(Number.isFinite) || !line || !figure || !label) return parts.forEach(draw);
+    if (v.length !== count || !v.every(Number.isFinite) || !line || !figure || !label) return parts.forEach(draw);
     const map = mapper(group);
-    const [a, b, from, to] = [0, 2, 4, 6].map((i) => map({ x: v[i], y: v[i + 1] }));
+    // The points the dimension measures: the first four of a linear one, the shape's own of a radial or angular one.
+    const nPoints = kind === 'angular' ? 4 : kind ? 2 : 4;
+    const pts = Array.from({ length: nPoints }, (_, i) => map({ x: v[i * 2], y: v[i * 2 + 1] }));
     const clip = clipOf(line);
-    if (clip && [a, b, from, to].some((p) => p.x < clip.x0 || p.x > clip.x1 || p.y < clip.y0 || p.y > clip.y1)) return parts.forEach(draw);
+    if (clip && pts.some((p) => p.x < clip.x0 || p.x > clip.x1 || p.y < clip.y0 || p.y > clip.y1)) return parts.forEach(draw);
     const o = map({ x: 0, y: 0 }), e = map({ x: 1, y: 0 }), unit = Math.hypot(e.x - o.x, e.y - o.y);
     const m = root.multiply(figure.getScreenCTM() ?? new DOMMatrix());
     const textHeight = (parseFloat(getComputedStyle(figure).fontSize) || 2.5) * Math.hypot(m.a, m.b) * unitOf(figure) * 0.72;
     const at = mapper(figure)({ x: figure.x.baseVal[0]?.value ?? 0, y: figure.y.baseVal[0]?.value ?? 0 });
     const pens = layerAndPens(cad, (n) => tag(line, n), layerOf(line), strokeOf(line) ?? '#000000');
+    const layer = writer.layer(pens.name, pens.layer);
+    if (kind) {
+      const [p0, p1, p2, p3] = pts, [size, flags] = v.slice(nPoints * 2);
+      const points = kind === 'angular' ? { kind: 'angular' as const, c: p0, a: p1, b: p2, arc: p3, text: at }
+        : kind === 'diameter' ? { kind: 'diameter' as const, a: p0, b: p1, text: at } : { kind: 'radius' as const, c: p0, rim: p1, text: at };
+      writer.dimension(points, { textHeight, arrowSize: size * unit, tick: (flags & 2) === 2, extGap: 0, extOver: 0, above: (flags & 4) === 4 }, label, layer, pens.own, () => parts.forEach(draw));
+      return;
+    }
+    const [a, b, from, to] = pts;
     writer.dimension({ a, b, from, to, text: at, aligned: (v[11] & 1) === 1 },
       { textHeight, arrowSize: v[10] * unit, tick: (v[11] & 2) === 2, extGap: v[8] * unit, extOver: v[9] * unit, above: (v[11] & 4) === 4 },
-      label, writer.layer(pens.name, pens.layer), pens.own, () => parts.forEach(draw));
+      label, layer, pens.own, () => parts.forEach(draw));
   };
 
   const dimensions = new Set<Element>();
   const met = new Map<string, Element>();
   for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, line, rect, circle, ellipse, polyline, polygon, text'))) {
     if (skip(el)) continue;
-    const group = el.closest<SVGGraphicsElement>('[data-dxf-dimension]');
+    const group = el.closest<SVGGraphicsElement>('[data-dxf-dimension], [data-dxf-curved]');
     // The title block is one block at the sheet's origin (its fields' values attributes), and so is each level mark, as the engine writes them.
     const mark = el.closest('[data-dxf-mark]')?.getAttribute('data-dxf-mark');
     if (mark && !met.has(mark)) met.set(mark, el);

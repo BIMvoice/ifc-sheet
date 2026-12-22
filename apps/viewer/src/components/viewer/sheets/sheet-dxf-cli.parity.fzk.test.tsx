@@ -99,7 +99,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   });
 
   /** The app's A-101, as the DXF button writes it. */
-  async function appDxf(draft?: { layer: string; dimension?: true; level?: true }, hatch?: string): Promise<string> {
+  async function appDxf(draft?: { layer: string; dimension?: true; level?: true; curved?: true }, hatch?: string): Promise<string> {
     resetProject();
     clearDraftHistory();
     useViewDrawings.setState({ byView: {} });
@@ -123,7 +123,13 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       commitDrafts([...useProjectStore.getState().drafts, newDraft(vp.viewId, layerId, { type: 'line', a: { x: vp.center.x - 3, y: vp.center.y }, b: { x: vp.center.x + 3, y: vp.center.y } }), newDraft(vp.viewId, layerId, { type: 'text', p: { x: vp.center.x - 3, y: vp.center.y + 1 }, text: 'Hand note', height: 0.25, rotation: 0 }),
         // A 2.40 m dimension, 1 m off what it measures, well inside the plan's box.
         ...(draft.dimension ? [newDraft(vp.viewId, layerId, { type: 'dimension', variant: 'aligned', a: { x: vp.center.x - 1.2, y: vp.center.y - 2 }, b: { x: vp.center.x + 1.2, y: vp.center.y - 2 }, at: { x: vp.center.x, y: vp.center.y - 1 }, height: 0.25 })] : []),
-        ...(draft.level ? [newDraft(vp.viewId, layerId, { type: 'level', p: { x: vp.center.x + 2, y: vp.center.y + 2 }, value: 2.7, height: 0.25 })] : [])]);
+        ...(draft.level ? [newDraft(vp.viewId, layerId, { type: 'level', p: { x: vp.center.x + 2, y: vp.center.y + 2 }, value: 2.7, height: 0.25 })] : []),
+        // A 0.60 m radius, a 1.20 m diameter and a right angle, inside the plan's box.
+        ...(draft.curved ? [
+          newDraft(vp.viewId, layerId, { type: 'radial', c: { x: vp.center.x - 2, y: vp.center.y - 2 }, r: 0.6, at: { x: vp.center.x - 1, y: vp.center.y - 1.5 }, diameter: false, height: 0.25 }),
+          newDraft(vp.viewId, layerId, { type: 'radial', c: { x: vp.center.x + 2, y: vp.center.y - 2 }, r: 0.6, at: { x: vp.center.x + 3, y: vp.center.y - 1.5 }, diameter: true, height: 0.25 }),
+          newDraft(vp.viewId, layerId, { type: 'angular', c: { x: vp.center.x, y: vp.center.y + 2 }, a: { x: vp.center.x + 1.5, y: vp.center.y + 2 }, b: { x: vp.center.x, y: vp.center.y + 3.5 }, at: { x: vp.center.x + 0.8, y: vp.center.y + 2.8 }, height: 0.25 }),
+        ] : [])]);
     }
     // The model's walls drawn by their material (`WALL_MATERIAL`): a row of the project's materials table gives it a hatch.
     if (hatch) setMaterial(WALL_MATERIAL, { hatch, hatchScale: 1 });
@@ -205,6 +211,23 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       assert.equal(dims[0].text, '', `${side}: the figure is the measured one, through its style`);
       // No loose "2.40" stands on the layer beside it.
       assert.ok(!textsOf(entitiesOf(dxf).entities.filter((e) => e.layer === 'A-WALL-DRAFT')).includes('2.40'), `${side}: the figure is in the block only`);
+    }
+  });
+
+  it('write a drafted radius, diameter and angle as DIMENSION entities on both sides, each block drawing its figure', async () => {
+    const app = await appDxf({ layer: 'A-WALL-DRAFT', curved: true });
+    const cli = await cliDxf(true);
+    const curved = (dxf: string) => dimensionsOf(dxf).filter((d) => d.layer === 'A-WALL-DRAFT' && d.kind !== 0 && d.kind !== 1);
+    const cliDims = curved(cli);
+    // 4 radius, 3 diameter, 5 angular (three points), the low bits of group 70.
+    assert.deepEqual(cliDims.map((d) => d.kind).sort(), [3, 4, 5], `the CLI writes one of each (${cliDims.map((d) => d.kind).join(', ')})`);
+    assert.deepEqual(curved(app).map((d) => `${d.kind} ${d.text}`).sort(), cliDims.map((d) => `${d.kind} ${d.text}`).sort());
+    for (const [side, dxf] of [['app', app], ['cli', cli]] as const) {
+      for (const d of curved(dxf)) assert.ok(d.figures.length > 0 && d.text !== '', `${side}: the ${d.kind} block draws its figure and the DIMENSION carries it (${d.text})`);
+      // Beside the DIMENSIONs the layer keeps only the hand-drawn line: no curved dimension's arc, leader or figure stands loose.
+      const loose = entitiesOf(dxf).entities.filter((e) => e.layer === 'A-WALL-DRAFT' && e.type !== 'DIMENSION');
+      assert.deepEqual(textsOf(loose), ['Hand note'], `${side}: the figures are in the blocks only`);
+      assert.equal(loose.filter((e) => e.type !== 'TEXT').length, 1, `${side}: one loose line, the hand-drawn one (${loose.map((e) => e.type).join(', ')})`);
     }
   });
 
@@ -301,16 +324,16 @@ function insertsOf(dxf: string): { layer: string; block: string }[] {
 }
 
 /** Each DIMENSION entity of a DXF: its layer, its own text (code 1) and the TEXT values its block draws. */
-function dimensionsOf(dxf: string): { layer: string; text: string; figures: string[] }[] {
+function dimensionsOf(dxf: string): { layer: string; text: string; kind: number; figures: string[] }[] {
   const l = dxf.split(/\r?\n/).map((v) => v.trim());
   const blocks = new Map<string, string[]>();
-  const out: { layer: string; text: string; figures: string[]; block: string }[] = [];
+  const out: { layer: string; text: string; kind: number; figures: string[]; block: string }[] = [];
   let section = '', block = '', current: { type: string; codes: Map<string, string> } | null = null;
   const close = () => {
     if (!current) return;
     if (section === 'BLOCKS' && current.type === 'BLOCK') { block = current.codes.get('2') ?? ''; blocks.set(block, []); }
     if (section === 'BLOCKS' && current.type === 'TEXT') blocks.get(block)?.push(current.codes.get('1') ?? '');
-    if (section === 'ENTITIES' && current.type === 'DIMENSION') out.push({ layer: current.codes.get('8') ?? '', text: current.codes.get('1') ?? '', block: current.codes.get('2') ?? '', figures: [] });
+    if (section === 'ENTITIES' && current.type === 'DIMENSION') out.push({ layer: current.codes.get('8') ?? '', text: current.codes.get('1') ?? '', kind: Number(current.codes.get('70') ?? 0) & 7, block: current.codes.get('2') ?? '', figures: [] });
   };
   for (let i = 0; i + 1 < l.length; i += 2) {
     if (l[i] === '0') {

@@ -313,8 +313,14 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
       const dimTag = shape.type === 'dimension' && !runs.arc && ext && line
         ? [s(shape.a), s(shape.b), s(line.a), s(line.b)].flatMap((p) => [p.x, p.y]).concat(Math.hypot(s(ext.a).x - s(shape.a).x, s(ext.a).y - s(shape.a).y), Math.hypot(s(line.a).x - s(ext.b).x, s(line.a).y - s(ext.b).y), size, (shape.variant === 'aligned' ? 1 : 0) + (dim.arrow === 'tick' ? 2 : 0) + (dim.placement !== 'centered' ? 4 : 0)).join(' ')
         : undefined;
+      // A radius, diameter or angular dimension's points: the DXF writes it as one DIMENSION too (`data-dxf-curved`, as the engine's `sheetCurved`).
+      const [first, second] = layout.ticks;
+      const curvedPts = (shape.type === 'angular' ? [shape.c, shape.a, shape.b, layout.textAt] : shape.type === 'radial' && first ? (shape.diameter && second ? [first.at, second.at] : [shape.c, first.at]) : []).map((p) => s(p));
+      const curvedTag = (shape.type === 'angular' || shape.type === 'radial') && !runs.arc && layout.lines.length > 0 && curvedPts.length > 0
+        ? [shape.type === 'angular' ? 'angular' : shape.diameter ? 'diameter' : 'radius', ...curvedPts.flatMap((p) => [p.x, p.y]), size, (dim.arrow === 'tick' ? 2 : 0) + (dim.placement !== 'centered' ? 4 : 0)].join(' ')
+        : undefined;
       return (
-        <g data-dxf-dimension={dimTag}>
+        <g data-dxf-dimension={dimTag} data-dxf-curved={curvedTag}>
           <path d={lines} stroke={lineColor} strokeWidth={0.75 * k} fill="none" />
           {runs.arc ? <path d={polyline(runs.arc, t, axis, false, 4)} stroke={lineColor} strokeWidth={0.75 * k} fill="none" data-dxf-arc="true" /> : null}
           <path d={heads.filter((h) => !h.fill).map((h) => h.d).join('')} stroke={lineColor} strokeWidth={1.5 * k} fill="none" />

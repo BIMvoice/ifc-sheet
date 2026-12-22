@@ -173,7 +173,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   for (const note of underlayWarnings) io.stderr(`${note}\n`);
   // What the project's sheets hold that the engine does not print yet is said, sheet by sheet.
   const extras: Partial<Awaited<ReturnType<typeof projectSheetOptionsWithViews>>> = own && project ? await projectSheetOptionsWithViews(project, model, language, sheetFormat(language, standard.unitsAndNumbers), basename(args.model), (left) => io.stderr(`ifcsheet: ${left.sheet}: ${left.what} not printed yet.\n`)) : {};
-  // "Annotate the set" (#707): dimensions and tags on the plans, level marks on the elevations and sections, drafted over what the project already drew.
+  // "Annotate the set" (#707): dimensions and tags on the plans, level marks and door, window and room tags on the elevations and sections, drafted over what the project already drew.
   const format = sheetFormat(language, standard.unitsAndNumbers);
   let annotations = extras.annotations;
   let annotatedSheets = document.sheets;
