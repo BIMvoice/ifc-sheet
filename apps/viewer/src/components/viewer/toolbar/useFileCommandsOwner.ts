@@ -16,7 +16,8 @@ const mounted: Caller[] = [];
 const listeners = new Set<() => void>();
 
 function owner(): Caller | undefined {
-  return mounted.findLast((caller) => caller.preferred) ?? mounted.at(-1);
+  for (let i = mounted.length - 1; i >= 0; i--) if (mounted[i].preferred) return mounted[i];
+  return mounted.at(-1);
 }
 
 function subscribe(listener: () => void): () => void {
