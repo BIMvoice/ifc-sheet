@@ -17,8 +17,9 @@
  * the pane's points, so the fill never shows through a nearer element.
  */
 
-import { signedDepth, type SectionPlaneConfig } from '@ifc-lite/drawing-2d';
+import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import { boxFinder } from './box-finder.js';
+import { MeshView } from './mesh-view.js';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { DraftShape } from './draft-types.js';
 import { worldToDrawing } from './drawing-frame.js';
@@ -128,29 +129,31 @@ export const boxOfShapes = (shapes: readonly DraftShape[]): Box | null => {
 /**
  * The triangles of `meshes` that could cover a pane of `boxes` (drawing frame): not a class that is no surface, not glass, not hidden
  * (`shown`); with `withGlass`, glass hides what lies behind it (a door seen through a window). A triangle wholly in front of the view plane is cut away by it and hides nothing.
+ * `view` is the caller's, when it asks more than once about the same meshes in one call (`mesh-view.ts`): a mesh is then measured once.
  */
-export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig, boxes: readonly Box[], shown: (mesh: MeshData) => boolean, withGlass = false): Occluders {
+export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig, boxes: readonly Box[], shown: (mesh: MeshData) => boolean, withGlass = false, view?: MeshView): Occluders {
   let tri = new Float64Array(STRIDE * 4096);
   let owner = new Int32Array(4096);
   let count = 0;
   // Asked for every mesh and every triangle: through a grid of the boxes, not through every box (`box-finder.ts`).
   const meetsBox = boxFinder(boxes);
+  // A view of another plane has another drawing's numbers: never read.
+  const seen = view && view.plane === plane ? view : new MeshView(plane);
   for (const mesh of meshes) {
     if ((!withGlass && isGlassMesh(mesh)) || (mesh.geometryClass ?? 0) === 2 || (mesh.ifcType && notSurface(mesh.ifcType)) || !shown(mesh)) continue;
-    const { positions, indices, origin } = mesh;
+    const { positions, indices } = mesh;
     if (!positions || !indices) continue; // a mesh without geometry hides nothing
-    const n = positions.length / 3;
-    const px = new Float64Array(n), py = new Float64Array(n), pd = new Float64Array(n);
-    let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity;
-    for (let i = 0; i < n; i++) {
-      const w: V3 = { x: positions[i * 3] + (origin?.[0] ?? 0), y: positions[i * 3 + 1] + (origin?.[1] ?? 0), z: positions[i * 3 + 2] + (origin?.[2] ?? 0) };
-      const p = worldToDrawing(plane, w);
-      px[i] = p.x; py[i] = p.y; pd[i] = -signedDepth(w, plane);
-      mx0 = Math.min(mx0, p.x); mx1 = Math.max(mx1, p.x); my0 = Math.min(my0, p.y); my1 = Math.max(my1, p.y);
-    }
-    if (!meetsBox(mx0, my0, mx1, my1)) continue;
+    // Its box in the view, measured once: a mesh that reaches no box is left out before its corners are projected again.
+    const known = seen.boxOf(mesh);
+    if (known && !meetsBox(known.x0, known.y0, known.x1, known.y1)) continue;
+    const box = seen.project(mesh);
+    if (!known && !meetsBox(box.x0, box.y0, box.x1, box.y1)) continue;
+    const { px, py, pd } = seen;
+    const corners = box.count;
     for (let t = 0; t + 2 < indices.length; t += 3) {
       const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+      // An index that names no corner of this mesh: no triangle (the arrays are longer than the mesh, and hold another's corners past it).
+      if (!(a < corners && b < corners && c < corners)) continue;
       const d2 = Math.max(pd[a], pd[b], pd[c]);
       if (d2 < 0) continue;
       const x0 = Math.min(px[a], px[b], px[c]), x1 = Math.max(px[a], px[b], px[c]), y0 = Math.min(py[a], py[b], py[c]), y1 = Math.max(py[a], py[b], py[c]);
@@ -159,7 +162,10 @@ export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig
         const bigger = new Float64Array(tri.length * 2); bigger.set(tri); tri = bigger;
         const more = new Int32Array(owner.length * 2); more.set(owner); owner = more;
       }
-      tri.set([px[a], py[a], px[b], py[b], px[c], py[c], pd[a], pd[b], pd[c], x0, y0, x1, y1], count * STRIDE);
+      const o = count * STRIDE;
+      tri[o] = px[a]; tri[o + 1] = py[a]; tri[o + 2] = px[b]; tri[o + 3] = py[b]; tri[o + 4] = px[c]; tri[o + 5] = py[c];
+      tri[o + 6] = pd[a]; tri[o + 7] = pd[b]; tri[o + 8] = pd[c];
+      tri[o + 9] = x0; tri[o + 10] = y0; tri[o + 11] = x1; tri[o + 12] = y1;
       owner[count++] = mesh.expressId;
     }
   }
