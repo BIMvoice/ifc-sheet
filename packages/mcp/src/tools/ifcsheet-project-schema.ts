@@ -45,9 +45,17 @@ const paper: Schema = {
 
 const level: Schema = {
   type: 'object',
-  description: 'A building level: its name, floor elevation in metres and the GlobalIds of the storeys it merges. floorY, floorZ, buildingKey and storeyName are derived from the loaded models.',
+  description: 'A building level: its name, floor elevation in metres and the GlobalIds of the storeys it merges. The other four are derived from the loaded models and never saved: leave them out when writing a project.',
   required: ['name', 'elevation', 'storeyGlobalIds'],
-  properties: { name: str, elevation: num, storeyGlobalIds: strings, floorY: num, floorZ: num, buildingKey: str, storeyName: str },
+  properties: {
+    name: str,
+    elevation: num,
+    storeyGlobalIds: strings,
+    floorY: { ...num, description: 'Derived: the floor in the drawing frame (render Y, metres), the model height less the offset the meshes were moved by. Not a height of the model: that is floorZ.' },
+    floorZ: { ...num, description: 'Derived: the floor as a height of the model (the Z of the storey placement, metres), what level marks read less the project ±0.00. Not the drawing frame: that is floorY.' },
+    buildingKey: { ...str, description: 'Derived: the building the level stands in, as a key (the smallest file#id of the buildings found to be one); absent when no storey is under an IfcBuilding.' },
+    storeyName: { ...str, description: 'Derived: the storeys\' own name when the level name carries its building as well (Parter of "Parter (Casa)").' },
+  },
 };
 
 const sectionPlane: Schema = {
