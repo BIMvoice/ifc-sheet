@@ -43,9 +43,9 @@
     "hash": "a05b6dae1c75cfff"
    },
    "lines": {
-    "paths": 837,
-    "points": 1674,
-    "hash": "eff1b1b9cff651a0"
+    "paths": 865,
+    "points": 1730,
+    "hash": "ad1b1b26e47cc291"
    },
    "marks": {
     "paths": 0,
@@ -88,10 +88,10 @@
     "HIDDEN stroke=#000000 fill=- #1": {
      "width": 0.18,
      "dash": "1.5,1",
-     "paths": 107,
+     "paths": 137,
      "regions": 0,
-     "points": 214,
-     "hash": "97c57e194e284880"
+     "points": 274,
+     "hash": "6f5100042a375a64"
     },
     "HIDDEN stroke=#000000 fill=- #2": {
      "width": 0.18,
@@ -104,10 +104,10 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 86,
+     "paths": 108,
      "regions": 0,
-     "points": 172,
-     "hash": "6e94f76cfcc2c50c"
+     "points": 216,
+     "hash": "02ef59701ad5d895"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,
