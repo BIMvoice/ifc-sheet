@@ -5,8 +5,9 @@
 /**
  * A heavy view's lines are merged in the pens worker (`pens-ahead.ts`), and the viewport on the sheet draws from the answer:
  * marked and without pens the first time, keeping the pens it shows when its drawing changes, never painting an answer for a
- * drawing it no longer shows, and merging on the page when the worker cannot start, dies or stays silent. A small view is
- * merged on the page as before. The pens are compared with the same sheet drawn where no worker runs: the merge on the page.
+ * drawing it no longer shows, and merging on the page when the worker cannot start, dies or stays silent. A worker that fails
+ * one merge is replaced for the next; three failures in a row, or a worker that cannot start, and the session does without.
+ * A small view is merged on the page as before. The pens are compared with the same sheet drawn where no worker runs: the merge on the page.
  */
 
 import '@/test/setup-dom.js';
@@ -20,7 +21,7 @@ import { addProjectSheet, addProjectView, resetProject, useProjectStore } from '
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { SheetPaper } from './SheetPaper';
 import { hasMergedLines, type StyleItem, type ViewStyler } from '@bimvoice/ifcsheet';
-import { mergeOffThread, PENS_WORKER_MIN_LINES, setPensWorkerForTests } from './pens-ahead';
+import { mergeOffThread, mergePendingNow, PENS_WORKER_FAILURES, PENS_WORKER_MIN_LINES, setPensWorkerForTests } from './pens-ahead';
 import { whenPensDrawn } from './pens-on-paper';
 import { Toaster } from '@/components/ui/toast';
 
@@ -81,6 +82,18 @@ function install(options: { timeoutMs?: number } = {}): HeldWorker {
   return held;
 }
 
+/** Workers the test answers by hand, a new one each time the client starts one: `made` holds them in order. */
+function installEach(options: { timeoutMs?: number } = {}): HeldWorker[] {
+  const made: HeldWorker[] = [];
+  restore = setPensWorkerForTests(() => {
+    const held = heldWorker();
+    made.push(held);
+    return held.worker;
+  }, options);
+  return made;
+}
+const crash = (held: HeldWorker) => act(async () => { held.crash(); });
+
 describe('a heavy view on a sheet, its lines merged in the pens worker', () => {
   it('is marked and drawn without pens the first time, then draws the pens the merge on the page gives', async () => {
     const expected = onThePage(() => heavyDrawing());
@@ -128,22 +141,71 @@ describe('a heavy view on a sheet, its lines merged in the pens worker', () => {
     assert.deepEqual(pens(svg), second);
   });
 
-  it('merges on the page when the worker does not answer in time, and from then on', async () => {
+  it('merges on the page when the worker does not answer in time, and gives the next heavy view to a new worker', async () => {
     const expected = onThePage(() => heavyDrawing());
-    const held = install({ timeoutMs: 60 });
+    const second = onThePage(() => heavyDrawing(0.25));
+    const made = installEach({ timeoutMs: 200 });
     const svg = mount(heavyDrawing());
     assert.equal(waiting(svg), true);
     await waitFor(() => !waiting(svg), 'the viewport fell back to the merge on the page');
     assert.deepEqual(pens(svg), expected);
-    assert.equal(held.terminated(), true, 'the silent worker is let go');
-    // A late answer changes nothing, and the next heavy view does not wait for a worker that failed.
-    await answer(held, 0);
+    assert.equal(made.length, 1);
+    assert.equal(made[0].terminated(), true, 'the silent worker is let go');
+    // A late answer from it changes nothing.
+    await answer(made[0], 0);
     assert.deepEqual(pens(svg), expected);
-    cleanup();
-    const again = mount(heavyDrawing());
-    assert.equal(waiting(again), false);
-    assert.deepEqual(pens(again), expected);
-    assert.equal(held.posts.length, 1);
+    // The next heavy view is not merged on the page: it waits for a worker again, a new one, and draws from its answer.
+    act(() => show(heavyDrawing(0.25)));
+    assert.equal(made.length, 2, 'a fresh worker was started');
+    assert.equal(made[1].posts.length, 1);
+    assert.equal(waiting(svg), true);
+    await answer(made[1], 0);
+    assert.equal(waiting(svg), false);
+    assert.deepEqual(pens(svg), second);
+    assert.equal(made[1].terminated(), false, 'and is kept for the view after');
+  });
+
+  it(`does without the worker after ${PENS_WORKER_FAILURES} failures in a row: no further worker, later views merged on the page with no mark`, async () => {
+    const later = onThePage(() => heavyDrawing(0.25));
+    const made = installEach();
+    const svg = mount(heavyDrawing());
+    for (let i = 0; i < PENS_WORKER_FAILURES; i++) {
+      if (i > 0) act(() => show(heavyDrawing(i)));
+      assert.equal(made.length, i + 1, `failure ${i + 1} was a worker of its own`);
+      assert.equal(waiting(svg), true);
+      await crash(made[i]);
+      assert.equal(waiting(svg), false, 'the failed merge was done on the page');
+      assert.equal(made[i].terminated(), true);
+    }
+    act(() => show(heavyDrawing(0.25)));
+    assert.equal(made.length, PENS_WORKER_FAILURES, 'no further worker is made');
+    assert.equal(waiting(svg), false, 'the view is not marked: it is merged on the page as it draws');
+    assert.deepEqual(pens(svg), later);
+  });
+
+  it('counts failures in a row only: an answer between them starts the count again', async () => {
+    assert.equal(PENS_WORKER_FAILURES, 3);
+    const last = onThePage(() => heavyDrawing(4));
+    const made = installEach();
+    const svg = mount(heavyDrawing());
+    await crash(made[0]);
+    // The second worker answers one view, then fails the next: one failure in a row, not two.
+    act(() => show(heavyDrawing(1)));
+    await answer(made[1], 0);
+    assert.equal(waiting(svg), false);
+    act(() => show(heavyDrawing(2)));
+    assert.equal(made.length, 2, 'the worker that answered is still the one asked');
+    await crash(made[1]);
+    act(() => show(heavyDrawing(3)));
+    await crash(made[2]);
+    // Three failures in all, two in a row: the next heavy view still goes to a worker.
+    act(() => show(heavyDrawing(4)));
+    assert.equal(made.length, 4);
+    assert.equal(made[3].posts.length, 1);
+    assert.equal(waiting(svg), true);
+    await answer(made[3], 0);
+    assert.equal(waiting(svg), false);
+    assert.deepEqual(pens(svg), last);
   });
 
   it('merges on the page when the worker dies', async () => {
@@ -156,13 +218,21 @@ describe('a heavy view on a sheet, its lines merged in the pens worker', () => {
     assert.deepEqual(pens(svg), expected);
   });
 
-  it('merges on the page when the worker cannot start', async () => {
+  it('merges on the page when the worker cannot start, and does without it at once', async () => {
     const expected = onThePage(() => heavyDrawing());
-    restore = setPensWorkerForTests(() => { throw new Error('no worker here'); });
+    let tried = 0;
+    restore = setPensWorkerForTests(() => { tried++; throw new Error('no worker here'); });
     const svg = mount(heavyDrawing());
     await advance(0);
     assert.equal(waiting(svg), false);
     assert.deepEqual(pens(svg), expected);
+    assert.equal(tried, 1);
+    // One failure to start is enough: the next heavy view is not marked, and no worker is tried for it.
+    cleanup();
+    const again = mount(heavyDrawing());
+    assert.equal(waiting(again), false);
+    assert.deepEqual(pens(again), expected);
+    assert.equal(tried, 1);
   });
 
   it('leaves a small view to the page: no mark, nothing sent', () => {
@@ -210,12 +280,14 @@ describe('an export of a sheet on screen waits for its pens', () => {
 });
 
 describe('the pens worker, when a view\'s merge fails on the page', () => {
+  const styler = { line: () => ({ visible: true, weight: 0.25, kind: 'seen', restyled: false }) } as unknown as ViewStyler;
+  const linesOf = (d: Drawing2D) => d.lines as unknown as StyleItem[];
+  const settle = () => new Promise((turn) => setTimeout(turn, 0));
+
   // A view whose merge throws on the page (here a line whose end cannot be read, as packing does) must not leave the views queued
   // behind it waiting for ever: each is answered, the failing one unmerged (its render then merges it and fails there, as before).
   it('answers every view queued behind it, and merges those it can', async () => {
     const held = install();
-    const styler = { line: () => ({ visible: true, weight: 0.25, kind: 'seen', restyled: false }) } as unknown as ViewStyler;
-    const linesOf = (d: Drawing2D) => d.lines as unknown as StyleItem[];
     const first = linesOf(heavyDrawing()), after = linesOf(heavyDrawing(10));
     const bad = linesOf(heavyDrawing(20)).map((l, i) => (i === 0 ? { ...l, line: { get start(): never { throw new Error('this line has no start'); }, end: { x: 0, y: 0 } } } : l));
     const answered: string[] = [];
@@ -223,11 +295,37 @@ describe('the pens worker, when a view\'s merge fails on the page', () => {
     void mergeOffThread(bad, styler).then(() => answered.push('bad'));
     void mergeOffThread(after, styler).then(() => answered.push('after'));
     assert.equal(held.posts.length, 1, 'one merge at a time in the worker');
-    held.crash();
-    await new Promise((settle) => setTimeout(settle, 0));
+    // What an export does when it has waited long enough: the page merges everything still out.
+    mergePendingNow();
+    await settle();
     assert.deepEqual(answered, ['first', 'bad', 'after']);
     assert.equal(hasMergedLines(first, styler), true);
     assert.equal(hasMergedLines(bad, styler), false, 'the failing view is answered unmerged');
     assert.equal(hasMergedLines(after, styler), true, 'the view behind it is merged');
+  });
+
+  it('a worker that dies costs only the view it was on: those queued behind it go to the fresh worker, not to the page', async () => {
+    const made = installEach();
+    const first = linesOf(heavyDrawing()), second = linesOf(heavyDrawing(10)), third = linesOf(heavyDrawing(20));
+    const answered: string[] = [];
+    void mergeOffThread(first, styler).then(() => answered.push('first'));
+    void mergeOffThread(second, styler).then(() => answered.push('second'));
+    void mergeOffThread(third, styler).then(() => answered.push('third'));
+    made[0].crash();
+    await settle();
+    assert.deepEqual(answered, ['first'], 'the view the worker was on is merged on the page, the others still wait');
+    assert.equal(hasMergedLines(first, styler), true);
+    assert.equal(hasMergedLines(second, styler), false);
+    assert.equal(made[0].terminated(), true);
+    assert.equal(made.length, 2);
+    assert.equal(made[1].posts.length, 1, 'the next in line was handed to the new worker');
+    made[1].answer(0);
+    await settle();
+    assert.deepEqual(answered, ['first', 'second']);
+    assert.equal(made[1].posts.length, 2);
+    made[1].answer(1);
+    await settle();
+    assert.deepEqual(answered, ['first', 'second', 'third']);
+    assert.equal(hasMergedLines(second, styler) && hasMergedLines(third, styler), true);
   });
 });
