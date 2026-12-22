@@ -14,7 +14,8 @@
  * transition; `sliced` (`capture-sliced.ts`), its heavy values worked out between renders and its line work kept
  * out of the page, for a large model; or `text` (`capture-text.ts`), as `sliced` but with no element put in the page
  * at all, the text written from what the components returned. All give the same SVG text
- * (`capture-parity.fzk.test.tsx`, `capture-text.fzk.test.tsx`).
+ * (`capture-parity.fzk.test.tsx`, `capture-text.fzk.test.tsx`). A sheet the `text` way does not write is drawn in
+ * slices, and the capture says which and why (`Captured.sentBack`, a warning, the measure's report).
  */
 
 import { createElement, startTransition } from 'react';
@@ -31,6 +32,7 @@ import type { ProjectSheet } from '@/project/types';
 import type { TranslationKey } from '@/i18n';
 import { drawSliced, paperText, type SlicedPaper, type SlicedSeams } from './capture-sliced';
 import { drawText, type TextPaper } from './capture-text';
+import { leavePaperReport, pageChecksText, textDifference, type TextDifference } from './paper-check';
 import { phase } from './turns';
 
 /** How long one sheet's drawings may take before the sheet is given up on. */
@@ -38,6 +40,8 @@ export const WAIT_MS = 120_000;
 const SETTLE_MS = 700;
 /** How long a sheet's paper may take to come out once its drawings are in: a heavy sheet is worked out in slices (a transition). */
 const PAPER_WAIT_MS = 60_000;
+/** What a failure says when the paper's own drawing ran out of that time, where `blank` alone is a paper that was drawn and is not there. */
+const PAPER_TIMEOUT = 'the paper did not come out in time';
 /** Waits `ms`, or less when `signal` is aborted: a Cancel does not wait out a sheet's settle. */
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((r) => {
   if (signal?.aborted) return r();
@@ -66,6 +70,11 @@ export interface Captured {
   failed: CaptureFailure[];
   /** The person stopped it: the sheets after the one being drawn were not drawn. */
   cancelled: boolean;
+  /** The sheets asked for as `text` that were drawn in slices instead, each with what the writer does not write. */
+  sentBack: { sheet: ProjectSheet; reason: string }[];
+  /** With `checkText`: how many sheets written as text were also drawn by React, and those whose two texts differ, each with where. */
+  compared: number;
+  different: { sheet: ProjectSheet; where: TextDifference | 'React did not draw it' }[];
 }
 
 export interface CaptureOptions {
@@ -87,13 +96,19 @@ export interface CaptureOptions {
   paper?: PaperMode;
   /** Called for each sheet drawn in slices, with how (`SlicedPaper`): for a measure or a test. */
   onSliced?: (sheet: ProjectSheet, how: Omit<SlicedPaper, 'pens'> & { pens: number }) => void;
-  /** Called for each sheet asked for as `text`: how its text was written, or what in it made the capture draw it into the page instead (`needsReact`). */
+  /** Called for each sheet asked for as `text`: how its text was written, or what in it made the capture draw it in slices instead (`needsReact`). */
   onText?: (sheet: ProjectSheet, how: Omit<TextPaper, 'text'> | { needsReact: string }) => void;
+  /**
+   * For a measure or a test of the `text` way: each sheet written as text is then also drawn by React into the page
+   * and the two texts are compared (`Captured.different`). It costs the drawing it is there to avoid. Default: what
+   * the page says (`__ifcsheetPaperCheck` on the window).
+   */
+  checkText?: boolean;
   /** For a test of the sliced drawing: its own holder of the pens' path data, and a call at each step of a value. */
   slices?: SlicedSeams;
 }
 
-export type PaperMode = 'react' | 'sliced' | 'text';
+type PaperMode = 'react' | 'sliced' | 'text';
 
 const pagePaper = (): PaperMode => {
   const asked = (globalThis as { __ifcsheetPaper?: string }).__ifcsheetPaper;
@@ -104,7 +119,7 @@ export interface CaptureFailure {
   sheet: ProjectSheet;
   /** `error`: a view's drawing failed; `timeout`: it did not finish in time; `blank`: the paper did not come out. */
   reason: 'error' | 'timeout' | 'blank';
-  /** The view whose drawing it was, and what its generator said. */
+  /** The view whose drawing it was, and what its generator said; for a `blank` whose paper did not come out in time, that it was the time. */
   view?: string;
   message?: string;
 }
@@ -131,7 +146,11 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
   document.body.appendChild(host);
   const root = createRoot(host);
   const mode: PaperMode = options.dxf ? 'react' : options.paper ?? pagePaper();
-  const sliced = mode === 'sliced';
+  const checkText = mode === 'text' && (options.checkText ?? pageChecksText());
+  const sentBack: Captured['sentBack'] = [];
+  const different: Captured['different'] = [];
+  let written = 0;
+  let compared = 0;
   const paperIn = (id: string) => host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(id)}"]`);
   try {
     for (const [i, sheet] of sheets.entries()) {
@@ -160,30 +179,47 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
       // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
       const element = createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate });
+      let sliced = mode === 'sliced';
       if (mode === 'text') {
         // No element in the page: the text is written from what the paper's components returned (`capture-text.ts`).
-        const written = await drawText(root, element, sheet, PAPER_WAIT_MS, () => sleep(SETTLE_MS, options.signal), options.signal, options.slices);
-        if (written === 'aborted') break;
-        if (written === 'timeout' || written === 'blank') {
-          failed.push({ sheet, reason: 'blank' });
+        const asText = await drawText(root, element, sheet, PAPER_WAIT_MS, () => sleep(SETTLE_MS, options.signal), options.signal, options.slices);
+        if (asText === 'aborted') break;
+        if (asText === 'timeout' || asText === 'blank') {
+          failed.push({ sheet, reason: 'blank', message: asText === 'timeout' ? PAPER_TIMEOUT : undefined });
           whole();
           continue;
         }
-        if ('text' in written) {
-          const { text, ...how } = written;
+        if ('text' in asText) {
+          const { text, ...how } = asText;
           svgs.set(sheet.id, text);
+          written++;
           options.onText?.(sheet, how);
+          if (checkText) {
+            // The same sheet drawn by React into this page, and the two texts compared (`paper-check.ts`).
+            const check = phase('parity-check');
+            startTransition(() => root.render(element));
+            const found = await until(() => paperIn(sheet.id) !== null, PAPER_WAIT_MS, options.signal);
+            await sleep(SETTLE_MS, options.signal);
+            if (options.signal?.aborted) break;
+            const svg = found ? paperIn(sheet.id) : null;
+            const where = svg ? textDifference(text, sheetSvgText(svg, sheet)) : 'React did not draw it';
+            compared++;
+            if (where !== null) different.push({ sheet, where });
+            check();
+          }
           whole();
           continue;
         }
-        // The paper holds something the writer does not write: this sheet is drawn into the page, below.
-        options.onText?.(sheet, written);
+        // The paper holds something the writer does not write: this sheet is drawn in slices, below (the next fastest way, with its own way back to React's).
+        sentBack.push({ sheet, reason: asText.needsReact });
+        options.onText?.(sheet, asText);
+        sliced = true;
       }
       // In slices: the paper's heavy values are worked out between renders, each under its own measure (`capture-sliced.ts`).
       const slices = sliced ? await drawSliced(root, element, PAPER_WAIT_MS, options.signal, options.slices) : null;
       if (slices === 'aborted') break;
       if (slices === 'timeout') {
-        failed.push({ sheet, reason: 'blank' });
+        failed.push({ sheet, reason: 'blank', message: PAPER_TIMEOUT });
         continue;
       }
       const paper = phase(slices ? 'paper-settle' : 'draw-paper');
@@ -229,5 +265,14 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
     activateDocumentTab(before.activeId);
     for (const id of useDocumentTabs.getState().openIds) if (!before.openIds.includes(id)) closeDocumentTab(id);
   }
-  return { svgs, dxfs, dxfViews, failed, cancelled: options.signal?.aborted === true };
+  if (mode === 'text') {
+    // Said once for the set: a sheet sent back costs the text attempt and the slices, and nothing else would show it.
+    if (sentBack.length > 0) console.warn(`[issue] ${sentBack.length} of ${sheets.length} sheets were not written as text and were drawn in slices instead; the first: ${sentBack[0].sheet.number}, ${sentBack[0].reason}`);
+    leavePaperReport({
+      sheets: sheets.length, written, compared,
+      sentBack: sentBack.map(({ sheet, reason }) => ({ sheet: sheet.number, reason })),
+      different: different.map(({ sheet, where }) => ({ sheet: sheet.number, where })),
+    });
+  }
+  return { svgs, dxfs, dxfViews, failed, cancelled: options.signal?.aborted === true, sentBack, compared, different };
 }

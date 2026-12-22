@@ -18,6 +18,11 @@
  *   `<svg>` tag is written by it (`documentAround`), through the export's own `sheetSvgText`.
  *
  * What the export leaves out (`EDITING_AIDS`) is left out here.
+ *
+ * Attributes are written in the order of the element's props. The page holds them in the order they were first set: an
+ * element already in the page that gains an attribute on a later render has it last there, whatever its place among
+ * the props. The props' order is the one followed here (it is what a paper drawn once gives); the paper's components
+ * keep to it by not putting an element in the page before its attributes are known (`paper-capture.ts`).
  */
 
 import { Fragment, isValidElement, type ReactNode } from 'react';
@@ -87,11 +92,10 @@ function attributesOf(props: Readonly<Props>, paper = false): [name: string, val
     const name = RENAMED[key] ?? (AS_WRITTEN.has(key) || (paper && key === 'xmlns') ? key : null);
     if (name === null) throw new NeedsReact(`the attribute ${key}`);
     if (kind === 'function' || kind === 'symbol' || kind === 'boolean') continue;
+    // An empty address is not written; anything else is, as its text (an empty list too).
+    if (key === 'href' && value === '') continue;
     const text = written(value);
-    if (key === 'href') {
-      if (text === '') continue;
-      if (SCRIPT_ADDRESS.test(text)) throw new NeedsReact('a javascript: address');
-    }
+    if (key === 'href' && SCRIPT_ADDRESS.test(text)) throw new NeedsReact('a javascript: address');
     out.push([name, text]);
   }
   return out;
@@ -170,6 +174,9 @@ class Close {
 export class SvgTextWriter {
   private readonly parts: string[] = [];
   private length = 0;
+  /** The parts joined so far (`gather`), and how many of them. */
+  private whole = '';
+  private gathered = 0;
   private readonly todo: unknown[] = [];
   private readonly how = dialect();
 
@@ -177,18 +184,42 @@ export class SvgTextWriter {
     this.todo.push(children);
   }
 
-  /** Writes at most `most` more nodes (an element, a text, a component's result). True when the text is whole. */
-  step(most: number): boolean {
+  /**
+   * Writes at most `most` more nodes (an element, a text, a component's result), and stops sooner once they came to
+   * `mostChars` characters: a node's cost is what it writes, and one pen's path data is megabytes. At least one node
+   * is written. True when the text is whole.
+   */
+  step(most: number, mostChars = Infinity): boolean {
+    const until = this.length + mostChars;
     for (let n = 0; n < most; n++) {
       if (this.todo.length === 0) return true;
       this.write(this.todo.pop());
+      if (this.length >= until) break;
     }
     return this.todo.length === 0;
   }
 
+  /**
+   * Joins about `mostChars` more characters of the written text (at least one part), once `step` said it is whole: a
+   * large sheet's text is not copied together in one go. True when all of it is joined. The pieces are put end to end
+   * without being copied again; whoever first reads the text as one flat string pays that copy, as with any string.
+   */
+  gather(mostChars: number): boolean {
+    if (this.todo.length > 0) throw new Error('a text is joined once it is whole');
+    let end = this.gathered;
+    let chars = 0;
+    while (end < this.parts.length) {
+      chars += this.parts[end++].length;
+      if (chars >= mostChars) break;
+    }
+    if (end > this.gathered) this.whole += this.parts.slice(this.gathered, end).join('');
+    this.gathered = end;
+    return end === this.parts.length;
+  }
+
   /** The text written so far; whole once `step` said so. */
   text(): string {
-    return this.parts.join('');
+    return this.gathered === this.parts.length ? this.whole : this.whole + this.parts.slice(this.gathered).join('');
   }
 
   private push(text: string): void {

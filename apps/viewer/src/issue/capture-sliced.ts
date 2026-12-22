@@ -48,10 +48,12 @@ export interface SlicedPaper {
 export interface SlicedSeams {
   /** Makes the holder of the pens' path data. */
   pens?: () => PenData;
-  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn; and at each step of the text being written (`text`, `capture-text.ts`). */
+  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn; at each step of the text being written (`text`, `capture-text.ts`) and of its pieces being joined (`join`). */
   step?: (label: string) => void;
   /** How many nodes the text writer writes in one step (`capture-text.ts`); default: its own. */
   textNodes?: number;
+  /** About how many characters the text writer writes in one step, and joins in one; default: its own. */
+  textChars?: number;
 }
 
 /** What a value's turn throws when the person has stopped the issue: the value is left unmade. */
@@ -68,9 +70,10 @@ function InPage({ n, done }: { n: number; done: (n: number) => void }): null {
 /**
  * Draws `paper` (a `WallSheet`) into `root` in slices. `timeout`: a drawing did not reach the page within `waitMs`;
  * `aborted`: the person stopped it. Either way what is in the page must not be read. `keepPensOut` off: the pens' path
- * data stays where the components put it (a paper with no element in the page, `capture-text.ts`).
+ * data stays where the components put it (a paper with no element in the page, `capture-text.ts`). `giveUp`: asked
+ * after each drawing with a queue; true ends it there as `aborted` (the caller knows why it asked).
  */
-export async function drawSliced(root: Root, paper: ReactNode, waitMs: number, signal?: AbortSignal, seams: SlicedSeams = {}, keepPensOut = true): Promise<SlicedPaper | 'timeout' | 'aborted'> {
+export async function drawSliced(root: Root, paper: ReactNode, waitMs: number, signal?: AbortSignal, seams: SlicedSeams = {}, keepPensOut = true, giveUp?: () => boolean): Promise<SlicedPaper | 'timeout' | 'aborted'> {
   const pens = keepPensOut ? seams.pens?.() ?? new PenData() : null;
   const pending: { label: string; run: (turn: () => Promise<void>) => Promise<void> }[] = [];
   const queue: MemoQueue = { later: (label, run) => void pending.push({ label, run }) };
@@ -99,6 +102,7 @@ export async function drawSliced(root: Root, paper: ReactNode, waitMs: number, s
     const how = await draw({ queue, pens });
     render();
     if (how !== 'in') return how;
+    if (giveUp?.()) return 'aborted';
     if (pending.length === 0) break;
     for (const work of pending.splice(0)) {
       await pageTurn();
