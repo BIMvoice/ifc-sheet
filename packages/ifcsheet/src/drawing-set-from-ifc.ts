@@ -22,6 +22,7 @@ import type { PaperStep, TightSheet } from './annotation-layout.js';
 import { buildStandard, TITLE_BLOCK_STANDARD_IDS, withTitleBlock } from './cli-standard.js';
 import { generateDefaultSet, type SetNote } from './default-set.js';
 import type { ProjectDocument, ProjectView } from './document.js';
+import { noDrawingSetReason } from './drawable.js';
 import { DEFAULT_DXF_EXPORT, isModelUnits, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
 import { exportPdf, type PdfOptions } from './export.js';
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
@@ -98,7 +99,7 @@ export interface DrawingSetFromIfc {
   svg(): DrawingSetFile<string>[];
 }
 
-/** Why a set could not be made, in words for the person: an unknown standard or language, a bad `annotate`, a model with no geometry. */
+/** Why a set could not be made, in words for the person: an unknown standard or language, a bad `annotate`, a model no set can be laid out on. */
 export class DrawingSetRefusal extends Error {
   constructor(message: string) {
     super(message);
@@ -118,7 +119,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
 
   const model = await openModel(bytes, { includeFarElements: options.includeFarElements === true, ...(options.fileName ? { fileName: options.fileName } : {}) });
   const generated = generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(options.name ? { name: options.name } : {}), language });
-  if (!generated) throw new DrawingSetRefusal('The model has no geometry to lay a drawing set out on.');
+  if (!generated) throw new DrawingSetRefusal(`The model ${noDrawingSetReason(model)}`);
   const set = withTitleBlock(generated, standard);
   const typedTitleBlock = withTypedProjectName(set.document.titleBlock, options.name);
   let document = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;

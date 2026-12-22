@@ -5,6 +5,7 @@
 /** `ifcsheet build`: the starting drawing set, or a project's own (#479), as PDF, DXF and handover ZIP (#164). The argument checks and the call, as `run` in `cli.ts` had them before the commands became a registry. */
 
 import { DEFAULT_JOINERY_MAPPING } from '../joinery-mapping.js';
+import { noDrawingSetReason } from '../drawable.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { describeTemplateNote, generateDefaultSet, parseSetTemplate, type SetTemplate, type TemplateNoteKey } from '../index.js';
@@ -162,7 +163,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const generated = own ?? generateDefaultSet(model, { ...(now === undefined ? {} : { now }), ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(args.name ? { name: args.name } : {}), ...(setTemplate ? { setTemplate } : {}), language, ...(args.pac ? { locale: language } : {}) });
   const set = generated && withTitleBlock(generated, standard);
   if (!set) {
-    io.stderr(`ifcsheet: ${args.model} has no geometry to lay a drawing set out on.\n`);
+    io.stderr(`ifcsheet: ${args.model} ${noDrawingSetReason(model)}\n`);
     return EXIT.failed;
   }
   // The project's underlays (#457) are printed on the sheets they name. The set built here has its own ids, so one that names a view or sheet this set does not have cannot print: say so.

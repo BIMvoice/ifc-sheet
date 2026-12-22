@@ -15,7 +15,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { escapeCsvCell } from '@ifc-lite/export';
 import {
-  PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, declaredVersion, describeTemplateNote, generateDefaultSet, levelsFromStoreys, parseSetTemplate, readBoqArticles, readClassificationMappings, readListScheduleDef,
+  PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, declaredVersion, describeTemplateNote, generateDefaultSet, levelsFromStoreys, noDrawingSetReason, parseSetTemplate, readBoqArticles, readClassificationMappings, readListScheduleDef,
   readProjectSet, readSchedule,
   type ProjectDocument, type SetTemplate, type TemplateNoteKey,
 } from '@bimvoice/ifcsheet';
@@ -80,7 +80,7 @@ export const ifcsheetApplyTemplate: Tool = {
     }
     const name = optText(input, 'name');
     const set = generateDefaultSet(entry.model, { ...(name ? { name } : {}), setTemplate });
-    if (!set) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: `Model '${entry.id}' has no geometry inside its storeys, so there is nothing to lay a drawing set out on.` });
+    if (!set) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: `Model '${entry.id}' ${noDrawingSetReason(entry.model)}` });
     const dry = optBoolean(input, 'dry_run') ?? false;
     // A dry run lays the set out and reports it, but never enters it in the session (no document_id is made).
     const stored = dry ? { id: '', modelId: entry.id, model: entry, set, schedules: [], history: newHistory() } : addSheetSet(ctx, entry.id, set);

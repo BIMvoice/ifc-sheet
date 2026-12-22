@@ -83,6 +83,7 @@ germanyCoverage: value
 germanyItems: value
 germanySetTemplate: value
 layoutOf: value
+noDrawingSetReason: value
 norwayCoverage: value
 norwaySetTemplate: value
 pacApplies: value
