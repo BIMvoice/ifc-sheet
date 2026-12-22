@@ -10,13 +10,15 @@ import type { jsPDF } from 'jspdf';
 
 /** A sans font's descent, as a share of its size: how far a bottom-attached text's baseline stands above its anchor. */
 const DESCENT_SHARE = 0.2;
+/** A sans font's ascent, as a share of its size (Arial's is 0.905): how far a top-attached text's baseline stands below its anchor, where `text-before-edge` put it. */
+const ASCENT_SHARE = 0.9;
 
 /**
  * How far under its DXF anchor a text's baseline stands: the SVG places it itself, not every reader knows `dominant-baseline`.
  * A bottom-attached text keeps its descenders above the anchor, where `text-after-edge` put them, so its baseline is raised.
  */
 function baselineDrop(valign: 'baseline' | 'bottom' | 'middle' | 'top', size: number): number {
-  if (valign === 'top') return size;
+  if (valign === 'top') return ASCENT_SHARE * size;
   if (valign === 'middle') return centredTextDrop(size);
   return valign === 'bottom' ? -DESCENT_SHARE * size : 0;
 }

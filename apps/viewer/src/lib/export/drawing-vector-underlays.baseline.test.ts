@@ -20,7 +20,8 @@ describe('a DXF underlay text in the SVG', () => {
     const svg = buildDxfUnderlaySvg([underlay], (x, y) => ({ x, y }), (mm) => mm, 1, (s) => s);
     assert.doesNotMatch(svg, /dominant-baseline/);
     const ys = [...svg.matchAll(/<text [^>]*?\by="([^"]+)"/g)].map((m) => Number(m[1]));
-    // Baseline on the anchor; bottom-attached with its descenders above it (a fifth of the size); middle and top below it.
-    assert.deepEqual(ys, [10, 9.4, 11, 13]);
+    // Baseline on the anchor; bottom-attached with its descenders above it (a fifth of the size); middle a third of the size below
+    // it; top-attached its ascent below it (0.9 of the size), where `text-before-edge` stood it in Arial.
+    assert.deepEqual(ys, [10, 9.4, 11, 12.7]);
   });
 });
