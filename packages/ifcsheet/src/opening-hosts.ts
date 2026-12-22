@@ -22,6 +22,7 @@
 import type { MeshData } from '@ifc-lite/geometry';
 import { RelationshipType } from '@ifc-lite/data';
 import type { IfcDataStore } from '@ifc-lite/parser';
+import { meshYRange } from './mesh-plan-reads.js';
 import { storeyElementIds } from './storey-elements.js';
 import { predefinedTypeReader } from './terrain.js';
 
@@ -114,6 +115,38 @@ export function storeyMembersOf(store: IfcDataStore, storeyGlobalIds: readonly s
   return members;
 }
 
+/** The heights an element's meshes span, and whether one of them is a wall's or a curtain wall's. */
+interface HeightSpan { min: number; max: number; host: boolean }
+
+/**
+ * Each element's span, made once per mesh list: every plan of a set is given the model's one list, and each read every vertex
+ * of the model again to answer for the few windows its cut misses. A list that grew since (a model still loading) is read again.
+ */
+const spansByMeshes = new WeakMap<readonly MeshData[], { length: number; spans: Map<number, HeightSpan> }>();
+
+function heightSpansOf(meshes: readonly MeshData[]): Map<number, HeightSpan> {
+  const held = spansByMeshes.get(meshes);
+  if (held && held.length === meshes.length) return held.spans;
+  const spans = new Map<number, HeightSpan>();
+  for (const mesh of meshes) {
+    if ((mesh.geometryClass ?? 0) === 2) continue;
+    const oy = mesh.origin?.[1] ?? 0;
+    const span = spans.get(mesh.expressId) ?? { min: Infinity, max: -Infinity, host: false };
+    span.host ||= HOST.test(mesh.ifcType ?? '');
+    const p = mesh.positions;
+    // Every y of the positions, a last vertex cut short after its y included, as this always read them.
+    let { min, max } = meshYRange(mesh);
+    if (p.length % 3 === 2) { min = Math.min(min, p[p.length - 1]); max = Math.max(max, p[p.length - 1]); }
+    if (p.length >= 2) {
+      span.min = Math.min(span.min, oy + min);
+      span.max = Math.max(span.max, oy + max);
+    }
+    spans.set(mesh.expressId, span);
+  }
+  spansByMeshes.set(meshes, { length: meshes.length, spans });
+  return spans;
+}
+
 /**
  * Whether element `id` is hosted in a wall the plan at height `cut` passes through: `hostOf` names the host's mesh id, and the host's
  * meshes (any IfcWall or IfcCurtainWall class among `meshes`, plus the meshes of the ids `partsOf` names for it: a curtain wall's
@@ -124,23 +157,8 @@ export function hostedInCutWall(
   meshes: readonly MeshData[], hostOf: (id: number) => number | undefined, onPlan: (id: number) => boolean,
   partsOf: (host: number) => readonly number[] = () => [],
 ): (id: number, cut: number) => boolean {
-  let spans: Map<number, { min: number; max: number; host: boolean }> | undefined;
-  const meshSpans = () => {
-    if (spans) return spans;
-    spans = new Map();
-    for (const mesh of meshes) {
-      if ((mesh.geometryClass ?? 0) === 2) continue;
-      const oy = mesh.origin?.[1] ?? 0;
-      const span = spans.get(mesh.expressId) ?? { min: Infinity, max: -Infinity, host: false };
-      span.host ||= HOST.test(mesh.ifcType ?? '');
-      for (let i = 1; i < mesh.positions.length; i += 3) {
-        span.min = Math.min(span.min, oy + mesh.positions[i]);
-        span.max = Math.max(span.max, oy + mesh.positions[i]);
-      }
-      spans.set(mesh.expressId, span);
-    }
-    return spans;
-  };
+  let spans: Map<number, HeightSpan> | undefined;
+  const meshSpans = () => (spans ??= heightSpansOf(meshes));
   return (id, cut) => {
     if (!onPlan(id)) return false;
     const host = hostOf(id);

@@ -17,12 +17,13 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import { fitToHostWall } from './opening-in-wall.js';
 import type { OpeningRect } from './opening-symbols.js';
+import type { PlanPoints } from './mesh-plan-reads.js';
 
 /** The thickest band a wall's footprint may be to give the window its direction, in metres (as `fitToHostWall`). */
 const MAX_BAND = 1.2;
 
-/** `read` aligned to the wall `wall` (the minimum-area rectangle round the host's footprint, null when it has none) and fitted to `host`. */
-export function fitWindowToHostWall(read: OpeningRect, wall: OpeningRect | null, host: readonly MeshData[], plane: SectionPlaneConfig): OpeningRect {
+/** `read` aligned to the wall `wall` (the minimum-area rectangle round the host's footprint, null when it has none) and fitted to `host` (`pointsOf`: `fitToHostWall`'s). */
+export function fitWindowToHostWall(read: OpeningRect, wall: OpeningRect | null, host: readonly MeshData[], plane: SectionPlaneConfig, pointsOf?: PlanPoints): OpeningRect {
   if (!wall || wall.depth > MAX_BAND || wall.width <= wall.depth) return read;
   const corners = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({
     x: read.c.x + read.u.x * a * read.width / 2 + read.n.x * b * read.depth / 2,
@@ -36,5 +37,5 @@ export function fitWindowToHostWall(read: OpeningRect, wall: OpeningRect | null,
     c: { x: read.c.x + wall.u.x * ds + wall.n.x * dt, y: read.c.y + wall.u.y * ds + wall.n.y * dt },
     u: wall.u, n: wall.n, width: s1 - s0, depth: t1 - t0,
   };
-  return fitToHostWall(aligned, host, plane, true);
+  return fitToHostWall(aligned, host, plane, true, pointsOf);
 }

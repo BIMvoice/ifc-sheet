@@ -33,7 +33,8 @@ export interface StyledLine<L> {
 }
 
 type Span = readonly [number, number];
-interface Line { sx: number; sy: number; ex: number; ey: number; ux: number; uy: number; len: number; bin: number; seq: number; seen: number }
+/** `seen`: the last search (`nextQuery`) that met the line; `met`: the cell of that search's walk it was first met in. */
+interface Line { sx: number; sy: number; ex: number; ey: number; ux: number; uy: number; len: number; bin: number; seq: number; seen: number; met: number }
 
 /**
  * The grid by cell: a column per `cx`, a cell per `cy` in it. Both indices are small integers, so neither lookup makes
@@ -67,10 +68,14 @@ function cellsOf(grid: Grid, l: Line, near: boolean, make: boolean): number {
   const visit = nextVisit++;
   const reach = near ? 1 : 0;
   let count = 0;
+  let lastX = NaN, lastY = NaN;
   for (let i = 0; i < steps; i++) {
     const t = (i * l.len) / (steps - 1);
     const cx = Math.floor((l.sx + l.ux * t) / CELL);
     const cy = Math.floor((l.sy + l.uy * t) / CELL);
+    // Two steps a cell: the second finds the cell and those around it already taken.
+    if (cx === lastX && cy === lastY) continue;
+    lastX = cx; lastY = cy;
     for (let dx = -reach; dx <= reach; dx++) {
       let column = grid.get(cx + dx);
       if (!column) {
@@ -145,7 +150,7 @@ function lineOf(a: Pt, b: Pt): Line | null {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   if (len < EPS) return null;
   const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
-  return { sx: a.x, sy: a.y, ex: b.x, ey: b.y, ux, uy, len, bin: binOf(ux, uy, len), seq: -1, seen: -1 };
+  return { sx: a.x, sy: a.y, ex: b.x, ey: b.y, ux, uy, len, bin: binOf(ux, uy, len), seq: -1, seen: -1, met: -1 };
 }
 
 function register(grid: Grid, g: Line): void {
@@ -159,46 +164,60 @@ function register(grid: Grid, g: Line): void {
   }
 }
 
-/** Scratch for `coveredSpans`: the lists of a cell it reads, and how far it has read each. */
-const heads: Line[][] = [];
-const at: number[] = [];
+/** Scratch for `coveredSpans`: the lines it met that lie on the line asked about. */
+const hits: Line[] = [];
 
-/** `list` into `heads` at `n` when it holds a line; how many lists then. */
-function take(list: Line[] | undefined, n: number): number {
-  if (!list?.length) return n;
-  heads[n] = list;
-  at[n] = 0;
-  return n + 1;
-}
-
-/** The lists of a cell whose lines can lie on `g` (`binOf`) into `heads`; how many. */
-function listsFor(lists: readonly (Line[] | undefined)[], g: Line): number {
-  let n = 0;
-  if (g.bin === BINS) for (let b = 0; b <= BINS; b++) n = take(lists[b], n);
-  else { n = take(lists[(g.bin + BINS - 1) % BINS], n); n = take(lists[g.bin], n); n = take(lists[(g.bin + 1) % BINS], n); n = take(lists[BINS], n); }
+/**
+ * The lines of `list` this search (`query`) meets for the first time, in cell `cell` of its walk; those on `g` go into `hits`
+ * from `n`. How many hits then.
+ */
+function meet(list: Line[] | undefined, g: Line, query: number, cell: number, n: number): number {
+  if (!list) return n;
+  for (let i = 0; i < list.length; i++) {
+    const k = list[i];
+    if (k.seen === query) continue;
+    k.seen = query;
+    if (!onOneLine(g, k)) continue;
+    k.met = cell;
+    hits[n++] = k;
+  }
   return n;
 }
 
-/** What the lines in `grid` cover of `g`, measured along it from its start. */
+/**
+ * What the lines in `grid` cover of `g`, measured along it from its start: a span per line on it, in the order the walk of
+ * `g`'s cells first meets them, and within a cell in the order they were registered (`seq`). `uncovered` takes the spans away
+ * one by one and drops a piece under `TOL` as it goes, so their order is part of the answer.
+ *
+ * A cell lists its lines by direction (`binOf`), each list in registration order, and a long line is listed in every cell it
+ * passes. The lists a line can lie in were merged by `seq` for every cell, a scan of all their heads per line taken, though
+ * nearly every line met is one already seen in the cell before or one that is not on `g`: on a large model's sheets that scan
+ * was most of the merge. Now each list is read straight through, and only the lines on `g` (a few) are put in order.
+ */
 function coveredSpans(grid: Grid, g: Line): Span[] {
-  const spans: Span[] = [];
   const query = nextQuery++;
   const count = cellsOf(grid, g, true, false);
+  const before = (g.bin + BINS - 1) % BINS, after = (g.bin + 1) % BINS;
+  let n = 0;
   for (let c = 0; c < count; c++) {
-    const n = listsFor(cellList[c].lists, g);
-    // The lines of those lists in the order they were registered, as the cell's one list gave them before.
-    for (;;) {
-      let pick = -1;
-      for (let i = 0; i < n; i++) if (at[i] < heads[i].length && (pick < 0 || heads[i][at[i]].seq < heads[pick][at[pick]].seq)) pick = i;
-      if (pick < 0) break;
-      const k = heads[pick][at[pick]++];
-      if (k.seen === query) continue;
-      k.seen = query;
-      if (!onOneLine(g, k)) continue;
-      const t0 = g.ux * (k.sx - g.sx) + g.uy * (k.sy - g.sy);
-      const t1 = g.ux * (k.ex - g.sx) + g.uy * (k.ey - g.sy);
-      spans.push([Math.min(t0, t1), Math.max(t0, t1)]);
-    }
+    const lists = cellList[c].lists;
+    // The lists whose lines can lie on `g` (`binOf`): every one for a short line, else its own bin, the two beside it and the short lines.
+    if (g.bin === BINS) for (let b = 0; b <= BINS; b++) n = meet(lists[b], g, query, c, n);
+    else { n = meet(lists[before], g, query, c, n); n = meet(lists[g.bin], g, query, c, n); n = meet(lists[after], g, query, c, n); n = meet(lists[BINS], g, query, c, n); }
+  }
+  // By cell, then by registration: the hits come cell by cell already, so only those of one cell that came from different lists move.
+  for (let i = 1; i < n; i++) {
+    const k = hits[i];
+    let j = i - 1;
+    while (j >= 0 && (hits[j].met > k.met || (hits[j].met === k.met && hits[j].seq > k.seq))) { hits[j + 1] = hits[j]; j--; }
+    hits[j + 1] = k;
+  }
+  const spans: Span[] = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = hits[i];
+    const t0 = g.ux * (k.sx - g.sx) + g.uy * (k.sy - g.sy);
+    const t1 = g.ux * (k.ex - g.sx) + g.uy * (k.ey - g.sy);
+    spans[i] = [Math.min(t0, t1), Math.max(t0, t1)];
   }
   return spans;
 }
@@ -213,13 +232,12 @@ export function withoutOverlaps<L extends StyleItem>(lines: readonly StyledLine<
     // A line the view does not draw is passed on as it is and covers nothing.
     return e && style.visible ? lineOf(e.start, e.end) : null;
   });
-  const order = lines.map((_, i) => i).sort((i, j) => {
-    const a = lines[i].style;
-    const b = lines[j].style;
-    return (a.restyled ? 0 : 1) - (b.restyled ? 0 : 1) || (RANK[a.kind] ?? 1) - (RANK[b.kind] ?? 1) || b.weight - a.weight || i - j;
-  });
+  // Each line's place in the rank, read once: the sort compares every line a dozen times and more.
+  const own = lines.map((l) => (l.style.restyled ? 0 : 1)), rank = lines.map((l) => RANK[l.style.kind] ?? 1), weight = lines.map((l) => l.style.weight);
+  const order = lines.map((_, i) => i).sort((i, j) => own[i] - own[j] || rank[i] - rank[j] || weight[j] - weight[i] || i - j);
   const grid: Grid = new Map();
-  const pieces: StyledLine<L>[][] = lines.map((l) => [l]);
+  // The pieces of a line that gave something up; a line kept whole has none.
+  const pieces = new Map<number, StyledLine<L>[]>();
   for (const i of order) {
     const g = geo[i];
     if (!g) continue;
@@ -230,9 +248,15 @@ export function withoutOverlaps<L extends StyleItem>(lines: readonly StyledLine<
     const left = uncovered(0, g.len, spans);
     if (whole(left, g)) continue;
     const { item, style } = lines[i];
-    pieces[i] = left.map(([a, b]) => ({ item: { ...item, line: { start: pointAt(g, a), end: pointAt(g, b) } }, style }));
+    pieces.set(i, left.map(([a, b]) => ({ item: { ...item, line: { start: pointAt(g, a), end: pointAt(g, b) } }, style })));
   }
-  return pieces.flat();
+  if (!pieces.size) return [...lines];
+  const out: StyledLine<L>[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const cut = pieces.get(i);
+    if (cut) for (const piece of cut) out.push(piece); else out.push(lines[i]);
+  }
+  return out;
 }
 
 /** A straight segment of a drawing the symbols give way to: its ends, and whether it is a cut line (else a seen one). */

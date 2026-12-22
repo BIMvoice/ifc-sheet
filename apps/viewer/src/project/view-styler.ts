@@ -57,7 +57,22 @@ export function materialOf(entityId: number, materialId: number): string | null 
 const stylers = sharedMemo<ViewStyler>();
 const NO_DRAWING = {};
 
-/** The styler of a view's drawing with `graphics` (`resolveViewGraphics`'s), the project's `standard` and the models' draw styles. */
+/**
+ * What a drawing's styler is held on: its lines, when it has them. A styler reads nothing of the drawing, which only says how
+ * long to keep it, and a sheet draws a view through a copy of its drawing with other bounds (`{ ...drawing, bounds }`, made
+ * again whenever the viewport is fitted or placed again). Held on the copy, each one had a styler of its own, and the merge of
+ * the view's lines, kept per lines and styler (`mergedLines`), was done again for every copy of the same lines.
+ */
+const heldOn = (drawing: Drawing2D | object | null): object => {
+  if (!drawing) return NO_DRAWING;
+  const lines: unknown = 'lines' in drawing ? drawing.lines : undefined;
+  return Array.isArray(lines) ? lines : drawing;
+};
+
+/**
+ * The styler of a view's drawing with `graphics` (`resolveViewGraphics`'s), the project's `standard` and the models' draw styles:
+ * the same one for the same inputs and the same lines.
+ */
 export function appViewStyler(graphics: ResolvedViewGraphics | undefined, drawing: Drawing2D | object | null, standard: GraphicStandard, styleOf?: EntityStyleOf): ViewStyler {
   // The models and their property edits only matter to a view whose rules read properties.
   const reads = rulesReadProperties(presetRules(graphics));
@@ -67,7 +82,7 @@ export function appViewStyler(graphics: ResolvedViewGraphics | undefined, drawin
   const restyled = Object.keys(graphics?.lineStyles ?? {}).length > 0;
   const s = useViewerStore.getState();
   const deps = [graphics, standard, styleOf, reads || mapped ? s.models : null, reads ? s.ifcDataStore : null, reads || mapped ? s.mutationVersion : null];
-  return memoOn(stylers, drawing ?? NO_DRAWING, deps, () => viewStyler({
+  return memoOn(stylers, heldOn(drawing), deps, () => viewStyler({
     graphics,
     pens: standard,
     ...(restyled ? { globalIdOf: renderIdGlobalId } : {}),
