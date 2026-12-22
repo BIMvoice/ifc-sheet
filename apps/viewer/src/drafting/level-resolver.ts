@@ -5,14 +5,17 @@
 /**
  * What a level mark reads in a given view: a plan's mark reads the elevation
  * of its storey, a section's or elevation's the height of its reference on the
- * view's plane. One place, so the drafting view that edits a mark and a sheet
- * that prints it cannot disagree on the number.
+ * view's plane, as a height of the model (`levelHeightAt`: the meshes of a model
+ * far from the origin are moved down by their RTC offset's Z). One place, so the
+ * drafting view that edits a mark and a sheet that prints it cannot disagree on
+ * the number, and the engine's LEVELALL reads the same function.
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
+import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
+import { levelHeightAt } from '@bimvoice/ifcsheet';
 import { resolvePlanLevel } from '@/project/view-defaults';
 import type { ProjectLevel, ProjectView } from '@/project/types';
-import { drawingToWorld } from './frame';
 import type { LevelResolver } from './level-mark';
 
 /** The level a plan's mark names (by storey id or level name), else the plan's own. */
@@ -29,10 +32,13 @@ export function storeyOf(view: ProjectView, levels: readonly ProjectLevel[]): st
   return level?.storeyGlobalIds[0] ?? level?.name;
 }
 
-/** How a reference is read in `view`; `plane` is the view's drawing plane (none: a section cannot resolve). */
-export function levelResolverFor(view: ProjectView, levels: readonly ProjectLevel[], plane: SectionPlaneConfig | undefined): LevelResolver {
+/**
+ * How a reference is read in `view`; `plane` is the view's drawing plane (none: a section cannot resolve), `frame` the frame the
+ * drawing's meshes are in (the runtime geometry's `coordinateInfo`; absent: a model near the origin).
+ */
+export function levelResolverFor(view: ProjectView, levels: readonly ProjectLevel[], plane: SectionPlaneConfig | undefined, frame?: RenderFrameInfo | null): LevelResolver {
   return (ref) => {
     if (view.kind === 'plan') return ref.storey === undefined ? null : planLevelOf(view, levels, ref.storey)?.elevation ?? null;
-    return plane ? drawingToWorld(plane, ref.at).y : null;
+    return plane ? levelHeightAt(plane, ref.at, frame) : null;
   };
 }

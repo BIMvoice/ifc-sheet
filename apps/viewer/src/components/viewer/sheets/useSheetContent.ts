@@ -184,8 +184,9 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
   const settledDrafts = useCallback((viewId: string) => {
     const view = views.find((v) => v.id === viewId);
     const own = draftsOfView(viewId, drafts, draftLayers);
-    return view ? settleLevelDrafts(own, levelResolverFor(view, levels, drawingOf.get(viewId)?.config.plane)) : own;
-  }, [views, drafts, draftLayers, levels, drawingOf]);
+    // Read through the frame the drawings were cut in: a section's mark prints a height of the model, not of the meshes.
+    return view ? settleLevelDrafts(own, levelResolverFor(view, levels, drawingOf.get(viewId)?.config.plane, geometryResult?.coordinateInfo)) : own;
+  }, [views, drafts, draftLayers, levels, drawingOf, geometryResult]);
   const placedLegends = useSheetLegends(sheet);
   // A site plan's plot and footprint; its viewport fits and centres on the whole plot (`siteBounds`).
   const rawDrawing = useCallback((viewId: string) => drawingOf.get(viewId) ?? null, [drawingOf]);

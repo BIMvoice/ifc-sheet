@@ -55,10 +55,11 @@ function lengthUnitScale(ds: IfcDataStore, referenceStorey: number | undefined):
  * real elevation sits in its site or storey placement is meshed RTC-shifted by it, and a federation moves
  * every model onto one shared anchor (`convergeFederationRtcFrame`), which updates `coordinateInfo` here.
  */
-function floorOf(ds: IfcDataStore, storeyId: number, frame: Parameters<typeof dxfElevationRenderY>[0]): { floorY?: number } {
+function floorOf(ds: IfcDataStore, storeyId: number, frame: Parameters<typeof dxfElevationRenderY>[0]): { floorY?: number; floorZ?: number } {
   if (!frame) return {};
   const origin = resolveStoreyOriginMeters(ds, storeyId);
-  return origin && Number.isFinite(origin.z) ? { floorY: dxfElevationRenderY(frame, origin.z) } : {};
+  // `floorZ`, the placement's Z itself, is the height a level mark on a section reads at this floor (`levelFloorZ`).
+  return origin && Number.isFinite(origin.z) ? { floorY: dxfElevationRenderY(frame, origin.z), floorZ: origin.z } : {};
 }
 
 /** Every effective storey of a loaded model, unsorted. */

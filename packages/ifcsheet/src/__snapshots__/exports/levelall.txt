@@ -11,6 +11,7 @@ LevelsPlan: type (type-only)
 NamedLevel: type (type-only)
 PlannedLevel: type (type-only)
 clippedName: value
+levelHeightAt: value
 levelLabel: value
 planLevelAll: value
 planLevels: value

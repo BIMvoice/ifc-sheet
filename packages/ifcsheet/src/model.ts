@@ -23,7 +23,7 @@ import { holdsStepData } from './ifc-data.js';
 import { groundReachOf } from './ground-frame.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
-import { storeyFloorY } from './storey-origin.js';
+import { storeyFloor } from './storey-origin.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
 import type { StoreyInput } from './view-defaults.js';
 import { turnedFootprintLookup, withSquareFrame } from './plan-orientation.js';
@@ -125,12 +125,12 @@ function storeysOf(ds: IfcDataStore, frame: GeometryResult['coordinateInfo'] | u
   if (!hierarchy) return [];
   const unit = lengthUnitScaleOf(ds);
   return [...hierarchy.byStorey.keys()].map((id) => {
-    const floorY = storeyFloorY(ds, id, unit, frame);
+    const floor = storeyFloor(ds, id, unit, frame);
     return {
       name: ds.entities.getName(id) || `Storey #${id}`,
       elevation: hierarchy.storeyElevations.get(id) ?? 0,
       globalId: ds.entities.getGlobalId(id) || undefined,
-      ...(floorY !== null ? { floorY } : {}),
+      ...(floor ?? {}),
     };
   });
 }

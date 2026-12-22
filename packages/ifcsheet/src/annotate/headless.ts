@@ -19,7 +19,8 @@ import type { DefaultSet } from '../default-set.js';
 import { annotationRects } from '../dimall/annotation-rects.js';
 import { openingObstacles, type ObstacleBox } from '../dimall/plan-obstacles.js';
 import { gridAxesOfModel, gridObstacles, gridShapesOf } from '../grid-overlay.js';
-import { AXIS_NAME, annotationFrameOf, drawingToWorld } from '../drawing-frame.js';
+import { AXIS_NAME, annotationFrameOf } from '../drawing-frame.js';
+import { levelHeightAt } from '../model-height.js';
 import { DEFAULT_VIEW_SCALE } from '../viewport-annotation.js';
 import { planOpeningSymbols } from '../plan-openings.js';
 import { resolveViewGraphics } from '../view-templates.js';
@@ -211,7 +212,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       // A detail is dimensioned through what its cut passes through (`planDetailDimAll`): the crop, and on a section or elevation the floors.
-      ...(detailViewOf(c) ? { lines: c.drawing.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), detail: detailInputsOf(detailViewOf(c)!, c.view.kind, (p) => drawingToWorld(c.drawing.config.plane, p).y, set.levels.map((l) => l.elevation), measureOf(c.drawing).frame) } : {}),
+      ...(detailViewOf(c) ? { lines: c.drawing.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), detail: detailInputsOf(detailViewOf(c)!, c.view.kind, (p) => levelHeightAt(c.drawing.config.plane, p, model.coordinateInfo), set.levels.map((l) => l.elevation), measureOf(c.drawing).frame) } : {}),
     }),
     tagall: (c) => {
       const onPlan = c.view.kind === 'plan';
@@ -237,8 +238,9 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     },
     levelall: (c) => ({
       kind: c.view.kind, elements: viewElementsOf(c.drawing), levels: set.levels, existing: c.placed, rectsOf: rectsOfView(c.drawing), placement: placement(c), widthOf: measureOf(c.drawing).widthOf, screenRight: measureOf(c.drawing).frame.right > 0 ? 1 : -1, locale: c.locale,
-      // A section's drawing y is measured from its plane's origin: its levels are read through the plane, as the app's `levelAt` reads them (#675).
-      heightAt: (p) => drawingToWorld(c.drawing.config.plane, p).y,
+      // A section's drawing y is measured from its plane's origin: its levels are read through the plane, as the app's `levelAt` reads them (#675),
+      // and as heights of the model: a model far from the origin is meshed less its RTC offset, Z included (`levelHeightAt`).
+      heightAt: (p) => levelHeightAt(c.drawing.config.plane, p, model.coordinateInfo),
       styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId,
     }),
   };

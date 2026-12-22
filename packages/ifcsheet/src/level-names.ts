@@ -15,11 +15,11 @@
 import type { ProjectLevel, ProjectView } from './document.js';
 import { formatLevel } from './dimension-layout.js';
 import type { LevelMarkShape } from './draft-types.js';
-import { levelFloorY } from './view-defaults.js';
+import { levelFloorZ } from './view-defaults.js';
 import type { SheetLocale } from './units-and-numbers.js';
 
 /** The storeys of the project, as far as a name needs them. */
-export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds'>>;
+export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds'>>;
 
 /** Heights closer than this (metres) are one level; the same as LEVELALL's. */
 export const LEVEL_NAME_TOLERANCE = 0.01;
@@ -36,7 +36,8 @@ export function storeyNameOf(shape: Pick<LevelMarkShape, 'value' | 'ref'>, level
   let best: NamedLevel | null = null;
   let gap = Infinity;
   for (const l of levels) {
-    const d = Math.min(Math.abs(levelFloorY(l) - shape.value), Math.abs(l.elevation - shape.value));
+    // A mark's number is a height of the model (`levelHeightAt`): the floor's own height (`levelFloorZ`), or its Elevation.
+    const d = Math.min(Math.abs(levelFloorZ(l) - shape.value), Math.abs(l.elevation - shape.value));
     if (d <= LEVEL_NAME_TOLERANCE && d < gap && l.name.trim()) { best = l; gap = d; }
   }
   return best ? best.name : null;

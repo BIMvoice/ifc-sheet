@@ -40,11 +40,21 @@ export interface StoreyInput {
   globalId?: string;
   /** The storey's floor in the drawing frame (`ProjectLevel.floorY`), when its placement resolves. */
   floorY?: number;
+  /** The storey's floor as a height of the model (`ProjectLevel.floorZ`), given with `floorY`. */
+  floorZ?: number;
 }
 
 /** Where a level's floor is in the drawing frame: the frame plan cuts, work planes and bands are in. */
 export function levelFloorY(level: Pick<ProjectLevel, 'elevation' | 'floorY'>): number {
   return level.floorY ?? level.elevation;
+}
+
+/**
+ * A level's floor as a height of the model, the frame a level mark's number is in (`levelHeightAt`): `floorZ`, else (a level made
+ * without it) where its floor is in the drawing frame, else its `Elevation`. For a model near the origin the two frames are one.
+ */
+export function levelFloorZ(level: Pick<ProjectLevel, 'elevation' | 'floorY' | 'floorZ'>): number {
+  return level.floorZ ?? levelFloorY(level);
 }
 
 /**
@@ -101,10 +111,13 @@ export function levelsFromStoreys(storeys: readonly StoreyInput[]): ProjectLevel
       if (storey.globalId && !match.storeyGlobalIds.includes(storey.globalId)) match.storeyGlobalIds.push(storey.globalId);
       // The shortest name, and of two as short the first in alphabetical order: the same level whichever model lists it first (#863).
       if (storey.name.length < match.name.length || (storey.name.length === match.name.length && storey.name < match.name)) match.name = storey.name;
-      if (match.floorY === undefined && storey.floorY !== undefined) match.floorY = storey.floorY;
+      if (match.floorY === undefined && storey.floorY !== undefined) {
+        match.floorY = storey.floorY;
+        if (storey.floorZ !== undefined) match.floorZ = storey.floorZ;
+      }
       continue;
     }
-    levels.push({ name: storey.name, elevation: storey.elevation, storeyGlobalIds: storey.globalId ? [storey.globalId] : [], ...(storey.floorY !== undefined ? { floorY: storey.floorY } : {}) });
+    levels.push({ name: storey.name, elevation: storey.elevation, storeyGlobalIds: storey.globalId ? [storey.globalId] : [], ...(storey.floorY !== undefined ? { floorY: storey.floorY } : {}), ...(storey.floorZ !== undefined ? { floorZ: storey.floorZ } : {}) });
   }
   return levels.sort((a, b) => b.elevation - a.elevation);
 }

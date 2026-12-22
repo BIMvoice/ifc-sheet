@@ -75,6 +75,11 @@ export interface ProjectLevel {
    * Read through `levelFloorY`.
    */
   floorY?: number;
+  /**
+   * The floor as a height of the model (the Z of the storey's placement, metres: `floorY` plus what the meshes' frame subtracted),
+   * derived with `floorY` and never saved: what a level mark on a section reads at this floor. Read through `levelFloorZ`.
+   */
+  floorZ?: number;
 }
 
 export interface ProjectViewBase {

@@ -13,7 +13,9 @@
 import type { Drawing2D, DrawingLine } from '@ifc-lite/drawing-2d';
 import { worldToDrawing } from './drawing-frame.js';
 import type { MeshData } from '@ifc-lite/geometry';
+import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
 import type { ProjectView } from './document.js';
+import { renderHeightDatum } from './model-height.js';
 import { CONTOUR_DEFAULT_INTERVAL, contourLines } from './contours.js';
 import { CONTOUR_IFC_TYPE, labelPlaces, type ContourLabel, type WithContourLabels } from './contour-labels.js';
 
@@ -72,4 +74,14 @@ export function withContours<T extends Drawing2D>(drawing: T, view: ProjectView 
   const contourLabels: ContourLabel[] = rings.flatMap((r) => labelPlaces(r.ring, r.height, extent / 3));
   const labelled: WithContourLabels = contourLabels.length ? { contourLabels } : {};
   return { ...drawing, ...labelled, lines: all, cutPolygons, projectionPolygons, bounds, stats: { ...drawing.stats, projectionLineCount: all.filter((l) => l.category === 'projection').length } };
+}
+
+/**
+ * {@link withContours} of a model whose meshes are in `frame` (its `coordinateInfo`): the contours are cut and labelled at heights of
+ * the model, what the frame took off added back (`renderHeightDatum`: the origin shift, and the RTC offset's Z of a model far from the
+ * origin). The app's site plans (`view-contours.ts`) and the headless sheets (`set-sheets.ts`) both call this, so a site at 450.2 m is
+ * labelled 450.50, 451.00 in both, not 0.50, 1.00.
+ */
+export function withModelContours<T extends Drawing2D>(drawing: T, view: ProjectView | undefined, terrain: readonly MeshData[], frame: RenderFrameInfo | null | undefined): T {
+  return withContours(drawing, view, terrain, renderHeightDatum(frame));
 }

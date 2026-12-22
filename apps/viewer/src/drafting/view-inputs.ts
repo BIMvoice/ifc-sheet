@@ -17,7 +17,8 @@
  */
 
 import type { Drawing2D, SectionPlaneConfig } from '@ifc-lite/drawing-2d';
-import { planParts } from '@bimvoice/ifcsheet';
+import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
+import { levelHeightAt, planParts } from '@bimvoice/ifcsheet';
 import { viewElements } from '@bimvoice/ifcsheet';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import type { ProjectLevel, ProjectView } from '@/project/types';
@@ -31,7 +32,6 @@ import { geometryOfView } from '@/project/view-element-filter';
 import { roomsOfCut } from '@bimvoice/ifcsheet';
 import { closedLoopsOf } from '@/components/viewer/drafting/drafting-shapes';
 import { cutFacesOfDrawing } from './hatch/cut-faces';
-import { drawingToWorld } from './frame';
 import { levelResolverFor, storeyOf } from './level-resolver';
 import type { DraftContext } from './commands/types';
 import type { DraftEntity } from './types';
@@ -48,10 +48,12 @@ export interface ViewInputsSource {
   /** The drawing's plane, else the view's work plane. */
   plane: SectionPlaneConfig | undefined;
   levels: readonly ProjectLevel[];
+  /** The frame the drawing's meshes are in, which a level mark's number is read through (`levelHeightAt`); absent: the runtime geometry's. */
+  frame?: RenderFrameInfo | null;
 }
 
-export function viewInputs({ view, drawing, entities, plane, levels }: ViewInputsSource): ViewInputs {
-  const resolve = levelResolverFor(view, levels, plane);
+export function viewInputs({ view, drawing, entities, plane, levels, frame = currentDrawingRuntime().geometryResult?.coordinateInfo }: ViewInputsSource): ViewInputs {
+  const resolve = levelResolverFor(view, levels, plane, frame);
   return {
     viewElements: () => (drawing ? viewElements(drawing) : []),
     // A detail also reads the slabs and roofs its cut passes through (`planParts`, `detail`).
@@ -67,10 +69,10 @@ export function viewInputs({ view, drawing, entities, plane, levels }: ViewInput
     closedLoops: () => closedLoopsOf(entities, drawing),
     // The cut faces by element and material, for HATCH JOINED and MATERIAL (#985); read once per drawing.
     cutFaces: () => cutFacesOfDrawing(drawing),
-    // Level marks: the plan's level, or the point's height on a section / elevation.
+    // Level marks: the plan's level, or the point's height on a section / elevation, a height of the model as the resolver reads it.
     levelAt: (p) => {
       if (view.kind === 'plan') return (resolvePlanLevel(view, levels) ?? view.level).elevation;
-      return plane ? drawingToWorld(plane, p).y : 0;
+      return plane ? levelHeightAt(plane, p, frame) : 0;
     },
     // A plan's mark reads its storey, a section's the height of its reference.
     levelRefAt: (p) => (view.kind === 'plan' ? { at: p, storey: storeyOf(view, levels) } : { at: p }),
