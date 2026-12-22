@@ -10,12 +10,12 @@ DEFAULT_PLAN_CUT_HEIGHT_M: value
 DEFAULT_SCHEME: value
 DEPTH_MARGIN_M: value
 DISCIPLINES: value
+DisciplineElementFacts: type (type-only)
 DisciplineModel: type (type-only)
 ELEVATION_CLEARANCE_M: value
 ELEVATION_DIRECTIONS: value
 ELONGATED_MM: value
 ELONGATED_PAPERS: value
-ElementFacts: type (type-only)
 Extent3: type (type-only)
 FILING_MARGIN_MM: value
 FRAME_MARGIN_MM: value

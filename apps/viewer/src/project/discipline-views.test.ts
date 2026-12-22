@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DISCIPLINES, DISCIPLINE_IDS, defaultDisciplineLevel, disciplineKeeps, disciplineViewFor,
-  type DisciplineId, type DisciplineModel, type ElementFacts,
+  type DisciplineId, type DisciplineModel, type DisciplineElementFacts,
 } from './discipline-views';
 import { defaultViews, syncDefaultViews } from './view-defaults';
 import { VIEW_CATEGORIES } from './view-graphics';
@@ -23,10 +23,10 @@ import type { ProjectDocument, ProjectLevel } from './types';
 const MODEL: DisciplineModel = { lowestStorey: -3, planStorey: 0 };
 const NO_BASEMENT: DisciplineModel = { lowestStorey: 0, planStorey: 0 };
 
-const facts = (className: string, over: Partial<ElementFacts> = {}): ElementFacts => ({
+const facts = (className: string, over: Partial<DisciplineElementFacts> = {}): DisciplineElementFacts => ({
   className, predefinedType: '', loadBearing: null, storeyElevation: 0, aggregateClass: '', hostClass: '', hostPredefinedType: '', ...over,
 });
-const keeps = (d: DisciplineId, f: ElementFacts, m: DisciplineModel = MODEL) => disciplineKeeps(d, f, m);
+const keeps = (d: DisciplineId, f: DisciplineElementFacts, m: DisciplineModel = MODEL) => disciplineKeeps(d, f, m);
 
 describe('structural plan', () => {
   it('keeps walls only when LoadBearing is TRUE: false and missing are left out', () => {

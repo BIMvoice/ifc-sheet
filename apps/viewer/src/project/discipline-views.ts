@@ -15,7 +15,7 @@
  * `discipline-facts.ts` reads the facts off the app's models.
  */
 
-export type { DisciplineId, DisciplineModel, ElementFacts } from '@bimvoice/ifcsheet';
+export type { DisciplineId, DisciplineModel, DisciplineElementFacts } from '@bimvoice/ifcsheet';
 
 // The ids and their check are the engine's, which reads a plan's discipline from a project file (`set-read.ts`).
 export { DISCIPLINE_IDS, isDisciplineId } from '@bimvoice/ifcsheet';

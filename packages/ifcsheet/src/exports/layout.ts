@@ -24,7 +24,7 @@ export {
 } from '../view-defaults.js';
 export { foundationBottomOf, foundationReach, type FoundationReach } from '../foundation-plan.js';
 export { DISCIPLINES, defaultDisciplineLevel, disciplineViewFor, hasFootingsOrPiles, startingFoundationPlan } from '../discipline-plans.js';
-export { disciplineKeeps, disciplineModelOf, isFootingOrPile, readElementFacts, type DisciplineModel, type ElementFacts, type FactsSource } from '../discipline-filter.js';
+export { disciplineKeeps, disciplineModelOf, isFootingOrPile, readElementFacts, type DisciplineModel, type DisciplineElementFacts, type FactsSource } from '../discipline-filter.js';
 export { drawingWithoutFarOverhead, drawingWithoutLowerFloor, OVERHEAD_REACH_M, viewCutOptions, viewShowsHidden, viewShowsLowerFloor, type ViewCutOptions } from '../view-cut-options.js';
 export { roofIdsOf } from '../roof-overhead.js';
 export { drawingWithOverheadRoof } from '../roof-framing.js';

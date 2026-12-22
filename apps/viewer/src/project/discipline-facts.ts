@@ -14,7 +14,7 @@
  */
 
 import type { RelationshipType } from '@ifc-lite/data';
-import { disciplineKeeps, disciplineModelOf, readElementFacts, type ElementFacts, type FactsSource } from '@bimvoice/ifcsheet';
+import { disciplineKeeps, disciplineModelOf, readElementFacts, type DisciplineElementFacts, type FactsSource } from '@bimvoice/ifcsheet';
 import { labelElementOf } from '@/labels/label-element';
 import { useViewerStore } from '@/store';
 import { useProjectStore } from './project-store';
@@ -52,8 +52,8 @@ function appSource(elevations: Map<string, Map<number, number>>): FactsSource<Re
  * read: one pass over a drawing asks about the same element for every one of
  * its lines. Null for an id that is no element of a loaded model.
  */
-export function factsReader(): (renderId: number) => ElementFacts | null {
-  const known = new Map<number, ElementFacts | null>();
+export function factsReader(): (renderId: number) => DisciplineElementFacts | null {
+  const known = new Map<number, DisciplineElementFacts | null>();
   const source = appSource(new Map());
   return (renderId) => {
     if (known.has(renderId)) return known.get(renderId) ?? null;

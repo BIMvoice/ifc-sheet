@@ -5,7 +5,7 @@
 /**
  * The element filter of a discipline plan (`PlanProjectView.discipline`): WHICH elements a structural, a foundation or a
  * roof plan draws. It is the one thing a category switch cannot say (a wall is structural when its LoadBearing property
- * says so, a foundation wall when it stands on the lowest storey below ±0.00), so it is a predicate over `ElementFacts`
+ * says so, a foundation wall when it stands on the lowest storey below ±0.00), so it is a predicate over `DisciplineElementFacts`
  * (`disciplineKeeps`), and the facts are read off a model in one way (`readElementFacts`). The app reads them through its
  * list provider and the storeys as edited in the session (`discipline-facts.ts`), `ifcsheet build` through the headless
  * ones (`discipline-filter-headless.ts`): a discipline plan draws the same elements in both.
@@ -39,7 +39,7 @@ import type { LabelElement } from './labels/label-resolve.js';
 import { resolvePlanLevel } from './view-defaults.js';
 
 /** What the filter needs to know of one element; the host's, for a part of a wall or slab. */
-export interface ElementFacts {
+export interface DisciplineElementFacts {
   /** Upper-case IFC class, `IFCWALL`. */
   className: string;
   /** Upper-case PredefinedType, '' without one. */
@@ -94,19 +94,19 @@ const FRAMING = ['IFCCOLUMN', 'IFCBEAM', 'IFCMEMBER', 'IFCSLAB', 'IFCFOOTING', '
 /** The framing class the element is (or descends from), '' for none. */
 const framingBase = (className: string): string => lineageOf(className).find((c) => FRAMING.includes(c)) ?? '';
 
-const isWall = (f: ElementFacts) => isA(f.className, 'IFCWALL');
+const isWall = (f: DisciplineElementFacts) => isA(f.className, 'IFCWALL');
 const isRoofSlab = (className: string, predefined: string) => isA(className, 'IFCSLAB') && predefined === 'ROOF';
 const isRoofHost = (className: string, predefined: string) => isA(className, 'IFCROOF') || isRoofSlab(className, predefined);
 const sameStorey = (a: number, b: number) => Math.abs(a - b) < DISCIPLINE_STOREY_TOLERANCE_M;
 
 /** Whether `facts` stands on the foundation storey: the lowest, and below ground. */
-function onFoundationStorey(facts: ElementFacts, model: DisciplineModel): boolean {
+function onFoundationStorey(facts: DisciplineElementFacts, model: DisciplineModel): boolean {
   const { lowestStorey } = model;
   if (lowestStorey === null || lowestStorey > -DISCIPLINE_STOREY_TOLERANCE_M || facts.storeyElevation === null) return false;
   return sameStorey(facts.storeyElevation, lowestStorey);
 }
 
-function structural(f: ElementFacts, model: DisciplineModel): boolean {
+function structural(f: DisciplineElementFacts, model: DisciplineModel): boolean {
   if (f.storeyElevation !== null && model.planStorey !== null && !sameStorey(f.storeyElevation, model.planStorey)) return false;
   if (isWall(f)) return f.loadBearing === true;
   const base = framingBase(f.className);
@@ -116,21 +116,21 @@ function structural(f: ElementFacts, model: DisciplineModel): boolean {
   return f.loadBearing !== false;
 }
 
-function foundation(f: ElementFacts, model: DisciplineModel): boolean {
+function foundation(f: DisciplineElementFacts, model: DisciplineModel): boolean {
   if (isFootingOrPile(f.className)) return true;
   if (isA(f.className, 'IFCSLAB')) return f.predefinedType === 'BASESLAB' || onFoundationStorey(f, model);
   if (isWall(f)) return f.loadBearing !== false && onFoundationStorey(f, model);
   return false;
 }
 
-function roof(f: ElementFacts): boolean {
+function roof(f: DisciplineElementFacts): boolean {
   if (isRoofHost(f.className, f.predefinedType) || isA(f.aggregateClass, 'IFCROOF')) return true;
   if (!isA(f.className, 'IFCWINDOW')) return false;
   return f.predefinedType === 'SKYLIGHT' || f.predefinedType === 'LIGHTDOME' || isRoofHost(f.hostClass, f.hostPredefinedType);
 }
 
 /** Whether a plan of `discipline` draws the element. */
-export function disciplineKeeps(discipline: DisciplineId, facts: ElementFacts, model: DisciplineModel): boolean {
+export function disciplineKeeps(discipline: DisciplineId, facts: DisciplineElementFacts, model: DisciplineModel): boolean {
   switch (discipline) {
     case 'structural': return structural(facts, model);
     case 'foundation': return foundation(facts, model);
@@ -175,7 +175,7 @@ export function loadBearingOf(el: Pick<FactsElement, 'propertySets' | 'typePrope
 }
 
 /** The facts of the element `el` reads; the relations come in from the model. */
-export function factsOf(el: FactsElement, storeyElevation: number | null, aggregateClass: string, host: { className: string; predefinedType: string } | null): ElementFacts {
+export function factsOf(el: FactsElement, storeyElevation: number | null, aggregateClass: string, host: { className: string; predefinedType: string } | null): DisciplineElementFacts {
   return {
     className: el.className().toUpperCase(),
     predefinedType: el.attribute('PredefinedType').toUpperCase(),
@@ -195,7 +195,7 @@ export interface FactsSource<Ref> {
 }
 
 /** The facts of the element at `ref`; a part of a wall or slab (IfcBuildingElementPart) is its host's facts. Null for no element. */
-export function readElementFacts<Ref>(source: FactsSource<Ref>, ref: Ref): ElementFacts | null {
+export function readElementFacts<Ref>(source: FactsSource<Ref>, ref: Ref): DisciplineElementFacts | null {
   let at = ref;
   let aggregate = source.related(at, RelationshipType.Aggregates);
   let el = source.element(at);
