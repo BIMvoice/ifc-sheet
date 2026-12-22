@@ -8,9 +8,17 @@ import type { DxfUnderlayRenderData } from '@/hooks/useDxfUnderlay';
 import type { DXFUnderlayOptions } from '@ifc-lite/drawing-2d';
 import type { jsPDF } from 'jspdf';
 
-/** How far under its DXF anchor a text's baseline stands: the SVG places it itself, not every reader knows `dominant-baseline`. */
+/** A sans font's descent, as a share of its size: how far a bottom-attached text's baseline stands above its anchor. */
+const DESCENT_SHARE = 0.2;
+
+/**
+ * How far under its DXF anchor a text's baseline stands: the SVG places it itself, not every reader knows `dominant-baseline`.
+ * A bottom-attached text keeps its descenders above the anchor, where `text-after-edge` put them, so its baseline is raised.
+ */
 function baselineDrop(valign: 'baseline' | 'bottom' | 'middle' | 'top', size: number): number {
-  return valign === 'top' ? size : valign === 'middle' ? centredTextDrop(size) : 0;
+  if (valign === 'top') return size;
+  if (valign === 'middle') return centredTextDrop(size);
+  return valign === 'bottom' ? -DESCENT_SHARE * size : 0;
 }
 
 /** The package facade accepts metre geometry. Placement has already run once. */
