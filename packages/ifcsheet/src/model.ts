@@ -16,6 +16,7 @@ import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, pa
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
+import { foundationBottomOf } from './foundation-plan.js';
 import { farElementLabel, frameEntities } from './framing.js';
 import { buildingElementIds } from './building-ids.js';
 import { groundReachOf } from './ground-frame.js';
@@ -76,6 +77,8 @@ export interface OpenedModel {
   farElements: FarElementInfo[];
   /** Whether the model was opened with `includeFarElements`. */
   includeFarElements: boolean;
+  /** How far down the building's foundations take a plan (`foundationBottomOf`: the footings' underside, a pile's head), over the meshes the extent is framed on (`buildingMeshes` without `farElements`), in the meshes' frame, metres; absent when it has none. The plans of the set's lowest level see down to it (#1031). */
+  foundationBottom?: number;
   /** The rooms and stairs of `level` and the building's footprint, for the proposed sections; `null` without an extent. */
   proposalInput(level: ProjectLevel): ProposalInput | null;
   /** The parsed model, for reads the engine does not make itself. */
@@ -271,19 +274,24 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
   // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
   const left = new Set(farElements.map((f) => f.expressId));
   // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: HouseZ turns its walls, not its site).
-  const squared = framed ? withSquareFrame(framed, meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId)), buildingRotationOf(frame?.buildingRotation, meshes)) : null;
+  const framedMeshes = meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
+  const squared = framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(frame?.buildingRotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;
   const project = ds.spatialHierarchy?.project;
+  const buildingMeshes = meshes.filter((m) => inBuilding.has(m.expressId));
+  // Over the meshes the extent is framed on: a stray footing the framing left out as far away decides no plan's depth.
+  const foundationBottom = foundationBottomOf(framedMeshes);
   return {
     // An exporter's default ("Project Number") is not a name: the set is named by the next source (`isPlaceholder`).
     projectName: projectNameOf([project?.longName, project?.name], options.fileName),
     storeys,
     meshes,
-    buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)),
+    buildingMeshes,
     extent,
     geometryRead: options.geometry !== false,
     farElements,
     includeFarElements,
+    ...(foundationBottom !== undefined ? { foundationBottom } : {}),
     proposalInput: (level) => proposalInputOf(ds, meshes, extent, level),
     dataStore: ds,
     ...(frame ? { coordinateInfo: frame } : {}),
