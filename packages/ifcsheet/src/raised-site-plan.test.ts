@@ -4,7 +4,7 @@
 
 /**
  * A model that keeps its real height in the site's placement (the public
- * Skolebygg sample: IfcSite.RefElevation 131.2 m) is meshed at that height,
+ * a second large model (6 sheets): IfcSite.RefElevation 131.2 m) is meshed at that height,
  * while its storeys' `Elevation` stays relative (0.0 and 3.0 m). The headless
  * engine took each level's floor from `Elevation` alone, so every plan cut at
  * 1.2 m passed 130 m below the building and every plan sheet came out empty;

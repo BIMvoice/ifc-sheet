@@ -139,8 +139,8 @@ const CASES: Case[] = [
     elevationDoorSymbols: 0, sectionCuts: ['IfcWall'], notDrawn: [],
   },
   {
-    // ara3d ISSUE_068, a Norwegian school (ARK NUS skolebygg): 56 MB, no redistribution licence stated, so it is never committed.
-    // Get it with `pnpm fixtures` (tests/models/ara3d/ISSUE_068_ARK_NUS_skolebygg.ifc) or point IFCSHEET_ACCEPTANCE_SKOLEBYGG at a copy.
+    // A second large model (6 sheets), a Norwegian school: 56 MB, no redistribution licence stated, so it is never committed.
+    // Get it with `pnpm fixtures` (the path is below) or point IFCSHEET_ACCEPTANCE_SKOLEBYGG at a copy.
     name: 'ISSUE_068 skolebygg (school, optional)', file: process.env.IFCSHEET_ACCEPTANCE_SKOLEBYGG ?? here('../../../../tests/models/ara3d/ISSUE_068_ARK_NUS_skolebygg.ifc'),
     storeys: ['Plan 00U', 'Plan 01', 'Plan 02', 'Plan 03', 'Plan 04'], doors: 310, windows: 266, rooms: 307,
     sheets: [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']],

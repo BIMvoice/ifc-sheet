@@ -9,7 +9,7 @@
  * again, and nothing else of the slabs is (their thickness, underside and the seam's end faces stay out).
  *
  * The roof is wholly above the cut of a plan only when the cut is under its eaves (2.911 m): the Dachgeschoss plan here
- * is cut 0.1 m above its floor, as C20-Institute's top plan sees its barrel roof. Run through the engine's own
+ * is cut 0.1 m above its floor, as a sample model's top plan sees its barrel roof. Run through the engine's own
  * `generateViewDrawings`, which the app's `useDrawingGeneration` matches by calling the same `drawingWithRoofOutline`.
  */
 

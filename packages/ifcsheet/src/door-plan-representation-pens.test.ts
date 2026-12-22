@@ -6,7 +6,7 @@
  * #831: a door drawn from its own plan representation takes the generated door symbol's pens per stroke: its leaf and frame heavy, its
  * swing thin, decided per segment, so one stroke can hold both; a window stays thin, as the generated window symbol. The fixture (`__fixtures__/bonsai-door-symbols.ifc`) holds Bonsai's
  * shapes (closed polycurves for the jambs and the leaf, a trimmed ellipse for the swing, a composite of the leaf's line and a trimmed
- * circle); the Revit case is the duplex's door style '1250mm x 2010mm' (#6633 in `tests/models/ara3d/duplex.ifc`), its numbers copied:
+ * circle); the Revit case is a sample model's door style '1250mm x 2010mm' (#6633 there), its numbers copied:
  * the leaf as four separate lines and the swing a trimmed circle.
  */
 
@@ -83,7 +83,7 @@ describe('a door drawn from its own plan representation takes the generated symb
     expect(pens.thin, 'the swing, whole').toEqual([swing]);
     // An open line that closes no loop and runs to no swing's centre stays thin.
     expect(doorStrokePens([swing, [{ x: 0, y: 0 }, { x: 1, y: 0 }]]).heavy).toEqual([]);
-    // Revit's glass door (duplex 'M_Single-Glass 1'): a glass line from mid-side to mid-side of the leaf's frame has loose ends; the frame is heavy, the glass thin.
+    // Revit's glass door (a sample model's 'M_Single-Glass 1'): a glass line from mid-side to mid-side of the leaf's frame has loose ends; the frame is heavy, the glass thin.
     const frame: Pt[][] = [[{ x: 0, y: 0 }, { x: 0.051, y: 0 }], [{ x: 0.051, y: 0 }, { x: 0.051, y: 0.6 }], [{ x: 0.051, y: 0.6 }, { x: 0, y: 0.6 }], [{ x: 0, y: 0.6 }, { x: 0, y: 0 }]];
     const glass = [{ x: 0.0255, y: 0 }, { x: 0.0255, y: 0.6 }];
     expect(doorStrokePens([...frame, glass])).toEqual({ heavy: frame, thin: [glass] });

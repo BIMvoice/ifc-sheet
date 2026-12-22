@@ -96,9 +96,8 @@ export const PRESET_SOURCES: readonly TitleSource[] = [
 const PLACEHOLDER = /^(nicht definiert|not defined|undefined|unknown|unnamed|n\/a|none|-+)$/i;
 
 /**
- * The values Revit writes into an untouched project and address, read off the models in tests/models (Office_A,
- * dental_clinic, duplex, advanced_model, issue-604-door, 821_TallBuilding, ISSUE_068, ISSUE_098, 1269,
- * tested_sample_project, 819_IFC4TessellationComplex). Matched exactly, trimmed and case-sensitive: a closed list,
+ * The values Revit writes into an untouched project and address, read off the models in tests/models (a second large
+ * model, 6 sheets, and several sample models). Matched exactly, trimmed and case-sensitive: a closed list,
  * never a pattern, so a real name that merely resembles one is kept. Revit puts the project number in
  * IfcProject.Name and the project name in LongName; these are its defaults for both, for the status, the owner
  * organisation and the address lines (the address default comes in the language of the Revit that wrote it).

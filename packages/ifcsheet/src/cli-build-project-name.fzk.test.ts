@@ -4,7 +4,7 @@
 
 /**
  * `ifcsheet build` of a model whose IfcProject has no name prints the model's file name in every title block's
- * Project field (the HouseZ model: an empty Name, no LongName), and `--name` still wins.
+ * Project field (as in a sample model: an empty Name, no LongName), and `--name` still wins.
  */
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -39,7 +39,7 @@ async function build(file: string, ...extra: string[]): Promise<string[][]> {
 describe.skipIf(missing !== null)('the Project field of ifcsheet build (an IFC project with no name)', () => {
   it('prints the file name, not "Untitled project", on every sheet', async () => {
     const unnamed = join(dir, 'ISSUE_034_HouseZ.ifc');
-    // The FZK model with its IfcProject's Name emptied and its LongName removed, as HouseZ has them.
+    // The FZK model with its IfcProject's Name emptied and its LongName removed, as a sample model has them.
     writeFileSync(unnamed, readFileSync(FZK, 'latin1').replace(/(IFCPROJECT\('[^']*',#\d+,)'[^']*','[^']*'/, "$1'',$"), 'latin1');
     for (const texts of await build(unnamed)) {
       expect(texts).toContain('ISSUE 034 HouseZ');

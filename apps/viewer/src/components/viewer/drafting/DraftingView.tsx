@@ -105,7 +105,7 @@ import { GridLayer } from './GridLayer';
 import { ContourLabelsLayer, useContourOverlays, useViewDrawing } from './useViewDrawing';
 import { UnderlayLayer, useSnapReferences } from './UnderlayLayer';
 import { RegionSelectHint } from './RegionSelectHint';
-import { UnderlayPanel } from './UnderlayPanel';
+import { UnderlayOnDrawing, UnderlayPanel } from './UnderlayPanel';
 
 import { roofAtPoint } from '@/project/roof-plan';
 
@@ -387,8 +387,8 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         {selected.length === 1 && !state.gripDrag && !state.selectionDrag ? (
           <SelectionBar entity={selected[0]} transform={viewTransform} axis={axis} editing={editingText} onEditingChange={setEditingText} areaWidth={containerRef.current?.clientWidth ?? 800} />
         ) : null}
-        {/* IfcSheet shows the drawing bare, with no toolbar, so the underlay panel (#457) sits on the canvas here. */}
-        {bare ? <div className="absolute right-2 top-2 z-20 cursor-default text-zinc-900" onPointerDown={(e) => e.stopPropagation()}><UnderlayPanel viewId={view.id} /></div> : null}
+        {/* IfcSheet shows the drawing bare, with no toolbar, so the underlay panel (#457) sits on the canvas here: beside the card, not in the corner the card and its pill take. */}
+        {bare ? <UnderlayOnDrawing viewId={view.id} /> : null}
         {selected.length > 0 && !state.gripDrag && !state.selectionDrag?.drag && !command ? <TurnHandle viewId={view.id} selection={selection} transform={viewTransform} axis={axis} turn={state.selectionDrag?.turn ?? null} cursor={state.cursor} /> : null}
         {selected.length > 0 && !state.gripDrag && !state.selectionDrag ? <ModifyBar entities={selected} transform={viewTransform} axis={axis} areaWidth={containerRef.current?.clientWidth ?? 800} /> : null}
         {bare ? (selected.length > 0 ? <SelectionStyleCard entities={selected} layers={layers} /> : null) : <DraftPropertiesPanel entities={entities.filter((e) => selection.has(e.id))} layers={layers} extraPatterns={extraPatterns} />}

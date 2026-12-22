@@ -8,6 +8,7 @@
  * the sheet itself; the 1 m reference bars and the out-of-frame highlights are
  * a second SVG laid over it in the same millimetres, so they appear here only
  * and never in a PDF, SVG or DXF. 100% is 1 mm of paper per CSS millimetre.
+ * A paper still waiting for a heavy view's lines is not pictured until it has them.
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import { useProjectStore } from '@/project/project-store';
 import { paperOf } from '@/project/sheets';
 import type { ProjectSheet } from '@/project/types';
 import { draftItem, fitProblems, referenceBars, sheetRegions, viewportRect, type SheetItem } from '../sheets/print-check';
+import { pensOnPaper, pensPending } from '../sheets/pens-on-paper';
 import { sheetSvgText } from '../sheets/sheet-export';
 import type { SheetContent } from '../sheets/useSheetContent';
 import { PX_PER_MM } from '@/wall/wall-zoom';
@@ -47,8 +49,17 @@ export function PrintPreview({ sheet, paper, sheetContent, onClose }: PrintPrevi
   const [fitted, setFitted] = useState(1);
   const drafts = useProjectStore((s) => s.drafts);
 
-  // A snapshot of the export's own text, taken when the preview opens.
-  const src = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sheetSvgText(paper, sheet))}`, [paper, sheet]);
+  // A heavy view's lines may still be with the pens worker when the preview opens (`pens-on-paper.ts`): the paper is then not
+  // read until it has them, and the stage says so meanwhile, where a picture without that view's lines would pass for the print.
+  const [pens, setPens] = useState<'drawn' | 'waiting' | 'missing'>(() => (pensPending(paper) ? 'waiting' : 'drawn'));
+  useEffect(() => {
+    if (pens !== 'waiting') return undefined;
+    const stop = new AbortController();
+    void pensOnPaper(paper, { signal: stop.signal }).then((drawn) => { if (!stop.signal.aborted) setPens(drawn ? 'drawn' : 'missing'); });
+    return () => stop.abort();
+  }, [paper, pens]);
+  // A snapshot of the export's own text, taken when the preview opens (or, for a paper still waiting for its pens, once they are drawn).
+  const src = useMemo(() => (pens === 'drawn' ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sheetSvgText(paper, sheet))}` : null), [paper, sheet, pens]);
 
   const placedDocs = useProjectStore((s) => s.schedules);
   const legends = useProjectStore((s) => s.legends);
@@ -136,7 +147,9 @@ export function PrintPreview({ sheet, paper, sheetContent, onClose }: PrintPrevi
         <div className="flex min-h-0 flex-1">
           <div ref={stage} className="min-w-0 flex-1 overflow-auto bg-zinc-200 p-4">
             <div className="relative mx-auto bg-white shadow" style={{ width: `${size.w * k}mm`, height: `${size.h * k}mm` }}>
-              <img src={src} alt="" className="absolute inset-0 block h-full w-full" draggable={false} />
+              {src !== null
+                ? <img src={src} alt="" className="absolute inset-0 block h-full w-full" draggable={false} />
+                : <output data-preview-pens={pens} className="absolute inset-0 m-0 flex items-center justify-center p-4 text-center text-sm text-zinc-600">{t(pens === 'missing' ? 'printPreview.pensNotReady' : 'printPreview.pensWaiting')}</output>}
               <svg data-preview-overlay viewBox={`0 0 ${size.w} ${size.h}`} className="absolute inset-0 h-full w-full" aria-hidden>
                 {problems.map((p) => (
                   <rect key={p.item.id} data-warning={p.item.id} data-reason={p.reason} x={p.item.box.x} y={p.item.box.y} width={p.item.box.w} height={p.item.box.h} fill="rgba(220,38,38,0.12)" stroke="#dc2626" strokeWidth={0.6} strokeDasharray="3 2" />

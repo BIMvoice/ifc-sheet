@@ -14,25 +14,21 @@
  *   pdftoppm -r 60 -f 1 -l 1 -png set.pdf a101 && cwebp -lossless a101-1.png -o apps/viewer/public/start/a-101.webp
  */
 
-import { useState, type DragEvent, type MouseEvent } from 'react';
+import { useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 import { FileUp, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { EVENT_LOAD_FILE } from '@/lib/tours/events';
-import { MODEL_FILE_EXTENSIONS } from '@/services/supported-model-files';
+import { getRecentFiles } from '@/lib/recent-files';
+import { hasKeptWork } from '@/project/kept-work';
 import { handlesFromDataTransfer, openIfcFilesWithHandles, supportsFileSystemAccess } from '@/services/file-system-access';
 import { useSetTemplates } from '@/set-template/store';
 import { openDemoModel } from '../ifcsheet/demo-model';
-import { EVENT_LOAD_FILES } from '../open-model-files-event';
 import { MyTemplateStart } from './MyTemplate';
 import { NewFromTemplate } from './SetTemplate';
+import { IFC_FILE_EXTENSIONS, IFC_FORMATS, openIfcFiles } from './wall-open-files';
 import { WALL_EYEBROW } from './wall-type';
 
-/** The IFC family, taken from the one list of what the loader reads: this page offers nothing else. */
-export const IFC_FILE_EXTENSIONS: readonly string[] = MODEL_FILE_EXTENSIONS.filter((ext) => ext.startsWith('.ifc'));
-const IFC_FORMATS = IFC_FILE_EXTENSIONS.join(' ');
 const SHEET_PREVIEW = '/start/a-101.webp';
 
-const isIfcFile = (file: File): boolean => IFC_FILE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
 const carriesFiles = (e: DragEvent): boolean => [...(e.dataTransfer?.types ?? [])].includes('Files');
 const openDemo = (): void => void openDemoModel().catch((err: unknown) => console.warn('[ifcsheet] could not open the demo project', err));
 
@@ -45,21 +41,12 @@ export function WallStart() {
   const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [templates, setTemplates] = useState(false);
+  // Read once, when the page comes up: a project autosaved on an earlier visit, and the files opened here before (three at most).
+  const kept = useMemo(() => (hasKeptWork() ? getRecentFiles().flatMap((f) => (typeof f?.name === 'string' ? [f.name] : [])).slice(0, 3).join(', ') : null), []);
 
-  /**
-   * Open every IFC file among these; say why not when none is IFC. Several IFC files (an architectural and a
-   * structural model, say) open together as one set (#863): taking only the first lost the others.
-   */
+  /** Open every IFC file among these (`openIfcFiles`); say why not when none is IFC. */
   const open = (files: readonly File[]): void => {
-    if (files.length === 0) return;
-    const ifc = files.filter(isIfcFile);
-    if (ifc.length === 0) {
-      setRefused(files[0].name);
-      return;
-    }
-    setRefused(null);
-    if (ifc.length === 1) window.dispatchEvent(new CustomEvent(EVENT_LOAD_FILE, { detail: ifc[0] }));
-    else window.dispatchEvent(new CustomEvent(EVENT_LOAD_FILES, { detail: ifc }));
+    if (files.length > 0) setRefused(openIfcFiles(files));
   };
 
   /**
@@ -135,6 +122,14 @@ export function WallStart() {
             />
           </label>
           {refused ? <p role="alert" className="m-0 mt-3 text-sm text-amber-300">{t('wall.start.notIfc', { name: refused, formats: IFC_FORMATS })}</p> : null}
+
+          {/* Small, and the names in the same paragraph: three lines of body text here pushed the demo button under the window's edge at 1280x800. */}
+          {kept !== null ? (
+            <p data-kept-work className="m-0 mt-3 rounded-md border border-sky-300/30 bg-sky-400/5 px-3 py-1.5 text-xs leading-normal text-sky-100/90">
+              <strong className="font-medium text-white">{t('keptWork.title')}</strong> {t('keptWork.body')}
+              {kept ? <span className="text-sky-200/70"> {t('keptWork.recent', { names: kept })}</span> : null}
+            </p>
+          ) : null}
 
           <MyTemplateStart />
 

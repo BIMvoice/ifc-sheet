@@ -4,7 +4,7 @@
 
 /**
  * Annotating the set headlessly hands DIMALL and TAGALL the grid of the plan as obstacles (#707): the bubbles and axis lines of an IfcGrid,
- * as the app's `gridOverlays` draws them. Read at the readers, what each command is given, on ISSUE_021 Mini Project (7 grids, 63 axes;
+ * as the app's `gridOverlays` draws them. Read at the readers, what each command is given, on a sample model (7 grids, 63 axes;
  * `pnpm fixtures`). The app's boxes are compared in apps/viewer `project/grid-parity.models.test.ts`.
  */
 
@@ -21,7 +21,7 @@ const WASM = fileURLToPath(new URL('../../../wasm/pkg/ifc-lite_bg.wasm', import.
 const missing = !existsSync(MINI) ? 'ISSUE_021_Mini Project.ifc not found: run `pnpm fixtures`' : !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
 if (missing) console.warn(`[ifcsheet] skipping the headless grid obstacle test: ${missing}`);
 
-describe.skipIf(missing !== null)('annotateSetHeadless keeps labels off the grid of Mini Project (#707)', () => {
+describe.skipIf(missing !== null)('annotateSetHeadless keeps labels off the grid of a sample model (#707)', () => {
   it('hands DIMALL and TAGALL the grid bubbles and axis lines of each plan as obstacles', async () => {
     const model = await openModel(new Uint8Array(readFileSync(MINI)));
     const set = generateDefaultSet(model, { now: 0 });

@@ -21,6 +21,7 @@ export const viewerAliases = {
       '@bimvoice/ifcsheet/cli': path.resolve(__dirname, '../../packages/ifcsheet/src/cli.ts'),
       '@bimvoice/ifcsheet/dxf': path.resolve(__dirname, '../../packages/ifcsheet/src/dxf.ts'),
       '@bimvoice/ifcsheet/pdf-paths': path.resolve(__dirname, '../../packages/ifcsheet/src/pdf-paths.ts'),
+      '@bimvoice/ifcsheet/line-overlap-plan': path.resolve(__dirname, '../../packages/ifcsheet/src/line-overlap-plan.ts'),
       '@bimvoice/ifcsheet/headless': path.resolve(__dirname, '../../packages/ifcsheet/src/headless.ts'),
       '@bimvoice/ifcsheet/drawing-check-run': path.resolve(__dirname, '../../packages/ifcsheet/src/drawing-check-run.ts'),
       '@bimvoice/ifcsheet': path.resolve(__dirname, '../../packages/ifcsheet/src'),

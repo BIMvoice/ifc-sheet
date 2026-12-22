@@ -4,7 +4,7 @@
 
 /**
  * The app against the engine on a model with an origin marker: a 6 m wall, a 1 m "ROOT nulpunt" proxy cube west of it (the
- * object schependomlaan carries at its zero point, printed as an empty square beside its ground plan's title) and a proxy
+ * object a sample model carries at its zero point, printed as an empty square beside its ground plan's title) and a proxy
  * planter of the same size east of it. Neither the app nor the engine draws the marker; both draw the planter.
  */
 

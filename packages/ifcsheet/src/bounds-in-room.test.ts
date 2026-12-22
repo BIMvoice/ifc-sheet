@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A plan is framed on the building, not on an element the framing left out of the extent. skolebygg (ISSUE_068)
+ * A plan is framed on the building, not on an element the framing left out of the extent. A second large model (6 sheets)
  * carries a survey marker, `NUS - 0,0 - Kake`, 161 m from the building: its plans' drawings reach out to it, and a
  * frame fitted to the whole drawing grew about 315 mm on the paper to hold it. The engine's sheet clips a plan to the
  * room the layout made for it (`viewExtent` about the viewport's centre); `boundsInRoom` is that rule for a frame
@@ -27,7 +27,7 @@ const k = 1000 / scale;
 const centre = viewCentre(plan, extent);
 const room = viewExtent(plan, extent);
 
-describe('a plan framed on the building, not on a far element (skolebygg survey marker)', () => {
+describe('a plan framed on the building, not on a far element (survey marker of a second large model)', () => {
   it('keeps the drawing inside the room and leaves the marker out', () => {
     expect(centre).not.toBeNull();
     if (!centre) return;

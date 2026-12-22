@@ -6,10 +6,10 @@
  * A set template (#21) carried between real models. An office's set is made on
  * AC20-FZK-Haus (two storeys): the plans on A1 at 1:200 under their own name,
  * the east and west elevations before the south and north ones, the sections
- * on A2. Applied to Duplex (a foundation, two levels and a roof) and bloc-p4
+ * on A2. Applied to another model (a foundation, two levels and a roof) and bloc-p4
  * (five storeys), the sheets, slots and scales follow the rules; a storey the
  * template did not foresee gets the automatic set's treatment; a rule the
- * model cannot meet is skipped and reported. Duplex is read from the ifc-lite
+ * model cannot meet is skipped and reported. That model is read from the ifc-lite
  * checkout when it is there (`IFC_LITE_MODELS`) and skipped when not.
  */
 
@@ -58,7 +58,7 @@ const set = (model: OpenedModel, setTemplate?: SetTemplate): DefaultSet => {
   return made;
 };
 
-describe.skipIf(noWasm !== null)('a set template carried between FZK-Haus, Duplex and bloc-p4 (#21)', () => {
+describe.skipIf(noWasm !== null)('a set template carried between FZK-Haus, a sample model and bloc-p4 (#21)', () => {
   let fzk: OpenedModel;
   let bloc: OpenedModel;
   let duplex: OpenedModel | null = null;
@@ -98,7 +98,7 @@ describe.skipIf(noWasm !== null)('a set template carried between FZK-Haus, Duple
     expect(set(fzk, same).notes.map((n) => n.key)).toEqual(auto.notes.map((n) => n.key));
   });
 
-  it.skipIf(!existsSync(DUPLEX))('on Duplex: the sheets, slots and scales follow the rules; storeys the template did not foresee get the default', () => {
+  it.skipIf(!existsSync(DUPLEX))('on a sample model: the sheets, slots and scales follow the rules; storeys the template did not foresee get the default', () => {
     const made = set(duplex!, template);
     const r = rows(made);
     // The ground storey is Level 1 (the foundation is -1): Level 1 and Level 2 take the template's two plan slots.
@@ -108,7 +108,7 @@ describe.skipIf(noWasm !== null)('a set template carried between FZK-Haus, Duple
     expect(r[0].slots.map((s) => [s.view, s.scale])).toEqual([['Level 1', 200], ['Level 2', 200]]);
     // The foundation and the roof: on the plans series' paper, at its scale, as the automatic set pairs them.
     expect(r[1].slots.map((s) => [s.view, s.scale])).toEqual([['T/FDN', 200], ['Roof', 200]]);
-    // The office's A3 sheet holds Duplex's elevations at 1:200 only, not at its 1:100: the sheet says so.
+    // The office's A3 sheet holds that model's elevations at 1:200 only, not at its 1:100: the sheet says so.
     expect(r[2].slots.map((s) => [s.view, s.scale])).toEqual([['East Elevation', 200], ['West Elevation', 200]]);
     expect(made.notes.filter((n) => n.key === 'setTemplate.note.rescaled').map((n) => n.params)).toContainEqual({ sheet: 'Elevations, east and west', wanted: 100, used: 200 });
     expect(r[4].slots.map((s) => s.scale)).toEqual([200, 200]);

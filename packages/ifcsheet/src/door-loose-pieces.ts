@@ -4,7 +4,7 @@
 
 /**
  * One wall gap, one door symbol, when no door in the gap is hosted (`door-pieces.ts` handles a hosted door and its pieces). Some models
- * carry a door as several IfcDoors hosted in nothing: on schependomlaan's ground floor the lift door in the hall wall is nine of them, all
+ * carry a door as several IfcDoors hosted in nothing: on a sample model's ground floor the lift door in the hall wall is nine of them, all
  * named `liftdeur`, of one IfcDoorStyle, none stating OverallWidth or OverallHeight and none a part of another (a 1.54 m door leaf set in
  * the shaft, four 0.5 m panels, two jamb posts, a 0.15 m profile and a head piece). A plan drew a swing for each of the eight it cuts.
  *

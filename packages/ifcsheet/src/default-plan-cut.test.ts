@@ -39,7 +39,7 @@ describe('defaultPlanCutHeight (#232)', () => {
     expect(at(1.5)).toBe(1);
   });
 
-  it('the Duplex T/FDN case: -1.25 m under 0.0 m cuts at -0.5 m, under the slabs (-0.137 to 0.013 m)', () => {
+  it('the T/FDN case of a sample model: -1.25 m under 0.0 m cuts at -0.5 m, under the slabs (-0.137 to 0.013 m)', () => {
     const fdn = level('T/FDN', -1.25);
     const cut = fdn.elevation + cutOf(fdn, [fdn, level('Level 1', 0)]);
     expect(cut).toBe(-0.5);

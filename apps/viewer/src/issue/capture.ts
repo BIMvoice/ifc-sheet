@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client';
 import { WallSheet } from '@/components/viewer/wall/WallSheet';
 import { sheetDxf, sheetDxfViews } from '@/components/viewer/sheets/sheet-dxf';
 import { sheetSvgText } from '@/components/viewer/sheets/sheet-export';
+import { pensOnPaper } from '@/components/viewer/sheets/pens-on-paper';
 import { activateDocumentTab, openProjectView } from '@/project/open-view';
 import { closeDocumentTab, useDocumentTabs } from '@/project/document-tabs';
 import { useProjectStore } from '@/project/project-store';
@@ -29,6 +30,10 @@ export const WAIT_MS = 120_000;
 const SETTLE_MS = 700;
 /** How long a sheet's paper may take to come out once its drawings are in: a heavy sheet is worked out in slices (a transition). */
 const PAPER_WAIT_MS = 60_000;
+/** How long a sheet's line merges may take in the pens worker (`pens-ahead.ts`) before the page does those still out itself (`pensOnPaper`, the wait every reader of a paper shares). */
+export const PENS_WAIT_MS = 30_000;
+/** How long the paper may take to draw its pens once the page has merged them itself, before the sheet is given up on. */
+const PENS_HERE_MS = 30_000;
 /** Waits `ms`, or less when `signal` is aborted: a Cancel does not wait out a sheet's settle. */
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((r) => {
   if (signal?.aborted) return r();
@@ -62,6 +67,8 @@ export interface Captured {
 export interface CaptureOptions {
   dxf?: boolean;
   waitMs?: number;
+  /** How long a sheet's line merges may take in the pens worker; default `PENS_WAIT_MS`. */
+  pensWaitMs?: number;
   currentCloudsOnly?: boolean;
   issueDate?: string;
   /** Called as each sheet is started: its place in the set (from 1), how many there are, and the sheet. */
@@ -72,8 +79,8 @@ export interface CaptureOptions {
 
 export interface CaptureFailure {
   sheet: ProjectSheet;
-  /** `error`: a view's drawing failed; `timeout`: it did not finish in time; `blank`: the paper did not come out. */
-  reason: 'error' | 'timeout' | 'blank';
+  /** `error`: a view's drawing failed; `timeout`: it did not finish in time; `blank`: the paper did not come out; `pens`: a viewport's lines were never merged, so the paper would have printed without them. */
+  reason: 'error' | 'timeout' | 'blank' | 'pens';
   /** The view whose drawing it was, and what its generator said. */
   view?: string;
   message?: string;
@@ -84,6 +91,7 @@ export function failureLine(f: CaptureFailure, waitMs = WAIT_MS): { key: Transla
   const params = { number: f.sheet.number, view: f.view ?? '', message: f.message ?? '', seconds: Math.round(waitMs / 1000) };
   if (f.reason === 'error') return { key: 'issue.msg.viewError', params };
   if (f.reason === 'timeout') return { key: 'issue.msg.viewTimeout', params };
+  if (f.reason === 'pens') return { key: 'issue.msg.pensNotDrawn', params };
   return { key: 'issue.msg.noCapture', params };
 }
 
@@ -125,15 +133,22 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
         continue;
       }
       // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
-      // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
+      // where a heavy sheet held the main thread for seconds at a time (4 s on a large model (28 sheets), 2026-12-18).
       const paper = phase('draw-paper');
       startTransition(() => root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate })));
-      const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, PAPER_WAIT_MS, options.signal);
+      const paperSvg = () => host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`);
+      const found = await until(() => paperSvg() !== null, PAPER_WAIT_MS, options.signal);
+      // A heavy view's pens come once a worker has merged its lines: the paper is not read while a viewport still waits for them,
+      // before the settle and after it (a drawing may come in during it).
+      const pensWait = { workerMs: options.pensWaitMs ?? PENS_WAIT_MS, hereMs: PENS_HERE_MS, signal: options.signal };
+      let pens = !found || await pensOnPaper(paperSvg, pensWait);
       await sleep(SETTLE_MS, options.signal);
+      if (found && pens) pens = await pensOnPaper(paperSvg, pensWait);
       paper();
       if (options.signal?.aborted) break;
-      const svg = found ? host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) : null;
+      const svg = found ? paperSvg() : null;
       if (!svg) failed.push({ sheet, reason: 'blank' });
+      else if (!pens) failed.push({ sheet, reason: 'pens' });
       else {
         const read = phase('draw-svg-text');
         svgs.set(sheet.id, sheetSvgText(svg, sheet));

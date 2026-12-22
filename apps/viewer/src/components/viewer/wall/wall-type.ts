@@ -44,6 +44,21 @@ export const WALL_CARD_HOST = 'pointer-events-none absolute right-3 top-3 flex m
 
 /** The surface of a card at the right of a sheet. */
 export const WALL_CARD = `${WALL_CARD_BOUND} w-[340px] rounded-xl border border-sky-300/20 bg-[#0b2348]/95 p-5 text-sm leading-normal text-sky-100 shadow-2xl backdrop-blur`;
+/**
+ * The two small controls that stand beside the card, left of it, never on it: the button that puts the card away
+ * (`CardHost`), and left of that the drawing's underlay button. The card is 340 px wide and 0.75 rem from the right;
+ * each control is 1.75 rem wide. The underlay button stood in the drawing's top right corner, which is the card's
+ * corner: it showed through the card, and through the pill that brings a hidden card back.
+ */
+export const BESIDE_WALL_CARD = 'absolute top-3 right-[calc(340px+1rem)]';
+export const BESIDE_WALL_CARD_SECOND = 'absolute top-3 right-[calc(340px+3.25rem)]';
+
+/**
+ * A dialog on the Wall's navy. The base dialog is centred and as tall as its content, so one taller than the window
+ * lost its top and its buttons with no way to scroll to them (the Feedback form at 620 px high). This one is never
+ * taller than the window less a margin, and scrolls inside itself.
+ */
+export const WALL_DIALOG = 'max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto border-sky-300/20 bg-[#08214a] text-sky-50';
 
 /** A small-caps label: a card's eyebrow, a drawer section. */
 export const WALL_EYEBROW = 'm-0 text-2xs font-medium uppercase tracking-widest text-cyan-400';

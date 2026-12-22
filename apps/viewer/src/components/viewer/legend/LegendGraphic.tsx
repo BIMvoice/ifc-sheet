@@ -50,7 +50,7 @@ const NO_DRAWINGS: LegendEnv['byView'] = {};
 /**
  * Everything a legend lists, as of now; a new object whenever any of it changes. `drawings` false: no legend will be laid out
  * with it, so it does not follow the views' drawings, whose every progress tick would draw the caller again (every sheet on
- * the Wall calls it, legend or not: about 800 times each on Holter's Wall, 2026-12-18).
+ * the Wall calls it, legend or not: about 800 times each on the Wall of a large model (28 sheets; 2026-12-18).
  */
 function useLegendEnv(drawings = true): LegendEnv {
   const labels = useLegendLabels();

@@ -11,7 +11,7 @@
  * `pnpm --filter @bimvoice/ifcsheet benchmark:update`.
  *
  * AC20-FZK-Haus and bloc-p4 are in the repository. More models can be added
- * without committing them: `IFCSHEET_BENCHMARK_MODELS=skolebygg=/path/a.ifc,duplex=/path/b.ifc`
+ * without committing them: `IFCSHEET_BENCHMARK_MODELS=modela=/path/a.ifc,modelb=/path/b.ifc`
  * (their accepted files are written by `benchmark:update`; CI does not set it).
  */
 

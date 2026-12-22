@@ -12,7 +12,7 @@ import { resetProject } from './project-store';
 import { effectiveTitleBlock, resolvedTitleBlock } from './title-block-model';
 
 /**
- * Revit's untouched defaults (Office_A_20110811 and eight other models) are not the architect's data: the app's sheet
+ * Revit's untouched defaults (a sample model and eight others) are not the architect's data: the app's sheet
  * and the engine's PDF both read them as "not in the model" (`isPlaceholder`, one list), and a value typed by the
  * person is kept. The engine's side, from the bytes: `packages/ifcsheet/src/title-block-placeholders.test.ts`.
  */
@@ -31,7 +31,7 @@ DATA;
 ENDSEC;
 END-ISO-10303-21;`;
 
-/** The project number in Name, Revit's default in LongName (ISSUE_098), a real town beside the default address line. */
+/** The project number in Name, Revit's default in LongName (a sample model), a real town beside the default address line. */
 const MIXED = REVIT_DEFAULTS
   .replace("'Project Number',$,$,''", "'0001',$,$,'Project Name'")
   .replace("'<Default>','','',''", "'Chicago','IL','',''");

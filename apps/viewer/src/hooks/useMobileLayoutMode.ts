@@ -22,6 +22,11 @@ function isMobileViewport(width: number, hasTouchScreen: boolean): boolean {
   return width < 768 || (hasTouchScreen && width < 1024);
 }
 
+/** Whether the window as it is now gets the mobile layout. The store's `isMobile` says so only once this hook's effect has run. */
+export function mobileViewportNow(): boolean {
+  return isMobileViewport(window.innerWidth, 'ontouchstart' in window || navigator.maxTouchPoints > 0);
+}
+
 export function useMobileLayoutMode(): void {
   const setIsMobile = useViewerStore((s) => s.setIsMobile);
   const setLeftPanelCollapsed = useViewerStore((s) => s.setLeftPanelCollapsed);
@@ -30,8 +35,7 @@ export function useMobileLayoutMode(): void {
   useEffect(() => {
     let previous: boolean | null = null;
     const checkMobile = () => {
-      const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-      const mobile = isMobileViewport(window.innerWidth, hasTouchScreen);
+      const mobile = mobileViewportNow();
       if (mobile === previous) return;
       previous = mobile;
       setIsMobile(mobile);

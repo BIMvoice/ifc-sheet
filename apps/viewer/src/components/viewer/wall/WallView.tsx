@@ -26,6 +26,7 @@ import { SteppedSheet } from './SteppedSheet';
 import { WallGrid } from './WallGrid';
 import { WallCompare } from './WallCompare';
 import { WallIntro } from './WallIntro';
+import { WallNoSet } from './WallNoSet';
 import { WallStart } from './WallStart';
 import { WallBatch } from './WallBatch';
 import { ProjectDrawer } from './ProjectDrawer';
@@ -104,9 +105,7 @@ export function WallView() {
       ) : models.size === 0 && !legacy ? (
         <WallStart />
       ) : sheets.length === 0 ? (
-        <output className="flex h-full items-center justify-center px-6 text-center text-base text-sky-200/80">
-          {allFailed ? failures.join(' ') : noGeometry ? t('wall.intro.noGeometry', { name: loaded[0]?.name ?? '' }) : t('wall.intro.waiting')}
-        </output>
+        <WallNoSet stuck={allFailed || noGeometry} message={allFailed ? failures.join(' ') : noGeometry ? t('wall.intro.noGeometry', { name: loaded[0]?.name ?? '' }) : t('wall.intro.waiting')} />
       ) : intro && extent ? (
         <WallIntro modelName={modelName} extent={extent} onHang={hang} onOpenSheet={(id) => { stepInto(id); hang(); }} />
       ) : steppedSheet ? (

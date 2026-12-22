@@ -5,7 +5,7 @@
 /**
  * A model whose IfcProject has no name prints its file name in the title block, not "Untitled project": the
  * order is LongName, Name, file name, and only an in-memory model with nothing at all is untitled. The IFC of
- * ISSUE_034_HouseZ has `IFCPROJECT('...',#6,$,'',$,$,$,(#14),#8)`: an empty Name and no LongName.
+ * A sample model has `IFCPROJECT('...',#6,$,'',$,$,$,(#14),#8)`: an empty Name and no LongName.
  */
 
 import { describe, expect, it } from 'vitest';

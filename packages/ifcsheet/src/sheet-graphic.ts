@@ -86,8 +86,8 @@ export interface SheetText extends ModelTags {
   face?: { font: 'sans' | 'serif' | 'mono'; italic: boolean };
   /** CSS colour (a drafted text's style colour or its layer's); absent: black. */
   colour?: string;
-  /** The DXF layer the app's sheet puts this text on (`TITLEBLOCK`, `VIEWPORT-LABELS`, `SITE-SYMBOLS`); absent: the sheet's own (#619). */
-  layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS';
+  /** The DXF layer the app's sheet puts this text on (`TITLEBLOCK`, `VIEWPORT-LABELS`, `SITE-SYMBOLS`, `SCHEDULE`); absent: the sheet's own (#619). */
+  layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS' | 'SCHEDULE';
   /** A drafted text's drafting layer, as the app's sheet tags it (`layerTags`); it wins over `layer` and names the DXF layer (#619). */
   dxf?: DxfTags;
   /** The title block field this line shows (`titleBlockField`): the DXF writes it as an editable attribute of the title block's block. */
@@ -289,13 +289,13 @@ export function sheetGraphic(
       // A plan's overhead lines are not drawn inside a cut face this view shows (`withoutOverheadInCutFaces`), as in the app's `styledDrawing`.
       const lines = drawing.config.plane.axis === 'y' ? withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) : drawing.lines;
       const seen = lines === drawing.lines ? drawing : { ...drawing, lines };
-      const faces = joinedMaterialFaces(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
+      const element = elementPens(dxf, propertiesOf), faces = joinedMaterialFaces(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
         // A face a colour scheme paints joins faces of its colour only, as the app's do (`withScheme` marks them `schemeColour`).
         const colour = painted?.get(p.entityId);
         const k = likeCutKey(colour ? { ...p, schemeColour: colour } : p, materials?.nameOf?.(p));
         const s = k === null ? null : styler.face(p);
         return s?.visible ? `${k}|${s.fill}|${s.stroke}|${s.weight}` : null;
-      }, dxf.hatchPatterns);
+      }, dxf.hatchPatterns, element.split);
       for (const polygon of faces.cutPolygons.filter((p) => styler.face(p).visible)) {
         for (const ring of [polygon.polygon.outer, ...polygon.polygon.holes]) out.cut.push(...clipPolyline(closeRing(ring.map(at)), box));
       }
@@ -304,13 +304,13 @@ export function sheetGraphic(
         out.lines.push(...clipPolyline([at(line.line.start), at(line.line.end)], box));
       }
       // A face a colour scheme paints is in `fills` already (`viewportFills`), under the linework.
-      const firstPen = out.pens.length, element = elementPens(dxf, propertiesOf);
+      const firstPen = out.pens.length;
       for (const g of penGroups(faces.cutPolygons.filter((p) => !painted?.has(p.entityId)), faces.lines, styler, element.split)) {
         const regions = g.faces.map((p) => [p.polygon.outer, ...p.polygon.holes].map((l) => clipPolygon(l.map(at), box)).filter((l) => l.length >= 3).map(closeRing)).filter((r) => r.length > 0);
         const runs = g.lines.flatMap((l) => clipPolyline([at(l.line.start), at(l.line.end)], box));
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0] ?? g.faces[0]) });
       }
-      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns, dxf.hatchPatterns), ...panes.pens);
+      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns, dxf.hatchPatterns, element), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push({ ...p, ...(p.owners ? { owners: p.owners.map((o) => `${out.viewports.length}:${o}`) } : {}) }); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (own) for (const p of out.pens.slice(firstPen)) Object.assign(p, own);
       for (const label of contoured?.texts ?? []) {

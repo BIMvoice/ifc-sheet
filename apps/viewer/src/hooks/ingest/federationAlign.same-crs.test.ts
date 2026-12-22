@@ -5,7 +5,7 @@
 /**
  * Two models in one projected CRS align by their map conversions alone.
  *
- * The BIMcollab Architecture + Structural pair both state EPSG:32760 with no
+ * The Architecture + Structural pair of a sample model both state EPSG:32760 with no
  * IfcProjectedCRS.VerticalDatum. Adding the second to the first failed with
  * "EPSG:32760 → EPSG:32760 reprojection failed": the same-CRS placement
  * refused the pair as 'vertical-crs-unknown', though neither model states a
@@ -33,7 +33,7 @@ function placement(crs: string, conversion: Partial<MapConversion>, verticalDatu
   return { spatialReference: spatialReferenceFromIfc({ mapConversion, projectedCRS, lengthUnitScale: 1 }) };
 }
 
-/** The BIMcollab pair's conversion, in metres: 60° grid rotation, 1.3 m height. */
+/** The sample pair's conversion, in metres: 60° grid rotation, 1.3 m height. */
 const BIMCOLLAB = { eastings: 729013.3488297004, northings: 9063992.684697364, orthogonalHeight: 1.3, xAxisAbscissa: 0.5, xAxisOrdinate: 0.8660254037844387 };
 
 const SOURCE_POINTS: Array<[number, number, number]> = [[0, 0, 0], [12, 3, -7.5], [-4, 0.2, 9]];
@@ -81,7 +81,7 @@ describe('federation alignment in one projected CRS', () => {
     assert.ok(worstProjectedGap(geom, source, reference) < 1e-3, 'every vertex lands where its map conversion places it');
   });
 
-  it('leaves the BIMcollab pair, one conversion for both, exactly where it is', async () => {
+  it('leaves the sample pair, one conversion for both, exactly where it is', async () => {
     const geom = geometry();
     const status = await alignGeometryToReference(geom, placement('EPSG:32760', BIMCOLLAB), placement('EPSG:32760', BIMCOLLAB));
     assert.equal(status, 'identity');

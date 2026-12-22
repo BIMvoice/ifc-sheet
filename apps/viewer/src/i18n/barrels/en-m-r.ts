@@ -11,6 +11,7 @@ import { materialsEn } from '../catalogues/materials.en';
 import { norwayEn } from '../catalogues/norway.en';
 import { officeTemplateEn } from '../catalogues/office-template.en';
 import { offlineEn } from '../catalogues/offline.en';
+import { narrowWindowEn } from '../catalogues/narrow-window.en';
 import { onboardingEn } from '../catalogues/onboarding.en';
 import { pacEn } from '../catalogues/pac.en';
 import { mcpPlaygroundEn } from '../catalogues/mcp-playground.en';
@@ -97,6 +98,7 @@ export const enMR = {
   ...norwayEn,
   ...officeTemplateEn,
   ...offlineEn,
+  ...narrowWindowEn,
   ...onboardingEn,
   ...pacEn,
   ...newProjectEn,

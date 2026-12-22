@@ -4,7 +4,7 @@
 
 /**
  * The merge of lines on one line (#1111) finds them through a grid that lists each cell's lines by direction, so that a line meets
- * only the lines that can lie on it: that took Holter Tower's merge from about 34 s to 18 s. The cases a direction index could
+ * only the lines that can lie on it: that took the merge of a large model (28 sheets) from about 34 s to 18 s. The cases a direction index could
  * miss: two copies on either side of a direction bin's edge, either side of the half turn where directions wrap, and a curve's
  * facet short enough to point anywhere while it lies on a long line. Each must still be drawn once.
  */

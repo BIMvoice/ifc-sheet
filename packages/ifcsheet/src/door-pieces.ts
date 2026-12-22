@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * One wall gap, one door symbol. Some models carry the pieces of a door as IfcDoor objects of their own: ArchiCAD's schependomlaan
+ * One wall gap, one door symbol. Some models carry the pieces of a door as IfcDoor objects of their own: an ArchiCAD sample model
  * has, beside each door (`merk F-R`, an IfcDoor that fills the wall's IfcOpeningElement), its sub-frame (`stelkozijn`) and its
  * lining as separate IfcDoors in the same gap. A plan drew a swing for each, so one door showed two or three leaves and arcs.
  *

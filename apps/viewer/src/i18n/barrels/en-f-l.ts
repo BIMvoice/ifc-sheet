@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { feedbackEn } from '../catalogues/feedback.en';
+import { keptWorkEn } from '../catalogues/kept-work.en';
 import { federationFallbackEn } from '../catalogues/federation-fallback.en';
 import { fillMaskEn } from '../catalogues/fill-mask.en';
 import { filterGroupsEn } from '../catalogues/filter-groups.en';
@@ -26,6 +27,7 @@ import { ifcsheetTourInviteEn } from '../catalogues/ifcsheet-tour-invite.en';
 import { ionUploadEn } from '../catalogues/ion-upload.en';
 import { issueChangesEn } from '../catalogues/issue-changes.en';
 import { issueEn } from '../catalogues/issue.en';
+import { issuePensEn } from '../catalogues/issue-pens.en';
 import { issueProgressEn } from '../catalogues/issue-progress.en';
 import { joineryEn } from '../catalogues/joinery.en';
 import { keyboardShortcutsEn } from '../catalogues/keyboard-shortcuts.en';
@@ -76,6 +78,7 @@ export const enFL = {
   ...ionUploadEn,
   ...issueChangesEn,
   ...issueEn,
+  ...issuePensEn,
   ...issueProgressEn,
   ...joineryEn,
   ...keyboardShortcutsEn,
@@ -95,4 +98,5 @@ export const enFL = {
   ...labelPresetsMatchEn,
   ...labelAllTypeEn,
   ...listsEn,
+  ...keptWorkEn,
 } as const;

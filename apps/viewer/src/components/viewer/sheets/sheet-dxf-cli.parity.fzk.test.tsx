@@ -8,7 +8,8 @@
  * it with `svgToDxf`. Both are DXF R2000, name their layers from the one CAD layer standard (`@bimvoice/ifcsheet/dxf`), and carry the same TEXT.
  * Two differences remain, both explained below: the drawing numbers in the rings before the view titles, and the marks of the two sections the
  * app's default set holds and the CLI's generated set does not. A project's own CAD rules are held by the
- * engine's `sheet-dxf.test.ts`. A wall cut hatched with its material's pattern is a HATCH of that pattern on both sides (the last test).
+ * engine's `sheet-dxf.test.ts`. A wall cut hatched with its material's pattern is a HATCH of that pattern on both sides, by pen on HATCH and by
+ * element on the wall's layer. By element nothing is left on a pen layer on either side.
  */
 
 import '@/test/setup-dom.js';
@@ -32,8 +33,9 @@ import { startDrawingSet } from '@/project/drawing-set-actions';
 import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
+import { viewDrawing } from '@/test/view-drawing-harness';
 import { useViewerStore } from '@/store';
-import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
+import { DEFAULT_DXF_EXPORT, PLAIN_LAYERS } from '@bimvoice/ifcsheet/dxf';
 import { useDxfExportOptions } from './dxf-export-options';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 
@@ -118,7 +120,16 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       // A view holds its drawing as generated (`ViewDrawingHost`); the sheet styles it and joins its like cut faces (`useSheetContent`). The fixture's
       // default hands it styled and joined already, which only reads the same while no material hatches the cut: a material's hatch is made per cut
       // face before the join, so with one the sheet gets what the app gives it, the drawing before styling (`references`).
-      const drawing = await model.planOf(view, hatch ? { references: true } : undefined);
+      // The cut is the app's own: the view opened as `ViewDrawingHost` opens it, through the real `useDrawingGeneration` hook
+      // (`viewDrawing`), so the classes, the annotations and the hidden lines are those the app draws. The fixture's own cut is
+      // a simpler call of the generator that drew rooms, annotations and no hidden inner walls, which no sheet of the app does.
+      const loaded = [...useViewerStore.getState().models.values()][0];
+      assert.ok(loaded.geometryResult && loaded.ifcDataStore, 'the model is loaded');
+      const levels = useProjectStore.getState().levels;
+      // As `ViewDrawingHost` stores it, too: as the view shows it (`drawingShownBy`, inside `viewDrawing`).
+      const cut = await viewDrawing(view, loaded.geometryResult, loaded.ifcDataStore.spatialHierarchy, undefined, {}, loaded.ifcDataStore, levels);
+      assert.ok(cut, `the app draws ${view.name}`);
+      const drawing = await model.planOf(view, { cut, ...(hatch ? { references: true } : {}) });
       useViewDrawings.setState((s) => ({ byView: { ...s.byView, [view.id]: { ...EMPTY_VIEW_DRAWING, drawing, status: 'ready' } } }));
     }
     const sheet = useProjectStore.getState().sheets.find((s) => s.number === 'A-101');
@@ -304,6 +315,67 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     const data = (file: typeof app) => [...new Set(file.hatches.map((h) => `${h.scale.toFixed(3)} ${h.families.map((f) => `${f.angle} ${f.dx.toFixed(3)} ${f.dy.toFixed(3)} [${f.dashes.join(' ')}]`).join(' | ')}`))].sort();
     assert.deepEqual(data(app), data(cli));
     assert.ok(cli.hatches.every((h) => h.scale > 0 && h.families.every((f) => f.angle === -45)), `the pattern as the plan shows it (${data(cli).join('; ')})`);
+  });
+
+  // By element a line that is no element stayed on its pen layer (FRAME, TITLEBLOCK, VIEWPORT-LABELS, ...) on both sides. Each now has a
+  // named layer for what it is (the engine's `PLAIN_LAYERS`), from the one table both writers read.
+  it('by element, leave nothing on a pen layer and name the same layers on both sides', async () => {
+    useDxfExportOptions.setState({ layers: 'element' });
+    const app = entitiesOf(await appDxf());
+    const cli = entitiesOf(await cliDxf(false, ['--dxf-layers', 'element']));
+    const plain = new Set(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'COLOUR', 'HATCH', 'MEMBRANE', 'SYMBOLS', 'SHEET', '0', 'REFERENCES', ...PLAIN_LAYERS.map(([source]) => source)]);
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.deepEqual(layersOf(file.entities).filter((l) => plain.has(l)), [], `${side}: nothing on a pen layer`);
+      for (const layer of ['A-ANNO-TTLB-BRDR', 'A-ANNO-TTLB', 'A-ANNO-TITL', 'A-ANNO-SYMB', 'A-WALL-EXTR']) assert.ok(layersOf(file.entities).includes(layer), `${side}: ${layer} (${layersOf(file.entities).join(', ')})`);
+      // The frame is the one outline on its layer, and the view titles are texts on theirs.
+      assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT'), `${side}: the view titles`);
+    }
+    // Every layer is the same on both sides but one, and that one is a real difference between the app and the CLI, not
+    // the test's: the app's plan cuts the site (IfcSite is shown by default, `TYPE_VISIBILITY_SEMANTIC_DEFAULTS`), so its
+    // terrain is on C-TOPO; the CLI's plan cuts what the storeys contain (`storeyElementIds`) and draws no terrain there.
+    // A real export of A-101 from the app's build and `ifcsheet build --dxf-layers element` give the same two lists. It is
+    // named here so a change on either side shows: drawing the site on the CLI's plans, or not on the app's.
+    const SITE_ONLY_IN_APP = ['C-TOPO'];
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities).filter((l) => !SITE_ONLY_IN_APP.includes(l)));
+    assert.deepEqual(layersOf(app.entities).filter((l) => SITE_ONLY_IN_APP.includes(l)), SITE_ONLY_IN_APP, 'the site on the app\'s plan');
+    // The same texts on the title layer but the app's drawing numbers, as by pen (the first test).
+    const titles = (file: typeof app) => textsOf(file.entities.filter((e) => e.layer === 'A-ANNO-TITL')).filter((t) => !/^\d+$/.test(t));
+    assert.deepEqual(titles(cli), titles(app));
+  });
+
+  // By pen the same two files keep the pen layers, none of the named ones: the choice of layers changes nothing there.
+  it('by pen, keep the frame, the title block and the view titles on their pen layers on both sides', async () => {
+    const app = entitiesOf(await appDxf());
+    const cli = entitiesOf(await cliDxf());
+    const named = new Set(PLAIN_LAYERS.map(([, layer]) => layer));
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.deepEqual(layersOf(file.entities).filter((l) => named.has(l) || /^[ACSX]-/.test(l)), [], `${side}: no named layer`);
+      for (const layer of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'CUT']) assert.ok(layersOf(file.entities).includes(layer), `${side}: ${layer}`);
+    }
+  });
+
+  // By element the app wrote a wall's pattern on the wall's layer and the CLI on HATCH, joined across the walls' layers: the engine's hatch
+  // pens carried no element tags. They do now (`materialPens`), so both write the same HATCHes on the same layers.
+  it('by element, write a wall\'s material pattern on the wall\'s layer, the same HATCHes on both sides', async () => {
+    useDxfExportOptions.setState({ layers: 'element' });
+    const app = patternHatchesOf(await appDxf(undefined, 'BRICKCUT2'));
+    const cli = patternHatchesOf(await cliDxf(true, ['--dxf-layers', 'element']));
+    assert.ok(cli.hatches.length > 0, 'the CLI writes the walls\' hatch as HATCH entities');
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      const layers = [...new Set(file.hatches.map((h) => h.layer))].sort();
+      assert.ok(layers.length > 0 && layers.every((l) => /^A-WALL(-EXTR|-INTR)?$/.test(l)), `${side}: every pattern HATCH is on a wall layer (${layers.join(', ')})`);
+      assert.deepEqual([...new Set(file.hatches.map((h) => h.name))], ['BRICKCUT2'], side);
+    }
+    // The model has external and internal walls of this material: both layers carry a HATCH, so the hatches are not joined into one layer's.
+    assert.ok(new Set(cli.hatches.map((h) => h.layer)).size > 1, `the CLI's hatches are on more than one wall layer (${[...new Set(cli.hatches.map((h) => h.layer))].join(', ')})`);
+    // The same regions on the same layers: every HATCH of the app stands where one of the CLI's on its layer does.
+    assert.equal(app.hatches.length, cli.hatches.length, 'one HATCH per hatched cut face and layer, on both sides');
+    const left = [...cli.hatches];
+    for (const h of app.hatches) {
+      const at = left.findIndex((c) => c.layer === h.layer && c.box.every((v, i) => Math.abs(v - h.box[i]) <= 0.05));
+      assert.ok(at >= 0, `the app's region on ${h.layer} ${h.box.map((v) => v.toFixed(2)).join(' ')} is one of the CLI's: ${left.map((c) => `${c.layer} ${c.box.map((v) => v.toFixed(2)).join(' ')}`).join('; ')}`);
+      left.splice(at, 1);
+    }
   });
 
   // The way back for a reader that shows no HATCH pattern (FreeCAD 1.1.3 imports the file and draws none): `--dxf-hatches strokes` and

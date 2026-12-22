@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The structural grid of ISSUE_021 Mini Project (7 grids, 63 axes) is the same in the app and in the engine's headless run (#707): the
+ * The structural grid of a sample model (7 grids, 63 axes) is the same in the app and in the engine's headless run (#707): the
  * axes in the render frame (the app through the storey workplane, the engine through `gridAxesOfModel`) agree to 1e-6, and the boxes a
  * plan's tags and dimensions keep clear of (`overlayObstacleBoxes(gridOverlays(...))` in the app) are the ones the engine uses.
  * The fixture is fetched by `pnpm fixtures`; without it the test skips.
@@ -22,7 +22,7 @@ import { gridOverlays, viewGridAxes } from './grid-overlay';
 
 const MINI = fileURLToPath(new URL('../../../../tests/models/ara3d/ISSUE_021_Mini Project.ifc', import.meta.url));
 
-describe('the grid of Mini Project is the same in the app and in the headless run (#707)', { skip: planModelMissing(MINI) }, () => {
+describe('the grid of a sample model is the same in the app and in the headless run (#707)', { skip: planModelMissing(MINI) }, () => {
   let engine: OpenedModel;
   let set: DefaultSet;
   let drawings: Map<string, Drawing2D>;

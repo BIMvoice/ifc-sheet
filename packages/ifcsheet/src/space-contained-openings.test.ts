@@ -4,7 +4,7 @@
 
 /**
  * #557: a door or window contained in an IfcSpace is on the plan of the space's storey. ArchiCAD contains the roof windows of
- * schependomlaan in the room under them, so the hierarchy lists them under the space (`bySpace`) and on no storey of their own:
+ * a sample model in the room under them, so the hierarchy lists them under the space (`bySpace`) and on no storey of their own:
  * they were left out of the building, had no mesh in the set and no plan drew them.
  *
  * The fixture: Level 0 holds wall A (x 0..6, y 0..0.3, 3 m high) and an IfcSpace aggregated under the storey. The space contains

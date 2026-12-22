@@ -9,7 +9,7 @@
  * arched head included). A window without one has its glass from the IFC itself: the parts of its mesh the model's surface style makes
  * translucent (the style's transparency, which the geometry carries as the mesh colour's alpha), each part joined at its shared corners
  * into one pane and drawn as the outline of its projected corners. Measured on the sample models, that is every window of the FZK house
- * (11 of 11), Office_A (69 of 69) and the Bonsai two-storey house (5 of 5), and 67 of the 259 windows of Schependomlaan; none of them names
+ * (11 of 11), model A (69 of 69) and the Bonsai two-storey house (5 of 5), and 67 of the 259 windows of model B; none of them names
  * its glass in a material, so a material name is not read. A window with neither (no type and no translucent part) gets no pane: its
  * measured one-light symbol is a guess at the glass, not what the model says.
  *

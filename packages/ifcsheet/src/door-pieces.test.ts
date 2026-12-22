@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * One wall gap, one door symbol (`door-pieces.ts`). On schependomlaan a door (`merk F-R`, filling the wall's opening) has its sub-frame
+ * One wall gap, one door symbol (`door-pieces.ts`). On a sample model a door (`merk F-R`, filling the wall's opening) has its sub-frame
  * and lining as IfcDoors of their own (`stelkozijn`, filling none) in the same gap, and the plan drew a leaf and a swing for each: 24 of
  * its 160 door symbols were such pieces (the measurement is in the pull request that added this test).
  *

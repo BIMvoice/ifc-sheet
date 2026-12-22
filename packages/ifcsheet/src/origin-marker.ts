@@ -5,7 +5,7 @@
 /**
  * An origin marker: the object an office models at the project's zero point so that models line up, which the
  * Dutch BIM Basis ILS asks every model to carry. It is a modelling aid, not part of the building, and a drawing
- * that cuts it prints a box beside the building: schependomlaan's "ROOT nulpunt", a 1 m cube against the corner
+ * that cuts it prints a box beside the building: a sample model's "ROOT nulpunt", a 1 m cube against the corner
  * of its ground floor, stood as an empty square by the plan's title. The models we hold name theirs "ROOT nulpunt",
  * "00_EAU_nulpunt marker EAU" (Dutch) and "Projektnullpunkt_LSBG" (German), each an IfcBuildingElementProxy, so
  * the rule is that class and that word: a proxy named otherwise, or another class named so, is drawn.
