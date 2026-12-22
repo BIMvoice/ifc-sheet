@@ -78,8 +78,12 @@ export function elementLayerKeyReader(store: IfcDataStore): (expressId: number) 
   const read = (id: number): string | undefined => {
     if (known.has(id)) return known.get(id);
     const typeId = store.relationships?.getRelated(id, RelationshipType.DefinesByType, 'inverse')[0];
-    // The entity table keeps no ObjectType for an element with geometry: it is read from the element's own record, once, and only when
-    // its type's name gives no key (this reader is asked for the classes split by name alone, never for every element of a model).
+    // The entity table keeps no ObjectType for an element with geometry (`columnar-parser.ts` adds it empty), and no store-wide getter
+    // caches it: `EntityNode.objectType` (`@ifc-lite/query`) caches on the node, and reads the same way. So it is read from the
+    // element's own record (`extractEntityAttributesOnDemand`: that one record, by its byte range), which is not to be called in a loop
+    // over a model. Here it is called at most once per element and store (`known`), only for an element of a class split by name
+    // (`elementPens` asks for no other) whose type gives no key, and only when a DXF by element is made: a model of N untyped proxies
+    // costs N record reads on its first DXF, none after.
     const objectType = () => store.entities.getObjectType(id) || (store.source?.length > 0 && store.entityIndex ? extractEntityAttributesOnDemand(store, id).objectType : '');
     const key = elementLayerKey({ typeName: typeId === undefined ? undefined : store.entities.getName(typeId) }) ?? elementLayerKey({ objectType: objectType() }) ?? elementLayerKey({ name: store.entities.getName(id) });
     known.set(id, key);
