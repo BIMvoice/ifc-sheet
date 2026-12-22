@@ -1,6 +1,7 @@
 ---
 "@bimvoice/ifcsheet": minor
 "@ifc-lite/viewer": patch
+"@ifc-lite/mcp": minor
 ---
 
 A sheet DXF writes a cut face hatched with a pattern (its material's brick, concrete, insulation or earth, and in the app a category's or an element's own cut hatch) as one HATCH entity of that pattern per face, where it wrote the pattern's strokes as thousands of loose lines. A face is the cut face the sheet shows: walls, slabs, roofs or columns of one material that meet are joined on the sheet, so two walls round a corner are one HATCH with the corner's outline, not one per wall overlapping in the corner. The pattern is defined in the file: its name, scale and angle, and its lines (group 78, then per line the angle 53, base point 43 and 44, offset 45 and 46, and dashes 79 and 49), as the DXF format defines a HATCH pattern, so a reader that supports HATCH patterns needs no pattern file and a CAD user can edit it as a hatch. It was checked in FreeCAD only (below); AutoCAD, BricsCAD and other readers were not tried. It stands where the sheet draws it and at the sheet's size: on paper a pattern unit is its printed millimetres at the view's scale, in a model file (metres or millimetres) its true size from the model's origin, and a plan's pattern is mirrored as the plan shows it. `ifcsheet build --dxf`, the MCP DXF and the app's DXF button write the same entity.
