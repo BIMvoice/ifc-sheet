@@ -63,3 +63,21 @@ describe('a level of an architecture and a structure model', () => {
     });
   }
 });
+
+describe('a level of two models that state different Elevations: the structure states its slab top', () => {
+  // The structure's storeys state -0.15 and 2.85, where they stand; the architecture's 0 and 3. The level took its Elevation from
+  // the lowest storey and its floor from the highest, so the ±0.00 read 0.15 and every mark printed 0.15 low.
+  const stated: StoreyInput[] = storeys.map((s) => (s.building === STRUCTURE ? { ...s, elevation: s.elevation - 0.15 } : s));
+  for (const [order, input] of [['architecture first', stated], ['structure first', [...stated].reverse()]] as const) {
+    it(`takes its Elevation from the storey it stands at, so the ±0.00 is the finished floor, ${order}`, () => {
+      const levels = levelsFromStoreys(input);
+      expect(levels.map((l) => [l.name, l.elevation, levelFloorZ(l)])).toEqual([
+        ['OG', 3, 3],
+        ['EG', 0, 0],
+      ]);
+      expect(projectDatum(levels)).toBe(0);
+      expect(levelMarkAt(plane, { x: 0, y: 0 }, null, levels)).toBeCloseTo(0, 9);
+      expect(levelMarkAt(plane, { x: 0, y: 3 }, null, levels)).toBeCloseTo(3, 9);
+    });
+  }
+});

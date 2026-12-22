@@ -149,8 +149,10 @@ export function sliderWorldRange(range: AxisRange, current: number): AxisRange {
 
 /**
  * Every storey across the loaded models, deduplicated at 0.5 m within a
- * building (federated models repeat the same levels; the shortest name wins a
- * tie; two buildings' storeys at one height are both listed) and sorted
+ * building (federated models repeat the same levels; the highest storey wins,
+ * as a level stands at its highest floor, so its cut is the sheet plan's, and
+ * of two as high the shortest name; two buildings' storeys at one height are
+ * both listed) and sorted
  * top-down, the order a storey list reads in. A storey that one of the
  * project's `levels` holds carries that level's building and the sheet plan's
  * cut of it, so the live cut is the sheet's.
@@ -185,7 +187,7 @@ export function collectStoreys(
   for (const s of storeys) {
     const key = `${s.buildingKey ?? ''}:${(Math.round(s.elevation * 2) / 2).toFixed(2)}`;
     const prior = seen.get(key);
-    if (!prior || s.name.length < prior.name.length) seen.set(key, s);
+    if (!prior || s.elevation > prior.elevation || (s.elevation === prior.elevation && s.name.length < prior.name.length)) seen.set(key, s);
   }
   return Array.from(seen.values()).sort((a, b) => b.elevation - a.elevation);
 }

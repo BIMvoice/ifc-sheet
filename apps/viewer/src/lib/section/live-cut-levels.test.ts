@@ -15,6 +15,9 @@
  * sheet plan cuts 1.2 m.
  * (c) Two buildings of one file, House B 1.5 m over House A (`staggered-buildings.ifc`): each ground floor cut at 1.2 m, as the
  * plan pane cuts it (`plan-cut-buildings.test.ts`).
+ * (d) Two files of one building, footprints one: the architecture (Ground 0, First 3) and the structure, which states its slab
+ * tops (EG -0.15, OG 2.85). Their storeys are one level standing at the finished floor; the live list kept the structure's EG, of
+ * the shorter name, and cut the Ground at -0.15 + 1.2 = 1.05 where its sheet plan cuts 1.2.
  *
  * No geometry engine runs: the models are parsed and given the frame of meshes that were not moved, so a floor is its placement's
  * height, and a wall's mesh is a box the test states.
@@ -85,6 +88,14 @@ const staggered = (): string => fixture('staggered-buildings.ifc', [
   ["'First',$,$,#33,$,$,.ELEMENT.,3.);", "'First',$,$,#33,$,$,.ELEMENT.,4.5);"],
 ]);
 const A_GROUND = 18, B_GROUND = 30;
+
+/** (d) `one-building.ifc` as the structure of House: 0.15 m lower, its storeys EG and OG stating -0.15 and 2.85, other GlobalIds. */
+const structure = (): string => fixture('one-building.ifc', [
+  ['#11=IFCCARTESIANPOINT((0.,0.,0.));', '#11=IFCCARTESIANPOINT((0.,0.,-0.15));'],
+  ["'Ground',$,$,#17,$,$,.ELEMENT.,0.);", "'EG',$,$,#17,$,$,.ELEMENT.,-0.15);"],
+  ["'First',$,$,#21,$,$,.ELEMENT.,3.);", "'OG',$,$,#21,$,$,.ELEMENT.,2.85);"],
+  ["'House'", "'Tragwerk'"],
+]).replace(/\('0/g, "('3");
 
 /** A wall's mesh over the plan box `[x0, z0, x1, z1]` (x and z of the Y-up frame), 3 m high from `y`, by its id in the federation. */
 function wall(id: number, [x0, z0, x1, z1]: readonly number[], y: number): MeshData {
@@ -161,5 +172,15 @@ describe('the live plan cut is the sheet plan\'s', () => {
     await load({ id: 'slope', text: staggered() });
     agree('slope', A_GROUND, 1.2);
     agree('slope', B_GROUND, 1.5 + 1.2);
+  });
+
+  it('(d) two files of one building: the Ground is cut where its level stands, at the finished floor, not the structure\'s slab top', async () => {
+    await load(
+      { id: 'house', text: house(), meshes: [wall(GROUND_WALL, [0, -8, 10, 0], 0), wall(FIRST_WALL, [0, -8, 10, 0], 3)] },
+      { id: 'structure', text: structure(), idOffset: 100, meshes: [wall(GROUND_WALL + 100, [0, -8, 10, 0], -0.15), wall(FIRST_WALL + 100, [0, -8, 10, 0], 2.85)] },
+    );
+    assert.equal(useProjectStore.getState().levels.length, 2, 'the two files\' storeys are one building\'s two levels');
+    agree('house', GROUND, 1.2);
+    agree('house', FIRST, 3 + 1.2);
   });
 });

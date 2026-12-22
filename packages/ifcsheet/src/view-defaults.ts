@@ -168,7 +168,8 @@ export function levelsFromStoreys(storeys: readonly StoreyInput[]): ProjectLevel
     const building = named.map(keyOf).find((k) => k !== undefined);
     const level: ProjectLevel = {
       name: named[0].name,
-      elevation: members[0].elevation,
+      // The Elevation of the storey it stands at: a structure model stating its slab top must not move the ±0.00 (`projectDatum`).
+      elevation: (floor ?? members[0]).elevation,
       storeyGlobalIds: [...new Set(members.flatMap((s) => (s.globalId ? [s.globalId] : [])))],
       ...(floor?.floorY !== undefined ? { floorY: floor.floorY } : {}),
       ...(floor?.floorZ !== undefined ? { floorZ: floor.floorZ } : {}),
