@@ -29,6 +29,9 @@
  *   4. Drawings:   a product file is under packages/drawing-2d, packages/ifcsheet (not cli),
  *                  or the app's drafting and sheet code: the drawing itself changed.
  *   5. New:        everything else.
+ *
+ * TITLE: the pull request's title without its internal "(#12)" tail, unless TITLE_OVERRIDES
+ * holds one for its number (a merged title that named a test model which is not public).
  */
 
 export const CATEGORIES = ['New', 'Fixed', 'Drawings', 'Engine/CLI'];
@@ -101,13 +104,22 @@ export function plainTitle(title) {
 }
 
 /**
+ * The log's title for a merged pull request whose own title named a test model that is not public: the pull request
+ * keeps its title, and the log describes the model instead of naming it.
+ */
+export const TITLE_OVERRIDES = Object.freeze({
+  820: 'An elevation or section frame from ifcsheet build holds the ground it draws, so a section shows its roof and earth whole',
+  825: "Walls, slabs and stairs a model files under its site but that stand inside the building are drawn in its plans, so a model's ground plan shows its walls and its windows sit in them",
+});
+
+/**
  * The committed rows: newest first, one per included pull request.
  * @returns {{ number: number, date: string, title: string, category: string }[]}
  */
-export function buildChanges(prs, since) {
+export function buildChanges(prs, since, titles = TITLE_OVERRIDES) {
   return prs
     .filter((pr) => pr.mergedAt && pr.mergedAt.slice(0, 10) >= since && shouldInclude(pr).include)
-    .map((pr) => ({ number: pr.number, date: pr.mergedAt.slice(0, 10), title: plainTitle(pr.title), category: categorise(pr) }))
+    .map((pr) => ({ number: pr.number, date: pr.mergedAt.slice(0, 10), title: titles[pr.number] ?? plainTitle(pr.title), category: categorise(pr) }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 }
 
