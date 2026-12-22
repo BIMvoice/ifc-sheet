@@ -40,7 +40,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@automerge/automerge": "^3.5.0",
+    "@automerge/automerge": "^3.6.0",
     "@ifc-lite/data": "workspace:^",
     "@ifc-lite/ifcx": "workspace:^",
     "@ifc-lite/mutations": "workspace:^",
