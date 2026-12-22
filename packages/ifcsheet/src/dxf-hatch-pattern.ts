@@ -50,6 +50,23 @@ export interface SheetPattern {
 export const patternAxes = (at: (p: P) => P, unit: number): PatternAxes => ({ o: at({ x: 0, y: 0 }), x: at({ x: unit, y: 0 }), y: at({ x: 0, y: unit }) });
 
 /**
+ * Whether a boundary loop encloses any area: three points or more, not all on one line. A face that only touches a viewport's edge clips to
+ * points along that edge, and a HATCH bounded by them is a region of no size. The test is relative to the loop's own extent, so it reads the
+ * same in paper millimetres, model metres and model millimetres.
+ */
+export function hasArea(loop: readonly P[]): boolean {
+  if (loop.length < 3) return false;
+  let twice = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < loop.length; i++) {
+    const a = loop[i], b = loop[(i + 1) % loop.length];
+    twice += a.x * b.y - b.x * a.y;
+    minX = Math.min(minX, a.x); maxX = Math.max(maxX, a.x); minY = Math.min(minY, a.y); maxY = Math.max(maxY, a.y);
+  }
+  const extent = Math.max(maxX - minX, maxY - minY);
+  return Number.isFinite(twice) && Math.abs(twice) / 2 > 1e-9 * extent * extent;
+}
+
+/**
  * The frame `at` gives: a plain size (file units per pattern unit, from the file's origin, `mirrored` when the file's y runs against the
  * pattern's), or the axes of the pattern in the file. Null when it has no size.
  */

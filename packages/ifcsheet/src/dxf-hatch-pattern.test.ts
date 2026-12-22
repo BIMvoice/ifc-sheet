@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { dxfText } from './__fixtures__/dxf-text.js';
-import { patternAxes, patternFrame } from './dxf-hatch-pattern.js';
+import { hasArea, patternAxes, patternFrame } from './dxf-hatch-pattern.js';
 import { DxfR2000 } from './dxf-r2000.js';
 import { findPattern } from './hatch-library.js';
 import type { MaterialFaces } from './material-drawing.js';
@@ -85,6 +85,21 @@ describe('a pattern as the pattern data of a HATCH', () => {
     // No size: no frame, and the writer writes no HATCH.
     expect(patternFrame({ o: { x: 1, y: 1 }, x: { x: 1, y: 1 }, y: { x: 1, y: 2 } })).toBeNull();
     expect(patternFrame(0)).toBeNull();
+  });
+  // Review of the material pattern HATCH: a face outside a viewport that touches its edge clips to points along that edge.
+  it('writes no boundary that encloses no area: a face that only touches its viewport\'s edge, clipped to points along it', () => {
+    const w = new DxfR2000();
+    const layer = w.layer('HATCH', { color: '#000000' });
+    const face = [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 0, y: 20 }];
+    const edge = [{ x: 40, y: 0 }, { x: 40, y: 10 }, { x: 40, y: 20 }];
+    expect(w.patternHatch([edge], pattern('BRICK'), 1, layer)).toBe(false);
+    expect(w.patternHatch([face, edge], pattern('BRICK'), 1, layer)).toBe(true);
+    expect(hatches(new TextDecoder('latin1').decode(w.bytes('test'))).map((h) => h.boundary)).toEqual([face]);
+    // Relative to the loop's own size, so the same in paper millimetres and model metres: a strip a millimetre wide in metres has area,
+    // points on one turned line far from the origin have none.
+    expect(hasArea([{ x: 0, y: 0 }, { x: 0.001, y: 0 }, { x: 0.001, y: 5 }, { x: 0, y: 5 }])).toBe(true);
+    const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+    expect(hasArea([0, 1, 2].map((t) => ({ x: 1000 + 50 * t * c, y: 2000 + 50 * t * sn })))).toBe(false);
   });
 });
 

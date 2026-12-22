@@ -21,7 +21,7 @@ import { encodeDxfCp1252 } from '@ifc-lite/drawing-2d';
 import { LINE_TYPE_NAME, lineTypeRecords } from './dxf-line-types.js';
 import { arcThrough } from './figure-leader.js';
 import type { HatchPattern } from './hatch-pattern.js';
-import { patternCodes, patternFrame, type PatternAxes } from './dxf-hatch-pattern.js';
+import { hasArea, patternCodes, patternFrame, type PatternAxes } from './dxf-hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
 import { blockBody, blockRecord, dimensionCodes, dimStyleKey, dimStyleRecord, figureStyle, measuredOf, type DimensionPoints, type DimStyleSpec } from './dxf-dimension.js';
 import { curvedCodes, type CurvedPoints } from './dxf-dimension-curved.js';
@@ -220,11 +220,12 @@ export class DxfR2000 {
    * program without the pattern file draws it too). `at`: DXF units per pattern millimetre, the pattern laid from the file's origin and
    * `mirrored` when the loops are in a frame whose y runs the other way from the pattern's (the sheet's y is flipped into DXF); or where
    * the pattern's own frame is in the file (`PatternAxes`), which says its place, size, turn and mirror itself. Not associative.
-   * False when there is nothing to write (no loop of three points, a solid pattern or one with no lines, a frame of no size): the caller
+   * False when there is nothing to write (no loop that encloses an area, a solid pattern or one with no lines, a frame of no size): the caller
    * then keeps whatever drew the pattern.
    */
   patternHatch(loops: readonly (readonly P[])[], pattern: HatchPattern, at: number | PatternAxes, layer: string, pen?: PenSpec, mirrored = true): boolean {
-    const paths = loops.filter((l) => l.length >= 3);
+    // A loop of no area (a face that only touches its viewport's edge, clipped to points along it) bounds nothing: it is left out.
+    const paths = loops.filter(hasArea);
     const frame = patternFrame(at, mirrored);
     if (paths.length === 0 || !frame || pattern.solid || pattern.families.length === 0) return false;
     this.out.push(...this.head('HATCH', layer, pen), '100', 'AcDbHatch', '10', '0', '20', '0', '30', '0', '210', '0', '220', '0', '230', '1', '2', safeName(pattern.name).toUpperCase().replace(/\s+/g, '_'), '70', '0', '71', '0', '91', String(paths.length));
