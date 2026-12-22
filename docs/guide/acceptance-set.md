@@ -49,6 +49,22 @@ arched head and transom symbols are checked by the parity test on FZK. The skole
 
 The six models after the school (#557, ten in all) are read from `tests/models` and skipped with a message when absent (CI never fetches them). The gaps listed in their notes are defects the widening found: `notDrawn`, `doorsWithoutSymbol` and `mergedLevels` in the suite record them so the suite stays green and shrinks when they are fixed; an id is taken out when its element is drawn.
 
+## The drawing check on the committed models
+
+`packages/ifcsheet/src/acceptance/drawing-check.acceptance.test.ts` (#994) runs the drawing check (`ifcsheet check-drawings`, [reference](../../apps/docs/reference/drawing-check/index.md))
+over the starting set of the three committed models above, in CI with the package's other tests. Each model is opened once and its set drawn by `drawForCheck`,
+the drawing the command line and the app check: plain, and annotated as `--annotate` does it. The faults are pinned in
+`packages/ifcsheet/src/acceptance/__snapshots__/drawing-check/<model>.txt`, one file per model and one line per fault: the sheet number, the kind, the place on
+the paper to the millimetre and what the fault is about, after the counts by kind. The test fails, naming the model and the lines that appeared or are gone,
+when a fault appears or disappears. It also applies the safe fixes to the annotated set and requires that no fault with a safe fix is left, none is new and no fix is taken back.
+
+After an intended change, write the snapshots again, read the diff against the rendered sheets and commit it:
+
+    IFCSHEET_DRAWING_CHECK_UPDATE=1 pnpm --filter @bimvoice/ifcsheet exec vitest run src/acceptance/drawing-check.acceptance.test.ts
+
+The models read from `tests/models` are not in it: CI never fetches them. IfcOpenHouse (`apps/viewer/src/test/__fixtures__/IfcOpenHouse_IFC4.ifc`) is not in it
+either: its licence is recorded nowhere in the repository.
+
 Other models in the repository (hello-wall, building-architecture, the Bonsai, Revit and Archicad exports from the user calls) are not in the set:
 their provenance or licence is not recorded, or they need a fixture file nobody has committed. Add one with a row in `CASES`, the counts read
 from the file, and a line in the table above.
