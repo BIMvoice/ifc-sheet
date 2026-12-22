@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { pdfStampsOf } from './cli-pdf-stamps.js';
+import { LAST_SOURCE_DATE_EPOCH, pdfStampsOf, sourceDateEpoch } from './cli-pdf-stamps.js';
 import { exportPdf } from './export.js';
 import type { SheetGraphic } from './sheet-graphic.js';
 
@@ -31,7 +31,38 @@ describe('the stamps of a PDF built with SOURCE_DATE_EPOCH', () => {
   });
 
   it('are none without the variable, or when it is not a number of seconds', () => {
-    for (const epoch of [undefined, '', 'yesterday', '-5', '1.5']) expect(pdfStampsOf('House', epoch)).toBeUndefined();
+    // Milliseconds (`Date.now()`, `date +%s%3N`) are the common mistake; past 2037 jsPDF takes no date as text.
+    for (const epoch of [undefined, '', 'yesterday', '-5', '1.5', '1e9', '0x10', '1792454400000', String(LAST_SOURCE_DATE_EPOCH + 1)]) expect(pdfStampsOf('House', epoch)).toBeUndefined();
+    expect(pdfStampsOf('House', String(LAST_SOURCE_DATE_EPOCH))?.created.toISOString()).toBe('2037-12-31T23:59:59.000Z');
+    expect(pdfStampsOf('House', '0')?.created.getTime()).toBe(0);
+  });
+
+  it('warn once about a value that is set and cannot be used, and say nothing when it is unset or good', () => {
+    const warned = (text: string | undefined): string[] => { const lines: string[] = []; sourceDateEpoch(text, (line) => lines.push(line)); return lines; };
+    for (const epoch of ['yesterday', '-5', '1.5', '1792454400000', String(LAST_SOURCE_DATE_EPOCH + 1)]) {
+      const lines = warned(epoch);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatch(/^ifcsheet: SOURCE_DATE_EPOCH .* ignored.*\n$/);
+    }
+    for (const epoch of [undefined, '', '  ', '0', '1792454400', ' 1792454400 ']) expect(warned(epoch)).toEqual([]);
+    expect(sourceDateEpoch('1792454400')).toBe(1792454400);
+  });
+
+  it('state the creation date in UTC, the same text in any time zone', async () => {
+    // Before, jsPDF wrote the date in the machine's local time and offset: one SOURCE_DATE_EPOCH, another file per time zone.
+    const stamps = pdfStampsOf('House', '1792454400');
+    const zone = process.env.TZ;
+    const made: Uint8Array[] = [];
+    try {
+      for (const tz of ['Pacific/Kiritimati', 'America/Los_Angeles']) {
+        process.env.TZ = tz;
+        made.push(await exportPdf([SHEET], { title: 'House', ...stamps }));
+      }
+    } finally {
+      if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+    }
+    for (const pdf of made) expect(text(pdf)).toContain("/CreationDate (D:20261020000000+00'00')");
+    expect(Buffer.compare(Buffer.from(made[0]), Buffer.from(made[1]))).toBe(0);
   });
 
   it('make two PDFs of one sheet the same byte for byte; left out, the two differ by their identifier', async () => {

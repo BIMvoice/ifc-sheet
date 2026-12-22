@@ -78,7 +78,9 @@ Two runs on the same model draw the same sheets. The PDF files still differ in t
 SOURCE_DATE_EPOCH=1792454400 ifcsheet build AC20-FZK-Haus.ifc --out set.pdf
 ```
 
-The PDF then states that time as its creation date, and its identifier is made from that time and the set's name. The date in the title blocks stays today's.
+The PDF then states that time as its creation date, written in UTC, and its identifier is made from that time and the set's name. The date in the title blocks of the starting set, and `{date}` in the names of a `--handover` ZIP, are that day too (in UTC), so the file is the same on any day and on a machine in any time zone. Without the variable, the title blocks carry today's date.
+
+The value is a whole number of seconds, digits only, up to 2145916799 (the end of 2037). Anything else (a negative or fractional number, milliseconds, a word) is ignored: `ifcsheet` prints one warning and the PDF states the time it was made.
 
 ### The office template
 

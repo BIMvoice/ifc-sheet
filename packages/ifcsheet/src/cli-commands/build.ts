@@ -28,7 +28,7 @@ import { underlayNotes } from '../cli-underlays.js';
 import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
 import { type CliIo } from '../cli-command.js';
-import { pdfStampsOf } from '../cli-pdf-stamps.js';
+import { pdfStampsOf, sourceDateEpoch } from '../cli-pdf-stamps.js';
 import { EXIT, type CliCommand } from '../cli-command.js';
 
 interface BuildArgs {
@@ -155,8 +155,11 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   if (project) io.stderr(own ? `ifcsheet: printing the drawing set of ${args.project}: ${own.document.sheets.length} sheet${own.document.sheets.length === 1 ? '' : 's'}, ${own.document.views.length} view${own.document.views.length === 1 ? '' : 's'}.\n`
     : project.set.sheets.length > 0 ? `ifcsheet: ${args.pac ? '--pac' : '--template'} lays the sheets out by its rules; the ${project.set.sheets.length} sheets of ${args.project} are not printed.\n`
     : `ifcsheet: ${args.project} holds no drawing set (no sheet); laying out a fresh one.\n`);
+  // SOURCE_DATE_EPOCH stands for "now" in everything the build writes: the date in the title blocks, the PDF's creation date and identifier, the handover's {date}.
+  const epoch = sourceDateEpoch(process.env.SOURCE_DATE_EPOCH, io.stderr);
+  const now = epoch === undefined ? undefined : epoch * 1000;
   // The notes a sheet prints (a paper stepped up) are in the language of the PAC words.
-  const generated = own ?? generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(args.name ? { name: args.name } : {}), ...(setTemplate ? { setTemplate } : {}), language, ...(args.pac ? { locale: language } : {}) });
+  const generated = own ?? generateDefaultSet(model, { ...(now === undefined ? {} : { now }), ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(args.name ? { name: args.name } : {}), ...(setTemplate ? { setTemplate } : {}), language, ...(args.pac ? { locale: language } : {}) });
   const set = generated && withTitleBlock(generated, standard);
   if (!set) {
     io.stderr(`ifcsheet: ${args.model} has no geometry to lay a drawing set out on.\n`);
@@ -205,7 +208,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   }
   if (args.handover) {
     // The same builder as the app's package (`handover.ts`): the engine has no schedules or register to add.
-    const tokens = { project: set.document.name, date: new Date().toISOString().slice(0, 10) };
+    const tokens = { project: set.document.name, date: (now === undefined ? new Date() : new Date(now)).toISOString().slice(0, 10) };
     const parts: HandoverPart[] = [
       { kind: 'pdf', extension: 'pdf', tokens: { ...tokens, sheet: set.document.name }, data: pdf },
       ...sheets.flatMap((sheet) => sheetDxfFiles(sheet, dxfOptions, new Set(), viewName).map((f) => ({ kind: 'dxf' as const, extension: 'dxf', tokens: { ...tokens, number: sheet.number, sheet: f.viewId ? `${sheet.name} ${viewName(f.viewId) ?? f.viewId}` : sheet.name }, data: f.data }))),
