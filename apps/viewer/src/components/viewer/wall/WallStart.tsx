@@ -123,10 +123,11 @@ export function WallStart() {
           </label>
           {refused ? <p role="alert" className="m-0 mt-3 text-sm text-amber-300">{t('wall.start.notIfc', { name: refused, formats: IFC_FORMATS })}</p> : null}
 
+          {/* Small, and the names in the same paragraph: three lines of body text here pushed the demo button under the window's edge at 1280x800. */}
           {kept !== null ? (
-            <p data-kept-work className="m-0 mt-4 rounded-md border border-sky-300/30 bg-sky-400/5 px-4 py-2.5 text-sm leading-relaxed text-sky-100/90">
+            <p data-kept-work className="m-0 mt-3 rounded-md border border-sky-300/30 bg-sky-400/5 px-3 py-1.5 text-xs leading-normal text-sky-100/90">
               <strong className="font-medium text-white">{t('keptWork.title')}</strong> {t('keptWork.body')}
-              {kept ? <span className="mt-1 block text-xs text-sky-200/70">{t('keptWork.recent', { names: kept })}</span> : null}
+              {kept ? <span className="text-sky-200/70"> {t('keptWork.recent', { names: kept })}</span> : null}
             </p>
           ) : null}
 
