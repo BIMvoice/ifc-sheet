@@ -213,5 +213,54 @@ export function coveredSpans(grid: Grid, g: Line): Span[] {
   return spans;
 }
 
+/**
+ * Metres: how near a line must come to the line a search is made along (`coveredSpans`) for the search to meet it. The search reads
+ * the cells its walk passes and the cells around them, and a line is listed in the cells its walk passes (`register`), so a line it
+ * meets comes within two cells of it; a third is room for the walks' rounding at a cell's edge.
+ */
+const REACH = 3 * CELL;
+/** The most boxes a reach is mapped in (`reachOf`): searches spread over a kilometre are mapped in boxes of a metre or two, not a quarter. */
+const REACH_BOXES = 1 << 20;
+
+/**
+ * Whether a line from `a` to `b` can be met by a search along one of `searched` (`coveredSpans`): yes for every line that comes
+ * within `REACH` of one of them, so a line it answers no for is met by none and need not be listed in the grid at all. It may answer
+ * yes for a line no search meets (it asks by the line's box, and a long diagonal's box is large). The searched lines' boxes, grown by
+ * `REACH`, are marked in a map of boxes and counted; a line is asked about with a few sums, without being made a `Line`.
+ */
+export function reachOf(searched: readonly Line[]): (a: Pt, b: Pt) => boolean {
+  if (!searched.length) return () => false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const g of searched) {
+    x0 = Math.min(x0, g.sx, g.ex); y0 = Math.min(y0, g.sy, g.ey);
+    x1 = Math.max(x1, g.sx, g.ex); y1 = Math.max(y1, g.sy, g.ey);
+  }
+  // A searched line off the map (not a finite number) leaves every line to be listed, as all were.
+  if (!Number.isFinite(x0 + y0 + x1 + y1)) return () => true;
+  x0 -= REACH; y0 -= REACH; x1 += REACH; y1 += REACH;
+  const size = Math.max(CELL, Math.sqrt(((x1 - x0) * (y1 - y0)) / REACH_BOXES));
+  const w = Math.floor((x1 - x0) / size) + 1, h = Math.floor((y1 - y0) / size) + 1;
+  const col = (x: number) => Math.min(w - 1, Math.max(0, Math.floor((x - x0) / size)));
+  const row = (y: number) => Math.min(h - 1, Math.max(0, Math.floor((y - y0) / size)));
+  const marked = new Uint8Array(w * h);
+  for (const g of searched) {
+    const i1 = col(Math.max(g.sx, g.ex) + REACH), j0 = row(Math.min(g.sy, g.ey) - REACH), j1 = row(Math.max(g.sy, g.ey) + REACH);
+    for (let i = col(Math.min(g.sx, g.ex) - REACH); i <= i1; i++) marked.fill(1, i * h + j0, i * h + j1 + 1);
+  }
+  // How many marked boxes lie below and left of each corner of the map's boxes: a span of boxes holds a mark when its corners' counts say so.
+  const H = h + 1;
+  const below = new Int32Array((w + 1) * H);
+  for (let i = 0; i < w; i++) {
+    for (let j = 0; j < h; j++) below[(i + 1) * H + j + 1] = marked[i * h + j] + below[i * H + j + 1] + below[(i + 1) * H + j] - below[i * H + j];
+  }
+  return (a, b) => {
+    const lx = Math.min(a.x, b.x), hx = Math.max(a.x, b.x), ly = Math.min(a.y, b.y), hy = Math.max(a.y, b.y);
+    // Wholly off the map, or not a number (such a line is listed in no cell): no search meets it.
+    if (!(hx >= x0 && lx <= x1 && hy >= y0 && ly <= y1)) return false;
+    const i0 = col(lx), i1 = col(hx) + 1, j0 = row(ly), j1 = row(hy) + 1;
+    return below[i1 * H + j1] - below[i0 * H + j1] - below[i1 * H + j0] + below[i0 * H + j0] > 0;
+  };
+}
+
 export const whole = (left: readonly Span[], g: Line): boolean => left.length === 1 && left[0][0] === 0 && left[0][1] === g.len;
 export const pointAt = (g: Line, t: number): Pt => ({ x: g.sx + g.ux * t, y: g.sy + g.uy * t });

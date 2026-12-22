@@ -24,6 +24,7 @@ import { DEFAULT_GRAPHIC_STANDARD, type GraphicStandard } from '@/drafting/graph
 import type { ResolvedViewGraphics } from '@/project/types';
 import { halftoneColor, type EntityStyleOf } from '@/project/model-styles';
 import { appViewStyler, materialOf } from '@/project/view-styler';
+import { paperPath } from './paper-path';
 import { joinLikeHatches, penGroups, penOrder, type ViewStyler } from '@bimvoice/ifcsheet';
 import { splitsByName } from '@bimvoice/ifcsheet/dxf';
 
@@ -119,11 +120,8 @@ export function viewportPens(
   schemeUnit: number = HATCH_UNIT_M,
 ): Pen[] {
   const base = standard.pens;
-  const pt = (p: { x: number; y: number }) => {
-    const s = drawingToScreen(p, t, axis);
-    return `${s.x.toFixed(2)} ${s.y.toFixed(2)}`;
-  };
-  const loop = (pts: readonly { x: number; y: number }[]) => `M${pts.map(pt).join('L')}Z`;
+  // Every path's text, a point at a time as `toFixed(2)` writes it (`paper-path.ts`): a heavy elevation's pens hold some 150,000 segments.
+  const path = paperPath(t, axis);
   // Under a CAD layer standard a pen also carries the class and material of what it draws, and is split by them.
   const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external' | 'curtainPanel' | 'nameKey'> } => {
     if (!cad) return { key: '', tags: {} };
@@ -140,7 +138,7 @@ export function viewportPens(
     for (const f of drawing.surfaceFills) {
       if (!styler.face(f).visible) continue;
       const last = out[out.length - 1];
-      const d = wound([f.polygon.outer]).map(loop).join('');
+      const d = path.rings(wound([f.polygon.outer]));
       if (last?.surface && last.fill === f.surfaceColour) last.d += d;
       else out.push({ d, stroke: f.surfaceColour, width: SURFACE_SEAM, fill: f.surfaceColour, layer: 'SURFACE', surface: true });
     }
@@ -149,12 +147,12 @@ export function viewportPens(
     if (g.fill !== null) {
       // A scheme's colour and the cut faces' poché go into the DXF as solid hatches, the poché on its element's layer when the DXF is by element.
       const face = g.faces[0];
-      out.push({ d: g.faces.map((p) => wound([p.polygon.outer, ...p.polygon.holes]).map(loop).join('')).join(''), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' || g.layer === 'FILL' ? { solid: true } : {}), ...(g.layer === 'FILL' && face ? subject(face.ifcType, face.entityId).tags : {}) });
+      out.push({ d: path.rings(g.faces.flatMap((p) => wound([p.polygon.outer, ...p.polygon.holes]))), stroke: null, width: 0, fill: g.fill, layer: g.layer, ...(g.layer === 'COLOUR' || g.layer === 'FILL' ? { solid: true } : {}), ...(g.layer === 'FILL' && face ? subject(face.ifcType, face.entityId).tags : {}) });
       continue;
     }
     const first = g.lines[0];
     out.push({
-      d: g.lines.map((l) => `M${pt(l.line.start)}L${pt(l.line.end)}`).join(''), stroke: g.stroke, width: g.width, fill: null,
+      d: path.segments(g.lines, (l) => l.line.start, (l) => l.line.end), stroke: g.stroke, width: g.width, fill: null,
       layer: g.layer, ...(g.dash ? { dash: g.dash } : {}), ...(first ? subject(first.ifcType, first.entityId).tags : {}),
     });
   }
@@ -175,15 +173,15 @@ export function viewportPens(
       if (pattern.solid) continue;
       const segments = hatchSegments(h.loops, pattern, { scale: schemeUnit, angleDeg: 0, maxSegments: 20000 }).segments;
       const known = hatches.get(`scheme:${pattern.name}`);
-      const d = segments.map((seg) => `M${pt(seg.a)}L${pt(seg.b)}`).join('');
-      const outline = h.loops.map(loop).join('');
+      const d = path.segments(segments, (seg) => seg.a, (seg) => seg.b);
+      const outline = path.rings(h.loops);
       if (known?.schemeHatch) { known.d += d; known.schemeHatch.outline += outline; }
       else hatches.set(`scheme:${pattern.name}`, { d, stroke: h.color, width: h.width ?? base.hatch, fill: null, layer: 'HATCH', schemeHatch: { name: pattern.name, outline, unit: schemeUnit * t.scale } });
       continue;
     }
     const color = ink(h.color, h.source?.entityId);
     if (pattern.solid) {
-      add(`solid:${color}`, { stroke: null, width: 0, fill: color, layer: 'HATCH' }, wound(h.loops).map(loop).join(''));
+      add(`solid:${color}`, { stroke: null, width: 0, fill: color, layer: 'HATCH' }, path.rings(wound(h.loops)));
       continue;
     }
     // A face with no ring of three points or more is no region: it has nothing to hatch, on the sheet or in the DXF.
@@ -193,7 +191,7 @@ export function viewportPens(
     const width = h.width ?? base.hatch;
     const who = subject(h.source?.ifcType, h.source?.entityId, h.source?.materialId);
     const key = `hatch:${color}:${width}${who.key}`;
-    add(key, { stroke: color, width, fill: null, layer: 'HATCH', ...who.tags }, segments.map((s) => `M${pt(s.a)}L${pt(s.b)}`).join(''));
+    add(key, { stroke: color, width, fill: null, layer: 'HATCH', ...who.tags }, path.segments(segments, (s) => s.a, (s) => s.b));
     // The face itself with its pattern, for the DXF: the pattern is laid from the drawing's origin, a unit of it `h.scale * HATCH_UNIT_M` metres.
     const pen = hatches.get(key);
     const unit = h.scale * HATCH_UNIT_M;
@@ -208,7 +206,7 @@ export function viewportPens(
   // Each entry's regions: its faces, like ones joined where they meet as the cut faces under them are (`joinLikeHatches`, the engine's one function).
   for (const [entry, faces] of hatched) {
     for (const region of joinLikeHatches(faces, (f) => f.join)) {
-      entry.outline += region.loops.map(loop).join('');
+      entry.outline += path.rings(region.loops);
       entry.regions.push(region.loops.length);
     }
   }

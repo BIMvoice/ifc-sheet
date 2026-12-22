@@ -15,7 +15,7 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { DraftShape, Pt } from './draft-types.js';
 import type { ItemStyle, StyleItem } from './view-style.js';
-import { TOL, coveredSpans, lineOf, pointAt, register, uncovered, whole, type Grid, type Line } from './line-overlap-grid.js';
+import { TOL, coveredSpans, lineOf, pointAt, reachOf, register, uncovered, whole, type Grid, type Line } from './line-overlap-grid.js';
 import { LINE_DRAWN, LINE_RANK_SHIFT, LINE_RESTYLED, overlapPlan, type OverlapPlan, type PackedLines } from './line-overlap-plan.js';
 
 const RANK: Record<string, number> = { cut: 0, projection: 1, hidden: 2 };
@@ -86,7 +86,12 @@ export interface SymbolShapes { heavy: DraftShape[]; thin: DraftShape[] }
 export function shapesOffLines(symbols: readonly SymbolShapes[], lines: readonly CoverLine[]): SymbolShapes[] {
   const cut: Grid = new Map();
   const any: Grid = new Map();
+  // Only the lines a symbol's search can meet are listed (`reachOf`): an elevation's lines away from its doors and windows were each
+  // made a line and listed in the grid, for nothing. Those listed are listed as before and in the same order, so the searches find
+  // the same lines in the same order.
+  const near = reachOf(symbols.flatMap((s) => [...s.heavy, ...s.thin].flatMap(segmentsOf)));
   for (const l of lines) {
+    if (!near(l.start, l.end)) continue;
     const g = lineOf(l.start, l.end);
     if (!g) continue;
     register(any, g);
