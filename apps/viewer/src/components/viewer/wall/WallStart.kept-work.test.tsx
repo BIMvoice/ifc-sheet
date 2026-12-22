@@ -16,7 +16,7 @@ import { resolveEnglish as t } from '@/i18n/registry';
 import { recordRecentFiles } from '@/lib/recent-files';
 import { autosaveKey } from '@/project/project-saved';
 import { projectDocument, resetProject } from '@/project/project-store';
-import { writeAutosave } from '@/project/recovery';
+import { planAutosave, markSessionOpen, writeAutosave } from '@/project/recovery';
 import { useViewerStore } from '@/store';
 import { WallView } from './WallView';
 
@@ -45,6 +45,24 @@ describe('the start page and work kept from an earlier visit', () => {
     const text = note(ui)?.textContent ?? '';
     assert.ok(text.includes(t('keptWork.title')), 'the work is kept');
     assert.ok(text.includes(t('keptWork.body')), 'and opening the same file brings it back');
+  });
+
+  it('says so too when the work is kept as a session that ended unexpectedly, to be offered back', async () => {
+    // What a window dragged narrow and wide again leaves: the session marker still set, so the next start of
+    // the same models moves the autosave to its recoverable slot and empties the autosave slot.
+    const key = autosaveKey([{ key: 'placement-1', name: 'House.ifc' }]);
+    await writeAutosave(key, projectDocument());
+    markSessionOpen(key);
+    assert.ok(planAutosave(key).recoverable, 'the session is kept to be offered back');
+    assert.equal(localStorage.getItem(key), null, 'and the autosave slot is empty');
+    const ui = render(<WallView />);
+    assert.ok((note(ui)?.textContent ?? '').includes(t('keptWork.title')), 'the work is kept all the same');
+  });
+
+  it('does not take the marker of an open session, alone, for kept work', () => {
+    markSessionOpen(autosaveKey([{ key: 'placement-1', name: 'House.ifc' }]));
+    const ui = render(<WallView />);
+    assert.equal(note(ui), null);
   });
 
   it('names the files opened here before, three at most, newest first', async () => {

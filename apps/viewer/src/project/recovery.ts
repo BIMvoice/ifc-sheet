@@ -45,7 +45,8 @@ export interface AutosavePlan {
   tooNew: boolean;
 }
 
-const RECOVERABLE_PREFIX = 'ifc-lite:project-recoverable:v1:';
+/** Where a session that died is kept until it is answered: a project of this browser as much as an autosave slot is (`kept-work.ts`). */
+export const RECOVERABLE_PREFIX = 'ifc-lite:project-recoverable:v1:';
 const SESSION_PREFIX = 'ifc-lite:project-session-open:v1:';
 
 /** Where the session that died is kept for the autosave slot `key` until it is answered. */
