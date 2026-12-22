@@ -14,6 +14,11 @@
  * The strokes are laid per cut face, as the model cuts it; the DXF's regions are the faces as the sheet shows them, like ones joined where
  * they meet (`joinedMaterialFaces`, #349): two walls of one material round a corner are one HATCH with the corner's outline, not two that
  * overlap in it. The runs are the same either way, so the PDF does not change.
+ *
+ * By element (`DxfSheetOptions.byElement`, the `element` of `elementPens`) a hatch pen is the pen of one subject, as a line pen is: it
+ * carries its element's class, `IsExternal`, curtain panel and name key, so the DXF writes the hatch on its element's layer, and like
+ * hatches join only within one subject: an external and an internal wall of one material are two HATCHes, each on its wall's layer.
+ * Before, the hatch pens carried no tags: every hatch was written on HATCH, and joined across the classes. By pen nothing changes.
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
@@ -21,11 +26,12 @@ import { clipPolygon, clipPolyline } from './clip.js';
 import { joinLikeCuts, joinLikeHatches, likeHatchKeys, type JoinedHatch } from './cut-join-drawing.js';
 import { dashOf } from './draft-look.js';
 import { patternAxes } from './dxf-hatch-pattern.js';
+import type { DxfPenTags } from './dxf-export-options.js';
 import type { SheetPen } from './sheet-graphic.js';
 import type { Rect } from './sheet-frame.js';
 import { findPattern, HATCH_UNIT_M } from './hatch-library.js';
 import { hatchSegments, type HatchPattern } from './hatch.js';
-import type { FacedPolygon, MaterialFaces } from './material-drawing.js';
+import type { FacedPolygon, HatchSource, MaterialFaces } from './material-drawing.js';
 import type { PenTable, ViewStyler } from './view-style.js';
 
 /** Strokes drawn for one band at most (the app's cap). */
@@ -37,20 +43,25 @@ const MEMBRANE_HEAVIER = 1.4;
 /** A cut's faces as a sheet draws them; made for a DXF, also its hatches as regions: like ones joined where their faces are (`hatchRegions`). */
 export type SheetFaces = MaterialFaces & { hatchRegions?: JoinedHatch<MaterialFaces['hatches'][number]>[] };
 
+/** How a viewport's pens are split and tagged by element (`elementPens`): `split` is absent unless the sheet is drawn by element. */
+export interface ElementPens { split?: ((who: HatchSource) => string) | undefined; tags: (who: HatchSource | undefined) => Pick<DxfPenTags, 'ifcType' | 'external' | 'curtainPanel' | 'nameKey'> }
+
 /**
  * `made` with its like cut faces joined where they meet (`joinLikeCuts`, by `keyOf`). With `hatchPatterns` (a DXF is wanted) its hatches are
  * joined the same way beside them (`hatchRegions`); without it no union is made for them. `hatches` stay per face: they lay the strokes.
+ * With `split` (by element) hatches of two subjects never join: each region is one pen's, on one layer.
  */
-export function joinedMaterialFaces(made: MaterialFaces, keyOf: (p: FacedPolygon) => string | null, hatchPatterns = false): SheetFaces {
+export function joinedMaterialFaces(made: MaterialFaces, keyOf: (p: FacedPolygon) => string | null, hatchPatterns = false, split?: ElementPens['split']): SheetFaces {
   const faces = joinLikeCuts(made, keyOf);
   if (!hatchPatterns || made.hatches.length === 0) return faces;
   const keys = likeHatchKeys(made.hatches, made.cutPolygons, keyOf);
-  return { ...faces, hatchRegions: joinLikeHatches(made.hatches, (_, i) => keys[i]) };
+  return { ...faces, hatchRegions: joinLikeHatches(made.hatches, (h, i) => (keys[i] === null || !split ? keys[i] : `${keys[i]}${split(h)}`)) };
 }
 
-export function materialPens(faces: SheetFaces, styler: ViewStyler, at: (p: Point2D) => Point2D, box: Rect, pens: PenTable, patterns: readonly HatchPattern[], hatchPatterns = false): SheetPen[] {
+export function materialPens(faces: SheetFaces, styler: ViewStyler, at: (p: Point2D) => Point2D, box: Rect, pens: PenTable, patterns: readonly HatchPattern[], hatchPatterns = false, element?: ElementPens): SheetPen[] {
   const out: SheetPen[] = [];
-  const byWidth = new Map<number, SheetPen>();
+  // One pen per width and, by element, per subject (`ElementPens.split`).
+  const byPen = new Map<string, SheetPen>();
   // One pattern object per name: every face hatched with it keeps it (`SheetPen.patterns`), and a pattern can be hundreds of lines.
   const found = new Map<string, HatchPattern | undefined>();
   // With the wish: where each hatch's strokes are, on which pen.
@@ -62,10 +73,11 @@ export function materialPens(faces: SheetFaces, styler: ViewStyler, at: (p: Poin
     const pattern = found.get(h.pattern);
     if (!pattern || pattern.solid) continue;
     const width = pens.materialHatch[h.pen];
-    let pen = byWidth.get(width);
+    const key = `${width}${element?.split?.(h) ?? ''}`;
+    let pen = byPen.get(key);
     if (!pen) {
-      pen = { layer: 'HATCH', stroke: INK, width, fill: null, runs: [], regions: [] };
-      byWidth.set(width, pen);
+      pen = { layer: 'HATCH', stroke: INK, width, fill: null, runs: [], regions: [], ...(element?.split ? element.tags(h) : {}) };
+      byPen.set(key, pen);
       out.push(pen);
     }
     const { segments } = hatchSegments(h.loops, pattern, { scale: h.scale * HATCH_UNIT_M, angleDeg: 0, maxSegments: MAX_STROKES });

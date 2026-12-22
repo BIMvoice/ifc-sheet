@@ -8,7 +8,8 @@
  * it with `svgToDxf`. Both are DXF R2000, name their layers from the one CAD layer standard (`@bimvoice/ifcsheet/dxf`), and carry the same TEXT.
  * Two differences remain, both explained below: the drawing numbers in the rings before the view titles, and the marks of the two sections the
  * app's default set holds and the CLI's generated set does not. A project's own CAD rules are held by the
- * engine's `sheet-dxf.test.ts`. A wall cut hatched with its material's pattern is a HATCH of that pattern on both sides (the last test).
+ * engine's `sheet-dxf.test.ts`. A wall cut hatched with its material's pattern is a HATCH of that pattern on both sides, by pen on HATCH and by
+ * element on the wall's layer. By element nothing is left on a pen layer on either side.
  */
 
 import '@/test/setup-dom.js';
@@ -333,6 +334,30 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     for (const [side, file] of [['app', app], ['cli', cli]] as const) {
       assert.deepEqual(layersOf(file.entities).filter((l) => named.has(l) || /^[ACSX]-/.test(l)), [], `${side}: no named layer`);
       for (const layer of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'CUT']) assert.ok(layersOf(file.entities).includes(layer), `${side}: ${layer}`);
+    }
+  });
+
+  // By element the app wrote a wall's pattern on the wall's layer and the CLI on HATCH, joined across the walls' layers: the engine's hatch
+  // pens carried no element tags. They do now (`materialPens`), so both write the same HATCHes on the same layers.
+  it('by element, write a wall\'s material pattern on the wall\'s layer, the same HATCHes on both sides', async () => {
+    useDxfExportOptions.setState({ layers: 'element' });
+    const app = patternHatchesOf(await appDxf(undefined, 'BRICKCUT2'));
+    const cli = patternHatchesOf(await cliDxf(true, ['--dxf-layers', 'element']));
+    assert.ok(cli.hatches.length > 0, 'the CLI writes the walls\' hatch as HATCH entities');
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      const layers = [...new Set(file.hatches.map((h) => h.layer))].sort();
+      assert.ok(layers.length > 0 && layers.every((l) => /^A-WALL(-EXTR|-INTR)?$/.test(l)), `${side}: every pattern HATCH is on a wall layer (${layers.join(', ')})`);
+      assert.deepEqual([...new Set(file.hatches.map((h) => h.name))], ['BRICKCUT2'], side);
+    }
+    // The model has external and internal walls of this material: both layers carry a HATCH, so the hatches are not joined into one layer's.
+    assert.ok(new Set(cli.hatches.map((h) => h.layer)).size > 1, `the CLI's hatches are on more than one wall layer (${[...new Set(cli.hatches.map((h) => h.layer))].join(', ')})`);
+    // The same regions on the same layers: every HATCH of the app stands where one of the CLI's on its layer does.
+    assert.equal(app.hatches.length, cli.hatches.length, 'one HATCH per hatched cut face and layer, on both sides');
+    const left = [...cli.hatches];
+    for (const h of app.hatches) {
+      const at = left.findIndex((c) => c.layer === h.layer && c.box.every((v, i) => Math.abs(v - h.box[i]) <= 0.05));
+      assert.ok(at >= 0, `the app's region on ${h.layer} ${h.box.map((v) => v.toFixed(2)).join(' ')} is one of the CLI's: ${left.map((c) => `${c.layer} ${c.box.map((v) => v.toFixed(2)).join(' ')}`).join('; ')}`);
+      left.splice(at, 1);
     }
   });
 

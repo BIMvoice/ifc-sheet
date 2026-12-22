@@ -62,7 +62,7 @@ You need `--out`, `--handover`, or both. The options:
 | --- | --- |
 | `--out set.pdf` | Where to write the PDF. |
 | `--dxf dir` | Also write one DXF per sheet into `dir`. The folder is created. |
-| `--dxf-layers element` | Put each element class on its own layer (A-WALL-EXTR, A-DOOR, A-GLAZ...) instead of a layer per pen. A proxy, or another class that does not say what the thing is, goes on `X-ELEM-<NAME>`: the name of its type, else its ObjectType, else its own Name. Nothing stays on a pen layer: the frame, title block, view titles, legend and the rest each have a named layer (A-ANNO-TTLB, A-ANNO-TITL, A-ANNO-LEGN...), and a line that names no element is on `X-LINE`. |
+| `--dxf-layers element` | Put each element class on its own layer (A-WALL-EXTR, A-DOOR, A-GLAZ...) instead of a layer per pen. A proxy, or another class that does not say what the thing is, goes on `X-ELEM-<NAME>`: the name of its type, else its ObjectType, else its own Name. Nothing stays on a pen layer: the frame, title block, view titles, legend and the rest each have a named layer (A-ANNO-TTLB, A-ANNO-TITL, A-ANNO-LEGN...), and a line that names no element is on `X-LINE`. A cut face's material hatch is on its element's layer. |
 | `--dxf-units model` | Write each view at its true size in metres, a CAD working file, instead of paper millimetres. `model-mm`: in millimetres. |
 | `--dxf-hatches strokes` | Write a cut face's material pattern as the lines the sheet draws it with, instead of one HATCH of the pattern. See below. |
 | `--handover pack.zip` | Also write the handover ZIP. The app's package adds the schedules as XLSX. |
