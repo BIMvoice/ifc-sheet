@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import * as jspdf from 'jspdf';
 import { unzipSync } from 'fflate';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { contiguousSourceBytes } from '@ifc-lite/parser';
 import { useViewerStore } from '@/store';
 import { addProjectView, loadProjectDocument, projectDocument, resetProject, setHandoverPattern, useProjectStore } from '@/project/project-store';
 import { parseProjectFile, serializeProject } from '@/project/project-file';
@@ -22,7 +23,7 @@ import type { ProjectSheet } from '@/project/types';
 import { openPdf } from '@/test/pdf-read.js';
 import type { ExportLabelSet } from '@/components/viewer/wall/schedule-export-read';
 import { scheduleWorkbooks } from './handover-collect.js';
-import { buildHandover } from './handover.js';
+import { handoverFiles } from './handover.js';
 import { planFor, runIssue } from './run.js';
 
 const vp = (id: string, viewId: string, y: number) => ({ id, viewId, x: 100, y, scale: 100, width: 150, height: 60, center: null });
@@ -53,7 +54,7 @@ function project(): void {
     sheets: [sheet('s1', 'A-101', 'Ground floor', view), sheet('s2', 'A-102', 'Second floor', view), sheet('s3', 'A-201', 'Elevations', view)],
     schedules: [{ id: 'r1', name: 'Drawing register', kind: 'register', createdAt: 0 }, { id: 'r2', name: 'Register, for the authority', kind: 'register', createdAt: 0 }],
   });
-  useViewerStore.setState({ models: new Map([['m1', { name: 'Haus.ifc', visible: true, ifcDataStore: { source: { materialize: () => IFC_BYTES, length: IFC_BYTES.length } } }]]) } as never);
+  useViewerStore.setState({ models: new Map([['m1', { name: 'Haus.ifc', visible: true, ifcDataStore: { source: contiguousSourceBytes(IFC_BYTES) } }]]) } as never);
 }
 
 const loadFont = (url: string) => Promise.resolve(new Uint8Array(readFileSync(new URL(`../../public${url}`, import.meta.url))));
@@ -171,7 +172,7 @@ describe('the names, with the app\'s sheets', () => {
     useProjectStore.setState({ sheets: sheets.map(([n, t], i) => sheet(`x${i}`, n, t, 'v')) });
     const plan = planFor({ name: 'Issue 1', date: '2026-10-25', listFirst: false });
     const dxfs = new Map(plan.sheets.map((s) => [s.sheet.id, new Uint8Array([1])]));
-    return buildHandover({ pattern, project: 'Casa', plan, pdf: new Uint8Array([2]), dxfs, models: [], schedules: [], register: { name: 'Issue 1 drawing list', xlsx: new Uint8Array([3]) } }).files.map((f) => f.name);
+    return handoverFiles({ pattern, project: 'Casa', plan, pdf: new Uint8Array([2]), dxfs, models: [], schedules: [], register: { name: 'Issue 1 drawing list', xlsx: new Uint8Array([3]) } }).map((f) => f.name);
   };
   const withDrawing = (): void => { useViewDrawings.setState({ byView: { v: { ...EMPTY_VIEW_DRAWING, drawing: DRAWING, status: 'ready' } } }); };
 

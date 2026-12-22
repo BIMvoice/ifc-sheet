@@ -25,6 +25,10 @@
  *   IFCSHEET_PDF_ANNOTATE=1  annotate the whole set (tags, dimensions, levels) before issuing it
  *   IFCSHEET_PDF_GC=1     also record the browser's garbage collections and print the largest heap one found and one
  *                         left during the PDF step (the live heap's peak); the trace of a long run is large
+ *   IFCSHEET_PDF_HANDOVER=1  hand the set over instead: open "Issue the set", press "Hand over (ZIP)" and wait for the
+ *                         package's .zip (saved where IFCSHEET_PDF_OUT says, default test-results/issue-pdf-measure.zip).
+ *                         The PDF is written as before, inside the package; it also prints the long tasks of the ZIP
+ *                         step (the `zip` measure of `issue/run.ts`) and of everything after the PDF step
  *
  * The heap is read from outside every 50 ms, but the page answers only between two sheets, so the samples are the heap
  * as each sheet starts: what the PDF holds so far, not the top of a sheet's own work. The garbage-collection figures
@@ -36,7 +40,10 @@ import { dirname, join, resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 
 const MODEL = resolve(process.env.IFCSHEET_PDF_MODEL ?? join(process.cwd(), 'apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc'));
-const OUT = resolve(process.env.IFCSHEET_PDF_OUT ?? join(process.cwd(), 'test-results/issue-pdf-measure.pdf'));
+/** Hand the set over (the package's ZIP, the PDF inside it) rather than issue the PDF alone. */
+const HANDOVER = Boolean(process.env.IFCSHEET_PDF_HANDOVER);
+const SAVED_AS = HANDOVER ? '.zip' : '.pdf';
+const OUT = resolve(process.env.IFCSHEET_PDF_OUT ?? join(process.cwd(), `test-results/issue-pdf-measure${SAVED_AS}`));
 const MINUTES = Number(process.env.IFCSHEET_PDF_MINUTES ?? 30);
 const START = 'ifcsheet:issue-pdf:start';
 const END = 'ifcsheet:issue-pdf:end';
@@ -45,6 +52,8 @@ const MB = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 const PHASE = 'ifcsheet:issue:';
 /** The measures that span a whole sheet; the others are the pieces inside one. */
 const WHOLE_SHEET = new Set(['draw-sheet', 'pdf-sheet']);
+/** The measure of the issue's ZIP (`zipped` in `apps/viewer/src/issue/run.ts`). */
+const ZIP_STEP = 'zip';
 const STALL_MS = 200;
 
 interface Span { name: string; start: number; duration: number; sheet: string }
@@ -128,13 +137,22 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
     }
   })();
 
+  // The handover is in the issue panel of the bar, not among the set's two one-click actions.
+  const panel = page.getByRole('complementary', { name: 'Issue the set' });
+  let press = issue;
+  if (HANDOVER) {
+    await page.getByRole('button', { name: 'Issue the set', exact: true }).click();
+    press = panel.getByRole('button', { name: 'Hand over (ZIP)' });
+    await expect(press).toBeEnabled();
+  }
   const clickedAt = await page.evaluate(() => performance.now());
   const clicked = Date.now();
-  const saved = page.waitForEvent('download', { predicate: (d) => d.suggestedFilename().toLowerCase().endsWith('.pdf'), timeout: MINUTES * 60_000 });
-  await issue.click();
+  const saved = page.waitForEvent('download', { predicate: (d) => d.suggestedFilename().toLowerCase().endsWith(SAVED_AS), timeout: MINUTES * 60_000 });
+  await press.click();
   const download = await saved.catch(async (err: unknown) => {
-    // What the app said instead of a PDF: a sheet that failed, a view that timed out.
-    console.log(`no PDF was saved; the app said: ${await actions.innerText().catch(() => '(nothing readable)')}`);
+    // What the app said instead of the file: a sheet that failed, a view that timed out.
+    const said = HANDOVER ? panel.innerText() : actions.innerText();
+    console.log(`no ${SAVED_AS} was saved; the app said: ${await said.catch(() => '(nothing readable)')}`);
     throw err;
   });
   const wallMs = Date.now() - clicked;
@@ -161,6 +179,15 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   const inPdfStep = (s: Stall) => s.start + s.duration > pdfStart && s.start < pdfEnd;
   const byPiece: Record<string, number> = {};
   for (const s of over) for (const [piece, ms] of Object.entries(s.pieces)) byPiece[piece] = (byPiece[piece] ?? 0) + ms;
+  // The ZIP step and everything after the PDF step (the workbooks, the models' bytes, the ZIP, the download).
+  const zipSpans = timeline.spans.filter((s) => s.name === ZIP_STEP);
+  const zipStepMs = zipSpans.reduce((sum, s) => sum + s.duration, 0);
+  const tally = (of: Stall[]) => ({
+    count: of.length, over200: of.filter((s) => s.duration > STALL_MS).length,
+    longestMs: Math.round(Math.max(0, ...of.map((s) => s.duration))), totalMs: Math.round(of.reduce((sum, s) => sum + s.duration, 0)),
+  });
+  const inZip = stalls.filter((s) => zipSpans.some((z) => overlap(s, z) > 0));
+  const afterPdf = stalls.filter((s) => s.start + s.duration > pdfEnd);
   const inPdf = samples.filter((s) => s.inPdf).map((s) => s.used);
   const all = samples.map((s) => s.used);
   await cdp.send('HeapProfiler.collectGarbage');
@@ -181,6 +208,8 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
 
   const result = {
     model: MODEL, pdf: OUT, pdfBytes: statSync(OUT).size,
+    // In a handover, `pdf` is the package saved; the ZIP step is measured too.
+    ...(HANDOVER ? { handover: true, zipStepMs: Math.round(zipStepMs) } : {}),
     issueWallMs: wallMs, pdfStepMs: Math.round(pdfMs),
     heapSamples: samples.length, heapSamplesInPdfStep: inPdf.length,
     peakHeapBytes: all.length ? Math.max(...all) : null, peakHeapInPdfStepBytes: inPdf.length ? Math.max(...inPdf) : null,
@@ -189,11 +218,12 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
       count: tasks.length, over200: over.length, over200InPdfStep: over.filter(inPdfStep).length,
       longestMs: Math.round(Math.max(0, ...tasks.map((t) => t.duration))), totalMs: Math.round(tasks.reduce((sum, t) => sum + t.duration, 0)),
       over200ByPieceMs: Object.fromEntries(Object.entries(byPiece).map(([k, v]) => [k, Math.round(v)])),
+      ...(HANDOVER ? { inZipStep: tally(inZip), afterPdfStep: tally(afterPdf) } : {}),
     },
   };
   console.log('--- issue PDF measure ---');
   console.log(`model            ${MODEL}`);
-  console.log(`PDF saved        ${OUT} (${MB(result.pdfBytes)})`);
+  console.log(`${HANDOVER ? 'package saved ' : 'PDF saved     '}   ${OUT} (${MB(result.pdfBytes)})`);
   console.log(`issue, in all    ${(wallMs / 1000).toFixed(1)} s (drawing the sheets, then the PDF)`);
   console.log(`PDF step         ${(pdfMs / 1000).toFixed(2)} s`);
   console.log(`peak JS heap     ${all.length ? MB(Math.max(...all)) : 'no sample'} over ${samples.length} samples`);
@@ -212,6 +242,16 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
       console.log(`    ${String(Math.round(s.start - clickedAt)).padStart(7)} ${String(Math.round(s.duration)).padStart(6)}  ${(s.sheet || '-').padEnd(10)} ${pieces}`);
     }
     if (over.length > 40) console.log(`    and ${over.length - 40} more`);
+    if (HANDOVER) {
+      if (!zipSpans.length) console.log(`ZIP step         no "${ZIP_STEP}" measure was read`);
+      const [z, a] = [tally(inZip), tally(afterPdf)];
+      console.log(`ZIP step         ${(zipStepMs / 1000).toFixed(2)} s; long tasks in it ${z.count}, over ${STALL_MS} ms ${z.over200}, longest ${z.longestMs} ms`);
+      console.log(`after the PDF    long tasks ${a.count}, over ${STALL_MS} ms ${a.over200}, longest ${a.longestMs} ms, ${a.totalMs} ms in all (ms: at, long, pieces):`);
+      for (const s of [...afterPdf].sort((x, y) => y.duration - x.duration).slice(0, 20)) {
+        const pieces = Object.entries(s.pieces).sort((x, y) => y[1] - x[1]).map(([piece, ms]) => `${piece} ${Math.round(ms)}`).join(', ');
+        console.log(`    ${String(Math.round(s.start - clickedAt)).padStart(7)} ${String(Math.round(s.duration)).padStart(6)}  ${pieces}`);
+      }
+    }
   }
   console.log(`JSON ${JSON.stringify(result)}`);
 });
