@@ -17,6 +17,8 @@ import { withoutRasters } from './autosave-rasters';
 import type { ProjectDocument, ProjectModelRef } from './types';
 
 export const AUTOSAVE_PREFIX = 'ifc-lite:project:v1:';
+/** Where a session that died is kept until it is answered (`recovery.ts`): a project of this browser as much as an autosave slot is (`kept-work.ts`). */
+export const RECOVERABLE_PREFIX = 'ifc-lite:project-recoverable:v1:';
 const SAVED_PREFIX = 'ifc-lite:project-file:v1:';
 
 /** The autosave slot for a set of loaded models (order-independent). */

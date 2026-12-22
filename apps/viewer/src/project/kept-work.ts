@@ -13,8 +13,7 @@
  * file sit beside them and hold no project.
  */
 
-import { AUTOSAVE_PREFIX, safeStorage } from './project-saved';
-import { RECOVERABLE_PREFIX } from './recovery';
+import { AUTOSAVE_PREFIX, RECOVERABLE_PREFIX, safeStorage } from './project-saved';
 
 const KEPT_PREFIXES = [AUTOSAVE_PREFIX, RECOVERABLE_PREFIX] as const;
 

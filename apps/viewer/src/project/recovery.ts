@@ -25,7 +25,7 @@ import { dropOldestHeldSlot, isStorageFull, type RoomStore } from './autosave-ro
 import { copyRasters, withoutRasters, writeRasters } from './autosave-rasters';
 import { parseProjectFile, serializeProject } from './project-file';
 import { ProjectFileTooNewError } from './project-migrations';
-import { AUTOSAVE_PREFIX, projectFingerprint, readSavedMark, safeStorage } from './project-saved';
+import { AUTOSAVE_PREFIX, RECOVERABLE_PREFIX, projectFingerprint, readSavedMark, safeStorage } from './project-saved';
 import type { ProjectDocument } from './types';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -45,8 +45,6 @@ export interface AutosavePlan {
   tooNew: boolean;
 }
 
-/** Where a session that died is kept until it is answered: a project of this browser as much as an autosave slot is (`kept-work.ts`). */
-export const RECOVERABLE_PREFIX = 'ifc-lite:project-recoverable:v1:';
 const SESSION_PREFIX = 'ifc-lite:project-session-open:v1:';
 
 /** Where the session that died is kept for the autosave slot `key` until it is answered. */
