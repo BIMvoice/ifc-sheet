@@ -10,6 +10,11 @@
  * on the performance timeline), the JS heap while it ran, and where it saved the PDF, so a change to the PDF writer is
  * compared before and after on the same model and the two files are compared page by page.
  *
+ * It also prints the page's long tasks from the click to the saved file (the browser's own `longtask` entries, 50 ms
+ * and over): how many, how many over 200 ms, the longest, and for each one over 200 ms the sheet and the pieces of the
+ * issue it ran in (drawing the views, the sheet's paper, its SVG text, the PDF's parse, runs, svg2pdf, compression and
+ * output), from the measures `issue/turns.ts` leaves when this spec asks for them.
+ *
  * It runs only when asked, so CI skips it:
  *
  *   IFCSHEET_PDF_MEASURE=1 npx playwright test tests/e2e/issue-pdf-measure.e2e.spec.ts --project=viewer-e2e-ci
@@ -36,6 +41,37 @@ const MINUTES = Number(process.env.IFCSHEET_PDF_MINUTES ?? 30);
 const START = 'ifcsheet:issue-pdf:start';
 const END = 'ifcsheet:issue-pdf:end';
 const MB = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+/** The prefix of the issue's measures (`PHASE_PREFIX` in `apps/viewer/src/issue/turns.ts`). */
+const PHASE = 'ifcsheet:issue:';
+/** The measures that span a whole sheet; the others are the pieces inside one. */
+const WHOLE_SHEET = new Set(['draw-sheet', 'pdf-sheet']);
+const STALL_MS = 200;
+
+interface Span { name: string; start: number; duration: number; sheet: string }
+interface Stall { start: number; duration: number; sheet: string; pieces: Record<string, number> }
+
+const overlap = (a: { start: number; duration: number }, b: { start: number; duration: number }) =>
+  Math.max(0, Math.min(a.start + a.duration, b.start + b.duration) - Math.max(a.start, b.start));
+
+/** Each long task with the sheet it ran in and how many of its milliseconds fell in each piece of the issue. */
+function attribute(tasks: { start: number; duration: number }[], spans: Span[]): Stall[] {
+  const sheets = spans.filter((s) => WHOLE_SHEET.has(s.name));
+  const pieces = spans.filter((s) => !WHOLE_SHEET.has(s.name));
+  return tasks.map((task) => {
+    const sheet = sheets.map((s) => ({ s, ms: overlap(task, s) })).filter((o) => o.ms > 0).sort((a, b) => b.ms - a.ms)[0]?.s;
+    const by: Record<string, number> = {};
+    let named = 0;
+    for (const p of pieces) {
+      const ms = overlap(task, p);
+      if (ms <= 0) continue;
+      by[p.name] = (by[p.name] ?? 0) + ms;
+      named += ms;
+    }
+    // What no piece covers: between two pieces of a sheet, or outside the issue's own code (React, the tabs' drawings).
+    if (task.duration - named > 1) by[sheet ? `${sheet.name}, between pieces` : 'outside the measures'] = task.duration - named;
+    return { start: task.start, duration: task.duration, sheet: sheet?.sheet ?? '', pieces: by };
+  });
+}
 
 interface TraceEvent { name?: string; ts?: number; pid?: number; tid?: number; args?: { usedHeapSizeBefore?: number; usedHeapSizeAfter?: number } }
 
@@ -46,6 +82,18 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   test.setTimeout(MINUTES * 60_000);
   // The first-run tour would sit over the wall.
   await page.addInitScript(() => localStorage.setItem('ifc-lite:tours:v1', JSON.stringify({ notices: { 'ifcsheet-tour': '2026-01-01' }, tours: {} })));
+  // The issue leaves a measure per piece of its work, and every long task of the page is kept.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __ifcsheetIssueTimeline?: boolean; __ifcsheetLongTasks?: { start: number; duration: number }[] };
+    w.__ifcsheetIssueTimeline = true;
+    const kept: { start: number; duration: number }[] = [];
+    w.__ifcsheetLongTasks = kept;
+    if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) kept.push({ start: e.startTime, duration: e.duration });
+      }).observe({ type: 'longtask', buffered: true });
+    }
+  });
   await page.goto('/');
   await page.locator('input[type="file"]').first().setInputFiles(MODEL);
   // The set arrives with its two one-click actions: annotate it, issue it.
@@ -80,6 +128,7 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
     }
   })();
 
+  const clickedAt = await page.evaluate(() => performance.now());
   const clicked = Date.now();
   const saved = page.waitForEvent('download', { predicate: (d) => d.suggestedFilename().toLowerCase().endsWith('.pdf'), timeout: MINUTES * 60_000 });
   await issue.click();
@@ -98,6 +147,20 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   expect(marks[0], 'the PDF step left its start mark').not.toBeNull();
   expect(marks[1], 'the PDF step left its end mark').not.toBeNull();
   const pdfMs = (marks[1] ?? 0) - (marks[0] ?? 0);
+  // A turn for the observer to hand over the last tasks, then the tasks since the click and the issue's measures.
+  await page.waitForTimeout(500);
+  const timeline = await page.evaluate((prefix) => ({
+    tasks: (window as unknown as { __ifcsheetLongTasks?: { start: number; duration: number }[] }).__ifcsheetLongTasks ?? null,
+    spans: performance.getEntriesByType('measure').filter((m) => m.name.startsWith(prefix))
+      .map((m) => ({ name: m.name.slice(prefix.length), start: m.startTime, duration: m.duration, sheet: String((m as PerformanceMeasure).detail ?? '') })),
+  }), PHASE);
+  const tasks = (timeline.tasks ?? []).filter((t) => t.start + t.duration > clickedAt);
+  const stalls = attribute(tasks, timeline.spans);
+  const over = stalls.filter((s) => s.duration > STALL_MS).sort((a, b) => b.duration - a.duration);
+  const [pdfStart, pdfEnd] = [marks[0] ?? 0, marks[1] ?? 0];
+  const inPdfStep = (s: Stall) => s.start + s.duration > pdfStart && s.start < pdfEnd;
+  const byPiece: Record<string, number> = {};
+  for (const s of over) for (const [piece, ms] of Object.entries(s.pieces)) byPiece[piece] = (byPiece[piece] ?? 0) + ms;
   const inPdf = samples.filter((s) => s.inPdf).map((s) => s.used);
   const all = samples.map((s) => s.used);
   await cdp.send('HeapProfiler.collectGarbage');
@@ -122,6 +185,11 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
     heapSamples: samples.length, heapSamplesInPdfStep: inPdf.length,
     peakHeapBytes: all.length ? Math.max(...all) : null, peakHeapInPdfStepBytes: inPdf.length ? Math.max(...inPdf) : null,
     heapAfterGcBytes: after, gcInPdfStep: gc,
+    longTasks: timeline.tasks === null ? null : {
+      count: tasks.length, over200: over.length, over200InPdfStep: over.filter(inPdfStep).length,
+      longestMs: Math.round(Math.max(0, ...tasks.map((t) => t.duration))), totalMs: Math.round(tasks.reduce((sum, t) => sum + t.duration, 0)),
+      over200ByPieceMs: Object.fromEntries(Object.entries(byPiece).map(([k, v]) => [k, Math.round(v)])),
+    },
   };
   console.log('--- issue PDF measure ---');
   console.log(`model            ${MODEL}`);
@@ -133,5 +201,17 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   console.log(`heap after a GC  ${MB(after)}`);
   if (gc) console.log(`GCs in PDF step  ${gc.count}: largest heap found ${MB(gc.before)}, largest left live ${MB(gc.after)}`);
   else if (process.env.IFCSHEET_PDF_GC) console.log('GCs in PDF step  the trace did not hold the PDF marks');
+  if (timeline.tasks === null) console.log('long tasks       the browser does not report them');
+  else {
+    console.log(`long tasks       ${tasks.length} of 50 ms and over, ${(tasks.reduce((sum, t) => sum + t.duration, 0) / 1000).toFixed(1)} s in all; longest ${Math.round(Math.max(0, ...tasks.map((t) => t.duration)))} ms`);
+    console.log(`  over ${STALL_MS} ms     ${over.length} (${over.filter(inPdfStep).length} in the PDF step); ${timeline.spans.length} measures read`);
+    for (const [piece, ms] of Object.entries(byPiece).sort((a, b) => b[1] - a[1])) console.log(`    ${piece.padEnd(28)} ${Math.round(ms)} ms`);
+    console.log('  each, longest first (ms: at, long, sheet, pieces):');
+    for (const s of over.slice(0, 40)) {
+      const pieces = Object.entries(s.pieces).sort((a, b) => b[1] - a[1]).map(([piece, ms]) => `${piece} ${Math.round(ms)}`).join(', ');
+      console.log(`    ${String(Math.round(s.start - clickedAt)).padStart(7)} ${String(Math.round(s.duration)).padStart(6)}  ${(s.sheet || '-').padEnd(10)} ${pieces}`);
+    }
+    if (over.length > 40) console.log(`    and ${over.length - 40} more`);
+  }
   console.log(`JSON ${JSON.stringify(result)}`);
 });
