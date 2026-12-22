@@ -21,6 +21,7 @@ import { useTranslation } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
 import { safeStorage } from '@/project/project-saved';
 import { useViewerStore } from '@/store';
+import { mobileViewportNow } from '@/hooks/useMobileLayoutMode';
 import { coverViewport } from '../viewport-cover';
 import { IfcSheetShell } from './IfcSheetShell';
 
@@ -42,12 +43,14 @@ function NarrowWindowNotice({ onShow3d }: { onShow3d: () => void }) {
 
 export function IfcSheetFace() {
   const narrow = useViewerStore((s) => s.isMobile);
-  // Whether the face has been up in this visit: only then is there something to explain when it goes.
-  const [seenWide, setSeenWide] = useState(!narrow);
+  // Whether the face has been up in a wide window in this visit: only then is there something to explain when it goes. Read
+  // from the window itself: the store's `isMobile` starts false and turns true only after the layout hook's first effect, so
+  // a phone would otherwise count as seen wide on its first render and get the notice over its 3D viewer.
+  const [seenWide, setSeenWide] = useState(() => !narrow && !mobileViewportNow());
   const [show3d, setShow3d] = useState(false);
   // The answer holds for this narrow spell only: a window widened and narrowed again is told again.
   useEffect(() => {
-    if (narrow) return;
+    if (narrow || mobileViewportNow()) return;
     setSeenWide(true);
     setShow3d(false);
   }, [narrow]);

@@ -80,4 +80,20 @@ describe('IfcSheet in a window that became too narrow for it', () => {
     assert.equal(notice(ui), null, 'no notice over the mobile viewer');
     assert.equal(isViewportCovered(), false);
   });
+
+  // As the app starts on a phone: the store says wide until the layout hook's first effect has measured the window. The
+  // walk's first version took that first render for a wide window and put the notice over the phone's 3D viewer (#1174).
+  it('leaves a phone to the mobile viewer when the store learns it is narrow only after the first render', () => {
+    const width = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      const ui = render(<IfcSheetFace />);
+      setNarrow(true);
+      assert.equal(notice(ui), null, 'no notice over the mobile viewer');
+      assert.equal(isViewportCovered(), false);
+    } finally {
+      if (width) Object.defineProperty(window, 'innerWidth', width);
+      else Reflect.deleteProperty(window, 'innerWidth');
+    }
+  });
 });

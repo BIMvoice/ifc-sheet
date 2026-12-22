@@ -39,7 +39,11 @@ async function openPlan(page: Page): Promise<void> {
   await sheet.waitFor();
   await sheet.dblclick();
   await page.getByRole('button', { name: 'All sheets', exact: true }).waitFor();
-  await page.mouse.dblclick(550, 400); // the plan on the sheet: opens its drawing
+  // The plan on the sheet, where it is drawn: a fixed point missed it while the paper still settled.
+  const plan = page.locator('[data-viewport-id]').first();
+  await plan.waitFor();
+  const at = await boxOf(plan);
+  await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
   await expect(page.getByRole('button', { name: 'Back to sheet' })).toBeVisible();
   await expect(page.getByText(/Initializing/)).toBeHidden({ timeout: 60000 });
 }
