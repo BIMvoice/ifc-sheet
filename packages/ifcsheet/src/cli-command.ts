@@ -9,6 +9,9 @@
  * that list, so a new command does not edit either.
  */
 
+import { basename } from 'node:path';
+import { NoIfcData } from './model.js';
+
 /** Where a command writes its messages; defaults to the process streams. */
 export interface CliIo {
   stdout: (text: string) => void;
@@ -17,6 +20,17 @@ export interface CliIo {
 
 /** Exit codes: 0 done, 1 the work failed, 2 the command line is wrong. */
 export const EXIT = { ok: 0, failed: 1, usage: 2 } as const;
+
+/**
+ * Says on stderr why `command` failed on the model `file` (the path as typed) and returns the exit code. A file
+ * with no IFC data is said in the app's words; no stack is printed either way.
+ */
+export function failedOn(command: string, file: string, error: unknown, io: CliIo): number {
+  io.stderr(error instanceof NoIfcData
+    ? `ifcsheet: ${new NoIfcData(file).message}\n`
+    : `ifcsheet: ${command} of ${basename(file)} failed: ${(error as Error).message}\n`);
+  return EXIT.failed;
+}
 
 /** The options `run` parses, as the command receives them. */
 export interface CliValues {

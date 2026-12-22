@@ -5,8 +5,7 @@
 /** `ifcsheet check-drawings` (#994): the drafting faults on the printed sheets. The argument checks and the call; the drawing is `cli-check-drawings.ts`, the check `drawing-check.ts`. */
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { basename } from 'node:path';
-import { EXIT, type CliCommand, type CliIo } from '../cli-command.js';
+import { EXIT, type CliCommand, type CliIo, failedOn } from '../cli-command.js';
 import { drawnForCheck } from '../cli-check-drawings.js';
 import { localeProblem } from '../cli-language.js';
 import { checkDrawings, countFaults, DEFAULT_MIN_TEXT_MM, type DrawingFault } from '../drawing-check.js';
@@ -89,8 +88,7 @@ export const checkDrawingsCommand: CliCommand = {
       }
       return failOn && faults.some((f) => f.severity === 'error' || failOn === 'warning') ? EXIT.failed : EXIT.ok;
     } catch (error) {
-      io.stderr(`ifcsheet: check-drawings of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('check-drawings', rest[0], error, io);
     }
   },
 };

@@ -4,10 +4,9 @@
 
 /** `ifcsheet list`: a schedule from the Lists engine (#78). The argument checks and the call, as `run` in `cli.ts` had them before the commands became a registry. */
 
-import { basename } from 'node:path';
 import { list } from '../cli-list.js';
 import { localeProblem } from '../cli-language.js';
-import { EXIT, type CliCommand } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 
 export const listCommand: CliCommand = {
   name: 'list',
@@ -30,8 +29,7 @@ export const listCommand: CliCommand = {
     try {
       return await list({ model: rest[0], project: values.project, ...(values.schedule !== undefined ? { schedule: values.schedule } : {}), csv: values.csv === true, json: values.json === true, ...(values.locale !== undefined ? { locale: values.locale } : {}) }, io);
     } catch (error) {
-      io.stderr(`ifcsheet: list of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('list', rest[0], error, io);
     }
   },
 };
