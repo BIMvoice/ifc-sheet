@@ -94,3 +94,14 @@ describe('Coverings in the Graphics list (#960)', () => {
     assert.equal(hiddenIn(plan().id).has('IFCCOVERING'), true, 'the template still hides them');
   });
 });
+
+describe('foundations: a category and pen of their own, in the Graphics list', () => {
+  it('lists Foundations before Other elements, and hiding it hides IfcFooting and IfcPile and nothing else', () => {
+    const ui = mount();
+    const labels = [...ui.querySelectorAll('input[aria-label^="Show "]')].map((i) => i.getAttribute('aria-label'));
+    assert.ok(labels.includes('Show Foundations'), labels.join());
+    assert.ok(labels.indexOf('Show Foundations') < labels.indexOf('Show Other elements'));
+    click(checkbox(ui, 'Show Foundations'));
+    assert.deepEqual([...hiddenIn(plan().id)].sort(), ['IFCFOOTING', 'IFCPILE']);
+  });
+});
