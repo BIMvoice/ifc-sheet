@@ -13,6 +13,7 @@ import type { MeshData, CoordinateInfo } from '@ifc-lite/geometry';
 import { useViewerStore, type SectionPlane } from '@/store';
 import { goHomeFromStore } from '@/store/homeView';
 import { presetViewRotation } from '@/lib/preset-view-orientation';
+import { sceneRotation } from '@/project/building-rotation';
 import { eventKey, WALK_MOVEMENT_KEYS } from '@/lib/keyboard-event';
 import { dispatchKeyboardDown, registerKeyboardBinding, registerKeyboardCommand, registerKeyboardKeyUp } from '@/lib/commands/dispatcher';
 import { getEntityBounds } from '../../utils/viewportUtils.js';
@@ -114,9 +115,9 @@ export function useKeyboardControls(params: UseKeyboardControlsParams): void {
     };
 
     const setViewAndRender = (view: 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right') => {
-      // Match the viewcube, including Cesium north-up when its basemap is live.
+      // Match the viewcube, including Cesium north-up when its basemap is live, and its building rotation (`sceneRotation`).
       const { cesiumEnabled, cesiumAvailable } = useViewerStore.getState();
-      const rotation = presetViewRotation(view, coordinateInfoRef.current?.buildingRotation, cesiumEnabled && cesiumAvailable);
+      const rotation = presetViewRotation(view, sceneRotation(coordinateInfoRef.current?.buildingRotation), cesiumEnabled && cesiumAvailable);
       camera.setPresetView(view, geometryBoundsRef.current, rotation);
       renderScene();
       updateCameraRotationRealtime(camera.getRotation());

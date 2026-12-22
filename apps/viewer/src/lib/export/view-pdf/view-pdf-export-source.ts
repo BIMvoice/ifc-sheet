@@ -35,6 +35,7 @@ import { getGlobalCanvas, getGlobalRenderer } from '@/hooks/useBCF';
 import { selectModelMeshes } from '@/lib/type-view-visibility';
 import { computeIsolationFilterSet } from '@/store/basketVisibleSet';
 import { activeSectionPlane } from '@/store/section-active';
+import { sceneRotation } from '@/project/building-rotation';
 import { withInstancedMeshes, type InstancedModelRange } from '@/utils/instancedExport';
 import type { useViewerStore } from '@/store';
 import type { ViewMeshInput } from './collect-view-meshes';
@@ -193,7 +194,8 @@ function resolveSectionInput(state: ViewerState): ViewSectionResolveInput | null
         : undefined,
     },
     sceneBounds,
-    buildingRotation: coordinateInfo?.buildingRotation,
+    // The rotation the renderer turned this cut by (`withCutRotation` in `useAnimationLoop`): the drawings', not the site's alone.
+    buildingRotation: sceneRotation(coordinateInfo?.buildingRotation),
     uiRange,
   };
 }

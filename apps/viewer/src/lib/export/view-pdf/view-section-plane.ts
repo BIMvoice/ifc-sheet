@@ -63,7 +63,7 @@ export interface ViewSectionResolveInput {
    * (`Camera.getSceneBounds()`).
    */
   sceneBounds: WorldBounds3D;
-  /** `coordinateInfo.buildingRotation` (radians about world Y), if any. */
+  /** The rotation the renderer turns a cardinal cut by (radians about world Y; `sceneRotation`, the drawings'), if any. */
   buildingRotation?: number;
   /**
    * The UI's own slider range along the cardinal axis
