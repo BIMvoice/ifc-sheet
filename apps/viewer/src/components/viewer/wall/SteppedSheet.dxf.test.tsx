@@ -94,6 +94,19 @@ describe('the DXF button of a stepped-into sheet (#1055)', () => {
     assert.deepEqual([...ui.querySelectorAll('aside select')].map((s) => (s as HTMLSelectElement).value), ['pen', 'paper', 'pattern']);
   });
 
+  it('exports the sheet as one SVG, as drawn, from the same card', async () => {
+    const ui = mount();
+    addWall(ui);
+    act(() => click(named(ui, 'DXF')!));
+    act(() => click(named(ui, 'Export SVG')!));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].type, 'image/svg+xml');
+    const text = await saved[0].text();
+    assert.match(text, /^(<\?xml[^>]*>\s*)?<svg[\s>]/);
+    assert.match(text, /x2="300"/, 'the drawn wall is in the file');
+    assert.equal(ui.querySelector('aside[aria-label="DXF export"]'), null);
+  });
+
   it('exports in model units with layers by element when those are chosen', async () => {
     const ui = mount();
     addWall(ui);

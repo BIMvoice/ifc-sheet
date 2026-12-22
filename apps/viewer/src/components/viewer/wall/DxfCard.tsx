@@ -12,6 +12,7 @@ import { useTranslation } from '@/i18n';
 import type { ProjectSheet } from '@/project/types';
 import { DxfOptions } from '../sheets/DxfOptions';
 import { exportSheetDxf } from '../sheets/sheet-dxf';
+import { exportSheetSvg } from '../sheets/sheet-export';
 import { whenPensDrawn } from '../sheets/pens-on-paper';
 import { WALL_CARD, WALL_PILL } from './wall-type';
 
@@ -24,8 +25,10 @@ export function DxfCard({ sheet, paper, onClose }: { sheet: ProjectSheet; paper:
       <div className="text-xs text-sky-100"><DxfOptions /></div>
       <div className="mt-3 flex gap-2">
         <button type="button" className={WALL_PILL} onClick={() => { if (paper) whenPensDrawn(paper, 'dxf', () => exportSheetDxf(paper, sheet)); onClose(); }}>{t('wall.dxf.export')}</button>
+        <button type="button" className={WALL_PILL} onClick={() => { if (paper) whenPensDrawn(paper, 'svg', () => exportSheetSvg(paper, sheet)); onClose(); }}>{t('wall.svg.export')}</button>
         <button type="button" className={WALL_PILL} onClick={onClose}>{t('wall.tool.done')}</button>
       </div>
+      <p className="mb-0 mt-2 text-xs leading-relaxed text-sky-300">{t('wall.svg.hint')}</p>
     </aside>
   );
 }
