@@ -131,11 +131,12 @@ describe('door and window tags on elevations and sections (#1028), on AC20-FZK-H
     assert.ok(mark, 'a tag stands beside its window, with no leader');
     assert.equal(leaderOf(settled(mark)), undefined, 'and settling it where it stands gives it none');
     if (mark.shape.type !== 'text') throw new Error('a mark is a text');
-    const away: DraftEntity = { ...mark, shape: { ...mark.shape, p: { x: mark.shape.p.x + 3, y: mark.shape.p.y + 3 } } };
+    const movedShape = { ...mark.shape, p: { x: mark.shape.p.x + 3, y: mark.shape.p.y + 3 } };
+    const away: DraftEntity = { ...mark, shape: movedShape };
     assert.ok(leaderOf(settled(away)), 'moved three metres off, with the standard type (a leader once displaced): a leader');
     const types = useProjectStore.getState().annotationTypes ?? [];
     useProjectStore.setState({ annotationTypes: types.map((t) => (t.id === MARK_TYPE_ID && t.label ? { ...t, label: { ...t.label, leader: 'never' as const } } : t)) });
     assert.equal(leaderOf(settled(away)), undefined, 'the type says never: no leader, moved or not');
-    assert.equal(leaderOf(settled({ ...away, shape: { ...away.shape, leader: { x: 0, y: 0 } } })), undefined, 'and one it carried is taken off');
+    assert.equal(leaderOf(settled({ ...away, shape: { ...movedShape, leader: { x: 0, y: 0 } } })), undefined, 'and one it carried is taken off');
   });
 });
