@@ -5,7 +5,7 @@
 /**
  * The lines of a door or window symbol an elevation or section draws, cut to what nothing in front of them hides. The symbols go over
  * the drawing after its hidden lines were removed, so a window behind a free-standing frame, column or beam had its frame and glazing bars
- * drawn straight through the member in front of it (the north elevation of the BIMcollab sample, where an IfcColumn frame stands 0.9 m in
+ * drawn straight through the member in front of it (the north elevation of a sample model, where an IfcColumn frame stands 0.9 m in
  * front of the facade's windows). A line is left out where a triangle of another element lies in front of it (`pane-regions.ts`, the same
  * test the panes are cut with), and only an element WHOLLY in front of the symbol's own element cuts it (`farthestDepths`): a symbol is
  * the element's measured box, whose frame reaches into its own wall behind the wall's face (every window of the FZK house), and the wall

@@ -6,12 +6,12 @@
  * On every sheet of the starting set, each drawing lies inside the frame of its viewport: the box `fitViewportBox`
  * fits to its bounds made even about its `center` (`boundsAbout`), which the app's sheet clips the drawing to, placed as
  * the sheet places it (`placer`: `center`, else the middle of its bounds). A plan the layout centred is framed on
- * the part of it inside its room (`boundsInRoom`, the engine's rule): skolebygg's survey marker, 161 m away and left
+ * the part of it inside its room (`boundsInRoom`, the engine's rule): the survey marker of a second large model (6 sheets), 161 m away and left
  * out of the extent, is clipped, and no plan's frame is larger than its room and the margin. Before, a plan of a storey smaller than the
- * building ran past its frame: skolebygg A-102 Plan 03 by 36 mm, A-103 Plan 04 by 66 mm, schependomlaan A-103 by
+ * building ran past its frame: A-102 Plan 03 of the second large model by 36 mm, A-103 Plan 04 by 66 mm, A-103 of model A by
  * 30 mm. A drawing that fitted keeps the box it had, and no drawing moves (the placement is not changed).
  *
- * FZK-Haus and bloc-p4 are in the repository. skolebygg (ISSUE_068) and schependomlaan come with `pnpm fixtures`
+ * FZK-Haus and bloc-p4 are in the repository. The second large model and model A come with `pnpm fixtures`
  * and are skipped without them.
  */
 
@@ -61,7 +61,7 @@ for (const [name, path] of Object.entries(MODELS)) {
           expect(past, `${sheet.number} ${view.name}: paper mm of the building's drawing past its frame`).toBeLessThan(1e-6);
           const k = 1000 / vp.scale;
           if (vp.center && view.kind === 'plan') {
-            // Never larger than the room the layout made and its margin: a far element does not grow it (skolebygg's survey marker grew it 315 mm).
+            // Never larger than the room the layout made and its margin: a far element does not grow it (the second large model's survey marker grew it 315 mm).
             const room = viewExtent(view, model.extent);
             expect(box.width, `${sheet.number} ${view.name}: frame width`).toBeLessThanOrEqual(room.w * k + 20 + 1e-6);
             expect(box.height, `${sheet.number} ${view.name}: frame height`).toBeLessThanOrEqual(room.h * k + 20 + 1e-6);

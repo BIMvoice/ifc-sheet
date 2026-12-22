@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Milestone 1 review (#557): rvt01's underground tank plan drew the outside road (#35839, 'Floor:FLO_AFL_ARC_Road_OutSide' on
+ * Milestone 1 review (#557): a sample model's underground tank plan drew the outside road (#35839, 'Floor:FLO_AFL_ARC_Road_OutSide' on
  * RD_ROAD LEVEL) dashed, 13 m from the two tanks it cuts, and was framed 70 m wide. The road is the lowest element of the storey
  * above, so the plan's overhead band reaches its underside. `drawingWithoutFarOverhead` leaves it out. Measured across the ten
  * models of the milestone set, the tank plan losing the road is the only change on any of their 42 plans; here FZK (committed)
- * keeps the upper floor slab it sees overhead, the outline of its stair opening, and rvt01 (`pnpm fixtures`) loses the road.
+ * keeps the upper floor slab it sees overhead, the outline of its stair opening, and the sample model (`pnpm fixtures`) loses the road.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -62,7 +62,7 @@ describe.skipIf(noWasm !== null)('what a plan sees overhead far from what it cut
     }
   }, 300_000);
 
-  it.skipIf(!existsSync(RVT01))('rvt01\'s tank plan leaves out the outside road and is framed on its tanks', async () => {
+  it.skipIf(!existsSync(RVT01))('a sample model\'s tank plan leaves out the outside road and is framed on its tanks', async () => {
     const plan = await planOf(RVT01, /TANK/);
     expect(plan.lines.some((l) => l.entityId === 35839)).toBe(false);
     expect(plan.bounds.max.x - plan.bounds.min.x, 'the plan is the width of its two tanks').toBeLessThan(10);

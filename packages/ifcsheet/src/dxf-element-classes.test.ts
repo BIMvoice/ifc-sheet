@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Milestone 1 outcome check: by element, the classes the element layer standard had no row for stayed on the pen layers (skole kept 71 529
+ * Milestone 1 outcome check: by element, the classes the element layer standard had no row for stayed on the pen layers (the second large model, of 6 sheets, kept 71 529
  * entities on SEEN). Every class counted in the ten milestone models now has a layer: one that names its discipline on that discipline's
  * (a footing on S-FNDN), one that does not on the generic X-ELEM, never a guessed one. The StandardCase classes go with their base class.
  */
@@ -16,19 +16,19 @@ const layerOf = (ifcClass: string, source = 'SEEN') => resolveCadLayer(elementLa
 
 describe('the element layer standard has a layer for every class of the milestone models', () => {
   it.each([
-    ['IfcBuildingElementProxy', GENERIC_LAYER], // skole 301, schependomlaan 27
-    ['IfcBuildingElementPart', GENERIC_LAYER], // schependomlaan 277, rvt01 10
-    ['IfcElementAssembly', GENERIC_LAYER], // rvt01 1
-    ['IfcCivilElement', GENERIC_LAYER], // rvt01 7
-    ['IfcFlowTerminal', GENERIC_LAYER], // skole 188, bimcollab 16
-    ['IfcFlowSegment', GENERIC_LAYER], // schependomlaan 60, skole 3
-    ['IfcFlowController', GENERIC_LAYER], // skole 88 (11 749 lines over the set)
-    ['IfcEnergyConversionDevice', GENERIC_LAYER], // bimcollab 8 (3 253 lines)
-    ['IfcDistributionElement', GENERIC_LAYER], // schependomlaan 13
+    ['IfcBuildingElementProxy', GENERIC_LAYER], // second large model 301, model A 27
+    ['IfcBuildingElementPart', GENERIC_LAYER], // model A 277, model B 10
+    ['IfcElementAssembly', GENERIC_LAYER], // model B 1
+    ['IfcCivilElement', GENERIC_LAYER], // model B 7
+    ['IfcFlowTerminal', GENERIC_LAYER], // second large model 188, model C 16
+    ['IfcFlowSegment', GENERIC_LAYER], // model A 60, second large model 3
+    ['IfcFlowController', GENERIC_LAYER], // second large model 88 (11 749 lines over the set)
+    ['IfcEnergyConversionDevice', GENERIC_LAYER], // model C 8 (3 253 lines)
+    ['IfcDistributionElement', GENERIC_LAYER], // model A 13
     ['IfcSite', 'C-TOPO'], // every model's terrain: 4 lines each
     ['IfcPlate', GENERIC_LAYER], // a plate that is no curtain panel (a curtain panel goes on A-GLAZ-CURT: curtain-panel.test.ts)
-    ['IfcFooting', 'S-FNDN'], // bimcollab 75, duplex 7
-    ['IfcTransportElement', 'A-FLOR-EVTR'], // rvt01 1
+    ['IfcFooting', 'S-FNDN'], // model C 75, model D 7
+    ['IfcTransportElement', 'A-FLOR-EVTR'], // model B 1
   ])('%s goes on %s', (ifcClass, layer) => {
     expect(layerOf(ifcClass)).toBe(layer);
     expect(layerOf(ifcClass, 'CUT')).toBe(layer);

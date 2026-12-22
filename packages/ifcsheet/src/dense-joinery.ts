@@ -4,7 +4,7 @@
 
 /**
  * A window or door modelled in more detail than a sheet can print (a louvred or shuttered window of hundreds of slats, each with
- * rounded edges: 1,445 projected lines in one square metre in the Rhino export HouseZ) prints as a solid black rectangle at 1:100, where
+ * rounded edges: 1,445 projected lines in one square metre in the Rhino export of a sample model) prints as a solid black rectangle at 1:100, where
  * its lines lie closer than the pen is wide. A drafter draws such a window by its outline. `withLegibleJoinery` does that at a coarse
  * detail level (`atDetailLevel`, the one place the drawing is simplified, so the app and the headless sheets agree): the projected lines
  * of a window or door packed closer than `MIN_LINE_SPACING_M` on average are replaced by the rectangle that bounds them. The window's

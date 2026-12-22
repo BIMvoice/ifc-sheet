@@ -114,7 +114,7 @@ function operationTextAt(dataStore: IfcDataStore, attrs: unknown[] | null, type:
 /**
  * The operation of door `expressId`: its own OperationType, and only when that is NOTDEFINED or absent
  * (IFC2X3 has none on the door) its type's (`typeId`). A USERDEFINED door states no handedness and does not fall through.
- * When neither states one, a door whose Name or whose type's Name says it is a lift door slides (`LIFT_DOOR_OPERATION`): schependomlaan's
+ * When neither states one, a door whose Name or whose type's Name says it is a lift door slides (`LIFT_DOOR_OPERATION`): a sample model's
  * 36 `liftdeur` doors (IFC2X3, an IfcDoorStyle of NOTDEFINED operation) were drawn as a pair of swinging leaves into the shaft (#557).
  */
 export function doorOperationOf(live: Live, expressId: number, typeId: number | null): DoorOperation | null {
@@ -151,7 +151,7 @@ export const LIFT_DOOR_OPERATION: DoorOperation = { motion: 'sliding', hinge: nu
 /**
  * The hand a door is drawn with when neither it nor its type states one (OperationType unset or NOTDEFINED), relative to its own placement:
  * hinged on local -X, the leaf opening to local +Y, i.e. SINGLE_SWING_LEFT. IfcOpenShell's `add_door_representation` defaults
- * `operation_type` to "SINGLE_SWING_LEFT", and a door Bonsai made without stating one (Lloyd's D2 to D5, #679) has exactly that body: hinge at
+ * `operation_type` to "SINGLE_SWING_LEFT", and a door Bonsai made without stating one (a sample model's D2 to D5, #679) has exactly that body: hinge at
  * local x = 0, leaf and arc to +Y, whatever its placement. Used for the flips only: the symbol still draws a wide door as a pair of leaves, as it did.
  */
 export const UNSTATED_DOOR_OPERATION: DoorOperation = { motion: 'swing', hinge: 'left', towards: null, leaves: 1, doubleActing: false };

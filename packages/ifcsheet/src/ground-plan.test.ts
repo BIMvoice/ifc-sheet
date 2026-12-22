@@ -12,7 +12,7 @@ const plan = (id: string, elevation: number, extra: Partial<ProjectView> = {}): 
 const pick = (...views: ProjectView[]) => groundPlan(views)?.id;
 
 describe('the plan that carries the elevation marks and sections (#244)', () => {
-  it('is the ground floor, not the foundation below it (duplex: T/FDN -1.25, Level 1 0, Level 2 3.1)', () => {
+  it('is the ground floor, not the foundation below it (a sample model: T/FDN -1.25, Level 1 0, Level 2 3.1)', () => {
     expect(pick(plan('T/FDN', -1.25), plan('Level 1', 0), plan('Level 2', 3.1), plan('Roof', 6))).toBe('Level 1');
   });
 

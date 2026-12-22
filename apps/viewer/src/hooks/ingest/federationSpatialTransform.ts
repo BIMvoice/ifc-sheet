@@ -17,7 +17,7 @@ export interface PlacementInput { spatialReference: ModelSpatialReference; coord
  * leaves IfcProjectedCRS.VerticalDatum optional, and most files omit it: two
  * models in one projected CRS that BOTH omit it state their heights the same
  * way, so the omission is no reason to refuse. Refusing it was why the
- * BIMcollab Architecture + Structural pair (both EPSG:32760, no datum) failed.
+ * Architecture + Structural pair of a sample model (both EPSG:32760, no datum) failed.
  * One datum stated and the other absent, or two different datums, still refuse.
  */
 function resolveByMapConversions(source: PlacementInput, reference: PlacementInput): SpatialPlacementResult {

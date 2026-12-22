@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The same model gives the same drawing, whatever order its meshes came in from the geometry workers: two issues of Holter
+ * The same model gives the same drawing, whatever order its meshes came in from the geometry workers: two issues of a large model (28 sheets)
  * Tower from one build differed on 17 of 33 PDF streams (2026-12-18), fills painted in another order and overlapping lines
  * joined another way. FZK-Haus's views are cut from its meshes as loaded and with its elements in reverse, and come out the same.
  *

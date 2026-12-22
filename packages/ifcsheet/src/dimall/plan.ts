@@ -36,7 +36,7 @@ const CORNER = 0.01;
 const MIN_MASS = 2;
 /** A mass thicker than this (metres) is more than one wall. */
 const BARE_WALL = 1;
-/** How far (metres) into a wall a string's end may lie, at an inner corner where the facade ends at a wall's core and its finish coat stands proud of it (rvt01's site wall, 12 mm). */
+/** How far (metres) into a wall a string's end may lie, at an inner corner where the facade ends at a wall's core and its finish coat stands proud of it (a sample model's site wall, 12 mm). */
 const ON_WALL = 0.05;
 /** How much further out (paper mm) a string may stand to clear a wall in its way, a site wall in front of the building: beyond that it is left out. */
 const MAX_PUSH_MM = 30;

@@ -23,7 +23,7 @@ import { useFloorplanView } from './useFloorplanView.js';
 
 type Storey = { expressId: number; modelId: string; name: string; elevation: number };
 
-// The tested_sample_project shape: the model spans y 0..3.3 m, "Nivel 2" stands at 3.0 m, so its 1.2 m plan cut is 4.2 m, above the top.
+// The shape of a sample model: the model spans y 0..3.3 m, "Nivel 2" stands at 3.0 m, so its 1.2 m plan cut is 4.2 m, above the top.
 const RANGE = { min: 0, max: 3.3 };
 const NIVEL_2: Storey = { expressId: 2, modelId: 'm', name: 'Nivel 2', elevation: 3.0 };
 const NIVEL_1: Storey = { expressId: 1, modelId: 'm', name: 'Nivel 1', elevation: 0 };

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A louvred window (hundreds of slat edges in one square metre, as in the Rhino export HouseZ, ISSUE_034) printed as a solid black
+ * A louvred window (hundreds of slat edges in one square metre, as in the Rhino export of a sample model) printed as a solid black
  * rectangle on an elevation; a plain window printed as an outline. The coarse level draws the packed one by its outline.
  */
 
@@ -28,7 +28,7 @@ const plain = (entityId: number): DrawingLine[] => [
 const of = (lines: DrawingLine[]) => ({ lines, cutPolygons: [], projectionPolygons: [] } as unknown as Drawing2D);
 const ids = (d: Drawing2D, id: number) => d.lines.filter((l) => l.entityId === id);
 
-describe('a window too fine to print is drawn by its outline (ISSUE_034 HouseZ)', () => {
+describe('a window too fine to print is drawn by its outline (a sample model)', () => {
   it('replaces the 600 lines of a louvred window by the rectangle that bounds them', () => {
     const out = withLegibleJoinery(of(slats(1, 'IfcWindow', 300)));
     const mine = ids(out, 1);

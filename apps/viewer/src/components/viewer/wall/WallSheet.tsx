@@ -82,7 +82,7 @@ export const WallSheet = forwardRef<SVGSVGElement, WallSheetProps>(function Wall
 /**
  * Each viewport's drawing state (generating, failed, empty) over the paper. Screen only: laid over the paper's SVG, never
  * inside it, so no export reads it. Its own component, reading only this sheet's views: the sheet read every view's entry,
- * so every progress tick of any view drew every sheet again (about 800 times each on Holter's Wall, 2026-12-18).
+ * so every progress tick of any view drew every sheet again (about 800 times each on the Wall of a large model (28 sheets; 2026-12-18).
  */
 function ViewportStates({ sheet, boxOf, pxPerMm }: { sheet: ProjectSheet; boxOf: SheetContent['boxOf']; pxPerMm: number }) {
   const viewports = sheet.viewports ?? [];

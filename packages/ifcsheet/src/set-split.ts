@@ -10,7 +10,7 @@
  * instead of raising the paper for the whole set. Plans print in pairs, but
  * not at the price of A0: when the pairs would need A0 and one plan per sheet
  * reaches 1:100 on A1, the plans are split on A1 (decided
- * 2026-12-18: BIMcollab's two plans stacked need 583 mm of height where A1 has
+ * 2026-12-18: a sample model's two plans stacked need 583 mm of height where A1 has
  * 524, so it went on A0; now it is one plan per A1 sheet). Rows that fit as a
  * pair are never split. When even a single view is too large for the largest
  * paper, the set is made on that paper unsplit.

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Milestone 1 reprint, 2026-12-17: C20's and rvt01's two 43 m plans side by side needed 955 mm of A1's 821, so both sets
+ * Milestone 1 reprint, 2026-12-17: model A's and model B's two 43 m plans side by side needed 955 mm of A1's 821, so both sets
  * went to A0 with every sheet mostly empty. A pair that does not fit side by side is stacked when that fits, before a larger
  * paper, and never to draw it finer than 1:100.
  */
@@ -14,7 +14,7 @@ import type { ProjectView } from './document.js';
 
 const plan = (id: string, elevationM: number): ProjectView => ({ id, name: id, createdAt: 0, kind: 'plan', level: { name: id, elevation: elevationM, storeyGlobalIds: [] }, cutHeight: 1.2 } as ProjectView);
 const views = [plan('p0', 0), plan('p1', 3)];
-// C20-Institute-Var-2's footprint: 44.0 x 19.0 m.
+// Model A's footprint: 44.0 x 19.0 m.
 const c20: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 44, y: 15.3, z: 19 } };
 const pair = [{ w: 44, h: 19 }, { w: 44, h: 19 }];
 

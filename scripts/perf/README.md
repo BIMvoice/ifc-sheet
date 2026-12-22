@@ -3549,7 +3549,7 @@ paid on every mesh of every regeneration; weld by number, and per vertex.
 ## Skip property relationships by their bytes before parsing them (IfcSheet #154)
 
 A floor plan's roofs read every roof's spec in one pass over the model's
-`IfcRelDefinesByProperties` (`readRoofSystems`). On the 56 MB Skolebygg sample
+`IfcRelDefinesByProperties` (`readRoofSystems`). On a second large model (6 sheets), 56 MB,
 that pass parsed all 44,477 relationships to find the few that name one of its
 39 roofs, about 78 ms in one task while the Wall draws its first plan.
 `AnchorEntityReader.mayReferTo` now scans a source relationship's STEP bytes for
@@ -3568,7 +3568,7 @@ created or edited entities, encoded strings and exponents are always parsed.
 
 A plan's door and window symbols (`apps/viewer/src/drafting/opening-symbols.ts`)
 take each opening's minimum-area rectangle from the convex hull of every
-projected vertex of its meshes. On the 56 MB Skolebygg sample a storey's plan
+projected vertex of its meshes. On a second large model (6 sheets), 56 MB, a storey's plan
 projects about 250,000 vertices for 208 doors and windows (about 1,200 each),
 allocated one object per vertex and sorted per element: 33 to 49 ms of a 110 ms
 styling task. Every plan also re-read the height range of all 3,608 door and
@@ -3619,13 +3619,13 @@ Lessons:
 - `scripts/check-tla-chunk-await.mjs` now fails if a chunk the page evaluates
   at start (`index.html`'s module scripts and their static imports) is wrapped.
 
-## Outline depth along a line: same faces, coarse grid, nearest first (IfcSheet #557, ISSUE_068)
+## Outline depth along a line: same faces, coarse grid, nearest first (IfcSheet #557, a second large model)
 
 #779 gives every mesh outline line the depth of its own element's surface
 (`packages/drawing-2d/src/outline-depth.ts`, `refineOutlineDepths`; the faces
 and their grid are in `face-grid.ts`). Each line clips every face of its
 element within one raster pixel (about 10 cm on a 100 m drawing), nearly all
-of a door's or a wall's faces: on the 56 MB Skolebygg sample an elevation
+of a door's or a wall's faces: on a second large model (6 sheets), 56 MB, an elevation
 refines 139,000 lines against some 120 faces each, and one views pass went from
 89 s before #779 to about 300 s. Three changes, all with the same drawing:
 
@@ -3645,22 +3645,22 @@ refines 139,000 lines against some 120 faces each, and one views pass went from
 
 Measured interleaved, 3 runs, medians of the views pass (`generateViewDrawings`
 of the default set, built packages, efficiency cores under load from four other
-agents), base `ee16b1445`: Skolebygg 317.6 s to 147.5 s, ISSUE_159 82.4 s to
+agents), base `ee16b1445`: the second large model 317.6 s to 147.5 s, model A 82.4 s to
 31.8 s, FZK-Haus 12.0 s to 5.8 s, bloc-p4 17.0 s to 15.7 s. Every view's lines
 and cut faces hash the same as main on all four models in all runs. Lessons:
 
 - Which faces a line meets depends on the fine grid's cell layout: `clipToFace`
   grows a triangle by moving each edge out by `reach`, whose corner reaches
   `reach / sin(half the angle)` past a sliver's tip, outside the box the grid
-  files it under. A coarse grid alone changed 0.9% of Skolebygg's North
+  files it under. A coarse grid alone changed 0.9% of the second large model's North
   Elevation lines. Keeping the fine cell ranges as a filter kept the output and
   still gave the coarse grid's speed. Clipping the grown triangle to its grown
   box makes the result independent of the cells, but it moved 23 of FZK's 160
   North Elevation lines (the rafter tails end 18 mm higher) and 117 of
-  ISSUE_159's 1,366 South Elevation lines, and re-records goldens: a drawing
+  model A's 1,366 South Elevation lines, and re-records goldens: a drawing
   decision, not a perf change, left out here.
 - Skipping the faces after the cut-off outright moved line ends by up to 6 cm
-  on ISSUE_159: `simplify` is greedy, so a breakpoint on a stretch the envelope
+  on model A: `simplify` is greedy, so a breakpoint on a stretch the envelope
   does not bend still changes where it splits the line, and the classifier then
   samples the pieces differently. Keep every face's breakpoints.
 - The hash of every view per run caught that 6 cm draft; timing alone did not.
@@ -3669,7 +3669,7 @@ and cut faces hash the same as main on all four models in all runs. Lessons:
 
 A whole-model elevation spent most of its time in the hidden-line stage, and most of that in `refineOutlineDepths`
 (`depthAlong` and `facesOf`: the depth of each outline line along its own element's faces), for lines that end up
-hidden: on the skolebygg and ISSUE_098 elevations about 97% of all lines are hidden behind the facade. A line's
+hidden: on the elevations of a second large model (6 sheets) and of another model about 97% of all lines are hidden behind the facade. A line's
 refined depth is never nearer than its element's nearest vertex, its own depth or the cut, so a line whose every
 pixel in the raster is nearer than that, with no pixel of its own element beside one, reads hidden whatever depth it
 gets (`hiddenBehindOthers`, `hidden-line-own.ts`), and now passes through unrefined. Two more cuts in the same views:
@@ -3688,7 +3688,7 @@ them (the FZK golden's HIDDEN pen hash, same paths and points). Lessons:
   size of #863's largest mesh (20,722 vertices) took 103 s in one call, without a tick. Walk the rows near the
   triangle; the same per-pixel test keeps the same pixels.
 - Not reproduced: the user's 62 s silence. On our fixtures the longest stretch without a tick is under 3 s, also on
-  Holter (4.5 M vertices); the sliver mesh is the one measured way a single step outlasts the watchdog.
+  a large model (28 sheets, 4.5 M vertices); the sliver mesh is the one measured way a single step outlasts the watchdog.
 
 ## Repeated bodies: a copy's outline, clip and own depth come from the first one (IfcSheet #913)
 
@@ -3715,16 +3715,16 @@ bloc-p4 view has the same lines, coordinates and cut polygons to the bit. Lesson
   their source in a private field, which a spread and a structured clone drop.
 - Not shared: copies turned differently to the view, the silhouette path (a custom plane, a vector 3D view), the cut.
 
-## IfcSheet set builds: the overlap merge was a third of Holter's set (2026-12-18)
+## IfcSheet set builds: the overlap merge was a third of a large model's set (2026-12-18)
 
-Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the worker's profile summed by the file each sample is in. Layout is under 0.1 s on every model. On the large models the cost is drawing-2d's hidden lines and projection (16 to 42 s), parse and geometry (up to 19 s), and garbage collection. The one outlier was `line-overlap.ts`, the merge of lines drawn on one line (#1111): 34 s of Holter Tower's set, and about 56 s with the garbage it left (the set took 107 s with the merge switched off).
+Measured with `node --cpu-prof` on `ifcsheet build`, one model at a time, the worker's profile summed by the file each sample is in. Layout is under 0.1 s on every model. On the large models the cost is drawing-2d's hidden lines and projection (16 to 42 s), parse and geometry (up to 19 s), and garbage collection. The one outlier was `line-overlap.ts`, the merge of lines drawn on one line (#1111): 34 s of the set of a large model (28 sheets), and about 56 s with the garbage it left (the set took 107 s with the merge switched off).
 
 - **Dead end:** numeric cell keys in place of strings. No change, because building the keys was not the cost.
 - **Win:**
   - list a cell's lines by direction (16 bins over half a turn, lines under 1.2 cm apart), so a line meets only lines that can lie on it;
   - merge the bins in registration order, so the result is byte-identical;
   - stamp lines in place of a per-query set, and reuse the cell scratch.
-  Merge self time went from 34 to 18 s. Holter's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
+  Merge self time went from 34 to 18 s. The large model's set took 157 and 182 s before and 140 and 141 s after, in alternating runs at load under 6. DXF hashes are identical on twelve models.
 - **Left:** half of the remaining merge is queries from curve facets under 1.2 cm, which can point anywhere and so still meet every line in their cells. The next lever would index them by offset as well as direction.
 
 ## IfcSheet set builds: the overlap merge's grid without garbage (2026-12-21)

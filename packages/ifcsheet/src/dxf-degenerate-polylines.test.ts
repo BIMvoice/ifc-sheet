@@ -5,7 +5,7 @@
 /**
  * No zero-length segment in a written LWPOLYLINE. The writer prints 4 decimals, so a segment shorter than that collapsed to one point, and the
  * viewport-label bubble (two half-circles joined) repeated its joining vertex and closed on a repeat of its first. FreeCAD's C++ DXF importer
- * aborts the whole file on the first such segment: before this, every paper DXF of FZK and skolebygg failed to open there.
+ * aborts the whole file on the first such segment: before this, every paper DXF of FZK and a second large model (6 sheets) failed to open there.
  */
 
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';

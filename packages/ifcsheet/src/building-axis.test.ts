@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A building turned in its geometry, not its placement (the M1 review of ISSUE_034 HouseZ: its walls run 31.5 degrees off
+ * A building turned in its geometry, not its placement (the M1 review of a sample model: its walls run 31.5 degrees off
  * the world's axes while every placement is square, so its plans printed rotated on the paper and its elevations saw the
  * facades at an angle). On `__fixtures__/rotated-walls.ifc`, four walls round a 4 x 2 m box turned 30 degrees in the walls'
  * own placement, through the CLI's own path (`openModel`, `generateDefaultSet`, `generateViewDrawings`): the axis is read
@@ -64,7 +64,7 @@ describe('wallAxisRotation', () => {
     expect(wallAxisRotation([wallMesh([[30, 10], [120, 6], [210, 10]])])! / DEG).toBeCloseTo(30, 4);
     const across = wallAxisRotation([wallMesh([[89.8, 5], [0.2, 5]])])! / DEG;
     expect(Math.min(across, 90 - across)).toBeLessThan(0.01);
-    // A short wall at 10 degrees does not outweigh the long ones at 58.5 (HouseZ's).
+    // A short wall at 10 degrees does not outweigh the long ones at 58.5 (the sample model's).
     expect(wallAxisRotation([wallMesh([[58.5, 20], [148.5, 12], [10, 2]])])! / DEG).toBeCloseTo(58.5, 4);
     // Walls every way: no direction holds half of them.
     expect(wallAxisRotation([wallMesh([[0, 4], [20, 4], [40, 4], [60, 4], [75, 4]])])).toBeNull();

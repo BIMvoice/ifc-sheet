@@ -347,7 +347,7 @@ function splitAtGround(l: DrawingLine, y: number): DrawingLine[] {
 
 /**
  * `l` running from its higher end down (from its left end when level). A dash starts where its line starts, so two walls that
- * meet on one edge, drawn in opposite directions, put their dashes in each other's gaps and the edge prints solid (the duplex
+ * meet on one edge, drawn in opposite directions, put their dashes in each other's gaps and the edge prints solid (a sample model's
  * South elevation): turned one way, they dash in step.
  */
 export function downward(l: DrawingLine): DrawingLine {

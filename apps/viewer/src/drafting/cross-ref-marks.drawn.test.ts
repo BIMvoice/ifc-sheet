@@ -15,7 +15,7 @@ import type { DraftEntity, Pt } from './types';
 const measure = { widthOf: textWidthEm, frame: { up: 1 as const, right: 1 as const } };
 
 /**
- * Audit #245: on the Schependomlaan plan the west elevation label "2 / A-202"
+ * Audit #245: on the plan of a sample model the west elevation label "2 / A-202"
  * printed over the section reference "1 / A-301". The mark was placed clear of
  * it, but where the label is DRAWN is not where its box is: the plan draws a
  * text turned a quarter turn the other way round (`readableDeg` folds a

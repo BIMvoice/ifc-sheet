@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A running issue says where it is and can be stopped, by the real issue: Holter's set took five minutes in the app with
+ * A running issue says where it is and can be stopped, by the real issue: the set of a large model (28 sheets) took five minutes in the app with
  * nothing on screen but a disabled button (2026-12-18). Each sheet is reported as it is drawn, then the files; stopped
  * between two sheets, nothing is built and nothing is recorded.
  */

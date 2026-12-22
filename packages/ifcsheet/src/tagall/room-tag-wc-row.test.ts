@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A row of WCs at 1:200, each too small for its tag even cut down, as the school (ISSUE_068) has them: after #904 the
+ * A row of WCs at 1:200, each too small for its tag even cut down, as the school (a second large model, 6 sheets) has them: after #904 the
  * tags of WC 01094 and 01095 lay over each other and over the wall between them, and the leader of 01011 ran 24.5 mm
  * across a wall and a door tag. TAGALL now keeps every room tag off the others and off the cut, and a leader at most
  * 12 mm long on paper that crosses no wall but the one it enters its room through.
@@ -68,7 +68,7 @@ const boxOf = (d: DraftEntity): Rect => {
 };
 const name = (d: DraftEntity) => (d.shape.type === 'text' ? d.shape.text.split('\n')[0] : d.id);
 
-describe('a row of WCs too small for their tags (#904 follow-up, ISSUE_068 WCs 01094 and 01095)', () => {
+describe('a row of WCs too small for their tags (#904 follow-up, second large model WCs 01094 and 01095)', () => {
   for (const n of [2, 3]) it(`${n} WCs side by side: every one tagged, no tag over another or over a wall, every leader short and crossing no other wall`, () => {
     const { tags, walls, rooms } = wcRow(n);
     expect(tags).toHaveLength(n);

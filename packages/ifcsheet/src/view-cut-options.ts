@@ -70,7 +70,7 @@ const overhead = (l: Line): boolean => l.category !== 'cut' && l.visibility !== 
 /**
  * `drawing` without the elements it sees overhead that lie wholly away from what it cuts: farther than `OVERHEAD_REACH_M`
  * outside the box of its cut faces and cut lines. The overhead band ends at the floor of the storey above, which is that
- * storey's lowest point, so the element that sets it is drawn by its underside however far it lies: rvt01's outside road,
+ * storey's lowest point, so the element that sets it is drawn by its underside however far it lies: a sample model's outside road,
  * 13 m from the underground tanks, framed the tank plan 70 m wide. A roof's eaves or a canopy beside the walls stay.
  * The bounds are those of what is kept when anything is left out; a drawing that cuts nothing is returned as it is.
  */

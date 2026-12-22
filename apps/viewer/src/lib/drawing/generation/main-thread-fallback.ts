@@ -57,7 +57,7 @@ export function subscribeMainThreadDrawings(listener: (waiting: number) => void)
  * synchronous cut that the page cannot interrupt, and a large one froze the
  * reporter's page for more than five minutes (#863): a frozen page is worse
  * than a view that says it could not be drawn. Measured in the production
- * build, the main thread cut about 230,000 vertices a second (skolebygg, 1.65 M
+ * build, the main thread cut about 230,000 vertices a second (on a second large model (6 sheets), 1.65 M
  * vertices, 7.3 s for its largest view), so this keeps a view to about a
  * second and a half.
  */

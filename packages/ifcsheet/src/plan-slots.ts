@@ -4,10 +4,10 @@
 
 /**
  * A sheet of plans with its slots sized to what the plans draw. The set lays every plan out in a slot the size of the
- * building's footprint (`viewExtent`), so a floor much smaller than the building sits in a large empty frame: rvt01's upper
- * floors draw 18 to 20 m in a 43 m slot, ISSUE_098's top floors 25 to 30 m in a 118 x 162 m one (measured 2026-12-18). The
+ * building's footprint (`viewExtent`), so a floor much smaller than the building sits in a large empty frame: model A's upper
+ * floors draw 18 to 20 m in a 43 m slot, model B's top floors 25 to 30 m in a 118 x 162 m one (measured 2026-12-18). The
  * slot cannot be known before the drawing: the engine clips a drawing to its slot, and a floor's own elements say too
- * little (rvt01's ground floor holds 15 m of elements and draws 30 m), so it is measured on the drawings once they are made.
+ * little (model A's ground floor holds 15 m of elements and draws 30 m), so it is measured on the drawings once they are made.
  *
  * All plans of one sheet share one room and one centre, the box all their drawings fill, so they stay in line with
  * each other (decided 2026-12-18). Only the slots tighten: the scale, the paper and which plans are on the sheet stay.
@@ -87,7 +87,7 @@ export function withPlanSlots(sheet: ProjectSheet, views: readonly ProjectView[]
 
 /**
  * The box `drawing` fills, measured on its lines and faces; null for none. Not its `bounds`: those are the generator's, and
- * what is added after it is not in them (rvt01's gate level prints 43 m wide, its bounds say 30 m).
+ * what is added after it is not in them (model A's gate level prints 43 m wide, its bounds say 30 m).
  */
 export function drawnBoundsOf(drawing: Pick<Drawing2D, 'lines' | 'cutPolygons' | 'projectionPolygons'> | null | undefined): DrawnBounds | null {
   if (!drawing) return null;

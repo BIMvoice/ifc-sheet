@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The main-thread cost of annotating a large set (#333), on the school building (Skolebygg), which is not in the repository:
+ * The main-thread cost of annotating a large set (#333), on the school building of a second large model (6 sheets), which is not in the repository:
  * set `SKOLEBYGG_IFC` to its path to run this. The drawings are made first (in the app they come from the generation worker, off
  * the page); what is measured is the batch itself, the part that runs on the page: the longest stretch it holds the page for
  * (the event loop's longest delay while it runs) and the longest it goes between two yields.

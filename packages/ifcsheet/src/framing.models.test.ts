@@ -7,8 +7,8 @@
  * "unchanged" extent is measured here from the mesh vertices with a plain
  * loop, not through the framing helper, so the helper cannot agree with itself.
  *
- * AC20-FZK-Haus and bloc-p4 are in the repository. The Ara3D samples (Skolebygg,
- * Duplex, Schependomlaan) are read from the ifc-lite checkout when it is there
+ * AC20-FZK-Haus and bloc-p4 are in the repository. The Ara3D samples (a second large model
+ * of 6 sheets and two others) are read from the ifc-lite checkout when it is there
  * (`IFC_LITE_MODELS`, default `~/dev/ifclite/tests/models`) and skipped when not.
  */
 
@@ -29,7 +29,7 @@ const ARA3D = join(process.env.IFC_LITE_MODELS ?? join(homedir(), 'dev/ifclite/t
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const noWasm = !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
 
-/** FZK-Haus with a 0.6 x 0.8 x 1 m survey cube (a marker is small by the 13 m house) `west` metres out, contained in its storey, as the Skolebygg sample has one. */
+/** FZK-Haus with a 0.6 x 0.8 x 1 m survey cube (a marker is small by the 13 m house) `west` metres out, contained in its storey, as a second large model (6 sheets) has one. */
 function withFarMarker(source: string, west: number): string {
   const rows = [
     `#900001= IFCCARTESIANPOINT((${-west}.,0.,0.));`,
