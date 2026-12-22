@@ -21,6 +21,7 @@ import { buildHandover, type HandoverWorkbook } from './handover';
 import { loadedModels, registerWorkbook } from './handover-collect';
 import { projectPacOpis } from './pac-opis';
 import { buildIssuePdf, type PdfLabels } from './pdf-build';
+import { isAbort } from './turns';
 import { titleBlockOf } from '@/project/title-block';
 import { effectiveTitleBlock } from '@/project/title-block-model';
 import { rasterViewNames } from '@/project/view-raster';
@@ -53,7 +54,7 @@ export interface IssueOptions {
   readModel?: () => Promise<ModelSnapshot | null>;
   /** Told what is being done, for the person to follow a long issue: each sheet as it is drawn, then the files being written. */
   onProgress?: (progress: IssueProgress) => void;
-  /** Stops the issue before its files are built: nothing is issued and nothing is recorded. */
+  /** Stops the issue while its sheets are drawn or its PDF is written: nothing is issued, nothing is handed over and nothing is recorded. */
   signal?: AbortSignal;
   /** Handover: the schedules as workbooks, read once the sheets are drawn (`handover-collect.ts`). Without it the package holds none. */
   handoverSchedules?: () => Promise<HandoverWorkbook[]>;
@@ -142,18 +143,28 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   if (failed.length > 0) return { plan, pdf: null, csv, zip: null, lines: [...lines, ...failed.map((f) => failureLine(f)), { key: 'issue.msg.notIssued', params: {} }] };
   options.onProgress?.({ stage: 'files' });
   const project = useProjectStore.getState();
+  // What a Cancel while the files are written answers: the lines said before them (not a warning of a PDF nobody gets), no file.
+  const saidBefore = lines.length;
+  const cancelled = (): IssueResult => ({ plan, pdf: null, csv, zip: null, lines: [...lines.slice(0, saidBefore), { key: 'issue.msg.cancelled', params: {} }] });
   let pdf: Uint8Array | null = null;
   let zip: Uint8Array | null = null;
   let files: string[] | undefined;
   if (options.format === 'pdf' || options.format === 'handover') {
     const projectFields = effectiveTitleBlock();
     const projectName = plan.sheets.map((s) => titleBlockOf(s.sheet, projectFields, project.name).project).find((n) => n) || project.name;
-    pdf = await buildIssuePdf(plan, svgs, projectName, pdfLabels(), { archival: options.archival, onWarning: (w) => lines.push(w), ...(options.pac ? { opis: projectPacOpis(plan.sheets.map((s) => s.sheet), options.pac.locale) } : {}) });
+    try {
+      pdf = await buildIssuePdf(plan, svgs, projectName, pdfLabels(), { archival: options.archival, signal: options.signal, onWarning: (w) => lines.push(w), ...(options.pac ? { opis: projectPacOpis(plan.sheets.map((s) => s.sheet), options.pac.locale) } : {}) });
+    } catch (err) {
+      // Stopped while the PDF was written: there are no bytes, and what follows (the package, the record) is not reached.
+      if (isAbort(err)) return cancelled();
+      throw err;
+    }
     if (options.format === 'handover') {
-      const built = buildHandover({
-        pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, dxfViews, models: loadedModels(),
-        schedules: await options.handoverSchedules?.() ?? [], register: await registerWorkbook(plan, listLabels()),
-      });
+      const schedules = await options.handoverSchedules?.() ?? [];
+      const register = await registerWorkbook(plan, listLabels());
+      // The workbooks took turns of their own; the package itself is built in one go.
+      if (options.signal?.aborted) return cancelled();
+      const built = buildHandover({ pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, dxfViews, models: loadedModels(), schedules, register });
       zip = built.zip;
       files = built.files.map((f) => f.name);
       pdf = null;
@@ -174,6 +185,8 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
     perSheet.forEach((f, i) => { files[names[i]] = f.data; });
     zip = zipSync(files);
   }
+  // The last look at a Cancel: from here to the record there is no turn of the event loop, so none can arrive after it.
+  if (options.signal?.aborted) return cancelled();
   // A book is a print for one recipient, not an issue of the set: nothing is recorded, so the next issue is compared with the last real one.
   if (options.book) {
     lines.push({ key: 'issue.msg.done', params: { name: plan.name, date: plan.date, count: plan.sheets.length, format: options.format.toUpperCase() } });

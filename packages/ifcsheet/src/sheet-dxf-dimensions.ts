@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The parts of each whole linear dimension on a sheet (`SheetStroke.dimension`): its lines, its ticks and its figure, which the DXF
+ * The parts of each whole dimension on a sheet (`SheetStroke.dimension` or `curved`): its lines, its ticks and its figure, which the DXF
  * writes as one DIMENSION entity and its block (`DxfR2000.dimension`) instead of loose lines and text. The layout pushes a dimension's
  * strokes one after the other and its figure after them, all with the dimension's `ref`, so a view placed twice keeps its two apart.
  */
@@ -12,8 +12,8 @@ import type { SheetText } from './sheet-graphic.js';
 import type { SheetStroke } from './sheet-stroke.js';
 
 export interface DimensionGroup {
-  /** The stroke of the dimension's lines, which carries `dimension`. */
-  line: SheetStroke & { dimension: NonNullable<SheetStroke['dimension']> };
+  /** The stroke of the dimension's lines, which carries `dimension` (linear) or `curved` (radius, diameter, angular). */
+  line: SheetStroke;
   /** Its lines and ticks, in the order drawn. */
   strokes: SheetStroke[];
   figure: SheetText;
@@ -25,8 +25,8 @@ export function dimensionGroups(strokes: readonly SheetStroke[], texts: readonly
   let current: { entity: string; strokes: SheetStroke[] } | null = null;
   for (const s of strokes) {
     const entity = s.ref?.entity;
-    if (s.dimension && entity !== undefined) {
-      const group = { line: s as DimensionGroup['line'], strokes: [s] };
+    if ((s.dimension || s.curved) && entity !== undefined) {
+      const group = { line: s, strokes: [s] };
       open.set(entity, [...(open.get(entity) ?? []), group]);
       current = { entity, strokes: group.strokes };
     } else if (current && entity === current.entity && s.ref?.part === 'tick') current.strokes.push(s);
