@@ -117,7 +117,7 @@ describe('the drafting faults of the sheets, in the app (#994)', { skip }, () =>
     // Cancel is pressed as soon as the list says which view it draws.
     const cancelled = whenShown(ui, /Checking… drawing view \d+ of \d+/, () => click(button(ui, /^Cancel$/)));
     click(button(ui, /^Check the drawings$/));
-    const status = () => ui.querySelector('[role="status"]');
+    const status = () => ui.querySelector('output'); // an <output> is the page's status role
     assert.match(status()?.textContent ?? '', /^Checking…/, 'it says so before the first view is drawn');
     assert.equal(button(ui, /^Check the drawings$/).disabled, true);
     await cancelled;
