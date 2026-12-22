@@ -20,6 +20,7 @@ import { northOfStore } from './true-north.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
 import { containerIndexOf, meshesOfView } from './container-index.js';
 import { drawnBoundsOf, withPlanSlots } from './plan-slots.js';
+import { inElementOrder } from '@ifc-lite/drawing-2d';
 import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
@@ -83,8 +84,12 @@ export function headlessMaterialOf(dataStore: NonNullable<OpenedModel['dataStore
 }
 
 /** Every sheet of `set` as shapes on its paper, in set order, the drawings cut from the building's meshes and clipped to the room the layout made for them. */
-export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'buildingMeshes' | 'extent'> & Partial<Pick<OpenedModel, 'meshes' | 'dataStore' | 'coordinateInfo'>>, options: SheetGraphicsOptions = {}): Promise<SheetGraphic[]> {
+export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'buildingMeshes' | 'extent'> & Partial<Pick<OpenedModel, 'meshes' | 'dataStore' | 'coordinateInfo'>>, options: SheetGraphicsOptions = {}): Promise<SheetGraphic[]> {
   const { document: doc, levels } = set;
+  // The meshes by element (`inElementOrder`), as the generator takes them: the symbols, the coloured surfaces and the colour
+  // schemes are read from the same meshes, and come out in their order (the door drawn first, the face painted first of two
+  // at one depth). A set is then the same from the meshes in any order; meshes in that order already are left as they are.
+  const model: typeof given = { ...given, buildingMeshes: inElementOrder(given.buildingMeshes), ...(given.meshes ? { meshes: inElementOrder(given.meshes) } : {}) };
   const terrain = terrainMeshesOf(model.meshes, model.dataStore);
   // A view limited to spatial containers (#933) reads symbols, contours, rooms and surfaces from what they keep, as the drawing is.
   const containers = model.dataStore ? containerIndexOf(model.dataStore) : undefined;

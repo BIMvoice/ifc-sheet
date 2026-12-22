@@ -26,10 +26,11 @@ export function inElementOrder<T extends ElementItem>(items: T[]): T[] {
   let ordered = true;
   for (let i = 1; i < items.length && ordered; i++) ordered = before(items[i - 1], items[i]) <= 0;
   if (ordered) return items;
-  return items
-    .map((item, i) => ({ item, i }))
-    .sort((a, b) => before(a.item, b.item) || a.i - b.i)
-    .map(({ item }) => item);
+  // The places sorted, not a pair made per item: a large model's list is a million meshes long.
+  const order = new Uint32Array(items.length);
+  for (let i = 0; i < order.length; i++) order[i] = i;
+  order.sort((a, b) => before(items[a], items[b]) || a - b);
+  return Array.from(order, (i) => items[i]);
 }
 
 /** What `inElementOrder` reads of an item: its element, and whatever geometry it carries (a mesh's, a profile's). */
