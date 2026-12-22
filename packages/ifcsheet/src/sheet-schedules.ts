@@ -71,15 +71,16 @@ export function scheduleGraphics(layout: ScheduleLayout, vp: Pick<SheetViewport,
   const strokes: SheetStroke[] = [];
   const texts: SheetText[] = [];
   for (const p of layout.prims) {
-    if (p.kind === 'line') strokes.push({ colour: '#000000', width: p.w, runs: clip([at(p.x1, p.y1), at(p.x2, p.y2)]) });
+    // On the schedule's DXF layer, as the app's sheet tags its schedule (`ScheduleGraphic`): by element that is A-ANNO-SCHD.
+    if (p.kind === 'line') strokes.push({ colour: '#000000', width: p.w, layer: 'SCHEDULE', runs: clip([at(p.x1, p.y1), at(p.x2, p.y2)]) });
     else if (p.kind === 'path') {
       const pts = p.pts.map((q) => at(q.x, q.y));
-      strokes.push({ colour: '#000000', width: p.w, ...(p.dashed ? { dash: [1.2, 0.8] } : {}), runs: clip(p.closed ? [...pts, pts[0]] : pts) });
+      strokes.push({ colour: '#000000', width: p.w, layer: 'SCHEDULE', ...(p.dashed ? { dash: [1.2, 0.8] } : {}), runs: clip(p.closed ? [...pts, pts[0]] : pts) });
     } else {
       const where = at(p.x, p.y);
       // A text whose anchor the clip cuts away is not on the sheet.
       if (layout.fit && !pointInBox(where, box)) continue;
-      texts.push({ at: where, text: p.text, size: p.size, align: p.anchor === 'middle' ? 'center' : p.anchor === 'end' ? 'right' : 'left', ...(p.rotate ? { angle: -p.rotate } : {}), ...(p.bold ? { bold: true as const } : {}), ...(face ? { face } : {}) });
+      texts.push({ at: where, layer: 'SCHEDULE', text: p.text, size: p.size, align: p.anchor === 'middle' ? 'center' : p.anchor === 'end' ? 'right' : 'left', ...(p.rotate ? { angle: -p.rotate } : {}), ...(p.bold ? { bold: true as const } : {}), ...(face ? { face } : {}) });
     }
   }
   return { strokes, texts, box };

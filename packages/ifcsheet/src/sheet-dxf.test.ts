@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 import type { CadLayerRule } from './cad-layers.js';
 import { dxfText } from './__fixtures__/dxf-text.js';
 import type { SheetGraphic } from './sheet-graphic.js';
+import { scheduleGraphics } from './sheet-schedules.js';
+import type { ScheduleLayout } from './schedule-prim.js';
 
 const run = (y: number) => [{ x: 10, y }, { x: 60, y }];
 const sheet: SheetGraphic = {
@@ -62,5 +64,22 @@ describe('the sheet DXF (#619)', () => {
     expect(layers.has('A-WALL-CUT')).toBe(true);
     expect(layers.has('CUT')).toBe(false);
     expect(layers.has('SEEN')).toBe(true);
+  });
+
+  // From the command line a schedule's rules and texts were the sheet's own (A-ANNO-MISC by element), where the app's sheet puts them on
+  // SCHEDULE (A-ANNO-SCHD): the same sheet gave two files that named different layers.
+  it('puts a schedule placed on the sheet on the schedule layer, as the app does', () => {
+    const layout: ScheduleLayout = {
+      width: 60, height: 20,
+      prims: [
+        { kind: 'line', x1: 0, y1: 0, x2: 60, y2: 0, w: 0.35 },
+        { kind: 'path', pts: [{ x: 0, y: 8 }, { x: 60, y: 8 }], w: 0.18, dashed: true },
+        { kind: 'text', x: 2, y: 5, text: 'Doors', size: 3, anchor: 'start' },
+      ],
+    };
+    const g = scheduleGraphics(layout, { x: 200, y: 150 });
+    const scheduled: SheetGraphic = { ...sheet, pens: [], symbols: { strokes: [], solids: [] }, frame: [], texts: g.texts, strokes: g.strokes };
+    expect([...entityLayers(dxfText(scheduled)).keys()].sort()).toEqual(['SCHEDULE']);
+    expect([...entityLayers(dxfText(scheduled, { layers: 'element' })).keys()].sort()).toEqual(['A-ANNO-SCHD']);
   });
 });

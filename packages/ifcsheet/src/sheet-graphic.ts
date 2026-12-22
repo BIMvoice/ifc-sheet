@@ -86,8 +86,8 @@ export interface SheetText extends ModelTags {
   face?: { font: 'sans' | 'serif' | 'mono'; italic: boolean };
   /** CSS colour (a drafted text's style colour or its layer's); absent: black. */
   colour?: string;
-  /** The DXF layer the app's sheet puts this text on (`TITLEBLOCK`, `VIEWPORT-LABELS`, `SITE-SYMBOLS`); absent: the sheet's own (#619). */
-  layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS';
+  /** The DXF layer the app's sheet puts this text on (`TITLEBLOCK`, `VIEWPORT-LABELS`, `SITE-SYMBOLS`, `SCHEDULE`); absent: the sheet's own (#619). */
+  layer?: 'TITLEBLOCK' | 'VIEWPORT-LABELS' | 'SITE-SYMBOLS' | 'SCHEDULE';
   /** A drafted text's drafting layer, as the app's sheet tags it (`layerTags`); it wins over `layer` and names the DXF layer (#619). */
   dxf?: DxfTags;
   /** The title block field this line shows (`titleBlockField`): the DXF writes it as an editable attribute of the title block's block. */

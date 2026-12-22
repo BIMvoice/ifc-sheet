@@ -158,14 +158,16 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   /** A drafted or annotation stroke, on the paper or (`frame`) in the model. */
   const stroke = (s: SheetStroke, frame?: ModelFrame) => {
     const to = frame ? (q: Point2D) => modelPoint(frame, q) : flip;
-    const draw = () => (s.fill ? solid(s.runs, 'SHEET', s.width, s.colour, s.dxf, to) : runs(s.runs, 'SHEET', s.width, s.colour, !!s.dash, s.dxf, {}, to, !!s.arc));
+    // A schedule's rules are on the schedule's layer, as on the app's sheet; any other stroke not drafted on a layer is the sheet's own.
+    const role = s.layer ?? 'SHEET';
+    const draw = () => (s.fill ? solid(s.runs, role, s.width, s.colour, s.dxf, to) : runs(s.runs, role, s.width, s.colour, !!s.dash, s.dxf, {}, to, !!s.arc));
     // A mark is a block of its own, placed once (below): a CAD user moves it as one and edits its text.
     const mark = markBlock(s.dxf);
     if (!mark) {
       draw();
       return;
     }
-    if (!marks.has(mark)) marks.set(mark, pen('SHEET', s.width, s.colour, false, {}, s.dxf).layer);
+    if (!marks.has(mark)) marks.set(mark, pen(role, s.width, s.colour, false, {}, s.dxf).layer);
     writer.inBlock(mark, markName(mark), draw);
   };
   const marks = new Map<string, string>(), markName = dxfMarkNames();
