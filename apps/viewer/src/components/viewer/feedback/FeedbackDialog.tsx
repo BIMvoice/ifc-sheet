@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { collectFeedbackFacts } from '@/feedback/feedback-facts';
 import { buildFeedbackUrl, feedbackContext, type FeedbackKind, type FeedbackParts } from '@/feedback/feedback-url';
+import { WALL_DIALOG } from '../wall/wall-type';
 
 const KINDS: { kind: FeedbackKind; labelKey: TranslationKey }[] = [
   { kind: 'bug', labelKey: 'feedback.kind.bug' },
@@ -95,7 +96,7 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg border-sky-300/20 bg-[#08214a] text-sky-50">
+      <DialogContent className={WALL_DIALOG}>
         <DialogHeader>
           <DialogTitle>{t('feedback.title')}</DialogTitle>
           <DialogDescription className="sr-only">{t('feedback.opens')}</DialogDescription>

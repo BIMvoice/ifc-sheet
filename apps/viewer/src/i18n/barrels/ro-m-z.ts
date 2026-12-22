@@ -22,6 +22,7 @@ import { planOverheadRo } from '../catalogues/plan-overhead.ro';
 import { norwayRo } from '../catalogues/norway.ro';
 import { officeTemplateRo } from '../catalogues/office-template.ro';
 import { offlineRo } from '../catalogues/offline.ro';
+import { narrowWindowRo } from '../catalogues/narrow-window.ro';
 import { onboardingRo } from '../catalogues/onboarding.ro';
 import { pacRo } from '../catalogues/pac.ro';
 import { panelTitlesRo } from '../catalogues/panel-titles.ro';
@@ -105,6 +106,7 @@ import { wallIntroActionsRo } from '../catalogues/wall-intro-actions.ro';
 import { wallIntroSheetsRo } from '../catalogues/wall-intro-sheets.ro';
 import { wallBatchRo } from '../catalogues/wall-batch.ro';
 import { wallStartRo } from '../catalogues/wall-start.ro';
+import { wallNoSetRo } from '../catalogues/wall-no-set.ro';
 import { wallRenameRo } from '../catalogues/wall-rename.ro';
 import { wallRo } from '../catalogues/wall.ro';
 import { plainHintsRo } from '../catalogues/plain-hints.ro';
@@ -127,6 +129,7 @@ export const roMZ = {
   ...norwayRo,
   ...officeTemplateRo,
   ...offlineRo,
+  ...narrowWindowRo,
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,
@@ -215,6 +218,7 @@ export const roMZ = {
   ...wallIntroSheetsRo,
   ...wallBatchRo,
   ...wallStartRo,
+  ...wallNoSetRo,
   ...wallRenameRo,
   ...wallRo,
   ...viewContainersRo,

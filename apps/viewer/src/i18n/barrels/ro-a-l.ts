@@ -51,6 +51,8 @@ import { dxfWorkingFileRo } from '../catalogues/dxf-working-file.ro';
 import { dxfSiteRo } from '../catalogues/dxf-site.ro';
 import { doorFlipButtonsRo } from '../catalogues/door-flip-buttons.ro';
 import { earlierProjectRo } from '../catalogues/earlier-project.ro';
+import { cardFoldRo } from '../catalogues/card-fold.ro';
+import { keptWorkRo } from '../catalogues/kept-work.ro';
 import { elementGraphicsRo } from '../catalogues/element-graphics.ro';
 import { joineryDraftRo } from '../catalogues/joinery-draft.ro';
 import { exportChangesReviewRo } from '../catalogues/export-changes-review.ro';
@@ -134,6 +136,8 @@ export const roAL = {
   ...dxfSiteRo,
   ...doorFlipButtonsRo,
   ...earlierProjectRo,
+  ...cardFoldRo,
+  ...keptWorkRo,
   ...elementGraphicsRo,
   ...joineryDraftRo,
   ...exportChangesReviewRo,

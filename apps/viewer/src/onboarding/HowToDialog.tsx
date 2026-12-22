@@ -7,6 +7,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
 import { HOWTO_PAGES, howToStepKeys, howToTitleKey, type HowToId } from './howto-pages';
+import { WALL_DIALOG } from '@/components/viewer/wall/wall-type';
 
 const pill = 'rounded-full border border-sky-300/30 px-3 py-1 text-sm text-sky-100 hover:border-sky-300/70';
 
@@ -21,7 +22,7 @@ export function HowToDialog({ open, onOpenChange, page, onPage }: HowToDialogPro
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg border-sky-300/20 bg-[#08214a] text-sky-50">
+      <DialogContent className={WALL_DIALOG}>
         <DialogHeader>
           <DialogTitle>{page ? t(howToTitleKey(page)) : t('onboarding.howto.title')}</DialogTitle>
           <DialogDescription className="sr-only">{t('onboarding.howto.description')}</DialogDescription>
