@@ -84,8 +84,16 @@ describe.skipIf(missing !== null)('the starting set of AC20-FZK-Haus, made again
     const made = generateDefaultSet(reopened, { now: NOW });
     if (!made) throw new Error('no set: the model has no extent');
     const again = await sheetGraphics(made, reopened);
-    // A set made again has ids of its own (`freshProjectId`): what its sheets draw is compared, not what they are called inside.
-    const drawn = (list: readonly SheetGraphic[]) => list.map((g) => ({ ...g, sheetId: '', viewports: [] }));
+    // A set made again has ids of its own (`freshProjectId`), and its sheets carry them (a section mark's reference, its DXF mark):
+    // what its sheets draw is compared with each id named by the order it first appears in, not by its random value.
+    const drawn = (list: readonly SheetGraphic[]) => list.map((g) => {
+      const named = new Map<string, string>();
+      const text = JSON.stringify({ ...g, sheetId: '', viewports: [] }).replace(/\b(?:view|sheet|vp|project)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, (id) => {
+        if (!named.has(id)) named.set(id, `id${named.size}`);
+        return named.get(id) ?? id;
+      });
+      return JSON.parse(text) as SheetGraphic;
+    });
     expect(differing(drawn(again), drawn(sheets))).toEqual([]);
     expect(sameBytes(await exportPdf(again, { title: made.document.name, ...STAMPS }), pdf)).toBe(true);
   }, 600_000);
