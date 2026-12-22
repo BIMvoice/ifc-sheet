@@ -26,7 +26,7 @@ import { titleBlockOf } from './title-block-fields.js';
 import { fieldBuiltins, paramLookup, resolveParamText, TOKEN } from './title-block-params.js';
 import { iso7200Misfits } from './title-block-iso7200-check.js';
 import { iso7200Values } from './title-block-iso7200-values.js';
-import { fitCell, type TitleBlockTemplate } from './title-block-template.js';
+import { fitCell, TITLE_BLOCK_MUTED_INK, type TitleBlockTemplate } from './title-block-template.js';
 
 /**
  * What the sheet's title block fields say: the project's (`projectFields`, the typed values over the model's; else the
@@ -72,7 +72,8 @@ export function printTitleBlock(template: TitleBlockTemplate, lookup: (name: str
     } else if (item.kind === 'text') {
       const { size, lines } = fitCell(item, resolveParamText(item.text, lookup));
       const field = titleBlockField(item.text, item.muted === true);
-      for (const { text, dy } of lines) if (text) texts.push({ at: at(item.x, item.y + dy), text, size, ...(strip ? { angle: 90 } : {}), ...(field ? { field } : {}) });
+      const look = { ...(item.bold ? { bold: true as const } : {}), ...(item.muted ? { colour: TITLE_BLOCK_MUTED_INK } : {}) };
+      for (const { text, dy } of lines) if (text) texts.push({ at: at(item.x, item.y + dy), text, size, ...look, ...(strip ? { angle: 90 } : {}), ...(field ? { field } : {}) });
     }
   }
   return { frame, texts, images };
