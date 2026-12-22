@@ -275,12 +275,12 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
       emit(el, [{ pts: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + hh }, { x, y: y + hh }], closed: true }]);
       return;
     }
-    if (el instanceof SVGPolygonElement) {
-      // Straight sides: its own corners, as they are (a hexagon tag frame, #924), not samples that cut them.
+    if (el instanceof SVGPolygonElement || el instanceof SVGPolylineElement) {
+      // Straight sides: its own corners, as they are (a hexagon tag frame, #924; a DXF underlay's run, open), not samples that cut them.
       const n = (el.getAttribute('points') ?? '').trim().split(/[\s,]+/).map(Number);
       const pts = Array.from({ length: Math.floor(n.length / 2) }, (_, i) => ({ x: n[2 * i], y: n[2 * i + 1] }));
       if (pts.length >= 2 && pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
-        emit(el, [{ pts, closed: true }]);
+        emit(el, [{ pts, closed: el instanceof SVGPolygonElement }]);
         return;
       }
     }
@@ -288,7 +288,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     if (el instanceof SVGPathElement && STRAIGHT.test(d)) emit(el, straightSubpaths(d));
     else if (el instanceof SVGPathElement) emit(el, sampledSubpaths(el, d));
     else if (el instanceof SVGGeometryElement) {
-      // circle, ellipse, polyline, polygon: sampled along their outline.
+      // circle, ellipse: sampled along their outline.
       const length = el.getTotalLength();
       const n = Math.max(8, Math.ceil(length / SAMPLE_MM));
       const pts = Array.from({ length: n }, (_, i) => {

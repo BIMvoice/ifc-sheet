@@ -17,8 +17,10 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { storeyFloorsOf, terrainMeshesOf } from '@bimvoice/ifcsheet';
 import { EXIT, run } from '@bimvoice/ifcsheet/cli';
 import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
+import { generateViewDrawings, openModel } from '@bimvoice/ifcsheet/headless';
 import { commitDrafts, newDraft } from '@/drafting/draft-store';
 import { addLayer } from '@/project/drafting-standards';
 import { projectDocument } from '@/project/project-store';
@@ -109,8 +111,14 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     if (ownCtm) Object.defineProperty(proto, 'getScreenCTM', ownCtm); else delete proto.getScreenCTM;
   });
 
-  /** The app's A-101, as the DXF button writes it. */
-  async function appDxf(draft?: { layer: string; dimension?: true; level?: true; curved?: true }): Promise<string> {
+  /**
+   * The app's A-101, as the DXF button writes it. `cut` `engine`: its plans are cut as `ifcsheet build` cuts them (`generateViewDrawings`
+   * from the building's elements, as `cli-project-set.fzk.test.tsx` gives the app's sheet the plan the PDF is made from). This fixture's
+   * own cut takes every mesh of the file: the openings (IfcOpeningElement, a class with no row, so its lines keep CUT, SEEN, HIDDEN and
+   * FILL), the rooms (A-AREA) and the terrain (C-TOPO), none of which the app's drawing hook or the engine cuts a plan from. By pen they
+   * all share the pens' layers and nothing shows; by element the layers say what was drawn, so the two sides must draw the same plan.
+   */
+  async function appDxf(draft?: { layer: string; dimension?: true; level?: true; curved?: true }, cut: 'fixture' | 'engine' = 'fixture'): Promise<string> {
     resetProject();
     clearDraftHistory();
     useViewDrawings.setState({ byView: {} });
@@ -119,9 +127,17 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     const { models, geometryResult } = useViewerStore.getState();
     const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
     assert.ok(startDrawingSet(meshes, extent), 'the Wall lays out a set');
-    for (const view of useProjectStore.getState().views) {
+    const { views: setViews, levels: setLevels } = useProjectStore.getState();
+    let cuts: Awaited<ReturnType<typeof generateViewDrawings>> | undefined;
+    if (cut === 'engine') {
+      const engine = await openModel(new Uint8Array(readFileSync(FZK_HAUS)));
+      assert.ok(engine.extent, 'the engine measures the model');
+      cuts = await generateViewDrawings(setViews.filter((v) => v.kind === 'plan'), engine.buildingMeshes, setLevels, engine.extent, (_v, e) => { throw e; }, () => {}, storeyFloorsOf(engine.buildingMeshes, engine.dataStore?.spatialHierarchy), terrainMeshesOf(engine.meshes, engine.dataStore), engine.dataStore);
+    }
+    for (const view of setViews) {
       if (view.kind === '3d') continue;
-      const drawing = await model.planOf(view);
+      const engineCut = cuts?.get(view.id);
+      const drawing = await model.planOf(view, engineCut ? { cut: engineCut } : undefined);
       useViewDrawings.setState((s) => ({ byView: { ...s.byView, [view.id]: { ...EMPTY_VIEW_DRAWING, drawing, status: 'ready' } } }));
     }
     const sheet = useProjectStore.getState().sheets.find((s) => s.number === 'A-101');
@@ -193,7 +209,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   // marks), so the layer tables are the same, nothing is on layer 0 and nothing known is left on a pen's layer.
   it('by element, write the same layer table and the same layers under their entities, none of them layer 0', async () => {
     useDxfExportOptions.setState({ layers: 'element' });
-    const appText = await appDxf();
+    const appText = await appDxf(undefined, 'engine');
     const cliText = await cliDxf(false, ['--dxf-layers', 'element']);
     const app = entitiesOf(appText), cli = entitiesOf(cliText);
     assert.ok(layersOf(cli.entities).some((l) => l.startsWith('A-WALL')), `the CLI file is by element (${layersOf(cli.entities).join(', ')})`);
