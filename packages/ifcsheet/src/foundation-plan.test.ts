@@ -242,7 +242,7 @@ const FAR = fileURLToPath(new URL('./__fixtures__/footings-and-a-far-one.ifc', i
  */
 describe.skipIf(missing !== null)('a stray footing far from the building does not set the lowest plan\'s depth (#1031)', () => {
   const bytes = () => new Uint8Array(readFileSync(FAR));
-  const groundDepth = (model: OpenedModel): number | undefined => {
+  const groundDepth = (model: OpenedModel): number | null | undefined => {
     const made = generateDefaultSet(model, { now: 0 });
     if (!made) throw new Error('no set');
     return made.document.views.find((v): v is PlanProjectView => v.kind === 'plan' && v.name === 'Ground floor')?.viewDepth;
