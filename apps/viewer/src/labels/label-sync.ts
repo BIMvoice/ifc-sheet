@@ -87,7 +87,7 @@ export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationTy
 export function refreshParametricLabels(locale: SheetLocale): void {
   const { drafts, annotationTypes } = useProjectStore.getState();
   const labels = settleLabels(drafts, annotationTypes ?? [], labelElementByGlobalId, locale, (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId));
-  // A tag whose type says when its leader shows (#1028) follows the same rule.
+  // A tag text whose type says when its leader shows (#1028) follows the same rule. A tag saved as a leader is left as it is.
   const next = settleTagLeaders(labels, annotationTypes ?? [], (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId), withAnnotationScreenUp);
   if (next !== drafts) useProjectStore.setState({ drafts: next, dirty: true });
 }

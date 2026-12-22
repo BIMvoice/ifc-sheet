@@ -5,6 +5,7 @@
 import { axisChoicesRo } from '../catalogues/axis-choices.ro';
 import { dimensionLeadersRo } from '../catalogues/dimension-leaders.ro';
 import { drawingMenuRo } from '../catalogues/drawing-menu.ro';
+import { drawingCheckRo } from '../catalogues/drawing-check.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { docsLinksRo } from '../catalogues/docs-links.ro';
@@ -124,6 +125,7 @@ export const roAL = {
   ...drawOrderRo,
   ...drawChoicesRo,
   ...drawingMenuRo,
+  ...drawingCheckRo,
   ...drawingMainThreadRo,
   ...draftingStandardsRo,
   ...dxfViewRo,

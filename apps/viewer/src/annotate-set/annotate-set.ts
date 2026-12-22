@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * "Annotate the set" (#333): TAGALL and DIMALL on every plan, LEVELALL on every
- * elevation and section, with no view open. Each view is annotated by the
+ * "Annotate the set" (#333): TAGALL and DIMALL on every plan, TAGALL (the doors
+ * and windows shown, the rooms cut, #1028) and LEVELALL on every elevation and
+ * section, with no view open. Each view is annotated by the
  * command itself, given the view's own drawing and what the open view would give
  * it (`run-view.ts`); this module walks the views, keeps the page free between
  * them and reports what happened to each.

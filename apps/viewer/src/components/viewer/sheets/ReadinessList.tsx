@@ -6,7 +6,8 @@
  * What the model lacks (`check/readiness.ts`), in the look of the set's
  * "What is missing" list (a `SetSkin`): each line says what the IFC is missing
  * and, unless `compact`, which feature is weaker for it. Read again when a
- * model opens or closes and after an edit (`mutationVersion`), not on every render. A project that opted in to the
+ * model opens or closes and after an edit (`mutationVersion`), not on every render, and not when only a sheet, a view
+ * or a revision changed: the model's facts are held (`heldModelFacts`). A project that opted in to the
  * ByggesaksBIM (Norway) check (#372) has its failures listed after, each able to select its element.
  */
 
@@ -15,7 +16,7 @@ import { useTranslation } from '@/i18n';
 import { useNextTaskValue } from '@/hooks/useNextTaskValue';
 import { describeEffect, describeMissing } from '@/check/readiness-say';
 import { modelReadiness, type ModelFacts } from '@/check/readiness';
-import { currentModelFacts } from '@/check/readiness-read';
+import { heldModelFacts } from '@/check/readiness-read';
 import { useViewerStore } from '@/store';
 import { permitPackOf, setIncludeFarElements, useProjectStore } from '@/project/project-store';
 import { setByggesaksbim } from '@/project/byggesaksbim-setting';
@@ -71,7 +72,8 @@ function useModelReadiness() {
   const inputs = useMemo(() => ({ models, mutationVersion, schedules, catalogue, mapping, includeFar, levels, boqResult, misfits, scope }), [models, mutationVersion, schedules, catalogue, mapping, includeFar, levels, boqResult, misfits, scope?.levels, scope?.sd, scope?.sdAtLeast]);
   // Read in a task of its own (#154): the facts walk every element and room of the model (about 50 to 60 ms on a large
   // one), and the model's arrival changes `models` in the same render that finishes the 3D and lays the set out, so
-  // reading them there made one long task of it. A list that appears reads them at once.
+  // reading them there made one long task of it. A list that appears reads them at once. They are read once per state
+  // of the models (`heldModelFacts`): the other inputs here change while a set is issued, and the facts do not.
   const settled = useNextTaskValue(inputs);
   return useMemo(() => {
     void settled.mutationVersion; // an edit can add or remove what the facts count
@@ -79,7 +81,7 @@ function useModelReadiness() {
     if (settled.models.size === 0 && settled.misfits.length === 0) return null;
     const checks = subReportChecks(settled.schedules ?? []);
     const owners = checks.flatMap((c) => [...(c.duplicates.length > 0 ? [c.parent.id] : []), ...(c.gaps.length > 0 ? [c.parent.id] : [])]);
-    return { findings: modelReadiness(settled.models.size === 0 ? EMPTY_FACTS : currentModelFacts(), checks, boqMissing(settled.boqResult), settled.misfits, settled.scope), owners };
+    return { findings: modelReadiness(settled.models.size === 0 ? EMPTY_FACTS : heldModelFacts(), checks, boqMissing(settled.boqResult), settled.misfits, settled.scope), owners };
   }, [settled]);
 }
 

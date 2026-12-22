@@ -23,8 +23,8 @@ const OPTIONS = `Options:
   --standard <id>  A drawing standard for build: its pens and title block (known: ro, the Romanian pack of the app's "Install standard"; iso7200 and iso7200-de, the ISO 7200 title block alone, in the
                    --locale's words or in German).
                    Wins over the project's own graphic standard and title block layout; without it a --project's are used.
-  --annotate[=<what>] For build (and check-drawings), annotate the views before writing: dimension strings and tags on the plans, level marks on the elevations and
-                   sections, as "Annotate the set" does in the app. <what> is all (default), a list of dimension, tag and level
+  --annotate[=<what>] For build (and check-drawings), annotate the views before writing: dimension strings and tags on the plans; level marks,
+                   door and window tags and the tags of the rooms cut on the elevations and sections, as "Annotate the set" does in the app. <what> is all (default), a list of dimension, tag and level
                    (dimension,tag), or the name of an annotation preset of the --project. What the project already drew is kept; a second
                    run adds only what is missing.
   --fail-on <s>    For check-drawings: exit 1 when a fault of that severity (error or warning) is found; without it the exit code is 0 whatever is found.

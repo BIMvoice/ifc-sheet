@@ -16,7 +16,7 @@ import { editDrafts, newDraft } from '../draft-store';
 import { useProjectStore } from '@/project/project-store';
 import { styledParams } from '@/project/drafting-standards';
 import { entitySkeleton } from '../annotation';
-import { tagShape } from '@/labels/tag-leader';
+import { anchorRing, tagShape } from '@/labels/tag-leader';
 import { labelTargets } from '@/labels/label-all';
 import type { Pt } from '../types';
 import { ringToRef } from '@bimvoice/ifcsheet';
@@ -56,9 +56,10 @@ export const tagCommand: DraftCommandDef = {
             ctx.say('drafting.msg.notAnElement');
             return 'continue';
           }
-          // The outline is looked up only for a type that sets the leader (#1028); the default tag needs none.
+          // The outline is looked up only for a type that sets the leader (#1028); the default tag needs none. An element with no
+          // outline in the view (a room on a section) keeps the point picked: its type still decides its leader.
           const mode = typeOf()?.tagLeader;
-          const ring = mode && mode !== 'always' ? labelTargets(ctx.viewElements()).find((t) => t.renderId === id)?.ring ?? null : null;
+          const ring = mode && mode !== 'always' ? labelTargets(ctx.viewElements()).find((t) => t.renderId === id)?.ring ?? anchorRing(p) : null;
           anchor = { p, guid, text, ring };
           return 'continue';
         }
