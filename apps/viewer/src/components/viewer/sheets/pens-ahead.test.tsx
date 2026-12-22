@@ -20,6 +20,8 @@ import { addProjectSheet, addProjectView, resetProject, useProjectStore } from '
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { SheetPaper } from './SheetPaper';
 import { PENS_WORKER_MIN_LINES, setPensWorkerForTests } from './pens-ahead';
+import { whenPensDrawn } from './pens-on-paper';
+import { Toaster } from '@/components/ui/toast';
 
 let view: ProjectView;
 let sheet: ProjectSheet;
@@ -170,5 +172,38 @@ describe('a heavy view on a sheet, its lines merged in the pens worker', () => {
     assert.equal(waiting(svg), false);
     assert.equal(held.posts.length, 0);
     assert.deepEqual(pens(svg), expected);
+  });
+});
+
+// An export of the sheet on screen (the DXF, SVG and print buttons) reads the paper as drawn: it must not write a viewport that
+// is still waiting for its pens, which would be a file without that view's lines.
+describe('an export of a sheet on screen waits for its pens', () => {
+  it('runs at once when no viewport waits', () => {
+    const svg = mount(heavyDrawing(0, 400));
+    let ran = false;
+    whenPensDrawn(svg, () => { ran = true; });
+    assert.equal(ran, true);
+  });
+
+  it('merges on the page what the worker still has and writes the pens it gives, the worker never answering', async () => {
+    const expected = onThePage(() => heavyDrawing());
+    const held = install();
+    const svg = mount(heavyDrawing());
+    assert.equal(waiting(svg), true);
+    let written: ReturnType<typeof pens> | null = null;
+    whenPensDrawn(svg, () => { written = pens(svg); });
+    assert.equal(written, null, 'not written from a paper without its pens');
+    await waitFor(() => written !== null, 'the export ran once the pens were drawn');
+    assert.deepEqual(written, expected);
+    assert.equal(held.posts.length, 1, 'nothing more was asked of the worker');
+  });
+
+  it('writes nothing, and says so, when a viewport still waits after the time allowed', async () => {
+    const ui = render(<><Toaster /><svg><g data-pens-pending="true" /></svg></>);
+    let ran = false;
+    whenPensDrawn(ui.querySelector('svg')!, () => { ran = true; }, 30);
+    await advance(120);
+    assert.equal(ran, false);
+    assert.match(ui.ownerDocument.body.textContent ?? '', /not exported/);
   });
 });
