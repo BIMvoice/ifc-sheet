@@ -13,7 +13,9 @@
  * 2026-12-18: a sample model's two plans stacked need 583 mm of height where A1 has
  * 524, so it went on A0; now it is one plan per A1 sheet). Rows that fit as a
  * pair are never split. When even a single view is too large for the largest
- * paper, the set is made on that paper unsplit.
+ * paper, the set is made on that paper unsplit. A row of its own (`SetRow.alone`,
+ * a foundation plan) is laid out after the others on the paper they chose: it
+ * neither raises that paper nor is split or renumbered.
  */
 
 import { nameOf, type EngineNameKey } from './names.js';
@@ -69,9 +71,23 @@ function rowsOn(rows: readonly SetRow[], extent: ModelExtent, paper: PaperSize, 
   return split ? renumbered(out) : out;
 }
 
+/** `rows` with each row of its own put back after the last row of the groups that came before it in `all`. */
+function withAlone(rows: readonly SetRow[], all: readonly SetRow[]): SetRow[] {
+  const out = [...rows];
+  all.forEach((row, i) => {
+    if (!row.alone) return;
+    const before = new Set(all.slice(0, i).map((r) => r.group));
+    let at = 0;
+    out.forEach((r, j) => { if (before.has(r.group)) at = j + 1; });
+    out.splice(at, 0, row);
+  });
+  return out;
+}
+
 /** The layout of the starting set: the smallest paper on which every row, split where that is what makes it fit, reaches 1:100. */
-export function setLayout(rows: readonly SetRow[], extent: ModelExtent): SetLayout {
-  const groups = [...new Set(rows.map((r) => r.group))];
+export function setLayout(all: readonly SetRow[], extent: ModelExtent): SetLayout {
+  const rows = all.filter((r) => !r.alone);
+  const groups = [...new Set(all.map((r) => r.group))];
   const largest = SET_PAPERS[SET_PAPERS.length - 1];
   const below = SET_PAPERS.filter((p) => p !== largest);
   // Plans in pairs below the largest paper; else one plan per sheet on the paper just below it (A1, not a smaller one: the set
@@ -79,14 +95,14 @@ export function setLayout(rows: readonly SetRow[], extent: ModelExtent): SetLayo
   const tries: [PaperSize, boolean][] = [...below.map((p): [PaperSize, boolean] => [p, false]), [below[below.length - 1], true], [largest, false]];
   for (const [paper, splitPlans] of tries) {
     const made = rowsOn(rows, extent, paper, splitPlans);
-    if (made) return { rows: made, papers: new Map(groups.map((g) => [g, { paper, fits: true }])) };
+    if (made) return { rows: withAlone(made, all), papers: new Map(groups.map((g) => [g, { paper, fits: true }])) };
   }
   // Even one view is larger than the largest paper at 1:100: today's answer, that paper, and per group whether it holds at the coarsest scale.
   const paper = SET_PAPERS[SET_PAPERS.length - 1];
   const area = drawingArea(paper);
-  const fits = (group: SetGroup) => rows.filter((r) => r.group === group).every((r) => {
+  const fits = (group: SetGroup) => all.filter((r) => r.group === group).every((r) => {
     const sizes = r.members.map((v) => viewExtent(v, extent));
     return fitsScale(sizes, area, fittingScale(sizes, area));
   });
-  return { rows: [...rows], papers: new Map(groups.map((g) => [g, { paper, fits: fits(g) }])) };
+  return { rows: [...all], papers: new Map(groups.map((g) => [g, { paper, fits: fits(g) }])) };
 }

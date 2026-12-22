@@ -5,7 +5,7 @@
 /**
  * The drawing set a model starts with: its views put on sheets, grouped by
  * kind, each group at the one scale all its sheets fit at (a pair too wide for the set's paper goes one to a sheet, `set-split.ts`). Plans two to a
- * sheet (A-101…), elevations south and north then east and west (A-201,
+ * sheet (A-101…), a foundation plan on a sheet of its own after them, elevations south and north then east and west (A-201,
  * A-202), sections two to a sheet (A-301…). The person starts by taking away
  * what they do not need, not by building it.
  *
@@ -233,11 +233,20 @@ export interface SetRow {
   group: SetGroup;
   name: string;
   members: ProjectView[];
+  /** A sheet of its own (`onSheetOfItsOwn`), after its group's others on their paper; it sets no paper, group scale or sheet name. */
+  alone?: true;
 }
 
 /**
- * The rows of the starting set, in reading order: plans bottom storey first (on one level a foundation plan first: it shows
- * what lies under that level's floor), elevations in pairs, sections in pairs. A group with nothing to show has no row.
+ * A foundation plan has a sheet of its own after the floor plans. The set adds it for what lies under the floors, so it
+ * must not change how they print: paired with a storey plan it would set that sheet's scale (two plans side by side fit
+ * a 1:100 where one fits a 1:50) and shift every pair after it.
+ */
+const onSheetOfItsOwn = (v: PlanProjectView): boolean => v.discipline === 'foundation';
+
+/**
+ * The rows of the starting set, in reading order: plans bottom storey first, then a foundation plan alone
+ * (`onSheetOfItsOwn`), elevations in pairs, sections in pairs. A group with nothing to show has no row.
  */
 export function setRows(allViews: readonly ProjectView[]): SetRow[] {
   const rows: SetRow[] = [];
@@ -246,9 +255,10 @@ export function setRows(allViews: readonly ProjectView[]): SetRow[] {
   const add = (group: SetGroup, name: string, members: ProjectView[]): void => {
     if (members.length > 0) rows.push({ group, name, members });
   };
-  const underFirst = (v: PlanProjectView): number => (v.discipline === 'foundation' ? 0 : 1);
-  const plans = views.filter((v): v is PlanProjectView => v.kind === 'plan').sort((a, b) => a.level.elevation - b.level.elevation || underFirst(a) - underFirst(b));
+  const allPlans = views.filter((v): v is PlanProjectView => v.kind === 'plan').sort((a, b) => a.level.elevation - b.level.elevation);
+  const plans = allPlans.filter((v) => !onSheetOfItsOwn(v));
   pairs(plans).forEach((pair, i) => add('plans', plans.length > 2 ? nameOf('names.sheet.plansN', { n: i + 1 }) : nameOf('names.sheet.plans'), pair));
+  for (const plan of allPlans.filter(onSheetOfItsOwn)) rows.push({ group: 'plans', name: plan.name, members: [plan], alone: true });
   ELEVATION_PAIRS.forEach(({ directions, name }) => {
     add('elevations', nameOf(name), directions.flatMap((d) => views.filter((v) => v.kind === 'elevation' && v.direction === d && !v.interior)));
   });
@@ -266,8 +276,8 @@ export function groupsThatDoNotFit(views: readonly ProjectView[], extent: ModelE
  * The sheets of the starting set. All are made on one paper, the smallest
  * that gives every drawing of the set 1:100 or better. All sheets of a group share one
  * scale, the most detailed at which every one of its sheets fits, so the
- * worst case decides (a building's elevations print at one scale). A group
- * with nothing to show makes no sheet. Each sheet records the group it
+ * worst case decides (a building's elevations print at one scale); a sheet of its own (`SetRow.alone`) is at the most
+ * detailed scale it fits by itself. A group with nothing to show makes no sheet. Each sheet records the group it
  * belongs to (`series`) and is numbered by the project's scheme.
  */
 export function buildDrawingSet({ views, extent, now = Date.now(), templates = {}, scheme = DEFAULT_SCHEME }: SetInput): ProjectSheet[] {
@@ -279,10 +289,10 @@ export function buildDrawingSet({ views, extent, now = Date.now(), templates = {
   });
   // Scales count up as they get coarser, so the largest number is the worst case.
   const shared = new Map<SetGroup, number>();
-  for (const { group, own } of laid) shared.set(group, Math.max(shared.get(group) ?? 0, own));
-  const sheets = laid.map(({ group, name, members, start, sizes }) => ({
+  for (const { group, own, alone } of laid) if (!alone) shared.set(group, Math.max(shared.get(group) ?? 0, own));
+  const sheets = laid.map(({ group, name, members, start, sizes, own, alone }) => ({
     id: freshProjectId('sheet'), number: '', series: group, name, createdAt: now, ...start,
-    viewports: placeViewports(members, sizes, shared.get(group) ?? scaleOn(sizes, start), start, extent),
+    viewports: placeViewports(members, sizes, alone ? own : shared.get(group) ?? own, start, extent),
   }));
   const numbers = numberSheets(sheets, scheme);
   return sheets.map((s) => ({ ...s, number: numbers.get(s.id) ?? s.number }));

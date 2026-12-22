@@ -32,8 +32,7 @@ const model = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 /** Row: the model, the kinds of sheet it must make, and the scale each kind is drawn at (pinned so a drift in the choice shows). */
 const MODELS: { name: string; path: string; kinds: Record<string, number> }[] = [
   { name: 'FZK-Haus', path: FZK_HAUS, kinds: { plans: 100, elevations: 100, sections: 100 } },
-  // Its footing gives its starting set a foundation plan beside the plan of its one storey: the two fit an A3 side by side at 1:100, not at 1:50.
-  { name: 'IfcOpenHouse', path: model('../../../../tests/models/ara3d/IfcOpenHouse_IFC4.ifc'), kinds: { plans: 100, elevations: 100, sections: 100 } },
+  { name: 'IfcOpenHouse', path: model('../../../../tests/models/ara3d/IfcOpenHouse_IFC4.ifc'), kinds: { plans: 50, elevations: 100, sections: 100 } },
   { name: 'bloc-p4 (a multi-storey block)', path: model('../../public/samples/bloc-p4.ifc'), kinds: { plans: 100, elevations: 100, sections: 100 } },
 ];
 
@@ -69,7 +68,9 @@ for (const { name, path, kinds } of MODELS) {
 
     it('draws every view of a kind at one scale', () => {
       const scales = new Map<string, Set<number>>();
-      for (const s of app.sheets) for (const vp of s.viewports ?? []) scales.set(`${sheetGroup(s)}`, (scales.get(`${sheetGroup(s)}`) ?? new Set()).add(vp.scale));
+      // The foundation plan in the starting set is on a sheet of its own at its own scale (`SetRow.alone`): it sets no kind's scale.
+      const alone = (viewId: string) => app.views.some((v) => v.id === viewId && v.kind === 'plan' && v.discipline === 'foundation');
+      for (const s of app.sheets) for (const vp of s.viewports ?? []) if (!alone(vp.viewId)) scales.set(`${sheetGroup(s)}`, (scales.get(`${sheetGroup(s)}`) ?? new Set()).add(vp.scale));
       assert.ok(scales.size > 0, 'an empty set proves nothing');
       for (const [kind, set] of scales) assert.equal(set.size, 1, `${kind} at ${[...set].join(' and ')}`);
       for (const [kind, scale] of Object.entries(kinds)) assert.deepEqual([...(scales.get(kind) ?? [])], [scale], kind);

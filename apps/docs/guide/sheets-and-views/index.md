@@ -14,7 +14,7 @@ A **view** is one drawing of the model, for example the plan of one floor. A **s
 
 Each sheet has a number and a name, for example "A-101 Floor plans 1". Plans are on A-1xx sheets, elevations on A-2xx and sections on A-3xx. Details are on A-5xx. See [Details and callouts](/guide/details-and-callouts/).
 
-When the model has footings or piles, the set also has a foundation plan. It is on the lowest level and comes first on the A-1xx sheets.
+When the model has footings or piles, the set also has a foundation plan. It is on the lowest level and has a sheet of its own, after the other A-1xx sheets. It draws the footings, piles, base slabs and foundation walls, and nothing else.
 
 ![The sheets of the demo project, A-101 to A-301](/img/wall.webp)
 

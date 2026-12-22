@@ -4,41 +4,18 @@
 
 /**
  * The discipline plans' starters (a structural plan, a foundation plan, a roof plan): each an ordinary plan view made with
- * its settings preset, a level, a cut height and view depth, its own graphics and `discipline`, the element filter the
- * app's `discipline-views.ts` applies. The app's "Add a drawing" makes them by hand; the starting set (`default-set.ts`,
- * and the app's `ensureDrawingSet`) makes the foundation plan when the building has footings or piles. One definition
- * for both, here.
- *
- * What makes a foundation plan worth starting with is an element it draws as a foundation: an IfcFooting or an IfcPile,
- * or a subtype of either in any schema (`isFootingOrPile`, the rule the foundation filter keeps them by). The IFC4.3
- * IfcDeepFoundation and IfcCaissonFoundation are neither: a foundation plan's filter does not keep them, so they make no
- * foundation plan (the lowest plans still see down to them, `foundation-plan.ts`).
+ * its settings preset, a level, a cut height and view depth, its own graphics and `discipline`, the element filter both the
+ * app and `ifcsheet build` draw it with (`discipline-filter.ts`). The app's "Add a drawing" makes them by hand; the starting
+ * set (`default-set.ts`, and the app's `ensureDrawingSet`) makes the foundation plan when the building has footings or
+ * piles (`isFootingOrPile`, the rule the foundation filter keeps them by). One definition for both, here.
  */
 
-import { getInheritanceChainAcrossSchemas } from '@ifc-lite/parser';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { CategoryGraphics, DisciplineId, PlanProjectView, ProjectLevel, ProjectView } from './document.js';
+import { isFootingOrPile } from './discipline-filter.js';
 import { freshProjectId } from './ids.js';
 import { nameOf, type EngineNameKey } from './names.js';
 import { DEFAULT_PLAN_CUT_HEIGHT_M, uniqueViewName } from './view-defaults.js';
-
-/** The class and its supertypes, upper-case, from the schema; just the class when the schema does not know it. */
-const lineages = new Map<string, readonly string[]>();
-function lineageOf(className: string): readonly string[] {
-  const upper = className.toUpperCase();
-  let chain = lineages.get(upper);
-  if (!chain) {
-    const known = upper ? getInheritanceChainAcrossSchemas(upper).map((c) => c.toUpperCase()) : [];
-    lineages.set(upper, (chain = known.length ? known : [upper]));
-  }
-  return chain;
-}
-
-/** Whether `className` (any case: `IfcFooting`, `IFCPILE`) is an IfcFooting or an IfcPile, or a subtype of either. */
-export function isFootingOrPile(className: string): boolean {
-  const chain = lineageOf(className);
-  return chain.includes('IFCFOOTING') || chain.includes('IFCPILE');
-}
 
 /** Whether `meshes` hold a footing or a pile (`isFootingOrPile`). */
 export function hasFootingsOrPiles(meshes: readonly Pick<MeshData, 'ifcType'>[] | null | undefined): boolean {

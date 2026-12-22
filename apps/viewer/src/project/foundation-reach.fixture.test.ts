@@ -11,7 +11,7 @@
  * extent and which decides no depth.
  *
  * The foundation plan in the starting set: the footings give the Wall's new set, as the engine's, a foundation plan on the
- * lowest level, first on the plans' sheet; a saved set reopened on the model gains none and keeps its sheets.
+ * lowest level, alone on a sheet after the plans' sheets; a saved set reopened on the model gains none and keeps its sheets.
  */
 
 import '@/test/setup-dom.js';
@@ -90,7 +90,7 @@ describe('the Wall\'s set sees the footings under the ground floor, as the engin
     }
   });
 
-  it('makes the engine\'s foundation plan in the starting set: on the lowest level, first on the plans\' sheet, set up alike', () => {
+  it('makes the engine\'s foundation plan in the starting set: on the lowest level, alone on the sheet after the plans\' sheet, set up alike', () => {
     const shape = (views: readonly ProjectView[], sheets: readonly ProjectSheet[]) => ({
       plans: views.filter((v): v is Plan => v.kind === 'plan' && v.discipline === 'foundation').map((v) => ({
         name: v.name, level: { name: v.level.name, elevation: v.level.elevation, storeyGlobalIds: v.level.storeyGlobalIds },
@@ -101,7 +101,7 @@ describe('the Wall\'s set sees the footings under the ground floor, as the engin
     const mine = shape(app, useProjectStore.getState().sheets);
     assert.deepEqual(mine, shape(engine.document.views, engine.document.sheets));
     assert.deepEqual(mine.plans.map((p) => [p.name, p.level.name]), [['Foundation Plan - Ground floor', 'Ground floor']]);
-    assert.deepEqual(mine.sheets, [['A-101', 'Floor plans 1', 'Foundation Plan - Ground floor', 'Ground floor'], ['A-102', 'Floor plans 2', 'First floor']]);
+    assert.deepEqual(mine.sheets, [['A-101', 'Floor plans', 'Ground floor', 'First floor'], ['A-102', 'Foundation Plan - Ground floor', 'Foundation Plan - Ground floor']]);
   });
 
   // Last: it adds to the project the tests above read.

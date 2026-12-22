@@ -10,14 +10,17 @@ DEFAULT_PLAN_CUT_HEIGHT_M: value
 DEFAULT_SCHEME: value
 DEPTH_MARGIN_M: value
 DISCIPLINES: value
+DisciplineModel: type (type-only)
 ELEVATION_CLEARANCE_M: value
 ELEVATION_DIRECTIONS: value
 ELONGATED_MM: value
 ELONGATED_PAPERS: value
+ElementFacts: type (type-only)
 Extent3: type (type-only)
 FILING_MARGIN_MM: value
 FRAME_MARGIN_MM: value
 FRAMING_RULE: value
+FactsSource: type (type-only)
 FarElement: type (type-only)
 Footprint: type (type-only)
 FoundationReach: type (type-only)
@@ -94,6 +97,8 @@ defaultDisciplineLevel: value
 defaultPlanCutHeight: value
 defaultViews: value
 detailedScaleThatFits: value
+disciplineKeeps: value
+disciplineModelOf: value
 disciplineViewFor: value
 drawingArea: value
 drawingAreaIn: value
@@ -153,6 +158,7 @@ planRenumber: value
 planViewFor: value
 proposalDepth: value
 proposeSections: value
+readElementFacts: value
 readFrame: value
 readNumberingScheme: value
 readPaper: value

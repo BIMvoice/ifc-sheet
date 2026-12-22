@@ -8,6 +8,7 @@
  * elevation on its plane outside the facade, a section on its own plane.
  * A 3D view that prints as vector lines is drawn as an axonometric, cut away
  * when it asks (`axonometric.ts`, the same function the app draws it with).
+ * A discipline plan draws only the elements its discipline keeps (`discipline-filter.ts`, as the app's).
  * Unstyled: cut faces and visible lines only. The app styles its drawings
  * (pens, hatches, symbols, annotation) in `project/view-graphics.ts` and the
  * sheet components; that styling has not moved here yet.
@@ -32,6 +33,7 @@ import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
+import { disciplineDrawing, headlessFactsReader } from './discipline-filter-headless.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
 const ELEVATION_PLANES: Record<ElevationDirection, { axis: 'x' | 'z'; atMax: boolean; flipped: boolean }> = {
@@ -161,6 +163,8 @@ export async function generateViewDrawings(
   terrain = inElementOrder([...terrain]);
   // A view limited to spatial containers (#933) is cut from what they keep, before the generator, so what is left out occludes nothing (as the app).
   const containers = dataStore ? containerIndexOf(dataStore) : undefined;
+  // The facts a discipline plan's filter reads (`discipline-filter-headless.ts`), each element's read once for every plan that asks.
+  let facts: ReturnType<typeof headlessFactsReader> | undefined;
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
@@ -205,7 +209,9 @@ export async function generateViewDrawings(
         // plan that leaves the floor below out drops its dashed lines (as the app).
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => !leftOutWithoutHidden(l)) };
         // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
-        const drawing = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
+        const seen = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
+        // A discipline plan draws only the elements its discipline keeps, the ones the app's plan of it draws (`discipline-filter.ts`).
+        const drawing = view.kind === 'plan' && view.discipline && dataStore ? disciplineDrawing(seen, view.discipline, view, levels, (facts ??= headlessFactsReader(dataStore, levels))) : seen;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);
       } catch (err) {

@@ -77,15 +77,22 @@ interface Case {
 
 const models = (path: string): string => here(`../../../../tests/models/${path}`);
 const SHEETS_3 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
+// One plan per A1 sheet (#1127): five storeys, five plan sheets.
+const SHEETS_5 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-104', 'Floor plans 4'], ['A-105', 'Floor plans 5'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
 const SHEETS_2 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
-// One plan per A1 sheet (#1127): five storeys and the foundation plan of the starting set, six plan sheets.
-const SHEETS_6 = [['A-101', 'Floor plans 1'], ['A-102', 'Floor plans 2'], ['A-103', 'Floor plans 3'], ['A-104', 'Floor plans 4'], ['A-105', 'Floor plans 5'], ['A-106', 'Floor plans 6'], ['A-201', 'Elevations, south and north'], ['A-202', 'Elevations, east and west'], ['A-301', 'Sections']] as [string, string][];
+/**
+ * `sheets` and the foundation plan in the starting set of a model with footings or piles: one sheet of its own, numbered
+ * `number`, after the last plans sheet; every other sheet keeps its number and name.
+ */
+const withFoundationSheet = (sheets: [string, string][], number: string, level: string): [string, string][] => {
+  const after = sheets.filter(([n]) => n.startsWith('A-1')).length;
+  return [...sheets.slice(0, after), [number, `Foundation Plan - ${level}`], ...sheets.slice(after)];
+};
 const WIDENED: Record<string, Case> = {
   duplex: {
     name: 'duplex (Revit 2011, two-family house)', file: models('ara3d/duplex.ifc'),
-    // East and west were a sheet each until a pair could be stacked (row-fit.ts). Its seven footings give the starting set a foundation plan on T/FDN,
-    // first among the plans: three plan sheets, not two.
-    storeys: ['Level 1', 'Level 2', 'T/FDN', 'Roof'], doors: 14, windows: 24, rooms: 21, sheets: SHEETS_3, foundationPlan: 'T/FDN',
+    // East and west were a sheet each until a pair could be stacked (row-fit.ts). Its seven footings give the starting set a foundation plan on T/FDN.
+    storeys: ['Level 1', 'Level 2', 'T/FDN', 'Roof'], doors: 14, windows: 24, rooms: 21, sheets: withFoundationSheet(SHEETS_2, 'A-103', 'T/FDN'), foundationPlan: 'T/FDN',
     emptyPlans: ['Roof'], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWallStandardCase'], notDrawn: [],
   },
   'C20-Institute-Var-2': {
@@ -95,7 +102,7 @@ const WIDENED: Record<string, Case> = {
   },
   '01_BIMcollab_Example_ARC': {
     name: '01_BIMcollab_Example_ARC (Bonsai, five storeys, terrain site)', file: models('various/01_BIMcollab_Example_ARC.ifc'),
-    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: SHEETS_6, foundationPlan: '-01 Foundation',
+    storeys: ['-01 Foundation', '00 Ground floor', '01 First floor', '02 Second floor', '03 Roof'], doors: 57, windows: 115, rooms: 51, sheets: withFoundationSheet(SHEETS_5, 'A-106', '-01 Foundation'), foundationPlan: '-01 Foundation',
     emptyPlans: [], sections: 2, elevationDoorSymbols: 0, sectionCuts: ['IfcSlab', 'IfcWall'], // 'Skylight' is a window with no representation that aggregates 45 window parts (a curtain wall panel set): the parts are drawn, it has no geometry of its own.
     notDrawn: ['112KHbjkLLJf$JsfJJCoBc'],
   },

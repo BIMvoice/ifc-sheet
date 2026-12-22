@@ -8,8 +8,9 @@
  * from the model yet, as the Wall's settled snapshot has it), the set is laid out by `startDrawingSet` once the levels
  * are in. The engine is the real `openModel` and `generateDefaultSet`. Before the fix the app measured the building as
  * the box of everything (site and ground around it) in that window: FZK-Haus came out on A2 and IfcOpenHouse at 1:100.
- * IfcOpenHouse has a footing, so its starting set holds a foundation plan beside the plan of its one storey: two plans on
- * A-101, side by side at 1:100 (at 1:50 they do not fit an A3), and the app and the engine make the same one.
+ * IfcOpenHouse has a footing, so its starting set holds a foundation plan, on a sheet of its own after the plans (A-102):
+ * every sheet it had before keeps its number, paper and scales (the plan of its one storey stays at 1:50 on A-101), and
+ * the app and the engine make the same one.
  */
 
 import '@/test/setup-dom.js';
@@ -57,12 +58,14 @@ function withBoxOfAll(models: ReturnType<typeof useViewerStore.getState>['models
   }));
 }
 
+/** `rows`: the sheets the set had before the foundation plan in the starting set; `foundationSheet`: the one sheet it adds, after the plans. */
 const MODELS = [
-  { name: 'AC20-FZK-Haus', path: FZK_HAUS, rows: ['A-101 A3 100 100', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'], foundationPlan: false },
-  { name: 'IfcOpenHouse_IFC4', path: OPEN_HOUSE, rows: ['A-101 A3 100 100', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'], foundationPlan: true },
+  { name: 'AC20-FZK-Haus', path: FZK_HAUS, rows: ['A-101 A3 100 100', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'], foundationSheet: null },
+  // The foundation plan alone is the size of the storey's plan, so it is at that plan's scale on the same paper.
+  { name: 'IfcOpenHouse_IFC4', path: OPEN_HOUSE, rows: ['A-101 A3 50', 'A-201 A3 100 100', 'A-202 A3 100 100', 'A-301 A3 100 100'], foundationSheet: 'A-102 A3 50' },
 ] as const;
 
-for (const { name, path, rows, foundationPlan } of MODELS) {
+for (const { name, path, rows, foundationSheet } of MODELS) {
   describe(`${name} has one paper and one scale per sheet, in the app and in the engine`, { skip: planModelMissing(path) }, () => {
     it('the Wall start and `ifcsheet build` agree on the building, the sheet numbers, the paper and the scales, and on the foundation plan in the starting set', async () => {
       await loadPlanModel(path);
@@ -91,7 +94,9 @@ for (const { name, path, rows, foundationPlan } of MODELS) {
       const made = generateDefaultSet(model);
       assert.ok(made, 'the engine lays out a set');
       const engineRows = rowsOf(made.document.sheets);
-      assert.deepEqual(engineRows, [...rows]);
+      const plansFirst = (r: string) => r.startsWith('A-1');
+      assert.deepEqual(engineRows, [...rows.filter(plansFirst), ...(foundationSheet ? [foundationSheet] : []), ...rows.filter((r) => !plansFirst(r))]);
+      assert.deepEqual(engineRows.filter((r) => r !== foundationSheet), [...rows], 'every sheet the set had keeps its number, paper and scales');
       assert.deepEqual(rowsOf(useProjectStore.getState().sheets), engineRows);
 
       // The foundation plan in the starting set: the same view on the same sheet in the app and the engine, made only for a model with footings.
@@ -99,8 +104,13 @@ for (const { name, path, rows, foundationPlan } of MODELS) {
       const app = plansAndSheetsOf(views, sheets);
       assert.deepEqual(app, plansAndSheetsOf(made.document.views, made.document.sheets));
       const foundation = app.plans.filter((p) => p.discipline === 'foundation');
-      assert.equal(foundation.length, foundationPlan ? 1 : 0, 'a foundation plan exactly when the model has a footing');
-      if (foundationPlan) assert.deepEqual(app.hung[0], ['A-101', 'Floor plans', foundation[0].name, app.plans.find((p) => !p.discipline)!.name], 'first on the plans\' sheet');
+      assert.equal(foundation.length, foundationSheet ? 1 : 0, 'a foundation plan exactly when the model has a footing');
+      if (foundationSheet) {
+        const own = foundationSheet.split(' ')[0];
+        assert.deepEqual(app.hung.find((h) => h[0] === own), [own, foundation[0].name, foundation[0].name], 'alone on a sheet of its own, named after it');
+        assert.deepEqual(app.hung.filter((h) => h[0] !== own).flatMap((h) => h.slice(2)).includes(foundation[0].name), false, 'on no other sheet');
+        assert.equal(foundation[0].scale, 50, 'the plan takes the scale it is drawn at');
+      }
     });
   });
 }

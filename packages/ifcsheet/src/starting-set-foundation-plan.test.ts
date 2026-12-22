@@ -4,8 +4,10 @@
 
 /**
  * The foundation plan in the starting set (ROADMAP, Milestone 2): a model with footings or piles starts with a foundation
- * plan on its lowest level, the discipline starter "Add a drawing" makes (`discipline-plans.ts`), first among the plans. A
- * model with neither starts with the set it had before, and a set made by a set template, or saved before, gains none.
+ * plan on its lowest level, the discipline starter "Add a drawing" makes (`discipline-plans.ts`), on a sheet of its own
+ * after the last plans sheet. Every other view and sheet is the one the set has without it: same number, name, paper,
+ * scale and place. A model with neither starts with the set it had before, and a set made by a set template, or saved
+ * before, gains none.
  * Synthetic models first (no wasm), then IfcOpenHouse (one storey, one IfcFooting) and AC20-FZK-Haus (no footing), opened.
  */
 
@@ -13,7 +15,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { generateDefaultSet, type DefaultSet, type SetModel } from './default-set.js';
-import { DISCIPLINES, hasFootingsOrPiles, isFootingOrPile, startingFoundationPlan } from './discipline-plans.js';
+import { isFootingOrPile } from './discipline-filter.js';
+import { DISCIPLINES, hasFootingsOrPiles, startingFoundationPlan } from './discipline-plans.js';
 import type { PlanProjectView, ProjectLevel } from './document.js';
 import { groundPlan } from './ground-plan.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
@@ -43,6 +46,15 @@ const foundationPlans = (set: DefaultSet): PlanProjectView[] => plansOf(set).fil
 const planSheets = (set: DefaultSet) => set.document.sheets
   .filter((s) => s.number.startsWith('A-1'))
   .map((s) => [s.number, s.name, ...(s.viewports ?? []).map((vp) => set.document.views.find((v) => v.id === vp.viewId)?.name)]);
+/** Every sheet as it prints (the ids are fresh on each run): number, name, paper, and each viewport's view, scale and place. */
+const printed = (set: DefaultSet) => set.document.sheets.map((s) => ({
+  number: s.number, name: s.name, paper: s.paper, orientation: s.orientation, templateId: s.templateId,
+  viewports: (s.viewports ?? []).map((vp) => ({ view: set.document.views.find((v) => v.id === vp.viewId)?.name, scale: vp.scale, x: vp.x, y: vp.y, center: vp.center })),
+}));
+/** The views but the foundation plan, by what they are: kind, name, scale and, for a plan, its level and cut. */
+const otherViews = (set: DefaultSet) => set.document.views.filter((v) => !(v.kind === 'plan' && v.discipline)).map((v) => ({
+  kind: v.kind, name: v.name, scale: v.scale, ...(v.kind === 'plan' ? { level: v.level.name, cutHeight: v.cutHeight, viewDepth: v.viewDepth } : {}),
+}));
 
 describe('the foundation plan in the starting set, of a model with footings or piles', () => {
   it('is exactly one plan, on the lowest level, set up as the foundation starter of "Add a drawing"', () => {
@@ -60,27 +72,39 @@ describe('the foundation plan in the starting set, of a model with footings or p
     expect(plan.graphics?.categories, 'its own copy, not the preset').not.toBe(DISCIPLINES.foundation.categories);
   });
 
-  it('comes first among the plans, on the first plans sheet beside the plan of its level; the storeys follow in order', () => {
+  it('hangs on a sheet of its own, numbered after the last plans sheet; the storeys keep their sheets', () => {
     expect(planSheets(generateDefaultSet(house(true), { now: NOW })!)).toEqual([
-      ['A-101', 'Floor plans 1', 'Foundation Plan - Ground', 'Ground'],
-      ['A-102', 'Floor plans 2', 'First'],
+      ['A-101', 'Floor plans', 'Ground', 'First'],
+      ['A-102', 'Foundation Plan - Ground', 'Foundation Plan - Ground'],
     ]);
     const basement = generateDefaultSet(house(true, true), { now: NOW })!;
     expect(foundationPlans(basement).map((v) => v.level.name)).toEqual(['Basement']);
     expect(planSheets(basement)).toEqual([
-      ['A-101', 'Floor plans 1', 'Foundation Plan - Basement', 'Basement'],
-      ['A-102', 'Floor plans 2', 'Ground', 'First'],
+      ['A-101', 'Floor plans 1', 'Basement', 'Ground'],
+      ['A-102', 'Floor plans 2', 'First'],
+      ['A-103', 'Foundation Plan - Basement', 'Foundation Plan - Basement'],
     ]);
   });
 
-  it('does not stand in for a storey: the ground plan, the plans of the storeys and the other views are the ones a model without footings gets', () => {
+  it('changes no other view or sheet: each keeps the number, name, paper, scale and place it has in the set of the model without footings', () => {
     for (const basement of [false, true]) {
       const set = generateDefaultSet(house(true, basement), { now: NOW })!;
       const without = generateDefaultSet(house(false, basement), { now: NOW })!;
+      const [plan] = foundationPlans(set);
+      const own = printed(set).filter((s) => s.viewports.some((vp) => vp.view === plan.name));
+      expect(own, 'one sheet holds the foundation plan, and only it').toHaveLength(1);
+      expect(own[0].viewports).toHaveLength(1);
+      expect(printed(set).filter((s) => s.number !== own[0].number)).toEqual(printed(without));
+      expect(otherViews(set)).toEqual(otherViews(without));
       expect(groundPlan(set.document.views)?.name).toBe('Ground');
-      const kindsAndNames = (s: DefaultSet) => s.document.views.filter((v) => !(v.kind === 'plan' && v.discipline)).map((v) => `${v.kind} ${v.name}`);
-      expect(kindsAndNames(set)).toEqual(kindsAndNames(without));
     }
+  });
+
+  it('is at its own scale: the storeys print two to an A3 at 1:100, the foundation plan alone fits one at 1:50', () => {
+    const set = generateDefaultSet(house(true), { now: NOW })!;
+    const sheets = printed(set).filter((s) => s.number.startsWith('A-1'));
+    expect(sheets.map((s) => [s.number, s.paper, ...s.viewports.map((vp) => vp.scale)])).toEqual([['A-101', 'A3', 100, 100], ['A-102', 'A3', 50]]);
+    expect(foundationPlans(set)[0].scale, 'the plan takes the scale it is drawn at').toBe(50);
   });
 
   it('is named in the language the set is named in', () => {
@@ -104,13 +128,15 @@ describe('no foundation plan in the starting set', () => {
 });
 
 describe('a set template saved from a starting set with a foundation plan in it', () => {
-  it('names the storeys as one saved without it, and has no rule for the foundation plan', () => {
+  it('is the template saved without it: the storeys named alike, no rule for the foundation plan nor a sheet for it', () => {
     const set = generateDefaultSet(house(true, true), { now: NOW })!;
     const template = captureSetTemplate({ name: 'Office', views: set.document.views, sheets: set.document.sheets });
     expect(template.sheets.filter((s) => s.series === 'plans').map((s) => s.slots.map((slot) => slot.view))).toEqual([
-      [{ kind: 'plan', storey: -1 }],
-      [{ kind: 'plan', storey: 0 }, { kind: 'plan', storey: 1 }],
+      [{ kind: 'plan', storey: -1 }, { kind: 'plan', storey: 0 }],
+      [{ kind: 'plan', storey: 1 }],
     ]);
+    const without = generateDefaultSet(house(false, true), { now: NOW })!;
+    expect(template.sheets).toEqual(captureSetTemplate({ name: 'Office', views: without.document.views, sheets: without.document.sheets }).sheets);
     expect(ruleOf(foundationPlans(set)[0], set.document.views)).toBeNull();
   });
 });
@@ -166,17 +192,30 @@ describe.skipIf(noWasm !== null || !existsSync(OPEN_HOUSE))('the foundation plan
     expect(plan.name).toBe(`Foundation Plan - ${lowest.name}`);
   });
 
-  it('hangs first on the plans sheet, beside the plan of the storey, which stays the ground plan the sections are cut on', () => {
+  it('hangs alone on A-102, after the plan of the storey, which stays the ground plan the sections are cut on', () => {
     const storey = plansOf(set).find((v) => !v.discipline && !v.site)!;
-    expect(planSheets(set)).toEqual([['A-101', 'Floor plans', plan.name, storey.name]]);
-    expect(set.document.sheets.map((s) => s.number)).toEqual(['A-101', 'A-201', 'A-202', 'A-301']);
+    expect(planSheets(set)).toEqual([['A-101', 'Floor plans', storey.name], ['A-102', plan.name, plan.name]]);
+    expect(set.document.sheets.map((s) => s.number)).toEqual(['A-101', 'A-102', 'A-201', 'A-202', 'A-301']);
     expect(groundPlan(set.document.views)?.id).toBe(storey.id);
   });
 
-  it('draws the footing below its cut, never cut, as wide as the footing is', async () => {
+  it('changes no other sheet or view: the set without it, one sheet less, every other at the same number, paper, scale and place', () => {
+    const without = generateDefaultSet({ ...model, footingsOrPiles: false }, { now: NOW })!;
+    expect(printed(set).filter((s) => s.number !== 'A-102')).toEqual(printed(without));
+    expect(otherViews(set)).toEqual(otherViews(without));
+    const [own] = printed(set).filter((s) => s.number === 'A-102');
+    // One plan of the storey's size on the A3 the storey's plan is on: the scale that plan is at, 1:50.
+    expect([own.paper, ...own.viewports.map((vp) => vp.scale)]).toEqual(['A3', 50]);
+  });
+
+  it('draws the footing below its cut, never cut, as wide as the footing is, and nothing else: the walls it cuts are no foundation', async () => {
     const floors = storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy);
     const out = await generateViewDrawings([plan], model.buildingMeshes, set.levels, model.extent!, (_v, e) => { throw e; }, () => {}, floors, [], model.dataStore);
-    const lines = (out.get(plan.id)?.lines ?? []).filter((l) => l.ifcType === 'IfcFooting');
+    const drawn = out.get(plan.id)!;
+    // The discipline's filter, as the app's (`discipline-filter.ts`): the walls on a storey at ±0.00 are cut at 1 m, and left out.
+    const names = new Set([...drawn.cutPolygons, ...drawn.lines].map((item) => model.dataStore!.entities.getName(item.entityId)));
+    expect([...names]).toEqual(['Footing']);
+    const lines = drawn.lines.filter((l) => l.ifcType === 'IfcFooting');
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.filter((l) => l.category === 'cut')).toEqual([]);
     const xs = lines.flatMap((l) => [l.line.start.x, l.line.end.x]);
