@@ -5,10 +5,11 @@
 /**
  * File-command surface for the ribbon. Owns the Open / Add Model / Refresh
  * flows, hidden file inputs, and global `ifc-lite:*` load events. The ribbon
- * mounts it once, so the window listeners never double-fire.
+ * and the IfcSheet face both call it; the file inputs are rendered by one of
+ * them only (`useFileInputsOwner`).
  */
 
-import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useViewerStore, isIfcxDataStore, type FederatedModel } from '@/store';
 import { useIfcLoader } from '@/hooks/useIfcLoader';
 import { useIfcFederation } from '@/hooks/useIfcFederation';
@@ -30,6 +31,7 @@ import { FederationSetupControls } from '../FederationSetupControls';
 import { FILE_ACCEPT, isModelSidecarFile, isSupportedModelFile } from '@/services/supported-model-files';
 import { captureModelTags, restoreModelTags } from '@/lib/model-tags/carry-over';
 import { offerReload, useReloadModel } from './useReloadModel';
+import { useFileInputsOwner } from './useFileInputsOwner';
 
 // FILE_ACCEPT offers `.dxf` while `isSupportedModelFile` rejects it: DXF
 // files are 2D reference underlays, not models, and split off to the DXF
@@ -45,8 +47,8 @@ function isIfcxModelFile(f: File): boolean {
 
 export interface FileCommands {
   /**
-   * Render once inside the toolbar: the two hidden `<input type="file">`
-   * fallbacks plus the Share dialog (when collab is enabled). The dialog
+   * Render inside the calling host: the two hidden `<input type="file">`
+   * fallbacks (empty unless this caller owns them) plus the Share dialog (when collab is enabled). The dialog
    * lives here — not in a tab panel — so `ifc-lite:open-share-dialog`
    * always has a mounted receiver regardless of the active ribbon tab or
    * collapse state.
@@ -68,8 +70,7 @@ export interface FileCommands {
 
 export function useFileCommands(): FileCommands {
   const { t } = useTranslation();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const addModelInputRef = useRef<HTMLInputElement>(null);
+  const ownsFileInputs = useFileInputsOwner();
   // Narrow selectors (#6232 perf): `useIfc()` subscribes to `models` and
   // `geometryResult`, re-rendering the toolbar on every geometry update.
   const { loadFile } = useIfcLoader();
@@ -219,7 +220,7 @@ export function useFileCommands(): FileCommands {
   // resulting federation can be refreshed. Falls back to the hidden <input>.
   const handleAddModelClick = useCallback(async () => {
     if (!supportsFileSystemAccess()) {
-      addModelInputRef.current?.click();
+      document.getElementById('file-input-add')?.click();
       return;
     }
     const opened = await openIfcFilesWithHandles();
@@ -237,7 +238,7 @@ export function useFileCommands(): FileCommands {
   // without the API fall back to the hidden <input type="file">.
   const handleOpenClick = useCallback(async () => {
     if (!supportsFileSystemAccess()) {
-      fileInputRef.current?.click();
+      document.getElementById('file-input-open')?.click();
       return;
     }
     const picked = await openIfcFilesWithHandles();
@@ -330,24 +331,26 @@ export function useFileCommands(): FileCommands {
 
   const fileInputs = (
     <>
-      <input
-        id="file-input-open"
-        ref={fileInputRef}
-        type="file"
-        accept={FILE_ACCEPT}
-        multiple
-        onChange={handleFileSelect}
-        className="hidden"
-      />
-      <input
-        id="file-input-add"
-        ref={addModelInputRef}
-        type="file"
-        accept={FILE_ACCEPT}
-        multiple
-        onChange={handleAddModelSelect}
-        className="hidden"
-      />
+      {ownsFileInputs && (
+        <>
+          <input
+            id="file-input-open"
+            type="file"
+            accept={FILE_ACCEPT}
+            multiple
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+          <input
+            id="file-input-add"
+            type="file"
+            accept={FILE_ACCEPT}
+            multiple
+            onChange={handleAddModelSelect}
+            className="hidden"
+          />
+        </>
+      )}
       {collabEnabled && <ShareDialog open={shareDialogOpen} onOpenChange={setShareDialogOpen} />}
       <FederationSetupControls />
     </>
