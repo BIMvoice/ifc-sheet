@@ -29,6 +29,7 @@ import { withoutHiddenElements } from '@/project/view-element-filter';
 import { partHostType } from '@/project/part-host';
 import { viewOmits } from '@/project/discipline-facts';
 import { containerHiddenIds } from '@/project/view-containers';
+import { isTypeVisible } from '@/store/typeVisibilityFilter';
 import { drawnBySymbol } from '@/project/view-symbols';
 import type { ProjectLevel, ProjectView } from '@/project/types';
 
@@ -131,8 +132,12 @@ export async function loadPlanModel(path: string, options: { geometryHashes?: bo
       projectionDepth: below, clipProjectionBands: true, projectionBelowDepth: below, projectionAboveDepth: above, includeHiddenLines: true, scale: 100,
     });
     config.plane.flipped = resolved.flipped;
-    const hiddenByContainer = options?.containers === 'ignore' ? null : containerHiddenIds(geometry.meshes, view.graphics);
-    const meshes = hiddenByContainer ? geometry.meshes.filter((mesh) => !hiddenByContainer.has(mesh.expressId)) : geometry.meshes;
+    // What the app's cut is given (`useDrawingGeneration`): the classes the viewer shows (rooms, openings and virtual elements are off
+    // unless turned on; the site is on), then what the view's containers keep. Cutting every mesh drew rooms and openings no sheet draws.
+    const typeVisibility = useViewerStore.getState().typeVisibility;
+    const shownClasses = geometry.meshes.filter((mesh) => isTypeVisible(mesh.ifcType, typeVisibility));
+    const hiddenByContainer = options?.containers === 'ignore' ? null : containerHiddenIds(shownClasses, view.graphics);
+    const meshes = hiddenByContainer ? shownClasses.filter((mesh) => !hiddenByContainer.has(mesh.expressId)) : shownClasses;
     return generator.generate(meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true });
   };
   const drawnIds = (drawing: Drawing2D) => new Set<number>([...drawing.cutPolygons.map((p) => p.entityId), ...drawing.lines.map((l) => l.entityId)]);

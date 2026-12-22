@@ -320,22 +320,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       // The frame is the one outline on its layer, and the view titles are texts on theirs.
       assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT'), `${side}: the view titles`);
     }
-    // What is no element is on the same named layers on both sides, and so are the door and window symbols.
-    const sheetLayers = (file: typeof app) => layersOf(file.entities).filter((l) => l.startsWith('A-ANNO-') || l.endsWith('-SYMB'));
-    assert.deepEqual(sheetLayers(cli), sheetLayers(app));
-    // The element layers are not compared whole, because the two sides here do not cut the same drawing, by pen either (there the
-    // elements below share CUT, SEEN and HIDDEN, so the first test cannot see it). The app's drawing in this test is the fixture's
-    // (`discipline-plan-fixture.ts`, `cutOf`): every mesh of the model, so also its rooms (IfcSpace, A-AREA), its site (IfcSite, C-TOPO)
-    // and what has a class the table does not name (X-ELEM). The CLI cuts the building's elements only (`buildingMeshes`, `model.ts`;
-    // `storeyElementIds` leaves the spatial structure out) and contours the terrain on its own. And the CLI's plans come through the
-    // engine's own cut and passes (`view-drawings.ts`), which keep hidden lines of the inner walls the fixture's cut does not give.
-    // What this holds: every element layer the CLI's visible lines are on, the app has too; what only the app has is the fixture's extra
-    // elements; what only the CLI has is a hidden twin of a layer both have.
-    const elementLayers = (file: typeof app) => layersOf(file.entities).filter((l) => !sheetLayers(file).includes(l));
-    const onlyCli = elementLayers(cli).filter((l) => !elementLayers(app).includes(l));
-    const onlyApp = elementLayers(app).filter((l) => !elementLayers(cli).includes(l));
-    assert.ok(onlyCli.every((l) => l.endsWith('-HIDD') && elementLayers(app).includes(l.slice(0, -'-HIDD'.length))), `only the CLI has: ${onlyCli.join(', ')}`);
-    assert.ok(onlyApp.every((l) => /^(A-AREA|C-TOPO|X-ELEM)(-HIDD)?$/.test(l)), `only the app has: ${onlyApp.join(', ')}`);
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
     // The same texts on the title layer but the app's drawing numbers, as by pen (the first test).
     const titles = (file: typeof app) => textsOf(file.entities.filter((e) => e.layer === 'A-ANNO-TITL')).filter((t) => !/^\d+$/.test(t));
     assert.deepEqual(titles(cli), titles(app));
