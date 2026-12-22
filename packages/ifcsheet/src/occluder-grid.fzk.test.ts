@@ -94,7 +94,8 @@ describe.skipIf(missing !== null)('the FZK house\'s elevations, through the occl
   }, 120_000);
 
   const symbols = (drawing: Drawing2D, graphics: ViewGraphics | undefined, typed: JoinerySpec | null): OpeningSymbol[] => {
-    const elements = typed ? Object.fromEntries(model.buildingMeshes.filter((m) => /^IFCWINDOW/i.test(m.ifcType ?? '')).map((m) => [model.dataStore.entities.getGlobalId(m.expressId), typed.id!])) : {};
+    // @source-text-assertion-ok the read file is the FZK model, the subject; this picks its windows by IFC type
+    const elements = typed ? Object.fromEntries(model.buildingMeshes.filter((m) => (m.ifcType ?? '').toUpperCase().startsWith('IFCWINDOW')).map((m) => [model.dataStore.entities.getGlobalId(m.expressId), typed.id!])) : {};
     const project = { joineryTypes: typed ? [typed] : [], joineryMapping: { ...DEFAULT_JOINERY_MAPPING, elements } };
     return viewOpeningSymbols(model.buildingMeshes, drawing.config.plane, drawing, { live: { dataStore: model.dataStore, view: null }, project }, graphics);
   };
