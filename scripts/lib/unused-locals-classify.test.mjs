@@ -24,7 +24,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { classifyTscOutput, syncExitShape, untrustworthyExitReason } from './unused-locals-classify.mjs';
+import { CRASH_TAIL_LINES, classifyTscOutput, judgeTscFailure, syncExitShape, untrustworthyExitReason } from './unused-locals-classify.mjs';
 
 test('a single recognised unused-locals diagnostic counts as a violation', () => {
   const output = "src/a.ts(1,1): error TS6133: 'x' is declared but its value is never read.\n";
@@ -202,4 +202,66 @@ test('async: a spawn failure is not trusted', async () => {
     (e) => e,
   ));
   assert.match(untrustworthyExitReason(err) ?? '', /ENOENT/);
+});
+
+// ---- A tsc that ran out of memory or crashed is not a compile error (2026-12-22).
+//
+// On 2026-12-22 the viewer's tsc aborted at Node's default heap (SIGABRT, behind pnpm's plain exit 1) and the check
+// called apps/viewer "does not compile standalone". Each fake tsc below is a real child process, run the way the
+// check runs tsc, and its failure goes through the same steps as in check-unused-locals.mjs.
+
+const GC_TAIL = [
+  '<--- Last few GCs --->',
+  '[1726:0x75344] 118027 ms: Mark-Compact 4032.4 (4131.8) -> 4017.0 (4132.3) MB, allocation failure; scavenge might not succeed',
+  'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory',
+].join('\n');
+
+/** Run a fake tsc (a Node script) and judge its failure as the check does. */
+async function judgeFake(script) {
+  const err = syncExitShape(await rejectionOf(['-e', script]));
+  return judgeTscFailure('apps/viewer', err, `${err.stdout ?? ''}${err.stderr ?? ''}`, err.stderr ?? '');
+}
+const says = (verdict, re) => assert.ok(verdict.kind === 'fatal' && re.test(verdict.lines.join('\n')), JSON.stringify(verdict));
+const neverCompileError = (verdict) => assert.ok(!/does not compile/.test((verdict.lines ?? []).join('\n')), JSON.stringify(verdict));
+
+test('fake tsc: one aborted by the heap says it ran out of memory or crashed, with the signal and its last stderr lines', async () => {
+  const verdict = await judgeFake(`process.stderr.write(${JSON.stringify(`${GC_TAIL}\n`)}); process.kill(process.pid, 'SIGABRT')`);
+  says(verdict, /tsc ran out of memory or crashed in apps\/viewer \(killed by SIGABRT, Node's heap ran out\)/);
+  says(verdict, /FATAL ERROR: Reached heap limit/);
+  neverCompileError(verdict);
+});
+
+test('fake tsc: the same abort behind pnpm exec (a plain exit 1) still names the signal', async () => {
+  const pnpm = `${GC_TAIL}\nundefined\n ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command was killed with SIGABRT (Aborted): tsc --noEmit --noUnusedLocals --pretty false -p tsconfig.tests.json\n`;
+  const verdict = await judgeFake(`process.stderr.write(${JSON.stringify(pnpm)}); process.exit(1)`);
+  says(verdict, /ran out of memory or crashed in apps\/viewer \(killed by SIGABRT, Node's heap ran out\)/);
+  says(verdict, /ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL/);
+  neverCompileError(verdict);
+});
+
+test('fake tsc: a non-zero exit with no TS diagnostic at all is a crash, with its exit status', async () => {
+  const verdict = await judgeFake(`process.stderr.write('Segmentation fault\\n'); process.exit(139)`);
+  says(verdict, /ran out of memory or crashed in apps\/viewer \(exit 139, no TS diagnostic\)/);
+  says(verdict, /Segmentation fault/);
+  neverCompileError(verdict);
+});
+
+test('fake tsc: a killed run that printed diagnostics first is a crash, not a count', async () => {
+  const out = "src/a.ts(1,7): error TS6133: 'x' is declared but its value is never read.\\n";
+  const verdict = await judgeFake(`process.stdout.write("${out}"); process.stderr.write(' ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command was killed with SIGKILL (Forced termination): tsc\\n'); process.exit(1)`);
+  says(verdict, /killed by SIGKILL/);
+});
+
+test('fake tsc: only the last lines of a long crash are shown', async () => {
+  const verdict = await judgeFake(`for (let i = 0; i < 100; i++) process.stderr.write('line ' + i + '\\n'); process.kill(process.pid, 'SIGABRT')`);
+  says(verdict, /line 99/);
+  assert.ok(!verdict.lines.some((l) => /line 50\b/.test(l)));
+  assert.equal(verdict.lines.filter((l) => /^ {3}line \d+$/.test(l)).length, CRASH_TAIL_LINES);
+});
+
+test('fake tsc, CONTROL: a real compile error is still does-not-compile, and unused locals are still counted', async () => {
+  const compile = await judgeFake(`process.stdout.write("src/a.ts(1,1): error TS2304: Cannot find name 'x'.\\n"); process.exit(2)`);
+  assert.equal(compile.kind, 'does-not-compile');
+  const unused = await judgeFake(`process.stdout.write("src/a.ts(1,7): error TS6133: 'x' is declared but its value is never read.\\nsrc/b.ts(2,7): error TS6133: 'y' is declared but its value is never read.\\n"); process.exit(2)`);
+  assert.deepEqual(unused, { kind: 'measured', count: 2 });
 });
