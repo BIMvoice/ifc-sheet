@@ -89,7 +89,8 @@ describe('IfcSheet in a window that became too narrow for it', () => {
     try {
       const ui = render(<IfcSheetFace />);
       setNarrow(true);
-      assert.equal(notice(ui), null, 'no notice over the mobile viewer');
+      // A boolean, not the element: node's assert would print a whole DOM node on failure.
+      assert.equal(notice(ui) === null, true, 'no notice over the mobile viewer');
       assert.equal(isViewportCovered(), false);
     } finally {
       if (width) Object.defineProperty(window, 'innerWidth', width);
