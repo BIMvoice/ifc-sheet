@@ -25,6 +25,7 @@ import { farthestDepths, visibleSymbolShapes } from './symbol-occlusion.js';
 import { flattenShape } from './symbols.js';
 import { signedDepth } from '@ifc-lite/drawing-2d';
 import { doorsShown } from './elevation-door-visible.js';
+import { MeshView } from './mesh-view.js';
 
 /** Door and window classes, by the mesh's IFC type. */
 const JOINERY_CLASS = /^IFC(DOOR|WINDOW)(STANDARDCASE)?$/i;
@@ -70,7 +71,9 @@ export function elevationOpeningSymbols(
   }
   // A door of which only a sliver is seen (through a window, behind a wall) is not on this facade: no symbol.
   const doorWorld = new Map([...byId].filter(([, e]) => e.kind === 'door').map(([id, e]) => [id, e.world] as const));
-  const onFacade = doorsShown(meshes, plane, doorWorld, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()));
+  // The meshes are asked about twice (what hides a door, then what hides a symbol or a pane): measured in the view once, for this call only.
+  const view = new MeshView(plane);
+  const onFacade = doorsShown(meshes, plane, doorWorld, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()), view);
   for (const id of doorWorld.keys()) if (!onFacade.has(id)) byId.delete(id);
   const out: OpeningSymbol[] = [];
   /** The panes of a window: its symbol's lights when it has a type, else its translucent glass (`pane-regions.ts`). */
@@ -110,7 +113,7 @@ export function elevationOpeningSymbols(
   const boxes = [...out.flatMap((s) => { const b = boxOfShapes(symbolShapes(s).map((x) => ({ type: 'polyline' as const, pts: flattenShape(x).pts, closed: false }))); return b ? [b] : []; }),
     ...found.flatMap((f) => { const b = boxOfShapes(f.panes); return b ? [b] : []; })];
   if (boxes.length === 0) return out;
-  const occ = occluders(meshes, plane, boxes, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()));
+  const occ = occluders(meshes, plane, boxes, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()), false, view);
   for (const f of found) {
     const panes = visiblePanes(f.panes, f.depth, f.id, occ);
     if (panes.length > 0) out[f.index] = { ...out[f.index], panes };

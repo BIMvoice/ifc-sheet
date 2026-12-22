@@ -13,6 +13,7 @@ import { signedDepth, type SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { DraftShape } from './draft-types.js';
 import { worldToDrawing } from './drawing-frame.js';
+import type { MeshView } from './mesh-view.js';
 import { areaOf, hull, occluders, visiblePanes } from './pane-regions.js';
 
 /** The share of a door's face an elevation must show for the door to count as on the facade. */
@@ -20,9 +21,12 @@ export const DOOR_SHOWN_SHARE = 0.5;
 
 interface DoorFace { id: number; ring: { x: number; y: number }[]; depth: number }
 
-/** The ids of the doors (`doors`: each one's world points) that `plane` shows at least `DOOR_SHOWN_SHARE` of, among `meshes`. */
+/**
+ * The ids of the doors (`doors`: each one's world points) that `plane` shows at least `DOOR_SHOWN_SHARE` of, among `meshes`.
+ * `view` is the caller's measure of the meshes in this plane (`mesh-view.ts`), when it goes on to ask about them again.
+ */
 export function doorsShown(
-  meshes: readonly MeshData[], plane: SectionPlaneConfig, doors: ReadonlyMap<number, readonly number[]>, shown: (mesh: MeshData) => boolean,
+  meshes: readonly MeshData[], plane: SectionPlaneConfig, doors: ReadonlyMap<number, readonly number[]>, shown: (mesh: MeshData) => boolean, view?: MeshView,
 ): Set<number> {
   const faces: DoorFace[] = [];
   const out = new Set<number>();
@@ -43,7 +47,7 @@ export function doorsShown(
     const xs = f.ring.map((p) => p.x), ys = f.ring.map((p) => p.y);
     return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
   });
-  const occ = occluders(meshes, plane, boxes, shown, true);
+  const occ = occluders(meshes, plane, boxes, shown, true, view);
   for (const f of faces) {
     const whole = Math.abs(areaOf(f.ring));
     if (whole <= 0) continue;
