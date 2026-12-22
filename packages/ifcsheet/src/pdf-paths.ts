@@ -9,6 +9,9 @@
  * large model that is millions of small strings held at once. Here a pen's paths are one string (a few, for a very long
  * pen), holding the very operators and numbers jsPDF writes: each run a `m`, its `l`s and its own `S`; each loop a `m`,
  * its `l`s and `h`, then the region's paint operator. The page's content is the same bytes, so it draws the same.
+ *
+ * The other things the engine's PDF and the app's both need of jsPDF are here too: the file identifier, the date,
+ * the text string and the page of a very long paper.
  */
 
 import type { jsPDF } from 'jspdf';
@@ -131,4 +134,49 @@ export function pdfDateUtc(date: Date): string | undefined {
   if (!(year >= 1970 && year <= 2037)) return undefined;
   const two = (n: number) => String(n).padStart(2, '0');
   return `D:${year}${two(date.getUTCMonth() + 1)}${two(date.getUTCDate())}${two(date.getUTCHours())}${two(date.getUTCMinutes())}${two(date.getUTCSeconds())}+00'00'`;
+}
+
+/** A PDF text string: plain when ASCII, else UTF-16BE in hex. jsPDF's own literal holds a raw CR for č and the like, which a reader takes for another letter. */
+export function pdfText(s: string): string {
+  if (/^[\x20-\x7e]*$/.test(s)) return `(${s.replace(/[\\()]/g, '\\$&')})`;
+  let hex = 'FEFF';
+  for (let i = 0; i < s.length; i++) hex += s.charCodeAt(i).toString(16).padStart(4, '0');
+  return `<${hex.toUpperCase()}>`;
+}
+
+/** Points to the millimetre, and the longest side of a page in a PDF's units (5080 mm at one point a unit): jsPDF cuts a longer one, with a console warning only. */
+const PT_PER_MM = 72 / 25.4;
+const PAGE_MAX_UNITS = 14400;
+
+/** Points to one unit of the page (PDF's `/UserUnit`): 1 unless a side of the paper (mm) is longer than a page can state. */
+const userUnit = (w: number, h: number): number => Math.max(1, Math.ceil((Math.max(w, h) * PT_PER_MM) / PAGE_MAX_UNITS - 1e-9));
+
+/** The format (mm) to give a jsPDF document or page for a paper of `w` by `h` mm; `trueSizePage` then gives it its true size. */
+export function pdfPageFormat(w: number, h: number): [number, number] {
+  const unit = userUnit(w, h);
+  return [w / unit, h / unit];
+}
+
+/**
+ * Makes the current page of a millimetre document, made at `pdfPageFormat(w, h)`, hold a paper longer than 5080 mm
+ * whole (PDF 1.6 `/UserUnit`): call before drawing on it, and the returned function when its drawing is done. While it
+ * is drawn the page is `w` by `h` to jsPDF, so every coordinate, width and text size is written as on any page, under
+ * one matrix that brings them to the page's units. A paper within the limit is left alone.
+ */
+export function trueSizePage(doc: jsPDF, w: number, h: number): () => void {
+  const unit = userUnit(w, h);
+  if (unit === 1) return () => {};
+  const version = (doc as unknown as { __private__: { getPdfVersion(): string; setPdfVersion(v: string): void } }).__private__;
+  if (version.getPdfVersion() < '1.6') version.setPdfVersion('1.6');
+  const context = doc.internal.getCurrentPageInfo().pageContext as unknown as { userUnit: number; mediaBox: { topRightX: number; topRightY: number } };
+  const size = (by: number) => {
+    context.mediaBox.topRightX = (w * PT_PER_MM) / by;
+    context.mediaBox.topRightY = (h * PT_PER_MM) / by;
+  };
+  size(1);
+  (doc.internal as unknown as ContentOut).write(`${1 / unit} 0 0 ${1 / unit} 0 0 cm`);
+  return () => {
+    size(unit);
+    context.userUnit = unit;
+  };
 }

@@ -24,10 +24,10 @@ import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
 import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
-import { pdfFileId } from '@bimvoice/ifcsheet/pdf-paths';
+import { pdfFileId, pdfPageFormat, pdfText, trueSizePage } from '@bimvoice/ifcsheet/pdf-paths';
 import { lineWork, type LineWork } from './pdf-direct';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
-import { optionalContent, pdfText, type LayerName, type OptionalContent } from './pdf-ocg';
+import { optionalContent, type LayerName, type OptionalContent } from './pdf-ocg';
 import { pageStreams, type StreamFilters } from './pdf-streams';
 import { breather, pageTurn, phase, stopIfAborted, stoppable, type Turn } from './turns';
 
@@ -198,7 +198,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   const sheets = plan.sheets.filter(({ sheet }) => svgs.has(sheet.id));
   const first = plan.listFirst || options.opis || sheets.length === 0 ? { w: 210, h: 297 } : paperOf(sheets[0].sheet);
   const created = options.created ?? new Date();
-  const doc = new jsPDF({ unit: 'mm', format: [first.w, first.h], orientation: first.w > first.h ? 'landscape' : 'portrait', compress: true });
+  const doc = new jsPDF({ unit: 'mm', format: pdfPageFormat(first.w, first.h), orientation: first.w > first.h ? 'landscape' : 'portrait', compress: true });
   const embedded = await embedFonts(doc, options.loadFont);
   // The fonts are fetched: a Cancel can have arrived meanwhile.
   stopIfAborted(signal);
@@ -231,7 +231,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
     };
     let firstPage = true;
     const nextPage = (w: number, h: number) => {
-      if (!firstPage) doc.addPage([w, h], w > h ? 'landscape' : 'portrait');
+      if (!firstPage) doc.addPage(pdfPageFormat(w, h), w > h ? 'landscape' : 'portrait');
       firstPage = false;
     };
     if (plan.listFirst) {
@@ -255,10 +255,12 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
       const whole = phase('pdf-sheet', row.number);
       const { w, h } = paperOf(sheet);
       nextPage(w, h);
+      const finishPage = trueSizePage(doc, w, h);
       doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
       const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded, turn);
       written.push(page.text);
       replaced ||= page.replaced;
+      finishPage();
       await finishPages();
       whole();
     }
