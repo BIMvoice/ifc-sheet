@@ -149,7 +149,7 @@ export function PrintPreview({ sheet, paper, sheetContent, onClose }: PrintPrevi
             <div className="relative mx-auto bg-white shadow" style={{ width: `${size.w * k}mm`, height: `${size.h * k}mm` }}>
               {src !== null
                 ? <img src={src} alt="" className="absolute inset-0 block h-full w-full" draggable={false} />
-                : <p role="status" data-preview-pens={pens} className="absolute inset-0 m-0 flex items-center justify-center p-4 text-center text-sm text-zinc-600">{t(pens === 'missing' ? 'printPreview.pensNotReady' : 'printPreview.pensWaiting')}</p>}
+                : <output data-preview-pens={pens} className="absolute inset-0 m-0 flex items-center justify-center p-4 text-center text-sm text-zinc-600">{t(pens === 'missing' ? 'printPreview.pensNotReady' : 'printPreview.pensWaiting')}</output>}
               <svg data-preview-overlay viewBox={`0 0 ${size.w} ${size.h}`} className="absolute inset-0 h-full w-full" aria-hidden>
                 {problems.map((p) => (
                   <rect key={p.item.id} data-warning={p.item.id} data-reason={p.reason} x={p.item.box.x} y={p.item.box.y} width={p.item.box.w} height={p.item.box.h} fill="rgba(220,38,38,0.12)" stroke="#dc2626" strokeWidth={0.6} strokeDasharray="3 2" />

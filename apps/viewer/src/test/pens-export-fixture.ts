@@ -88,11 +88,24 @@ export function catchWriting(): { saved: Blob[]; printed: string[]; restore: () 
 
 const svgProto = SVGElement.prototype as unknown as { getScreenCTM?: () => DOMMatrix };
 
-/** happy-dom has no layout, so `getScreenCTM` is missing and the DXF walker writes nothing: every element gets the identity until the way back is called. */
+/**
+ * happy-dom has no layout and does not map presentation attributes to computed style, so the DXF walker writes no line: until
+ * the way back is called, every element gets the identity as its screen CTM and the stroke and fill its attributes give, as in
+ * `sheet-dxf-cli.parity.fzk.test.tsx`.
+ */
 export function identityCtm(): () => void {
   const was = Object.getOwnPropertyDescriptor(svgProto, 'getScreenCTM');
+  const realStyle = window.getComputedStyle.bind(window);
   svgProto.getScreenCTM = () => new DOMMatrix();
+  window.getComputedStyle = ((el: Element, pseudo?: string | null) => new Proxy(realStyle(el, pseudo), {
+    get: (target, key) => {
+      if (key === 'stroke' || key === 'fill') return target[key] || el.getAttribute(key) || '';
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  })) as typeof window.getComputedStyle;
   return () => {
+    window.getComputedStyle = realStyle;
     if (was) Object.defineProperty(svgProto, 'getScreenCTM', was);
     else delete svgProto.getScreenCTM;
   };
