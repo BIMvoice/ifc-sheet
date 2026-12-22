@@ -12,22 +12,28 @@
  * to its storey leaves it out, an unscoped one draws it dashed, overhead. With the structure hidden the app draws the beam, so the
  * check's Level 0 plan draws more overhead than it does with the structure closed, when the app (one model loaded) leaves the beam
  * out as well.
+ *
+ * With every model hidden the check draws nothing and says so: that every model is hidden, not that none is open.
  */
 
 import '@/test/setup-dom.js';
-import { before, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { drawProjectForCheck, modelOfStores } from '@bimvoice/ifcsheet/drawing-check-run';
+import { DrawingFaultList } from '@/components/viewer/sheets/DrawingFaultList';
+import { PANEL_SKIN } from '@/components/viewer/sheets/set-skin';
 import { serializeProject } from '@/project/project-file';
 import { projectDocument } from '@/project/project-store';
 import { useViewDrawings } from '@/project/view-drawings';
-import { useViewerStore } from '@/store';
+import { useViewerStore, type FederatedModel } from '@/store';
 import { toGlobalIdFromModels } from '@/store/globalId';
 import { layOutLoadedSet } from '@/test/drawing-check-fixture';
 import { WASM_BUILT, drawView, loadFederated, planOf } from '@/test/federated-pair';
+import { cleanup, click, render, waitFor } from '@/test/render.js';
+import { checkAppDrawings, forgetDrawnSheets } from './drawing-faults';
 import { checkModels, openedForCheck } from './drawing-models';
 
 const skip = WASM_BUILT ? false : 'the wasm bundle is not built: run `pnpm build:wasm:fetch`';
@@ -78,7 +84,7 @@ async function appDrawing(view: ReturnType<typeof planOf>): Promise<Drawing2D> {
  */
 async function checkDashedMm(viewId: string): Promise<number> {
   const models = checkModels();
-  assert.ok(models, 'a model to check');
+  assert.ok(!('refused' in models), `a model to check (${JSON.stringify(models)})`);
   const doc = projectDocument();
   const drawn = await drawProjectForCheck({ ...openedForCheck(models, doc.includeFarElements === true, modelOfStores), projectText: serializeProject(doc) });
   assert.ok(drawn, 'the check draws the sheets');
@@ -95,14 +101,26 @@ async function checkDashedMm(viewId: string): Promise<number> {
   return mm;
 }
 
+function button(root: Element, label: RegExp): HTMLButtonElement {
+  const found = [...root.querySelectorAll('button')].find((b) => label.test(b.textContent ?? ''));
+  assert.ok(found, `a button ${label}`);
+  return found as HTMLButtonElement;
+}
+
 describe('the drawing check with two models loaded and one hidden draws its plans as the app does (#994)', { skip }, () => {
+  /** The two models as the load left them, both shown: each test starts from them. */
+  let loaded: ReadonlyMap<string, FederatedModel>;
   before(async () => {
     await loadFederated([
       { id: 'arch', name: 'arch.ifc', bytes: archWithBeam() },
       { id: 'str', name: 'str.ifc', bytes: new Uint8Array(readFileSync(fileURLToPath(new URL('str.ifc', FIXTURES)))) },
     ]);
     layOutLoadedSet();
+    loaded = useViewerStore.getState().models;
   });
+  beforeEach(() => useViewerStore.setState({ models: new Map(loaded), activeModelId: 'arch' }));
+  afterEach(() => cleanup());
+  after(() => forgetDrawnSheets());
 
   it('sees the beam above the storey on the Level 0 plan when the app does, and not when the app does not', { timeout: 4 * DRAWN_MS }, async () => {
     const plan = planOf('Level 0');
@@ -123,5 +141,16 @@ describe('the drawing check with two models loaded and one hidden draws its plan
 
     // The same architecture shown both times: what the check draws more with a model hidden is the beam the app draws then.
     assert.ok(hidden > alone + 1, `the check's Level 0 plan draws the beam overhead with a model hidden, as the app does (${hidden.toFixed(1)} mm dashed, ${alone.toFixed(1)} mm with one model loaded)`);
+  });
+
+  it('says that every model is hidden when every one is, and draws nothing', async () => {
+    show('arch', false);
+    show('str', false);
+    assert.deepEqual(await checkAppDrawings(), { refused: 'allHidden' });
+    const ui = render(<DrawingFaultList nav={{ open: () => false }} skin={PANEL_SKIN} />);
+    click(button(ui, /^Check the drawings$/));
+    await waitFor(() => ui.querySelector('[role="alert"]') !== null, 'the check answers');
+    assert.match(ui.querySelector('[role="alert"]')?.textContent ?? '', /Every model open is hidden/);
+    assert.equal(ui.querySelectorAll('[data-fault-kind]').length, 0);
   });
 });

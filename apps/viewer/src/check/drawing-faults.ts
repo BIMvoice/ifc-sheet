@@ -31,8 +31,8 @@ import { pageTurn, type Turn } from '@/issue/turns';
 import type { FindingPlace } from './types';
 import { checkModels, modelNames, openedForCheck, sameModels, type CheckModels } from './drawing-models';
 
-/** Why the check did not run, or a fix was not applied: no model is open (or none of several is shown), there is no sheet (or no geometry) to draw, or the project changed while the fixes were proved. */
-export type DrawingCheckRefusal = 'noModel' | 'noSheets' | 'changed';
+/** Why the check did not run, or a fix was not applied: no model is open, several are and every one is hidden, there is no sheet (or no geometry) to draw, or the project changed while the fixes were proved. */
+export type DrawingCheckRefusal = 'noModel' | 'allHidden' | 'noSheets' | 'changed';
 
 export interface DrawingCheckDone {
   faults: DrawingFault[];
@@ -109,7 +109,7 @@ let holders = 0;
 async function drawn(step: Step): Promise<DrawnSheets | Refused> {
   const source = checkModels();
   // No model to read: what was drawn from the one that was open is let go with it.
-  if (!source) { last = null; return { refused: 'noModel' }; }
+  if ('refused' in source) { last = null; return source; }
   const doc = projectDocument();
   if (doc.sheets.length === 0) return { refused: 'noSheets' };
   const text = serializeProject(doc, SAVED_AT);
@@ -132,7 +132,7 @@ async function drawn(step: Step): Promise<DrawnSheets | Refused> {
 /** Whether the project and the model are still the ones `made` was drawn from. */
 function stillAsDrawn(made: DrawnSheets): boolean {
   const source = checkModels();
-  return source !== null && sameModels(source, made.models) && serializeProject(projectDocument(), SAVED_AT) === made.text;
+  return !('refused' in source) && sameModels(source, made.models) && serializeProject(projectDocument(), SAVED_AT) === made.text;
 }
 
 /** Forget the last drawing (a test starts from none). A drawing still being made is not kept either. */

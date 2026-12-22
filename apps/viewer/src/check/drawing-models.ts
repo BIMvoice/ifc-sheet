@@ -41,10 +41,13 @@ export interface CheckModels {
   several: boolean;
 }
 
+/** Why there is no model to read: none is open, or several are and every one is hidden. */
+export interface NoCheckModels { refused: 'noModel' | 'allHidden' }
+
 type Run = typeof import('@bimvoice/ifcsheet/drawing-check-run');
 
-/** The models the check reads now, or `null` when none is open. */
-export function checkModels(): CheckModels | null {
+/** The models the check reads now, or why there are none. */
+export function checkModels(): CheckModels | NoCheckModels {
   const state = useViewerStore.getState();
   const loaded: (CheckModel & { key: string; visible: boolean })[] = [];
   for (const m of state.models.values()) {
@@ -57,12 +60,13 @@ export function checkModels(): CheckModels | null {
     const host = read.find((m) => roles?.get(m.key)?.role === 'host') ?? read[0];
     return { host: plain(host), linked: read.filter((m) => m !== host).map(plain), several: state.models.size > 1 };
   }
-  if (loaded.length > 0) return null;
+  // Several open and every one hidden: the views show nothing, and the check has nothing to draw them from.
+  if (loaded.length > 0) return { refused: 'allHidden' };
   // A model held outside the models map has no record to name it: the file the last load read is its file, as the command line names a model.
   if (state.models.size === 0 && state.ifcDataStore && state.geometryResult) {
     return { host: { id: '', name: state.loadingFileName ?? '', ds: state.ifcDataStore, geometry: state.geometryResult, idOffset: 0 }, linked: [], several: false };
   }
-  return null;
+  return { refused: 'noModel' };
 }
 
 const plain = ({ id, name, ds, geometry, idOffset }: CheckModel): CheckModel => ({ id, name, ds, geometry, idOffset });
