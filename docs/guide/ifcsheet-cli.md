@@ -62,6 +62,9 @@ You need `--out`, `--handover`, or both. The options:
 | --- | --- |
 | `--out set.pdf` | Where to write the PDF. |
 | `--dxf dir` | Also write one DXF per sheet into `dir`. The folder is created. |
+| `--dxf-layers element` | Put each element class on its own layer (A-WALL-EXTR, A-DOOR, A-GLAZ...) instead of a layer per pen. |
+| `--dxf-units model` | Write each view at its true size in metres, a CAD working file, instead of paper millimetres. `model-mm`: in millimetres. |
+| `--dxf-hatches strokes` | Write a cut face's material pattern as the lines the sheet draws it with, instead of one HATCH of the pattern. See below. |
 | `--handover pack.zip` | Also write the handover ZIP. The app's package adds the schedules as XLSX. |
 | `--pattern "{number} {sheet}"` | How the files in the ZIP are named. Fields: `{project}` `{number}` `{sheet}` `{revision}` `{date}` `{issue}`. |
 | `--name "Casa FZK"` | The project name in the title blocks. Default: the name in the model. |
@@ -69,8 +72,20 @@ You need `--out`, `--handover`, or both. The options:
 | `--standard ro` | The Romanian pack: its pens and its title block with Romanian captions. |
 | `--standard iso7200` | The ISO 7200:2004 title block alone (180 mm wide; the pens stay the project's): captions in Romanian under `--locale ro`, else English. `--standard iso7200-de` has German captions. |
 | `--template office.bvset` | Make the sheets by the rules of your office's set template. |
-| `--annotate` | Draft the dimensions, tags and level marks of "Annotate the set" before writing: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. `--annotate=dimension,tag` picks commands (`dimension`, `tag`, `level`); `--annotate="Name"` runs an annotation preset of the `--project`. What the project already drew is kept, and a second run adds only what is missing. |
+| `--annotate` | Draft the dimensions, tags and level marks of "Annotate the set" before writing: dimension strings and door, window and room tags on the plans; on the elevations and sections, level marks, a tag for each door and window the view shows and the tags of the rooms a section cuts. `--annotate=dimension,tag` picks commands (`dimension`, `tag`, `level`); `--annotate="Name"` runs an annotation preset of the `--project`. What the project already drew is kept, and a second run adds only what is missing. |
 | `--include-far-elements` | Frame the views on everything, including small objects far from the building. |
+
+A cut face hatched with its material's pattern (brick, concrete, insulation) is one HATCH of that pattern in the DXF, its lines defined in the file as the DXF format describes it, so it can be edited as a hatch. FreeCAD 1.1.3 imports the file but shows no pattern, because its DXF importer skips HATCH entities. For FreeCAD, add `--dxf-hatches strokes`: the pattern is then written as lines, as the sheet draws it. In the app, the same choice is "DXF hatches: Strokes (for FreeCAD)" in the DXF options. The file was opened in FreeCAD only; other CAD programs were not tried.
+
+Two runs on the same model draw the same sheets. The PDF files still differ in two places: the creation date and the file identifier, which every PDF carries. To get the same file byte for byte, set `SOURCE_DATE_EPOCH` (seconds since 1970) for both runs:
+
+```bash
+SOURCE_DATE_EPOCH=1792454400 ifcsheet build AC20-FZK-Haus.ifc --out set.pdf
+```
+
+The PDF then states that time as its creation date, written in UTC, and its identifier is made from that time and the set's name. The date in the title blocks of the starting set, and `{date}` in the names of a `--handover` ZIP, are that day too (in UTC), so the file is the same on any day and on a machine in any time zone. Without the variable, the title blocks carry today's date.
+
+The value is a whole number of seconds, digits only, up to 2145916799 (the end of 2037). Anything else (a negative or fractional number, milliseconds, a word) is ignored: `ifcsheet` prints one warning and the PDF states the time it was made.
 
 ### The office template
 
@@ -274,6 +289,8 @@ ifcsheet check-drawings AC20-FZK-Haus.ifc --annotate
 - `--json` prints `{ file, sheets, counts, faults }`, every fault with `at`, `box`, `items`, `message` and `safe_fix` (`true` with the `fix` that `--fix` applies).
 - `--fix` (with `--project`, not with `--annotate`) applies the safe fixes to the project's drafts and saves the project file: a dimension figure further than 15 mm from its line goes back to its place on the line, and a plain text printed over another text moves to the nearest free place on the paper. The sheets are drawn and checked again, a fix that leaves a fault the first check did not have is taken back, and the faults left are listed; with `--json` the result has `fix: { applied, reverted, before }`. Every other kind of fault needs a decision and is left alone.
 - `--fail-on error` (or `warning`) exits 1 when a fault of that severity is found. Without it the exit code is 0 whatever is found.
+
+The app runs the same check on the project it has open: under "What is missing", "Check the drawings" lists these faults by sheet, and "Fix the safe ones" applies the same safe fixes as one undo step. It lists what `check-drawings <model> --project <file>` lists for the saved project.
 
 ## Exit codes
 

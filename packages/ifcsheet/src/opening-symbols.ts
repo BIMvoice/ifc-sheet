@@ -19,7 +19,8 @@ import type { JoinerySpec } from '@ifc-lite/create';
 import { doorSwingFlips, UNSTATED_DOOR_OPERATION, type DoorOperation } from './door-operation.js';
 import { at, doorSymbol } from './door-symbol.js';
 import { typedPlanSymbol } from './joinery-plan-placement.js';
-import { drawingProjector, worldToDrawing } from './drawing-frame.js';
+import { worldToDrawing } from './drawing-frame.js';
+import { meshYRange, planPoints, type PlanPoints } from './mesh-plan-reads.js';
 import { fitToHostWall } from './opening-in-wall.js';
 import { doorPieces, type DoorStated } from './door-pieces.js';
 import { fitWindowToHostWall } from './window-in-wall.js';
@@ -219,11 +220,11 @@ function joineryElements(meshes: readonly MeshData[]): JoineryElement[] {
     let el = byId.get(mesh.expressId);
     if (!el) byId.set(mesh.expressId, el = { id: mesh.expressId, kind, meshes: [], minY: Infinity, maxY: -Infinity });
     el.meshes.push(mesh);
-    const p = mesh.positions;
-    for (let i = 0; i + 2 < p.length; i += 3) {
-      const y = oy + p[i + 1];
-      el.minY = Math.min(el.minY, y);
-      el.maxY = Math.max(el.maxY, y);
+    // A mesh's own range is read once (`meshYRange`): a view that hides or phases elements hands over a new list each time, and every vertex of every door and window was read again for it.
+    if (mesh.positions.length >= 3) {
+      const range = meshYRange(mesh);
+      el.minY = Math.min(el.minY, oy + range.min);
+      el.maxY = Math.max(el.maxY, oy + range.max);
     }
   }
   const elements = [...byId.values()];
@@ -242,37 +243,49 @@ function worldPoints(meshes: readonly MeshData[]): number[] {
   return world;
 }
 
-/** The opening `meshes` cut by the plan `plane` (horizontal, not custom) make: the minimum-area rectangle round their footprint. */
-function footprintRect(meshes: readonly MeshData[], plane: SectionPlaneConfig): OpeningRect | null {
-  const { xy, n } = footprintXY(meshes, plane);
-  return rectOfHull(hull(hullCandidates(xy, n)));
+/**
+ * What one plan's symbols read from the meshes, each read once (`planReads`): a mesh's vertices on the plan (`pointsOf`) and the
+ * rectangle round a list of meshes (`rectOf`), held per list. A wall's doors and windows are all given the wall's one list
+ * (`hostWallMeshes`), so its footprint and its rectangle are worked out for the first of them only. Nobody changes a rectangle.
+ */
+interface PlanReads { pointsOf: PlanPoints; rectOf: (meshes: readonly MeshData[]) => OpeningRect | null }
+
+function planReads(plane: SectionPlaneConfig): PlanReads {
+  const pointsOf = planPoints(plane);
+  const rects = new Map<readonly MeshData[], OpeningRect | null>();
+  return {
+    pointsOf,
+    rectOf: (meshes) => {
+      let rect = rects.get(meshes);
+      if (rect === undefined) {
+        const { xy, n } = footprintXY(meshes, pointsOf);
+        rects.set(meshes, (rect = rectOfHull(hull(hullCandidates(xy, n)))));
+      }
+      return rect;
+    },
+  };
 }
 
 /** The plan points of `meshes`, (x0, y0, x1, y1, ...). */
-function footprintXY(meshes: readonly MeshData[], plane: SectionPlaneConfig): { xy: Float64Array; n: number } {
+function footprintXY(meshes: readonly MeshData[], pointsOf: PlanPoints): { xy: Float64Array; n: number } {
   let n = 0;
   for (const mesh of meshes) n += Math.floor(mesh.positions.length / 3);
   const xy = new Float64Array(2 * n);
   let k = 0;
-  const project = drawingProjector(plane);
   for (const mesh of meshes) {
-    const [ox, oy, oz] = mesh.origin ?? [0, 0, 0];
-    const p = mesh.positions;
-    for (let i = 0; i + 2 < p.length; i += 3) {
-      const q = project(ox + p[i], oy + p[i + 1], oz + p[i + 2]);
-      xy[k++] = q.x;
-      xy[k++] = q.y;
-    }
+    const own = pointsOf(mesh);
+    xy.set(own, k);
+    k += own.length;
   }
   return { xy, n };
 }
 
 /** A door's footprint read along its own axis (`door-axis.ts`): the host wall's, else its placement's X; else `read`. */
-function doorRect(read: OpeningRect, meshes: readonly MeshData[], host: readonly MeshData[], l2w: readonly number[] | undefined, plane: SectionPlaneConfig): OpeningRect {
+function doorRect(read: OpeningRect, meshes: readonly MeshData[], host: readonly MeshData[], l2w: readonly number[] | undefined, plane: SectionPlaneConfig, reads: PlanReads): OpeningRect {
   const x = l2w ? (() => { const a = worldToDrawing(plane, { x: 0, y: 0, z: 0 }), b = worldToDrawing(plane, { x: l2w[0], y: l2w[4], z: l2w[8] }); return { x: b.x - a.x, y: b.y - a.y }; })() : null;
-  const axis = doorAxis(read, host.length ? footprintRect(host, plane) : null, x);
+  const axis = doorAxis(read, host.length ? reads.rectOf(host) : null, x);
   if (!axis) return read;
-  const { xy, n } = footprintXY(meshes, plane);
+  const { xy, n } = footprintXY(meshes, reads.pointsOf);
   return rectAlong(hullCandidates(xy, n), axis) ?? read;
 }
 
@@ -302,8 +315,8 @@ export function openingSymbols(
     for (const mesh of el.meshes) l2w ??= mesh.localToWorld;
     byId.set(el.id, { kind: el.kind, meshes: el.meshes, l2w, height: el.maxY - el.minY });
   }
-  const out: OpeningSymbol[] = [], reads = new Map<number, OpeningRect | null>();
-  const readOf = (id: number): OpeningRect | null => { if (!reads.has(id)) reads.set(id, footprintRect(byId.get(id)!.meshes, plane)); return reads.get(id) ?? null; };
+  const out: OpeningSymbol[] = [], plan = planReads(plane);
+  const readOf = (id: number): OpeningRect | null => plan.rectOf(byId.get(id)!.meshes);
   const pieces = doorPieces([...byId].filter(([, e]) => e.kind === 'door').map(([id]) => id), readOf, hosted, (id) => byId.get(id)!.height, stated);
   for (const [id, entry] of [...byId].filter(([id]) => !pieces.has(id))) {
     const configured = entry.l2w ? typedOf(id) : null;
@@ -317,8 +330,8 @@ export function openingSymbols(
     // A door's or window's symbol stands in the wall's opening, not on its frame's footprint (`opening-in-wall.ts` #678, `window-in-wall.ts` #651).
     const hostMeshes = hostWallOf(id, entry.kind === 'door' ? read : undefined, plane);
     // A door runs along its wall, or its placement's X, not along its footprint's tightest rectangle (`door-axis.ts`: a sliding door's staggered panels turn that).
-    const along = entry.kind === 'door' ? doorRect(read, entry.meshes, hostMeshes, entry.l2w, plane) : read;
-    const rect = hostMeshes.length === 0 ? along : entry.kind === 'door' ? fitToHostWall(along, hostMeshes, plane) : fitWindowToHostWall(read, footprintRect(hostMeshes, plane), hostMeshes, plane);
+    const along = entry.kind === 'door' ? doorRect(read, entry.meshes, hostMeshes, entry.l2w, plane, plan) : read;
+    const rect = hostMeshes.length === 0 ? along : entry.kind === 'door' ? fitToHostWall(along, hostMeshes, plane, false, plan.pointsOf) : fitWindowToHostWall(read, plan.rectOf(hostMeshes), hostMeshes, plane, plan.pointsOf);
     if (entry.kind === 'door') {
       const stated = operationOf(id);
       // A door that states no operation is read as Bonsai and IfcOpenShell make one (`UNSTATED_DOOR_OPERATION`), against its own placement, not the footprint's arbitrary axes (#679); the manual flips toggle that hand.

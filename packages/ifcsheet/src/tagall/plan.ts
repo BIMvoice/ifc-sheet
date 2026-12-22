@@ -55,6 +55,12 @@ export interface TagAllDrafts {
   /** Each room of the plan: its footprint and the GlobalId of its space. */
   rooms: readonly RoomOfPlan[];
   existing: readonly DraftEntity[];
+  /**
+   * The drafts of every view of the set, this one's among them or not. A section or an elevation reads the number a door
+   * or window with no mark was given on another view from them (#1028), so the element reads the same on its plan and on
+   * its elevation. Absent: the view's own (`existing`).
+   */
+  setDrafts?: readonly DraftEntity[];
   placement: LabelPlacement;
   types: { mark: AnnotationType; room: AnnotationType };
   /** How the labels read their elements, measure text, take their styles and ids (`labels/label-draft.ts`). */

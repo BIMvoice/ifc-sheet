@@ -20,6 +20,7 @@ import { northOfStore } from './true-north.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
 import { containerIndexOf, meshesOfView } from './container-index.js';
 import { drawnBoundsOf, withPlanSlots } from './plan-slots.js';
+import { inElementOrder } from '@ifc-lite/drawing-2d';
 import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
@@ -61,8 +62,17 @@ export interface SheetGraphicsOptions {
   /** The project's building materials table (#633): a material whose Fill is the IFC colour or a colour paints the faces of elevations and sections. */
   materials?: readonly ProjectMaterial[];
   /** What a DXF of these sheets needs (#831): see `sheetGraphic`'s last argument. */
-  dxf?: { byElement?: boolean; modelFrames?: boolean };
+  dxf?: { byElement?: boolean; modelFrames?: boolean; hatchPatterns?: boolean };
+  /** The caller's turn between two views and between two sheets (`DrawTurn`); absent, the set is drawn in one go. */
+  turn?: DrawTurn;
 }
+
+/**
+ * A turn given to the caller while a set is drawn: before each view's drawing is cut (`views`) and before each sheet is laid out
+ * (`sheets`), with how many of them are done. A page awaits a turn of its event loop here so it repaints and reads a Cancel, and
+ * says how far the drawing is. What it throws (an aborted signal's reason) stops the drawing and is thrown on by `sheetGraphics`.
+ */
+export type DrawTurn = (at: { phase: 'views' | 'sheets'; done: number; total: number }) => Promise<void> | void;
 
 /** An element's properties as a preset's property rules read them (`view-style.ts`), from a model opened here: each element's sets read once, only when a view's rules ask. */
 export function headlessPropertiesOf(dataStore: NonNullable<OpenedModel['dataStore']>): (expressId: number) => Record<string, Record<string, unknown>> {
@@ -83,14 +93,19 @@ export function headlessMaterialOf(dataStore: NonNullable<OpenedModel['dataStore
 }
 
 /** Every sheet of `set` as shapes on its paper, in set order, the drawings cut from the building's meshes and clipped to the room the layout made for them. */
-export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'buildingMeshes' | 'extent'> & Partial<Pick<OpenedModel, 'meshes' | 'dataStore' | 'coordinateInfo'>>, options: SheetGraphicsOptions = {}): Promise<SheetGraphic[]> {
+export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'buildingMeshes' | 'extent'> & Partial<Pick<OpenedModel, 'meshes' | 'dataStore' | 'coordinateInfo'>>, options: SheetGraphicsOptions = {}): Promise<SheetGraphic[]> {
   const { document: doc, levels } = set;
+  const { turn } = options;
+  // The meshes by element (`inElementOrder`), as the generator takes them: the symbols, the coloured surfaces and the colour
+  // schemes are read from the same meshes, and come out in their order (the door drawn first, the face painted first of two
+  // at one depth). A set is then the same from the meshes in any order; meshes in that order already are left as they are.
+  const model: typeof given = { ...given, buildingMeshes: inElementOrder(given.buildingMeshes), ...(given.meshes ? { meshes: inElementOrder(given.meshes) } : {}) };
   const terrain = terrainMeshesOf(model.meshes, model.dataStore);
   // A view limited to spatial containers (#933) reads symbols, contours, rooms and surfaces from what they keep, as the drawing is.
   const containers = model.dataStore ? containerIndexOf(model.dataStore) : undefined;
   const hung = new Set(doc.sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawings = options.drawings === false || !model.extent ? new Map()
-    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, model.dataStore);
+    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })));
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's.
   for (const view of terrain.length > 0 ? doc.views : []) {
     const drawing = drawings.get(view.id);
@@ -155,11 +170,14 @@ export async function sheetGraphics(set: DefaultSet, model: Pick<OpenedModel, 'b
   // a large set no longer holds every view's drawing until its last sheet is done.
   const last = lastSheetOfViews(sized.sheets);
   const byView: readonly { delete(viewId: string): boolean }[] = [drawings, schemes, surfaces, openings];
-  return sized.sheets.map((sheet, i) => {
+  const graphics: SheetGraphic[] = [];
+  for (const [i, sheet] of sized.sheets.entries()) {
+    if (turn) await turn({ phase: 'sheets', done: i, total: sized.sheets.length });
     const graphic = sheetGraphic(sheet, sized, drawings, model.extent, schemes, globalIdOf, propertiesOf, options.pens ?? PEN_TABLE, materialOf, projectFields, options.language, { north: model.dataStore ? northOfStore(model.dataStore) : null, locale: sheetFormat(options.locale ?? 'en', options.units ?? doc.unitsAndNumbers) }, project, surfaces, openings, model.dataStore ? materialResolver(headlessMaterialSource(model.dataStore), options.materials ?? []) : undefined, options.dxf && { ...options.dxf, ...(entities ? { nameOf: (id: number) => entities.getName(id) || undefined } : {}), ...(model.dataStore ? { curtainPanelOf: curtainPanelTest(model.dataStore) } : {}) });
     for (const vp of sheet.viewports ?? []) if (last.get(vp.viewId) === i) for (const held of byView) held.delete(vp.viewId);
-    return graphic;
-  });
+    graphics.push(graphic);
+  }
+  return graphics;
 }
 
 /** For each view the sheets draw, the index in `sheets` of the last sheet with a viewport on it: after that sheet nothing reads its drawing. */

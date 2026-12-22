@@ -47,7 +47,7 @@ export interface DrawingSetFromIfcOptions {
   standard?: string;
   /**
    * Draft annotation on the views before the sheets are made: `true` for all of it (dimension strings and tags on the
-   * plans, level marks on the elevations and sections), or a list of `dimension`, `tag`, `level`. Default: none.
+   * plans; level marks, door and window tags and the tags of the rooms cut on the elevations and sections), or a list of `dimension`, `tag`, `level`. Default: none.
    */
   annotate?: boolean | string;
   /** Frame the set on everything, far-away small elements included; default: they are left out of the extent. */
@@ -147,7 +147,8 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     language,
     ...(standard.openingLines ? { joinery: { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING, openingLines: standard.openingLines } } : {}),
     ...(annotations ? { annotations } : {}),
-    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units) },
+    // The set offers its DXFs (`dxf()`) from these sheets, so they keep the hatched faces, as `ifcsheet build --dxf` does.
+    dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units), hatchPatterns: dxfWanted.hatches !== 'strokes' },
     onEmptyView: (view: ProjectView) => void emptyViews.push(view.name),
   });
 

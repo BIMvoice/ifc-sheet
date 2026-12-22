@@ -14,4 +14,7 @@ export const dxfWorkingFileRo = {
   'dxfWorkingFile.units.paper': 'Hârtie (mm)',
   'dxfWorkingFile.units.model': 'Model 1:1 (m)',
   'dxfWorkingFile.units.model-mm': 'Model 1:1 (mm)',
+  'dxfWorkingFile.hatches': 'Hașuri DXF',
+  'dxfWorkingFile.hatches.pattern': 'Tipar (HATCH)',
+  'dxfWorkingFile.hatches.strokes': 'Linii (pentru FreeCAD)',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

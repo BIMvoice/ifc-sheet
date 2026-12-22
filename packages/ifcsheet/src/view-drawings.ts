@@ -14,7 +14,7 @@
  */
 
 import { containerIndexOf, meshesOfView } from './container-index.js';
-import { createSectionConfig, Drawing2DGenerator, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
+import { createSectionConfig, Drawing2DGenerator, inElementOrder, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
 import type { ElevationDirection, PlanProjectView, ProjectLevel, ProjectView, SectionProjectPlane } from './document.js';
@@ -150,15 +150,23 @@ export async function generateViewDrawings(
   floors: readonly number[] | null = null,
   terrain: readonly MeshData[] = [],
   dataStore: IfcDataStore | null = null,
+  /** Called before each view is drawn, with how many are done: the caller's turn (a page repaints, a Cancel is read). What it throws stops the drawing. */
+  turn?: (done: number, total: number) => Promise<void> | void,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
+  // By element (`inElementOrder`), as the generator cuts them: what is read from the same meshes beside the cut (a plan's
+  // overhead roof, the ground) then meets them in that order too, whatever order they were given in.
+  meshes = inElementOrder(meshes);
+  terrain = inElementOrder([...terrain]);
   // A view limited to spatial containers (#933) is cut from what they keep, before the generator, so what is left out occludes nothing (as the app).
   const containers = dataStore ? containerIndexOf(dataStore) : undefined;
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
-    for (const view of views) {
+    for (const [done, view] of views.entries()) {
+      // Outside the view's own try: a turn that throws stops the set, it is not one view's failure.
+      if (turn) await turn(done, views.length);
       if (isVectorAxonometric(view)) {
         try {
           // Hidden lines are classified and left out unless the view asks, as the app shows a 3D view (`view-appearance.ts`).

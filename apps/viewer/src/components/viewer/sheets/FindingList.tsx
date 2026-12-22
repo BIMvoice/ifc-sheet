@@ -7,7 +7,8 @@
  * line goes to its place when clicked; where one command fixes it, a button
  * runs that command on the view. The list is read when asked (or when it
  * appears), then follows the set (`useFindings`), so it shrinks as the set is finished. The one list for every surface
- * that shows it; a surface supplies its look and how it opens a place.
+ * that shows it; a surface supplies its look and how it opens a place. Under it, the drafting faults of the sheets
+ * (`DrawingFaultList`, the engine's drawing check), read when asked.
  */
 
 import { useEffect } from 'react';
@@ -15,6 +16,7 @@ import { useTranslation, type TranslationKey } from '@/i18n';
 import { goToFinding, type FindingNav } from '@/check/go';
 import { describeFinding, groupBySheet } from '@/check/say';
 import { useProjectStore } from '@/project/project-store';
+import { DrawingFaultList } from './DrawingFaultList';
 import type { SetSkin } from './set-skin';
 import { useFindings } from './useFindings';
 
@@ -60,6 +62,7 @@ export function FindingList({ nav, skin, readOnMount = false, onLeave }: Props) 
           ))}
         </>
       )}
+      <DrawingFaultList nav={nav} skin={skin} onLeave={onLeave} />
     </>
   );
 }

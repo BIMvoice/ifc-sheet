@@ -13,4 +13,7 @@ export const dxfWorkingFileEn = {
   'dxfWorkingFile.units.paper': 'Paper (mm)',
   'dxfWorkingFile.units.model': 'Model 1:1 (m)',
   'dxfWorkingFile.units.model-mm': 'Model 1:1 (mm)',
+  'dxfWorkingFile.hatches': 'DXF hatches',
+  'dxfWorkingFile.hatches.pattern': 'Pattern (HATCH)',
+  'dxfWorkingFile.hatches.strokes': 'Strokes (for FreeCAD)',
 } as const satisfies Record<string, TranslationValue>;
