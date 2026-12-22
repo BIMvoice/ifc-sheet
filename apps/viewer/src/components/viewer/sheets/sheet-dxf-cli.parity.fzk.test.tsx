@@ -110,7 +110,10 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.ok(startDrawingSet(meshes, extent), 'the Wall lays out a set');
     for (const view of useProjectStore.getState().views) {
       if (view.kind === '3d') continue;
-      const drawing = await model.planOf(view);
+      // A view holds its drawing as generated (`ViewDrawingHost`); the sheet styles it and joins its like cut faces (`useSheetContent`). The fixture's
+      // default hands it styled and joined already, which only reads the same while no material hatches the cut: a material's hatch is made per cut
+      // face before the join, so with one the sheet gets what the app gives it, the drawing before styling (`references`).
+      const drawing = await model.planOf(view, hatch ? { references: true } : undefined);
       useViewDrawings.setState((s) => ({ byView: { ...s.byView, [view.id]: { ...EMPTY_VIEW_DRAWING, drawing, status: 'ready' } } }));
     }
     const sheet = useProjectStore.getState().sheets.find((s) => s.number === 'A-101');
@@ -275,7 +278,15 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     const app = patternHatchesOf(await appDxf(undefined, 'BRICKCUT2'));
     const cli = patternHatchesOf(await cliDxf(true));
     assert.ok(cli.hatches.length > 0, 'the CLI writes the walls\' hatch as HATCH entities');
-    assert.equal(app.hatches.length, cli.hatches.length, 'one HATCH per hatched cut face on both sides');
+    assert.equal(app.hatches.length, cli.hatches.length, 'one HATCH per hatched cut face as the sheet shows it, on both sides');
+    // The same regions: every HATCH of the app stands where one of the CLI's does (its boundary's box, to a twentieth of a millimetre). Walls
+    // joined round a corner are one region on both sides, the corner's outline, not a region per wall.
+    const left = [...cli.hatches];
+    for (const h of app.hatches) {
+      const at = left.findIndex((c) => c.box.every((v, i) => Math.abs(v - h.box[i]) <= 0.05));
+      assert.ok(at >= 0, `the app's region ${h.box.map((v) => v.toFixed(2)).join(' ')} (${h.vertices} points) is one of the CLI's: ${left.map((c) => c.box.map((v) => v.toFixed(2)).join(' ')).join('; ')}`);
+      left.splice(at, 1);
+    }
     for (const [side, file] of [['app', app], ['cli', cli]] as const) {
       // Each is the pattern itself: named, type 1 (76) as ever, not solid and not associative (70, 71 = 0), with its two line families in the file.
       assert.deepEqual([...new Set(file.hatches.map((h) => `${h.name} ${h.type} ${h.solid} ${h.associative} ${h.families.length}`))], ['BRICKCUT2 1 0 0 2'], side);
@@ -347,7 +358,7 @@ function dimensionsOf(dxf: string): { layer: string; text: string; kind: number;
 }
 
 /** The pattern HATCH entities of a DXF (not the solid ones), read from their group codes, and whatever else stands on their layers. */
-function patternHatchesOf(dxf: string): { hatches: { layer: string; name: string; type: string; solid: string; associative: string; scale: number; families: { angle: number; dx: number; dy: number; dashes: number[] }[] }[]; loose: string[] } {
+function patternHatchesOf(dxf: string): { hatches: { layer: string; name: string; type: string; solid: string; associative: string; scale: number; families: { angle: number; dx: number; dy: number; dashes: number[] }[]; /** Its boundary's box (x0, y0, x1, y1) and how many points its loops have. */ box: number[]; vertices: number }[]; loose: string[] } {
   const l = dxf.split(/\r?\n/).map((v) => v.trim());
   const start = l.findIndex((v, i) => v === 'ENTITIES' && l[i - 1] === '2');
   const records: { type: string; codes: [string, string][] }[] = [];
@@ -365,7 +376,11 @@ function patternHatchesOf(dxf: string): { hatches: { layer: string; name: string
       else if (c === '46' && f) f.dy = Number(v);
       else if (c === '49' && f) f.dashes.push(Number(v));
     }
-    return { layer: one(r, '8'), name: one(r, '2'), type: one(r, '76'), solid: one(r, '70'), associative: one(r, '71'), scale: Number(one(r, '41')), families };
+    // The boundary: the points (10, 20) from the first loop's count (93) to the hatch style (75), where the pattern's own data starts.
+    const boundary = r.codes.slice(r.codes.findIndex(([code]) => code === '93'), r.codes.findIndex(([code]) => code === '75'));
+    const xs = boundary.filter(([c]) => c === '10').map(([, v]) => Number(v));
+    const ys = boundary.filter(([c]) => c === '20').map(([, v]) => Number(v));
+    return { layer: one(r, '8'), name: one(r, '2'), type: one(r, '76'), solid: one(r, '70'), associative: one(r, '71'), scale: Number(one(r, '41')), families, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], vertices: xs.length };
   });
   const layers = new Set(hatches.map((h) => h.layer));
   return { hatches, loose: records.filter((r) => layers.has(one(r, '8')) && r.type !== 'HATCH').map((r) => r.type) };

@@ -53,8 +53,8 @@ import { withoutHiddenOnShapes } from './line-overlap.js';
 import { openingSheetPens, solidSymbolShapes, symbolOverhangs, symbolsClipped, withoutOpeningBodies } from './plan-openings.js';
 import type { OpeningSymbol } from './opening-symbols.js';
 import { materialDrawing, materialFaces, type MaterialResolver } from './material-drawing.js';
-import { joinLikeCuts, likeCutKey } from './cut-join-drawing.js';
-import { materialPens } from './sheet-material-pens.js';
+import { likeCutKey } from './cut-join-drawing.js';
+import { joinedMaterialFaces, materialPens } from './sheet-material-pens.js';
 import type { Obstacle } from './free-spot.js';
 import { siteMarks, siteObstacles } from './site-marks.js';
 import { markArea, markBox, northDegrees, viewportMarkFlags, viewportMarks, titleScaleBar } from './viewport-marks.js';
@@ -289,13 +289,13 @@ export function sheetGraphic(
       // A plan's overhead lines are not drawn inside a cut face this view shows (`withoutOverheadInCutFaces`), as in the app's `styledDrawing`.
       const lines = drawing.config.plane.axis === 'y' ? withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) : drawing.lines;
       const seen = lines === drawing.lines ? drawing : { ...drawing, lines };
-      const faces = joinLikeCuts(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
+      const faces = joinedMaterialFaces(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
         // A face a colour scheme paints joins faces of its colour only, as the app's do (`withScheme` marks them `schemeColour`).
         const colour = painted?.get(p.entityId);
         const k = likeCutKey(colour ? { ...p, schemeColour: colour } : p, materials?.nameOf?.(p));
         const s = k === null ? null : styler.face(p);
         return s?.visible ? `${k}|${s.fill}|${s.stroke}|${s.weight}` : null;
-      });
+      }, dxf.hatchPatterns);
       for (const polygon of faces.cutPolygons.filter((p) => styler.face(p).visible)) {
         for (const ring of [polygon.polygon.outer, ...polygon.polygon.holes]) out.cut.push(...clipPolyline(closeRing(ring.map(at)), box));
       }

@@ -42,6 +42,8 @@ export interface SheetPattern {
   axes: PatternAxes;
   /** The runs of the pen that draw this region's pattern on the sheet (`runs[from]` and the `count - 1` after it): what the HATCH stands for in a DXF. A run in no region's range is line work of its own and is written. */
   strokes: { from: number; count: number };
+  /** A region joined from several cut faces (two walls of one material round a corner): the runs of its other faces, which the HATCH stands for too. */
+  joined?: { from: number; count: number }[];
 }
 
 /** The axes of a pattern laid out in a drawing, `unit` drawing units per pattern unit from the drawing's origin, through the drawing's way onto the paper. */

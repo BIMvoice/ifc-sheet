@@ -9,10 +9,15 @@
  * the faces (the app's drafting view strokes their rings, the headless sheets too) and the cut lines (the sheets and the
  * exports stroke those). The app's drafting view and sheets (`styledDrawing`) and the headless sheets (`sheet-graphic.ts`)
  * call this one function. Picking and the annotation tools read the drawing before it, so a click still finds the one wall.
+ *
+ * A material's hatch is made per cut face before the join (`materialDrawing`), and its strokes stay laid per face: the pattern runs from
+ * the drawing's origin, so on the sheet it reads as one across the joint. What needs the hatched region itself (a DXF's HATCH) joins
+ * the hatches the same way with `joinLikeHatches`, keyed by `likeHatchKeys`: one region per joined wall, as the sheet shows it.
  */
 
 import type { DrawingLine, DrawingPolygon } from '@ifc-lite/drawing-2d';
 import { JOIN_TOL, ringArea, segmentGrid, splits, strictlyInside, unionFaces, type Face, type Pt2, type Seg } from './cut-join.js';
+import type { MaterialHatch } from './material-drawing.js';
 import { VIEW_CATEGORY_CLASSES } from './view-templates.js';
 
 /** The categories whose cut faces join with their own kind. Beams and members (a rafter, a purlin) stay drawn one by one. */
@@ -173,4 +178,58 @@ export function joinLikeCuts<P extends DrawingPolygon, L extends DrawingLine, D 
   // faces (a joined element's own edge at the joint, a line seen below the cut along the joint), whichever element it is of.
   const lines = drawing.lines.flatMap((l): L[] => (l.category === 'cut' ? (trimmed.has(l.entityId) ? (trimToBoundary(l, near) as L[]) : [l]) : outside(l)));
   return { ...drawing, cutPolygons: polygons.sort((a, b) => a.at - b.at).map((f) => f.p), lines };
+}
+
+/** A hatch that stands for the hatches joined into it (`members`, as they were given); absent: the hatch is its own, as it was. */
+export type JoinedHatch<H> = H & { members?: readonly H[] };
+
+/**
+ * What makes each of `hatches` alike its neighbours, or null when it never joins: the key of the cut face it fills (`keyOf`, the one
+ * `joinLikeCuts` is given; the face is the one of `faces`, before their join, whose outline is the hatch's first loop), then its pattern,
+ * size and pen. One answer per hatch, in order.
+ */
+export function likeHatchKeys<P extends DrawingPolygon>(hatches: readonly MaterialHatch[], faces: readonly P[], keyOf: (p: P) => string | null): (string | null)[] {
+  const faceOf = new Map<unknown, P>(faces.map((p) => [p.polygon.outer, p]));
+  return hatches.map((h) => {
+    const face = faceOf.get(h.loops[0]);
+    const k = face ? keyOf(face) : null;
+    return k === null ? null : `${k}|${h.pattern}|${h.scale}|${h.pen}`;
+  });
+}
+
+/**
+ * `hatches` with the like ones joined where they meet, as `joinLikeCuts` joins the faces they fill: hatches of one key (`keyOf`; null:
+ * never joined) whose regions touch or overlap become one hatch with the union's loops (its outline first, then its holes). A joined
+ * hatch speaks for its largest member and names them all (`members`); the others are the objects given. In the order given, a joined
+ * hatch where its first member was.
+ */
+export function joinLikeHatches<H extends { loops: Pt2[][] }>(hatches: readonly H[], keyOf: (h: H, index: number) => string | null): JoinedHatch<H>[] {
+  const out: { h: JoinedHatch<H>; at: number }[] = [];
+  const groups = new Map<string, { h: H; at: number }[]>();
+  hatches.forEach((h, at) => {
+    const k = h.loops.length > 0 && h.loops[0].length >= 3 ? keyOf(h, at) : null;
+    const g = k === null ? undefined : groups.get(k);
+    if (k === null) out.push({ h, at });
+    else if (g) g.push({ h, at });
+    else groups.set(k, [{ h, at }]);
+  });
+  for (const members of groups.values()) {
+    for (const cluster of members.length > 1 ? clusters(members, (m) => boxOf(m.h.loops[0], JOIN_TOL * 10)) : [members]) {
+      const joined = cluster.length > 1 ? unionFaces(cluster.map((m) => ({ outer: m.h.loops[0], holes: m.h.loops.slice(1) }))) : null;
+      if (!joined || joined.length >= cluster.length) {
+        out.push(...cluster);
+        continue;
+      }
+      const at = Math.min(...cluster.map((m) => m.at));
+      const bySize = [...cluster].sort((p, q) => ringArea(q.h.loops[0]) - ringArea(p.h.loops[0]));
+      for (const face of joined) {
+        const box = boxOf(face.outer, JOIN_TOL * 10);
+        const inFace = (m: { h: H }) => { const b = boxOf(m.h.loops[0], 0); return b.x0 >= box.x0 && b.x1 <= box.x1 && b.y0 >= box.y0 && b.y1 <= box.y1; };
+        const mine = joined.length === 1 ? bySize : bySize.filter(inFace);
+        const owner = mine[0] ?? bySize[0];
+        out.push({ h: { ...owner.h, loops: [face.outer, ...face.holes], members: mine.map((m) => m.h) }, at });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at - b.at).map((o) => o.h);
 }

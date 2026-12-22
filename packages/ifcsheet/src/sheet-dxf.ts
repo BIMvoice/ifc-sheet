@@ -118,7 +118,8 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
     const { layer, own } = pen(p.layer, p.width, p.stroke ?? '#000000', false, subject);
     const drawn = new Uint8Array(p.runs.length);
     for (const h of p.patterns ?? []) {
-      if (writer.patternHatch(h.loops.map((l) => l.map(to)), h.pattern, { o: to(h.axes.o), x: to(h.axes.x), y: to(h.axes.y) }, layer, own)) drawn.fill(1, h.strokes.from, h.strokes.from + h.strokes.count);
+      if (!writer.patternHatch(h.loops.map((l) => l.map(to)), h.pattern, { o: to(h.axes.o), x: to(h.axes.x), y: to(h.axes.y) }, layer, own)) continue;
+      for (const r of [h.strokes, ...(h.joined ?? [])]) drawn.fill(1, r.from, r.from + r.count);
     }
     const kept = (_: unknown, i: number) => drawn[i] === 0;
     return { ...p, runs: p.runs.filter(kept), ...(p.owners ? { owners: p.owners.filter(kept) } : {}) };

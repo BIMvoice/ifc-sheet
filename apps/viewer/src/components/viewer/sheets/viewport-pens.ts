@@ -24,7 +24,7 @@ import { DEFAULT_GRAPHIC_STANDARD, type GraphicStandard } from '@/drafting/graph
 import type { ResolvedViewGraphics } from '@/project/types';
 import { halftoneColor, type EntityStyleOf } from '@/project/model-styles';
 import { appViewStyler, materialOf } from '@/project/view-styler';
-import { penGroups, penOrder, type ViewStyler } from '@bimvoice/ifcsheet';
+import { joinLikeHatches, penGroups, penOrder, type ViewStyler } from '@bimvoice/ifcsheet';
 
 export interface Pen {
   d: string;
@@ -51,7 +51,8 @@ export interface Pen {
    * A cut face's pattern hatch (its material's, its category's or its own): `d` holds the pattern's strokes, which the DXF leaves out; it
    * writes each face as a HATCH of the pattern `name` instead, as the engine's sheets do (`SheetPen.patterns`). One entry per pattern and
    * size: `outline` is the faces' loops one after the other, `regions` how many loops each face has, and `axes` where the pattern's frame
-   * is on the paper (its origin, then the ends of one pattern unit along x and along y: six numbers, paper millimetres).
+   * is on the paper (its origin, then the ends of one pattern unit along x and along y: six numbers, paper millimetres). A face is one as
+   * the sheet shows it: material hatches of like cut faces that meet (two walls round a corner, #349) are one region, as in the engine's.
    */
   patterns?: { name: string; axes: string; outline: string; regions: number[] }[];
   /** With a CAD layer standard: the element class and material the pen is split by (`dxf-tags.ts`). */
@@ -60,6 +61,9 @@ export interface Pen {
   external?: boolean;
   curtainPanel?: boolean;
 }
+
+/** One pattern and size of a hatch pen: the faces the DXF writes as HATCHes of it (`Pen.patterns`). */
+type PenPattern = NonNullable<Pen['patterns']>[number];
 
 /** The CAD layer standard's view of a drawing: pens are split per element class and material only when it is given. */
 export interface CadPenContext {
@@ -149,6 +153,8 @@ export function viewportPens(
   }
   const ink = (colour: string, entityId: number | undefined) => (entityId !== undefined && styleOf?.(entityId) === 'halftone' ? halftoneColor(colour) : colour);
   const hatches = new Map<string, Pen>();
+  // The faces each pattern entry of a pen hatches, and what a material's hatch joins its neighbours by (`CutHatch.join`; null: never).
+  const hatched = new Map<PenPattern, { loops: { x: number; y: number }[][]; join: string | null }[]>();
   const add = (key: string, pen: Omit<Pen, 'd'>, d: string) => {
     const known = hatches.get(key);
     if (known) known.d += d;
@@ -185,9 +191,19 @@ export function viewportPens(
     const pen = hatches.get(key);
     const unit = h.scale * HATCH_UNIT_M;
     const axes = [{ x: 0, y: 0 }, { x: unit, y: 0 }, { x: 0, y: unit }].map((p) => drawingToScreen(p, t, axis)).map((p) => `${p.x} ${p.y}`).join(' ');
-    const same = pen?.patterns?.find((x) => x.name === pattern.name && x.axes === axes);
-    if (same) { same.outline += rings.map(loop).join(''); same.regions.push(rings.length); }
-    else if (pen) (pen.patterns ??= []).push({ name: pattern.name, axes, outline: rings.map(loop).join(''), regions: [rings.length] });
+    if (!pen) continue;
+    const entry: PenPattern = pen.patterns?.find((x) => x.name === pattern.name && x.axes === axes) ?? { name: pattern.name, axes, outline: '', regions: [] };
+    if (!hatched.has(entry)) (pen.patterns ??= []).push(entry);
+    const faces = hatched.get(entry) ?? [];
+    faces.push({ loops: rings, join: h.join ?? null });
+    hatched.set(entry, faces);
+  }
+  // Each entry's regions: its faces, like ones joined where they meet as the cut faces under them are (`joinLikeHatches`, the engine's one function).
+  for (const [entry, faces] of hatched) {
+    for (const region of joinLikeHatches(faces, (f) => f.join)) {
+      entry.outline += region.loops.map(loop).join('');
+      entry.regions.push(region.loops.length);
+    }
   }
   // Fills first, then hatches, then lines (hidden, seen, cut).
   return [...out, ...hatches.values()].sort((a, b) => penOrder(a, base.cut) - penOrder(b, base.cut));
