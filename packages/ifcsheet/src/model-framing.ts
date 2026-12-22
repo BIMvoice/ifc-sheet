@@ -47,7 +47,7 @@ export function buildingFrameOf(meshes: MeshData[], ids: readonly number[], opti
   const inBuilding = new Set(ids);
   // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
   const left = new Set(far.map((f) => f.key));
-  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: HouseZ turns its walls, not its site).
+  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: a sample model turns its walls, not its site).
   const framedMeshes = meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
   const squared = framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(options.rotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;
