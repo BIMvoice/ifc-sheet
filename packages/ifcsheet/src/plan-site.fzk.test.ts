@@ -58,16 +58,35 @@ describe.skipIf(missing !== null)("the site on the command line's plans of AC20-
     const floors = storeyFloorsOf(model.buildingMeshes, model.dataStore.spatialHierarchy);
     const drawings = await generateViewDrawings([ground], model.buildingMeshes, set.levels, model.extent!, undefined, undefined, floors, [], model.dataStore, undefined, site);
     expect(drawings.get(ground.id)!.lines.some((l) => l.ifcType === 'IfcSite')).toBe(true);
-    // And `build` writes it: A-101 has the site's layer. Not a count of all lines, which the ground hides some of.
+    // And `build` crops it to the plan's room: FZK's ground lies outside the room or under the walls, so A-101 has no C-TOPO.
     const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-site-'));
     try {
       const code = await run(['build', FZK, '--out', join(dir, 'set.pdf'), '--dxf', join(dir, 'dxf'), '--dxf-layers', 'element'], { stdout: () => undefined, stderr: () => undefined });
       expect(code).toBe(EXIT.ok);
       const file = readdirSync(join(dir, 'dxf')).find((name) => name.startsWith('A-101'));
-      expect(dxfLayers(readFileSync(join(dir, 'dxf', file!), 'latin1'))).toContain('C-TOPO');
+      expect(dxfLayers(readFileSync(join(dir, 'dxf', file!), 'latin1'))).not.toContain('C-TOPO');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 300_000);
+
+  it('draws a site that reaches into the plan view', async () => {
+    const [ground] = siteMeshesOf(model.meshes);
+    let x0 = Infinity, z0 = Infinity, z1 = -Infinity, y = -Infinity;
+    for (const m of siteMeshesOf(model.meshes)) {
+      const [ox, oy, oz] = m.origin ?? [0, 0, 0];
+      for (let i = 0; i < m.positions.length; i += 3) {
+        x0 = Math.min(x0, m.positions[i] + ox); y = Math.max(y, m.positions[i + 1] + oy);
+        z0 = Math.min(z0, m.positions[i + 2] + oz); z1 = Math.max(z1, m.positions[i + 2] + oz);
+      }
+    }
+    // A strip of ground just outside the west wall, 3 m in from the plot's edge, inside the plan's room.
+    const a = x0 + 2.75, b = x0 + 2.95, c = (z0 + z1) / 2 - 1, d = c + 2;
+    const patch = { ...ground, origin: [0, 0, 0] as [number, number, number], positions: Float32Array.from([a, y, c, b, y, c, b, y, d, a, y, d]), normals: new Float32Array(12), indices: Uint32Array.from([0, 1, 2, 0, 2, 3]) };
+    const bare = model.meshes.filter((m) => m.ifcType !== 'IfcSite');
+    const patched = await sheetGraphics(set, { ...model, meshes: [...bare, patch] });
+    const lines = (sheets: SheetGraphic[]) => sheets.find((s) => s.number === 'A-101')!.lines.length;
+    expect(lines(patched)).toBeGreaterThan(lines(without));
   }, 300_000);
 
   it('keeps every sheet its paper and every viewport its box, so its extent and scale', () => {
