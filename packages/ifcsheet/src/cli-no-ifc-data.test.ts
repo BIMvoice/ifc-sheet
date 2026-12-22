@@ -65,4 +65,10 @@ describe('a file with no IFC data is said in one line, with no stack trace', () 
     const long = `\uFEFF\n ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n${' '.repeat(200_000)}#1=IFCPROJECT($);\n`;
     expect(holdsStepData(new TextEncoder().encode(long))).toBe(true);
   });
+
+  it('takes a STEP file whose keyword follows a comment, as ISO 10303-21 allows', () => {
+    const commented = '/* exported by a modeller */\nISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=IFCPROJECT($);\nENDSEC;\nEND-ISO-10303-21;\n';
+    expect(holdsStepData(new TextEncoder().encode(commented))).toBe(true);
+    expect(holdsStepData(new TextEncoder().encode('/* only a comment */\nhello'))).toBe(false);
+  });
 });
