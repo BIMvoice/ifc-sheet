@@ -33,6 +33,7 @@ import { startDrawingSet } from '@/project/drawing-set-actions';
 import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
+import { viewDrawing } from '@/test/view-drawing-harness';
 import { useViewerStore } from '@/store';
 import { DEFAULT_DXF_EXPORT, PLAIN_LAYERS } from '@bimvoice/ifcsheet/dxf';
 import { useDxfExportOptions } from './dxf-export-options';
@@ -119,7 +120,16 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       // A view holds its drawing as generated (`ViewDrawingHost`); the sheet styles it and joins its like cut faces (`useSheetContent`). The fixture's
       // default hands it styled and joined already, which only reads the same while no material hatches the cut: a material's hatch is made per cut
       // face before the join, so with one the sheet gets what the app gives it, the drawing before styling (`references`).
-      const drawing = await model.planOf(view, hatch ? { references: true } : undefined);
+      // The cut is the app's own: the view opened as `ViewDrawingHost` opens it, through the real `useDrawingGeneration` hook
+      // (`viewDrawing`), so the classes, the annotations and the hidden lines are those the app draws. The fixture's own cut is
+      // a simpler call of the generator that drew rooms, annotations and no hidden inner walls, which no sheet of the app does.
+      const loaded = [...useViewerStore.getState().models.values()][0];
+      assert.ok(loaded.geometryResult && loaded.ifcDataStore, 'the model is loaded');
+      const levels = useProjectStore.getState().levels;
+      // As `ViewDrawingHost` stores it, too: as the view shows it (`drawingShownBy`, inside `viewDrawing`).
+      const cut = await viewDrawing(view, loaded.geometryResult, loaded.ifcDataStore.spatialHierarchy, undefined, {}, loaded.ifcDataStore, levels);
+      assert.ok(cut, `the app draws ${view.name}`);
+      const drawing = await model.planOf(view, { cut, ...(hatch ? { references: true } : {}) });
       useViewDrawings.setState((s) => ({ byView: { ...s.byView, [view.id]: { ...EMPTY_VIEW_DRAWING, drawing, status: 'ready' } } }));
     }
     const sheet = useProjectStore.getState().sheets.find((s) => s.number === 'A-101');
@@ -320,7 +330,14 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       // The frame is the one outline on its layer, and the view titles are texts on theirs.
       assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT'), `${side}: the view titles`);
     }
-    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
+    // Every layer is the same on both sides but one, and that one is a real difference between the app and the CLI, not
+    // the test's: the app's plan cuts the site (IfcSite is shown by default, `TYPE_VISIBILITY_SEMANTIC_DEFAULTS`), so its
+    // terrain is on C-TOPO; the CLI's plan cuts what the storeys contain (`storeyElementIds`) and draws no terrain there.
+    // A real export of A-101 from the app's build and `ifcsheet build --dxf-layers element` give the same two lists. It is
+    // named here so a change on either side shows: drawing the site on the CLI's plans, or not on the app's.
+    const SITE_ONLY_IN_APP = ['C-TOPO'];
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities).filter((l) => !SITE_ONLY_IN_APP.includes(l)));
+    assert.deepEqual(layersOf(app.entities).filter((l) => SITE_ONLY_IN_APP.includes(l)), SITE_ONLY_IN_APP, 'the site on the app\'s plan');
     // The same texts on the title layer but the app's drawing numbers, as by pen (the first test).
     const titles = (file: typeof app) => textsOf(file.entities.filter((e) => e.layer === 'A-ANNO-TITL')).filter((t) => !/^\d+$/.test(t));
     assert.deepEqual(titles(cli), titles(app));
