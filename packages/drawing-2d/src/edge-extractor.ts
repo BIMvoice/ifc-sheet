@@ -106,6 +106,11 @@ export class EdgeExtractor {
     this.creaseAngle = (creaseAngleDegrees * Math.PI) / 180;
   }
 
+  /** Whether two faces whose normals are `angle` radians apart meet at a crease. */
+  isCrease(angle: number): boolean {
+    return angle > this.creaseAngle;
+  }
+
   /**
    * Extract all feature edges from a mesh: creases and boundaries, and with
    * `withSmooth` the smooth edges a curved surface's outline can run along
@@ -186,7 +191,7 @@ export class EdgeExtractor {
         dihedralAngle = Math.acos(dot);
 
         // Classify as crease if angle exceeds threshold
-        if (dihedralAngle > this.creaseAngle) {
+        if (this.isCrease(dihedralAngle)) {
           type = 'crease';
         }
       }

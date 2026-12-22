@@ -43,6 +43,7 @@ import { meshSilhouetteLines } from './silhouette-lines.js';
 import { obliqueCreaseLines } from './oblique-creases.js';
 import { roofBands, roofCreaseLines } from './roof-plan.js';
 import { isFeatureElementType } from './feature-elements.js';
+import { isPlanTerrain, terrainOutlineLines } from './terrain-outline.js';
 import { projectionBandPieces, clipMeshToProjectionWindow, type ProjectionBandPiece } from './projection-clip.js';
 import { removeCoveredOverhead } from './projection-overlap.js';
 import { dropInsideCutFaces } from './cut-face-occlusion.js';
@@ -185,7 +186,7 @@ export class Drawing2DGenerator {
       // The Rust extractor already skips them at the source, but a CI-lagged
       // WASM bundle can still emit opening profiles, and opening MESHES always
       // reach `meshes` — so this TS filter is the load-bearing guard.
-      const projectionProfiles = (config.clipProjectionBands ? undefined : profiles)?.filter((p) => !isFeatureElementType(p.ifcType));
+      const projectionProfiles = (config.clipProjectionBands ? undefined : profiles)?.filter((p) => !isFeatureElementType(p.ifcType) && !(opts.includeEdges && isPlanTerrain(p.ifcType, config.plane)));
 
       // Per-element dedup: elements with an extracted profile take their
       // projection from the clean profile path only; the silhouette fallback
@@ -199,14 +200,12 @@ export class Drawing2DGenerator {
       }
 
       if (opts.includeEdges) {
-        // Outline for non-extruded geometry (roofs, stairs, site, BReps) with
-        // no extracted profile — the elements issue #979 specifically calls
-        // out. Prefer the winding-robust Rust `meshOutline2d` footprint when an
-        // outlineProvider is supplied; fall back per-mesh to the normal-based
-        // silhouette (which can break on ifc-lite's unreliable winding).
+        // Outline for non-extruded geometry (roofs, stairs, BReps) with no profile (#979); a plan's site has its own. Prefer the
+        // winding-robust Rust `meshOutline2d` footprint when an outlineProvider is supplied; fall back per-mesh to the
+        // normal-based silhouette (which can break on ifc-lite's unreliable winding).
         const meshesForSilhouette = meshes.filter(
           (m) =>
-            !isFeatureElementType(m.ifcType) &&
+            !isFeatureElementType(m.ifcType) && !isPlanTerrain(m.ifcType, config.plane) &&
             !coveredKeys.has(makeEntityKey(m.modelIndex ?? 0, m.expressId)),
         );
 
@@ -243,6 +242,7 @@ export class Drawing2DGenerator {
             projectionLines.push(...roofCreaseLines(mesh, config.plane, reach)); // a roof's ridges, hips and valleys (#490)
           }
         }
+        projectionLines.push(...terrainOutlineLines(this.edgeExtractor, meshes, config.plane, bands));
       }
 
       // Drop artifact lines abnormally longer than the drawing (cut area ∪ mesh footprint).
