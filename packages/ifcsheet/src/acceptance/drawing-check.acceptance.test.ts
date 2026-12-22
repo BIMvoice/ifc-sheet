@@ -107,6 +107,7 @@ const snapshotFile = (key: string): string => `${SNAPSHOT_DIR}${key}.txt`;
 const header = (name: string): string =>
   `# ${name}: the drafting faults of its starting set, plain and annotated, and the safe fixes (drawing-check.acceptance.test.ts).\n# Written by the test, never by hand: ${UPDATE}\n`;
 /** The pinned lines; null when the model has no snapshot yet. */
+// @source-text-assertion-ok reads the .txt fault snapshots this test writes (data, not source); the .ts name is only in the refresh command's text
 const pinned = (key: string): string[] | null =>
   existsSync(snapshotFile(key)) ? readFileSync(snapshotFile(key), 'utf8').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#')) : null;
 
@@ -143,6 +144,7 @@ describe.skipIf(missingWasm)('the drawing check on the acceptance set (#994)', (
 
       it('draws something to check: the plain and the annotated set have sheets, and the annotated one has drafts', () => {
         // A drawing with no sheet or no annotation has no fault either, and a snapshot of nothing would pin nothing.
+        // @source-text-assertion-ok reads the .txt fault snapshots this test writes (data, not source); the .ts name is only in the refresh command's text
         expect(r.lines[0], m.name).toMatch(/^plain: [1-9]\d* sheets, /);
         expect(r.fixed.drafts.length, `${m.name}: drafts placed by the annotation`).toBeGreaterThan(0);
       });
@@ -160,6 +162,7 @@ describe.skipIf(missingWasm)('the drawing check on the acceptance set (#994)', (
 
   it('holds a snapshot for every model of the set and no other file', () => {
     const wanted = MODELS.map((m) => `${m.key}.txt`).sort();
+    // @source-text-assertion-ok reads the .txt fault snapshots this test writes (data, not source); the .ts name is only in the refresh command's text
     if (UPDATING && existsSync(SNAPSHOT_DIR)) for (const f of readdirSync(SNAPSHOT_DIR)) if (!wanted.includes(f)) unlinkSync(`${SNAPSHOT_DIR}${f}`);
     expect(existsSync(SNAPSHOT_DIR) ? readdirSync(SNAPSHOT_DIR).sort() : [], `the snapshots of the drawing check. Write them with: ${UPDATE}`).toEqual(wanted);
   });
