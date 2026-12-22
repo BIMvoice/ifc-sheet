@@ -216,7 +216,8 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   if (options.fileId !== undefined) doc.setFileId(pdfFileId(options.fileId));
   doc.setDisplayMode('fullwidth', 'continuous', 'UseOutlines');
   const oc = optionalContent(doc);
-  const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn);
+  // The signal too: once a page is handed to the worker the page only waits for it, and takes no turn a Cancel is read in.
+  const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn, signal);
   // A set stopped on the way (a Cancel, a sheet that does not parse) ends the worker that compresses its pages.
   let bytes: Uint8Array;
   try {
