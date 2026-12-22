@@ -7,9 +7,11 @@
  * the paper SVG the exports read (`sheetSvgText`), with a ring where the pin
  * is, as a PNG. Other BCF tools list topics by this picture. A sheet whose
  * paper is not on the page (the Wall not showing it) gets no thumbnail; the
- * topic goes out without one, as before.
+ * topic goes out without one, as before. Nor does one whose pens never came
+ * (`pensOnPaper`): a picture of a sheet without a view's lines is not taken.
  */
 
+import { pensOnPaper } from '@/components/viewer/sheets/pens-on-paper';
 import { sheetSvgText, type PaperCrop } from '@/components/viewer/sheets/sheet-export';
 import { paperOf } from '@/project/sheets';
 import type { ProjectSheet } from '@/project/types';
@@ -87,12 +89,19 @@ export async function pinSnapshots(
   sheets: readonly ProjectSheet[],
   draw: (text: string, widthPx: number, heightPx: number) => Promise<string | null> = svgToPng,
   root: ParentNode = document,
+  /** How long a paper may take to draw the pens the page merged for it (`pensOnPaper`); its default when left out. */
+  pensMs?: number,
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const c of comments) {
     const sheet = sheets.find((s) => s.id === c.sheetId);
     const svg = sheet ? root.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) : null;
     if (!sheet || !svg) continue;
+    // A heavy view's lines may still be with the pens worker: the picture is taken once the paper has them, never without.
+    if (!(await pensOnPaper(svg, { hereMs: pensMs }))) {
+      console.warn(`[ifcsheet] the lines of sheet ${sheet.number} were not ready; the BCF topic goes without its thumbnail`);
+      continue;
+    }
     const { text, crop } = pinCropSvg(svg, sheet, c);
     const png = await draw(text, Math.round(crop.w * PX_PER_MM), Math.round(crop.h * PX_PER_MM));
     if (png) out.set(c.id, png);

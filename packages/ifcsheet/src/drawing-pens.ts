@@ -10,7 +10,8 @@
  */
 
 import type { StyleItem, ViewStyler } from './view-style.js';
-import { withoutOverlaps, type CoverLine, type StyledLine } from './line-overlap.js';
+import { packedLines, withPlan, withoutOverlaps, type CoverLine, type StyledLine } from './line-overlap.js';
+import type { OverlapPlan, PackedLines } from './line-overlap-plan.js';
 
 const merged = new WeakMap<readonly StyleItem[], WeakMap<ViewStyler, StyledLine<StyleItem>[]>>();
 
@@ -18,7 +19,7 @@ const merged = new WeakMap<readonly StyleItem[], WeakMap<ViewStyler, StyledLine<
  * `lines` each segment once, styled by `styler` (`withoutOverlaps`). A view's pens, the lines its drafting canvas draws and the
  * lines its symbols give way to are all made from the same merge, so a drawing's lines given as one array are merged once per
  * styler and the result shared: on a heavy elevation the merge takes over a second, and a sheet asked for it twice
- * (Holter Tower, 2026-12-18). A drawing's lines are not changed once made; a new drawing is a new array.
+ * (a large model, 2026-12-18). A drawing's lines are not changed once made; a new drawing is a new array.
  */
 function mergedLines<L extends StyleItem>(lines: Iterable<L>, styler: ViewStyler): readonly StyledLine<L>[] {
   const merge = (list: readonly L[]) => withoutOverlaps(list.map((item) => ({ item, style: styler.line(item) })));
@@ -29,6 +30,37 @@ function mergedLines<L extends StyleItem>(lines: Iterable<L>, styler: ViewStyler
   let out = byStyler.get(styler) as StyledLine<L>[] | undefined;
   if (!out) byStyler.set(styler, (out = merge(list)));
   return out;
+}
+
+/** Whether `lines` are already merged for `styler`: the pens, the lines drawn once and the cover lines then cost no merge. */
+export function hasMergedLines(lines: Iterable<StyleItem>, styler: ViewStyler): boolean {
+  return Array.isArray(lines) && merged.get(lines)?.has(styler) === true;
+}
+
+/** A merge to be worked out elsewhere (a worker): what it reads of the lines, and where its answer goes. */
+export interface MergeAhead {
+  /** What the merge reads of the lines, in new arrays each time (they may be handed over and lost). */
+  pack(): PackedLines;
+  /** Keeps the merge `plan` describes as these lines' and this styler's, as if it had been worked out here. The plan must be `overlapPlan` of `pack()`. */
+  prime(plan: OverlapPlan): void;
+}
+
+/**
+ * The merge of `lines` for `styler`, to be worked out ahead of its first use and off the thread (`overlapPlan`, which reads only
+ * numbers): the lines are styled here, once, and `prime` keeps the answer where `penGroups`, `linesDrawnOnce` and `coverLinesOf`
+ * look for it. The plan is the one `withoutOverlaps` makes, so the merge is the same wherever it was worked out.
+ */
+export function mergeAhead<L extends StyleItem>(lines: readonly L[], styler: ViewStyler): MergeAhead {
+  const styled = lines.map((item) => ({ item, style: styler.line(item) }));
+  return {
+    pack: () => packedLines(styled),
+    prime(plan) {
+      let byStyler = merged.get(lines);
+      if (!byStyler) merged.set(lines, (byStyler = new WeakMap()));
+      // A merge already kept is the same merge: the first stays, as what was made from it is shared by identity.
+      if (!byStyler.has(styler)) byStyler.set(styler, withPlan(styled, plan));
+    },
+  };
 }
 
 /** The layer a pen goes on: a colour scheme's fill, a cut face's fill, the hidden, seen and cut lines, a plan's door and window symbols, a material's hatch and its membrane lines (#645). */
