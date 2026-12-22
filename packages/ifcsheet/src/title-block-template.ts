@@ -44,6 +44,9 @@ export interface TitleBlockTemplate {
   items: TemplateItem[];
 }
 
+/** The ink of a muted text (a cell's caption), on the app's sheet and in the engine's PDF and DXF. */
+export const TITLE_BLOCK_MUTED_INK = '#52525b';
+
 /** The smallest letter height a fitted text shrinks to, mm: the graphic standard's smallest caption. */
 export const TEXT_FIT_MIN = 2;
 
