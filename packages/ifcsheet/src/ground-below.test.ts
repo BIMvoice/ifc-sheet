@@ -5,8 +5,8 @@
 /**
  * A facade elevation of a model without terrain stops at its ground line: what lies below it (a footing, a basement wall, a tank)
  * is drawn hidden, dashed in the hidden pen, and a line that crosses the ground line is split there, solid above and dashed below.
- * The view's "no hidden lines" leaves those parts in (`leftOutWithoutHidden`). Found on the duplex South elevation (A-201), the
- * rvt01 tank and the C20 basement in the 2026-12-10 acceptance review. A section is not changed: it shows a basement cut.
+ * The view's "no hidden lines" leaves those parts in (`leftOutWithoutHidden`). Found on the South elevation of model A (A-201), the
+ * tank of model B and the basement of model C in the 2026-12-10 acceptance review. A section is not changed: it shows a basement cut.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -64,7 +64,7 @@ describe('a facade elevation stops at its ground line', () => {
     expect([under.line.start.y, under.line.end.y].sort((a, b) => a - b)).toEqual([-1, 0]);
   });
 
-  it('turns every part below the line one way, so two edges drawn on one another dash in step (the duplex South elevation)', () => {
+  it('turns every part below the line one way, so two edges drawn on one another dash in step (the South elevation of a sample model)', () => {
     // The box's sides were drawn one up (x = 4) and one down (x = 0): below the ground both run down from it, the bottom left to right.
     for (const l of out.lines.filter(isBelowGround)) {
       const { start: a, end: b } = l.line;

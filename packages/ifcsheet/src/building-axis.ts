@@ -6,7 +6,7 @@
  * The building's main axis: the rotation about the vertical its plans, elevations and sections are drawn square to
  * (`plan-orientation.ts`, `square-elevation.ts`). The IfcSite's placement rotation when the file states one
  * (`coordinateInfo.buildingRotation`, read by `rotation_angle_about_z`); otherwise the direction its walls run, for a
- * file that turns the building in its geometry and leaves the placements square (ISSUE_034 HouseZ: every wall at about
+ * file that turns the building in its geometry and leaves the placements square (a sample model: every wall at about
  * 58.5 degrees, so -31.5 off the world's axes).
  *
  * The walls' direction is a histogram of the vertical faces of the wall meshes, weighted by area (a wall's length times

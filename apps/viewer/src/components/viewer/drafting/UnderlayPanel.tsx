@@ -18,6 +18,7 @@ import { startDraftCommand } from '@/drafting/session';
 import { addUnderlay, placeUnderlay, removeUnderlay, setUnderlayLocked, setUnderlayOpacity, setUnderlayPrintsOn } from '@/underlay/underlay-actions';
 import { underlayFromFile } from '@/underlay/underlay-import';
 import { underlaysOfView, type ViewUnderlay } from '@/underlay/underlay';
+import { BESIDE_WALL_CARD_SECOND } from '../wall/wall-type';
 import { DxfViewUnderlays } from './DxfViewUnderlays';
 
 const DEG = 180 / Math.PI;
@@ -103,4 +104,9 @@ export function UnderlayPanel({ viewId }: { viewId: string }) {
       ) : null}
     </span>
   );
+}
+
+/** The panel on a drawing shown bare (IfcSheet): beside the sheet's card. A press on it is not a press on the drawing. */
+export function UnderlayOnDrawing({ viewId }: { viewId: string }) {
+  return <div data-underlay-on-drawing className={`${BESIDE_WALL_CARD_SECOND} z-20 cursor-default text-zinc-900`} onPointerDown={(e) => e.stopPropagation()}><UnderlayPanel viewId={viewId} /></div>;
 }

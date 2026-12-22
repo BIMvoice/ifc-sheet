@@ -4,7 +4,7 @@
 
 /**
  * A sheet is not drawn again when another view's drawing moves on: it read every view's entry for its progress overlays, so
- * each progress tick of any view redrew every sheet on screen, about 800 times each on Holter's Wall while its views were cut
+ * each progress tick of any view redrew every sheet on screen, about 800 times each on the Wall of a large model (28 sheets) while its views were cut
  * (2026-12-18), the paper's overlays worked out again each time. Its own views still show their progress.
  */
 import '@/test/setup-dom.js';

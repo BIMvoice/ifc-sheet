@@ -41,6 +41,7 @@ import { appViewStyler } from '@/project/view-styler';
 import { useViewerStore } from '@/store';
 import { memoOn } from './shared-memo';
 import { pensMemo, sharedCoverLines } from './sheet-memos';
+import { useHeld, useLinesMerged } from './usePensAhead';
 import { AXIS_NAME, dxfMarkTag, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout, withReferenceLayer } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
@@ -141,12 +142,14 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const models = useViewerStore((s) => s.models);
   const mutationVersion = useViewerStore((s) => s.mutationVersion);
   const styler = useMemo(() => appViewStyler(graphics, drawing, standard, content.styleOf), [graphics, drawing, standard, content.styleOf, models, mutationVersion]);
+  // A heavy view's lines are merged in a worker first (`pens-ahead.ts`): until they are, the viewport keeps the pens and symbols it shows (none, the first time) and is marked.
+  const merged = useLinesMerged(drawing?.lines, styler);
   // Shared with every other component that pens this drawing the same way (`shared-memo.ts`): opening a sheet reuses the Wall's pens (#154).
-  const pens = useMemo(
-    () => (drawing ? memoOn(pensMemo, drawing, [graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
+  const pens = useHeld(useMemo(
+    () => (!merged ? null : drawing ? memoOn(pensMemo, drawing, [graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
       () => viewportPens(drawing, graphics, viewportTransform(vp, drawing, axis), axis, extraPatterns, cadPenContext(cadLayers), content.styleOf, standard, styler, vp.scale / 1000)) : []),
-    [drawing, graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
-  );
+    [merged, drawing, graphics, vp, axis, extraPatterns, cadLayers, content.styleOf, standard, styler],
+  )) ?? [];
   const box = viewportBox(vp, drawing?.bounds ?? null);
   const left = vp.x - box.width / 2;
   const top = vp.y - box.height / 2;
@@ -187,7 +190,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
   // A plan's door and window symbols are drawn whole, past its box too, and the title keeps clear of what reaches out (`symbolsClipped`, #831): a door
   // that opens out of the building keeps its leaf and swing. The rest of the overlays stay clipped.
-  const overlays = useMemo(() => (keyPlan ? [] : symbolsOffLines(content.overlays ?? [], drawing ? sharedCoverLines(drawing, styler) : [])), [keyPlan, content.overlays, drawing, styler]); // symbols off the wall lines, as the engine's sheets
+  const overlays = useHeld(useMemo(() => (!merged ? null : keyPlan ? [] : symbolsOffLines(content.overlays ?? [], drawing ? sharedCoverLines(drawing, styler) : [])), [merged, keyPlan, content.overlays, drawing, styler])) ?? []; // symbols off the wall lines, as the engine's sheets
   // A window's painted panes (#980) go over the surfaces and cut fills and under every line.
   const panes = overlays.filter((o) => o.fill !== undefined);
   const isFill = (p: (typeof pens)[number]) => p.surface || p.fill !== null;
@@ -209,7 +212,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   const titleBox = viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }); const title = viewTitleLayout(titleBox, standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h, slot: { x: left, w: box.width } });
   const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : { title: { box: titleBox, layout: title, text: titleText, size: standard.type.viewTitle, marks: markBoxes } }) });
   return (
-    <g data-viewport-id={vp.id} data-dxf-frame={dxfFrame}>
+    <g data-viewport-id={vp.id} data-dxf-frame={dxfFrame} data-pens-pending={merged ? undefined : 'true'}>
       <clipPath id={clipId}><rect x={clip.x} y={clip.y} width={clip.width} height={clip.height} /></clipPath>
       <g clipPath={`url(#${clipId})`}>
         {underlays.map((u) => <image key={u.id} data-underlay-id={u.id} data-export-ignore-dxf="true" href={u.href} x={0} y={0} width={u.widthPx} height={u.heightPx} preserveAspectRatio="none" opacity={u.opacity} transform={matrixText(underlayMatrix(u, t, axis))} />)}

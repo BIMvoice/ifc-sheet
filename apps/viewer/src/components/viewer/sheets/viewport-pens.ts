@@ -25,6 +25,7 @@ import type { ResolvedViewGraphics } from '@/project/types';
 import { halftoneColor, type EntityStyleOf } from '@/project/model-styles';
 import { appViewStyler, materialOf } from '@/project/view-styler';
 import { joinLikeHatches, penGroups, penOrder, type ViewStyler } from '@bimvoice/ifcsheet';
+import { splitsByName } from '@bimvoice/ifcsheet/dxf';
 
 export interface Pen {
   d: string;
@@ -60,6 +61,8 @@ export interface Pen {
   material?: string;
   external?: boolean;
   curtainPanel?: boolean;
+  /** What an element of a class that does not say what it is (a proxy) is called: its layer's part (`elementLayerKey`, the engine's rule). */
+  nameKey?: string;
 }
 
 /** One pattern and size of a hatch pen: the faces the DXF writes as HATCHes of it (`Pen.patterns`). */
@@ -73,6 +76,8 @@ export interface CadPenContext {
   externalOf?(entityId: number): boolean | undefined;
   /** Whether the element is a curtain wall panel (`curtainPanelIdsOf`): only those plates go on A-GLAZ-CURT. */
   curtainPanelOf?(entityId: number): boolean;
+  /** What an element is called, as its layer's part (`elementLayerKeyReader`): asked only for the classes split by name. */
+  layerKeyOf?(entityId: number): string | undefined;
 }
 
 /** The hairline a coloured surface is stroked with, in its own colour, paper millimetres: it closes the seams between its triangles. */
@@ -120,12 +125,14 @@ export function viewportPens(
   };
   const loop = (pts: readonly { x: number; y: number }[]) => `M${pts.map(pt).join('L')}Z`;
   // Under a CAD layer standard a pen also carries the class and material of what it draws, and is split by them.
-  const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external' | 'curtainPanel'> } => {
+  const subject = (ifcType: string | undefined, entityId: number | undefined, materialId?: number): { key: string; tags: Pick<Pen, 'ifcType' | 'material' | 'external' | 'curtainPanel' | 'nameKey'> } => {
     if (!cad) return { key: '', tags: {} };
     const material = entityId === undefined ? null : cad.materialOf(entityId, materialId);
     const external = entityId === undefined ? undefined : cad.externalOf?.(entityId);
     const curtainPanel = entityId !== undefined && !!cad.curtainPanelOf?.(entityId);
-    return { key: `|${ifcType ?? ''}|${material ?? ''}|${external ?? ''}|${curtainPanel ? 'panel' : ''}`, tags: { ...(ifcType ? { ifcType } : {}), ...(material ? { material } : {}), ...(external !== undefined ? { external } : {}), ...(curtainPanel ? { curtainPanel } : {}) } };
+    // A proxy, or another class that does not say what the thing is, is split by what it is called, as the engine's sheets split it (`elementPens`).
+    const nameKey = entityId !== undefined && splitsByName(ifcType) && !curtainPanel ? cad.layerKeyOf?.(entityId) : undefined;
+    return { key: `|${ifcType ?? ''}|${material ?? ''}|${external ?? ''}|${curtainPanel ? 'panel' : ''}|${nameKey ?? ''}`, tags: { ...(ifcType ? { ifcType } : {}), ...(material ? { material } : {}), ...(external !== undefined ? { external } : {}), ...(curtainPanel ? { curtainPanel } : {}), ...(nameKey ? { nameKey } : {}) } };
   };
   const out: Pen[] = [];
   // The coloured surfaces come first, in their own order: pens grouped by colour would paint a far face over a near one.

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * One wall gap, one door symbol, when the model hosts none of the doors in it (`door-loose-pieces.ts`). On schependomlaan's ground floor
+ * One wall gap, one door symbol, when the model hosts none of the doors in it (`door-loose-pieces.ts`). On a sample model's ground floor
  * the lift door is nine IfcDoors named `liftdeur` (one IfcDoorStyle, no OverallWidth/OverallHeight, no aggregation, hosted in nothing),
  * and plan A-101 drew a swing for each of the eight the cut passes through: two large, four small and two tilted (the jamb posts, whose
  * near-square footprint gives the leaf no direction). #890 left them as they were because nothing hosted told the door from its pieces.

@@ -5,7 +5,7 @@
 /**
  * An elevation added by hand (the Wall's Add drawing, the navigator's New elevation) stands where the starting set
  * stands its own, square to a turned building. Since #1062 the set's four face the walls of a building whose walls
- * run off the world's axes; one added by hand still faced the world's axes, so on HouseZ (turned 31.44°) it looked
+ * run off the world's axes; one added by hand still faced the world's axes, so on a sample model (turned 31.44°) it looked
  * at the building at an angle. The model is the one #1062's engine tests use: walls turned 30° in their geometry.
  */
 

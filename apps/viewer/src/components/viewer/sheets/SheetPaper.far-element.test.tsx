@@ -17,7 +17,7 @@ import { useSheetContent } from './useSheetContent';
 
 /**
  * A plan of the set is framed and clipped on the building, as the engine's sheet frames it (`boundsInRoom`), not on
- * an element the framing left out of the extent. skolebygg (ISSUE_068) carries a survey marker 161 m from the
+ * an element the framing left out of the extent. A second large model (6 sheets) carries a survey marker 161 m from the
  * building: a frame fitted to the whole drawing grew about 315 mm on the paper to hold it, and the marker was drawn.
  * Measured on the sheet as drawn: the frame is no larger than the plan's room and its margin, the building is inside
  * it and the marker outside it.
@@ -67,7 +67,7 @@ afterEach(() => {
   publishSetExtent(null);
 });
 
-describe('a plan framed on the building, not on a far element (skolebygg survey marker)', () => {
+describe('a plan framed on the building, not on a far element (survey marker of a second large model)', () => {
   it('frames the building within its room and clips the marker', () => {
     const ui = render(<Sheet />);
     const clip = ui.querySelector('g[data-viewport-id="vp"] clipPath rect');

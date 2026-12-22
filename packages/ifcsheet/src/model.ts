@@ -114,7 +114,7 @@ function lengthUnitScaleOf(ds: IfcDataStore): number {
  * spatial hierarchy, unsorted, each with its floor in the meshes' frame
  * (`floorY`) when its placement resolves. `Elevation` alone is not that
  * height: a model that keeps its real height in the site's placement (the
- * Skolebygg sample: RefElevation 131.2 m) is meshed at it, and a plan cut at
+ * a second large model (6 sheets): RefElevation 131.2 m) is meshed at it, and a plan cut at
  * `elevation + 1.2` would pass below the whole building.
  */
 function storeysOf(ds: IfcDataStore, frame: GeometryResult['coordinateInfo'] | undefined): StoreyInput[] {

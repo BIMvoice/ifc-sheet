@@ -40,8 +40,8 @@ export function fitViewportBox(bounds: { min: { x: number; y: number }; max: { x
  * A drawing's `bounds` (drawing metres) made even about `centre`, the point its viewport puts at the viewport's
  * position, for a box fitted to them (`fitViewportBox`, which centres the box on that position) to hold the drawing
  * where it lands. A plan of the set is centred on the model's extent (`viewCentre`), not on its own bounds, so a storey
- * smaller than the building lies to one side of it, and a box fitted to its bounds cut it off at the frame (skolebygg
- * A-102, 36 mm). Bounds off `centre` by no more than the box's margin are returned as they are: their box held them.
+ * smaller than the building lies to one side of it, and a box fitted to its bounds cut it off at the frame (sheet A-102 of a second
+ * large model, 36 mm). Bounds off `centre` by no more than the box's margin are returned as they are: their box held them.
  */
 export function boundsAbout<B extends { min: { x: number; y: number }; max: { x: number; y: number } }>(bounds: B, centre: { x: number; y: number }, scale: number): B {
   const k = 1000 / scale;

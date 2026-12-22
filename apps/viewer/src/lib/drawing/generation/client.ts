@@ -69,8 +69,8 @@ function poolSize(): number {
  * not come back to the loops for this long: the outline of one mesh in wasm
  * (the raster ticks every 64 triangles within a mesh). Measured in the production build with two models
  * (the worker reports it with each drawing, `quietMs`): at most 0.07 s on the
- * 343 MB O-S1 model, 0.5 s on skolebygg (56 MB), 1.4 s on Holter (177 MB),
- * and 7.1 s on skolebygg with the machine loaded ten times over. The limit is
+ * 343 MB model A, 0.5 s on a second large model (6 sheets, 56 MB), 1.4 s on a large model (28 sheets, 177 MB),
+ * and 7.1 s on the second large model with the machine loaded ten times over. The limit is
  * 60 s, eight times the loaded figure, plus 0.1 ms per vertex of the job's
  * largest mesh, whose one call is the longest. A job queued behind others is
  * not timed: only the one the worker is on.

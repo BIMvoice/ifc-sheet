@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useTranslation, type TranslationKey } from '@/i18n';
 import type { OfflineClient, OfflineStatus } from '@/offline/client';
 import { offline as appOffline } from '@/offline/offline.boot';
+import { WALL_DIALOG } from '@/components/viewer/wall/wall-type';
 
 const pill = 'rounded-full border border-sky-300/30 px-3 py-1 text-sm text-sky-100 hover:border-sky-300/70';
 const primary = 'rounded-full border border-sky-300/60 bg-sky-400/20 px-3 py-1 text-sm text-white hover:bg-sky-400/30';
@@ -37,7 +38,7 @@ export function OfflineDialog({ open, onOpenChange, offline = appOffline }: Offl
     : t(STATE[status]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg border-sky-300/20 bg-[#08214a] text-sky-50">
+      <DialogContent className={WALL_DIALOG}>
         <DialogHeader>
           <DialogTitle>{t('offline.title')}</DialogTitle>
           <DialogDescription className="text-sm leading-relaxed text-sky-100">{t('offline.what')}</DialogDescription>

@@ -4,7 +4,7 @@
 
 /**
  * A roof above a plan's cut is drawn as one dashed outline of its footprint, not the outline of each piece it is built
- * of (C20-Institute's barrel roof, 21 `IfcSlab` ROOF pieces, drew 133 dashed lines on its top floor plan). Synthetic
+ * of (a sample model's barrel roof, 21 `IfcSlab` ROOF pieces, drew 133 dashed lines on its top floor plan). Synthetic
  * slabs, cut by the real generator, then `drawingWithRoofOutline` as the app and the engine call it.
  */
 

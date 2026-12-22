@@ -8,7 +8,7 @@
  * to the box the layout reserved for it, a box the size and the centre of the
  * model's extent; a plan centred on its own bounds (one storey's, or one that
  * includes an element the framing left out) lands beside that box and the box
- * cuts it. On the Skolebygg sample, Plan 01 kept 242 of its 3198 cut outlines.
+ * cuts it. On a second large model (6 sheets), Plan 01 kept 242 of its 3198 cut outlines.
  *
  * The fixture: Nivel 1 holds an 8 x 6 m room (x 0..8), Nivel 2 one wall at
  * x 20..30, so the building is 30 m wide and neither storey is at its middle.
@@ -126,7 +126,7 @@ describe.skipIf(missing !== null)('a plan on its sheet lies where the extent put
 });
 
 /**
- * The Skolebygg sample (about 56 MB, not in CI): its Plan 01 has thousands of cut
+ * A second large model (6 sheets, about 56 MB, not in CI): its Plan 01 has thousands of cut
  * rings, all of them inside the building's frame bar the survey marker's.
  * Needs an ifc-lite checkout: `IFC_LITE_MODELS=<its tests/models>`; skipped
  * without it.
@@ -134,7 +134,7 @@ describe.skipIf(missing !== null)('a plan on its sheet lies where the extent put
 const SKOLEBYGG = `${process.env.IFC_LITE_MODELS ?? ''}/ara3d/ISSUE_068_ARK_NUS_skolebygg.ifc`;
 const skolebyggMissing = !process.env.IFC_LITE_MODELS || !existsSync(SKOLEBYGG) ? 'Skolebygg sample not found (set IFC_LITE_MODELS)' : !existsSync(WASM) ? 'wasm bundle not built' : null;
 
-describe.skipIf(skolebyggMissing !== null)('Skolebygg: the plans keep their outlines on the sheet (#279)', () => {
+describe.skipIf(skolebyggMissing !== null)('a second large model: the plans keep their outlines on the sheet (#279)', () => {
   it('Plan 01 and Plan 02 of A-101 and A-102 keep nearly every cut ring', async () => {
     const model = await openModel(new Uint8Array(readFileSync(SKOLEBYGG)));
     const set = generateDefaultSet(model)!;

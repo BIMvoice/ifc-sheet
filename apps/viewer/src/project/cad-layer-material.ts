@@ -17,7 +17,7 @@
 
 import { extractPropertiesOnDemand, type IfcDataStore } from '@ifc-lite/parser';
 import { elementProperties } from '@bimvoice/ifcsheet';
-import { curtainPanelIdsOf, isExternalOf } from '@bimvoice/ifcsheet/dxf';
+import { curtainPanelIdsOf, elementLayerKeyReader, isExternalOf } from '@bimvoice/ifcsheet/dxf';
 import { useViewerStore } from '@/store';
 import { layerSetBehind, liveConforms, liveRelatedLists, readLayerSet, type LiveModel } from '@/lib/commands/modeling/authored-kinds';
 import type { CadPenContext } from '@/components/viewer/sheets/viewport-pens';
@@ -77,6 +77,11 @@ export function cadPenContext(rules: readonly CadLayerRule[] | undefined): CadPe
     curtainPanelOf(entityId) {
       const m = modelOf(entityId);
       return !!m && curtainPanelIdsOf(m.dataStore).has(m.expressId);
+    },
+    // What a proxy is called, by the engine's one rule (`elementLayerKeyReader`: its type's name, else its ObjectType, else its Name).
+    layerKeyOf(entityId) {
+      const m = modelOf(entityId);
+      return m ? elementLayerKeyReader(m.dataStore)(m.expressId) : undefined;
     },
     materialOf(entityId, materialId) {
       const m = modelOf(entityId);

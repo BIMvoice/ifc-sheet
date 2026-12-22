@@ -5,7 +5,7 @@
 /**
  * #586: a door or panel that is a part of a curtain wall is on its storey's plan. The curtain wall is contained in the storey
  * (IfcRelContainedInSpatialStructure) and its plate and door are its aggregated parts (IfcRelAggregates), the way Revit
- * exports a curtain wall door: the parts are not in the storey's own list of contained elements. On the ISSUE_068 skolebygg
+ * exports a curtain wall door: the parts are not in the storey's own list of contained elements. On a second large model (6 sheets)
  * model that left 8 curtain wall doors (and every curtain wall panel) off the plans.
  *
  * The fixture: Level 0 holds wall A (x 0..6, y 0..0.3) and wall B (x 0..0.3, y 0..6), 3 m high, and a curtain wall with no

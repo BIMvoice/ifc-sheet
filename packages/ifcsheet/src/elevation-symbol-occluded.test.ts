@@ -4,7 +4,7 @@
 
 /**
  * A window behind a free-standing column: the elevation's window symbol is cut where the column stands in front of it. The north
- * elevation of the BIMcollab sample (sheet A-201) drew the frames and glazing bars of the windows behind its IfcColumn frame (#3293,
+ * elevation of a sample model (sheet A-201) drew the frames and glazing bars of the windows behind its IfcColumn frame (#3293,
  * 0.9 m in front of the facade) straight through the frame's members: the drawing's own lines were hidden there, but the symbols are
  * drawn over the drawing and nothing cut them (`symbol-occlusion.ts`).
  */
@@ -51,7 +51,7 @@ const pointsOf = (s: OpeningSymbol) => symbolShapes(s).flatMap((shape) => {
   });
 });
 
-describe('a window symbol behind a free-standing column (BIMcollab A-201)', () => {
+describe('a window symbol behind a free-standing column (a sample model, A-201)', () => {
   it('the premise: the window has a symbol whose lines cross the column\'s width', () => {
     const pts = pointsOf(windowOf([WINDOW, ...WALL]));
     expect(pts.some((p) => Math.abs(p.x) < 0.05 && p.y > 0.95 && p.y < 2.05)).toBe(true);

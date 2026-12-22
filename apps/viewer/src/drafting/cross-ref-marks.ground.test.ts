@@ -15,7 +15,7 @@ const plan = (id: string, elevation: number): ProjectView =>
   ({ id, kind: 'plan', name: id, createdAt: 0, cutHeight: 1.2, level: { name: id, elevation, storeyGlobalIds: [] } }) as ProjectView;
 const elevation = (id: string): ProjectView => ({ id, kind: 'elevation', name: id, direction: 'west', createdAt: 0 });
 
-// The duplex: a foundation storey at -1.25 below Level 1 at 0.
+// A sample model: a foundation storey at -1.25 below Level 1 at 0.
 const duplex = [plan('T/FDN', -1.25), plan('Level 1', 0), plan('Level 2', 3.1), elevation('e-west')];
 
 describe('the plan that carries the elevation marks', () => {

@@ -51,7 +51,7 @@ const offStep = (deg: number, step: number) => Math.abs(deg - Math.round(deg / s
 describe('squareTurn', () => {
   it('is the site rotation reduced to (-45, 45] degrees, and none within half a degree of a quarter turn', () => {
     expect(squareTurn(48 * DEG)).toBeCloseTo(-42 * DEG, 12);
-    // rvt01's site: -132 degrees turns by its -42 residual, not by 132.
+    // a sample model's site: -132 degrees turns by its -42 residual, not by 132.
     expect(squareTurn(-132 * DEG)).toBeCloseTo(-42 * DEG, 12);
     expect(squareTurn(-30 * DEG)).toBeCloseTo(-30 * DEG, 12);
     expect(squareTurn(400 * DEG)).toBeCloseTo(40 * DEG, 12);

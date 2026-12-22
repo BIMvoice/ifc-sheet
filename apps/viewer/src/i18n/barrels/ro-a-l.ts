@@ -52,6 +52,8 @@ import { dxfWorkingFileRo } from '../catalogues/dxf-working-file.ro';
 import { dxfSiteRo } from '../catalogues/dxf-site.ro';
 import { doorFlipButtonsRo } from '../catalogues/door-flip-buttons.ro';
 import { earlierProjectRo } from '../catalogues/earlier-project.ro';
+import { cardFoldRo } from '../catalogues/card-fold.ro';
+import { keptWorkRo } from '../catalogues/kept-work.ro';
 import { elementGraphicsRo } from '../catalogues/element-graphics.ro';
 import { joineryDraftRo } from '../catalogues/joinery-draft.ro';
 import { exportChangesReviewRo } from '../catalogues/export-changes-review.ro';
@@ -73,6 +75,7 @@ import { ionUploadRo } from '../catalogues/ion-upload.ro';
 import { issueChangesRo } from '../catalogues/issue-changes.ro';
 import { issueProgressRo } from '../catalogues/issue-progress.ro';
 import { issueRo } from '../catalogues/issue.ro';
+import { issuePensRo } from '../catalogues/issue-pens.ro';
 import { joineryRo } from '../catalogues/joinery.ro';
 import { keyboardShortcutsRo } from '../catalogues/keyboard-shortcuts.ro';
 import { ifcClassRo } from '../catalogues/ifc-class.ro';
@@ -135,6 +138,8 @@ export const roAL = {
   ...dxfSiteRo,
   ...doorFlipButtonsRo,
   ...earlierProjectRo,
+  ...cardFoldRo,
+  ...keptWorkRo,
   ...elementGraphicsRo,
   ...joineryDraftRo,
   ...exportChangesReviewRo,
@@ -158,6 +163,7 @@ export const roAL = {
   ...issueChangesRo,
   ...issueProgressRo,
   ...issueRo,
+  ...issuePensRo,
   ...joineryRo,
   ...keyboardShortcutsRo,
   ...joineryCellRo,

@@ -8,7 +8,7 @@ import type { PanelImperativeHandle } from 'react-resizable-panels';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useTranslation } from '@/i18n';
 import { styleInterpolatedValues } from '@/i18n/richInterpolate';
-import { IfcSheetShell } from './ifcsheet/IfcSheetShell';
+import { IfcSheetFace, PhoneDrawingsLine } from './ifcsheet/IfcSheetFace';
 import { CoveredEngine } from './ifcsheet/CoveredEngine';
 import { MobileToolbar } from './MobileToolbar';
 import { RibbonToolbar } from './ribbon/RibbonToolbar';
@@ -279,7 +279,7 @@ export function ViewerLayout() {
         <CoveredEngine>
         {/* The compact mobile controls and the desktop ribbon share command homes. */}
         {isMobile
-          ? <MobileToolbar />
+          ? <><PhoneDrawingsLine /><MobileToolbar /></>
           : <RibbonToolbar onShowShortcuts={shortcutsDialog.toggle} />}
 
         {/* Main Content Area - Desktop Layout */}
@@ -454,7 +454,7 @@ export function ViewerLayout() {
         {/* IfcSheet's own face over the engine's interface, which stays mounted underneath for its
             drawing runtime (#20).
             Last in the tree so it stacks over the ribbon; dialogs portal after it and stay on top. */}
-        {isDocsEdition() && !isMobile ? <IfcSheetShell /> : null}
+        {isDocsEdition() ? <IfcSheetFace /> : null}
       </div>
     </TooltipProvider>
   );

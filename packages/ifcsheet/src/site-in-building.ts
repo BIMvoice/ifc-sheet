@@ -5,7 +5,7 @@
 /**
  * The elements a model contains in its IfcSite or IfcBuilding instead of a storey, but that stand on the building's footprint:
  * they are part of the building, framed, cut and drawn with it (#557). Some exporters put part of the house there: Rhino's ASIFC
- * plug-in contains the bodies of 42 of ISSUE_034_HouseZ's 140 walls (from 0.9 m under the ground floor up to its ceiling), its
+ * plug-in contains the bodies of 42 of a sample model's 140 walls (from 0.9 m under the ground floor up to its ceiling), its
  * lower slabs, stairs and four doors in the IfcSite. Its storeys hold only the bands of those walls above 3.17 m, so the ground
  * plan drew them dashed, overhead, with a few wall stubs cut, and its elevations drew the ground floor windows floating in the
  * air.

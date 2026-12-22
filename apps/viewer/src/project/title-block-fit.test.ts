@@ -31,7 +31,7 @@ describe('the title block project name (#220)', () => {
     assert.ok(projectValue.fit && projectValue.x + projectValue.fit < cellRight, 'the fit width ends inside the cell');
   });
 
-  it('keeps "10 Appartementen Schependomlaan" inside its cell with a visible margin', () => {
+  it('keeps a long project name inside its cell with a visible margin', () => {
     const name = '10 Appartementen Schependomlaan';
     const { size, text } = fitText(projectValue, name);
     assert.equal(text, name, 'shrunk, not cut');

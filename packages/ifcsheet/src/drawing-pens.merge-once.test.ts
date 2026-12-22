@@ -4,7 +4,7 @@
 
 /**
  * A drawing's lines are merged once per styler, and the pens, the lines drawn once and the cover lines are made from that one
- * merge: on Holter Tower's heavy elevations the merge took over a second and a sheet asked for it twice (2026-12-18).
+ * merge: on the heavy elevations of a large model (28 sheets) the merge took over a second and a sheet asked for it twice (2026-12-18).
  */
 import { describe, expect, it } from 'vitest';
 import { coverLinesOf, linesDrawnOnce, penGroups } from './drawing-pens.js';

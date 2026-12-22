@@ -5,7 +5,7 @@
 /**
  * DIMALL on a plan of two models (#829): an architecture model and a structure model loaded together, the structure's
  * walls standing in the architecture's and its columns along every wall, the drawing carrying the lines of both (a tiled
- * floor in every room) and the symbols the view puts over them. On the BIMcollab ARC + STR pair, "Fix DIMALL" held the
+ * floor in every room) and the symbols the view puts over them. On a sample model's ARC + STR pair, "Fix DIMALL" held the
  * app's main thread for 8.6 s: every place a room's figure was tried was tested against every line and symbol of the
  * drawing. The lines and symbols must cost about what the bare plan costs, on whatever machine runs the test.
  */

@@ -59,6 +59,7 @@ LineStyleOverride: type (type-only)
 LineStyleType: type (type-only)
 MAX_CONTOUR_LEVELS: value
 MakeDraftOptions: type (type-only)
+MergeAhead: type (type-only)
 ModelClassificationRef: type (type-only)
 NumberGroup: type (type-only)
 NumberingScheme: type (type-only)
@@ -137,6 +138,7 @@ fillLoopsOf: value
 groundLevelY: value
 hasContainerFilter: value
 hasElementGraphics: value
+hasMergedLines: value
 hiddenClassesOf: value
 hiddenElementIds: value
 hiddenLineElement: value
@@ -162,6 +164,7 @@ mappingsFor: value
 maskingFill: value
 matchKey: value
 materialKey: value
+mergeAhead: value
 meshesOfView: value
 movedInOrder: value
 orphanContainers: value

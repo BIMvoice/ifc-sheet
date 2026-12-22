@@ -4,7 +4,7 @@
 
 /**
  * A roof seen above a plan's cut is drawn as a drafter draws it: one dashed outline of its whole footprint (the eaves
- * line), not the outline of every piece it is built of. A roof modelled as many slabs (C20-Institute's barrel roof is
+ * line), not the outline of every piece it is built of. A roof modelled as many slabs (a sample model's barrel roof is
  * 21 faceted `IfcSlab` ROOF pieces) otherwise drew each piece's outline and the seams between them, dashed: 133 lines
  * nobody could read.
  *

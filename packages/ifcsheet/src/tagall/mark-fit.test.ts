@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A door's mark on a dense plan. Measured on skolebygg's plans at 1:200: marks take their place before the rooms do and look
+ * A door's mark on a dense plan. Measured on the plans of a second large model (6 sheets) at 1:200: marks take their place before the rooms do and look
  * at no leader, so 4 tags lay over another and 59 times a leader ran over a tag, nearly all by marks whose place was free when
  * they took it. The mark in trouble now goes where it is clear; one in no trouble stays.
  */

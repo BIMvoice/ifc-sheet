@@ -944,7 +944,7 @@
         {
           "number": 825,
           "date": "2026-11-10",
-          "title": "Walls, slabs and stairs a model files under its site but that stand inside the building are drawn in its plans, so HouseZ's ground plan shows its walls and its windows sit in them",
+          "title": "Walls, slabs and stairs a model files under its site but that stand inside the building are drawn in its plans, so a model's ground plan shows its walls and its windows sit in them",
           "category": "Drawings"
         },
         {
@@ -992,7 +992,7 @@
         {
           "number": 820,
           "date": "2026-11-10",
-          "title": "An elevation or section frame from ifcsheet build holds the ground it draws, so Lloyd's Section B-B shows its roof and earth whole",
+          "title": "An elevation or section frame from ifcsheet build holds the ground it draws, so a section shows its roof and earth whole",
           "category": "Engine/CLI"
         },
         {

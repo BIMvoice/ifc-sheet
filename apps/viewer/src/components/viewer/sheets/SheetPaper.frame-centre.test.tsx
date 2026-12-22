@@ -16,7 +16,7 @@ import { useSheetContent } from './useSheetContent';
 /**
  * A plan of the set is centred on the model's extent (the viewport's `center`), not on its own bounds, so a storey
  * smaller than the building lies to one side of the viewport's position. Its frame, the box the sheet clips the
- * drawing to, was fitted to the bounds around that position and cut the plan off: skolebygg A-102, Plan 03, 36 mm
+ * drawing to, was fitted to the bounds around that position and cut the plan off: Plan 03 of a second large model (6 sheets), sheet A-102, 36 mm
  * on the right and 34 mm at the top. Measured here on the sheet as drawn: every point of the drawing is inside the
  * rectangle its viewport clips to.
  */
@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('the frame of a plan centred on the model, not on its own bounds (skolebygg A-102)', () => {
+describe('the frame of a plan centred on the model, not on its own bounds (second large model, A-102)', () => {
   it('holds the whole plan where the sheet draws it', () => {
     const past = pastFrame({ id: 'vp', viewId: 'v', x: 700, y: 400, scale: 200, width: 0, height: 0, center: { x: 0, y: 0 } });
     assert.ok(past < 1e-6, `the plan runs ${past.toFixed(1)} mm past its frame`);
