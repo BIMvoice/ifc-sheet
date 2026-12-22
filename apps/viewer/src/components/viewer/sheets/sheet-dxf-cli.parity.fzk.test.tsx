@@ -33,7 +33,7 @@ import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
-import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
+import { DEFAULT_DXF_EXPORT, PLAIN_LAYERS } from '@bimvoice/ifcsheet/dxf';
 import { useDxfExportOptions } from './dxf-export-options';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 
@@ -304,6 +304,36 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     const data = (file: typeof app) => [...new Set(file.hatches.map((h) => `${h.scale.toFixed(3)} ${h.families.map((f) => `${f.angle} ${f.dx.toFixed(3)} ${f.dy.toFixed(3)} [${f.dashes.join(' ')}]`).join(' | ')}`))].sort();
     assert.deepEqual(data(app), data(cli));
     assert.ok(cli.hatches.every((h) => h.scale > 0 && h.families.every((f) => f.angle === -45)), `the pattern as the plan shows it (${data(cli).join('; ')})`);
+  });
+
+  // By element a line that is no element stayed on its pen layer (FRAME, TITLEBLOCK, VIEWPORT-LABELS, ...) on both sides. Each now has a
+  // named layer for what it is (the engine's `PLAIN_LAYERS`), from the one table both writers read.
+  it('by element, leave nothing on a pen layer and name the same layers on both sides', async () => {
+    useDxfExportOptions.setState({ layers: 'element' });
+    const app = entitiesOf(await appDxf());
+    const cli = entitiesOf(await cliDxf(false, ['--dxf-layers', 'element']));
+    const plain = new Set(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'COLOUR', 'HATCH', 'MEMBRANE', 'SYMBOLS', 'SHEET', '0', 'REFERENCES', ...PLAIN_LAYERS.map(([source]) => source)]);
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.deepEqual(layersOf(file.entities).filter((l) => plain.has(l)), [], `${side}: nothing on a pen layer`);
+      for (const layer of ['A-ANNO-TTLB-BRDR', 'A-ANNO-TTLB', 'A-ANNO-TITL', 'A-ANNO-SYMB', 'A-WALL-EXTR']) assert.ok(layersOf(file.entities).includes(layer), `${side}: ${layer} (${layersOf(file.entities).join(', ')})`);
+      // The frame is the one outline on its layer, and the view titles are texts on theirs.
+      assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT'), `${side}: the view titles`);
+    }
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
+    // The same texts on the title layer but the app's drawing numbers, as by pen (the first test).
+    const titles = (file: typeof app) => textsOf(file.entities.filter((e) => e.layer === 'A-ANNO-TITL')).filter((t) => !/^\d+$/.test(t));
+    assert.deepEqual(titles(cli), titles(app));
+  });
+
+  // By pen the same two files keep the pen layers, none of the named ones: the choice of layers changes nothing there.
+  it('by pen, keep the frame, the title block and the view titles on their pen layers on both sides', async () => {
+    const app = entitiesOf(await appDxf());
+    const cli = entitiesOf(await cliDxf());
+    const named = new Set(PLAIN_LAYERS.map(([, layer]) => layer));
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.deepEqual(layersOf(file.entities).filter((l) => named.has(l) || /^[ACSX]-/.test(l)), [], `${side}: no named layer`);
+      for (const layer of ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'CUT']) assert.ok(layersOf(file.entities).includes(layer), `${side}: ${layer}`);
+    }
   });
 
   // The way back for a reader that shows no HATCH pattern (FreeCAD 1.1.3 imports the file and draws none): `--dxf-hatches strokes` and

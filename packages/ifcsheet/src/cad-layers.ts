@@ -37,6 +37,8 @@ export interface CadLayerRule {
   external?: boolean;
   /** Whether the element is a curtain wall panel (`curtainPanelIdsOf`): a plate goes on A-GLAZ-CURT only then. Not stored in project files; the element-layer preset sets it. */
   curtainPanel?: boolean;
+  /** True: the thing is an element, of whatever class (it names one); false: it names none. Not stored in project files; the element-layer preset sets it for what no class rule takes. */
+  anyClass?: boolean;
   /**
    * The element's name key goes into the layer name (`dxf-element-name.ts`): `layer`, `-`, the key, then `nameSuffix`; with no key,
    * `layer` and `nameSuffix`. Not stored in project files; the element-layer preset sets it for the classes that do not say what the thing is.
@@ -78,13 +80,14 @@ export interface CadLayerChoice {
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** A rule with no criterion would swallow everything: it never matches. */
-const hasCriterion = (r: CadLayerRule) => !!(r.source?.trim() || r.kind || r.ifcClasses?.length || r.material?.trim() || r.external !== undefined || r.curtainPanel !== undefined);
+const hasCriterion = (r: CadLayerRule) => !!(r.source?.trim() || r.kind || r.ifcClasses?.length || r.material?.trim() || r.external !== undefined || r.curtainPanel !== undefined || r.anyClass !== undefined);
 
 function matches(r: CadLayerRule, s: CadSubject): boolean {
   if (!hasCriterion(r)) return false;
   if (r.source?.trim() && norm(r.source) !== norm(s.source)) return false;
   if (r.kind && r.kind !== s.kind) return false;
   if (r.ifcClasses?.length && !(s.ifcClass && r.ifcClasses.some((c) => c.trim().toUpperCase() === s.ifcClass?.toUpperCase()))) return false;
+  if (r.anyClass !== undefined && r.anyClass !== !!s.ifcClass) return false;
   if (r.external !== undefined && r.external !== s.external) return false;
   if (r.curtainPanel !== undefined && r.curtainPanel !== (s.curtainPanel ?? false)) return false;
   if (r.material?.trim() && !(s.material && norm(r.material) === norm(s.material))) return false;

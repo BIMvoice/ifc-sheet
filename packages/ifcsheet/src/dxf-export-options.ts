@@ -7,7 +7,9 @@
  * independent choices.
  * - Layers: `pen` (CUT, SEEN, HIDDEN...) or `element` (AIA-style names from the IFC class: A-WALL-EXTR, A-WALL-INTR, A-DOOR, A-GLAZ...,
  *   the door symbols on A-DOOR-SYMB and the window symbols on A-GLAZ-SYMB, and A-ANNO-DIMS for dimensions). The element names are an ordinary CAD layer standard (`elementLayerRules`), so a project's own rules, when it
- *   has any, still win over them.
+ *   has any, still win over them. By element nothing is left on a pen layer: what is no element has a named layer for what it is
+ *   (`PLAIN_LAYERS`: the frame, the title block, the view titles, the legend, a grid...), an element of a class the table does not name
+ *   goes on X-ELEM, and drawing linework that names no element on X-LINE.
  * - Units: `paper` (millimetres on the sheet) or `model` (each viewport's drawing at its true size, in metres, at its model coordinates; the
  *   sheet's frame, title block and notes are left out, they are not the building).
  * One module for the app's DXF button and `ifcsheet build --dxf`.
@@ -81,6 +83,40 @@ const GENERIC_CLASSES = [...NAMED_CLASSES];
 
 const WALLS = ['IfcWall', 'IfcWallStandardCase', 'IfcWallElementedCase'];
 
+/** The layer of drawing linework that names no element (a cut, seen or hidden line, a cut face's fill): it cannot be said what it is. */
+export const NO_ELEMENT_LAYER = 'X-LINE';
+/** The layer of what stands on a sheet and says nothing of itself (the engine's `SHEET`): a schedule's rules and a DXF underlay's lines from the command line. */
+export const UNNAMED_SHEET_LAYER = 'A-ANNO-MISC';
+/** The layer of a colour scheme's fills, whatever they colour (rooms or elements). */
+export const SCHEME_LAYER = 'A-ANNO-COLR';
+
+/**
+ * By element, the named layer of each thing that is no element: the pen or sheet layer it is on by pen (the `source` the app's sheet and
+ * the engine's tag it with), then its layer, US National CAD Standard names where the standard has one (A-ANNO-TTLB the title block,
+ * -TITL drawing titles, -LEGN legends, -SCHD schedules, -REVS revisions, -NRTH the north arrow, with which the scale bar goes, -PATT
+ * patterns, A-GRID the grid, C-BLDG a building's footprint on a site plan, C-PROP the plot's lines). A drafted line keeps the drafting
+ * layer its author put it on, which is a name already; a dimension, a text and a hatch go on A-ANNO-DIMS, -TEXT and -PATT, and the
+ * section and elevation marks on A-ANNO-SYMB, as before.
+ */
+export const PLAIN_LAYERS: readonly (readonly [source: string, layer: string])[] = [
+  ['HATCH', 'A-ANNO-PATT'], // a colour scheme's room pattern, a window pane's hatch: a hatch whose element is not known
+  ['MEMBRANE', 'X-MEMB'], // a material's membrane line
+  ['FRAME', 'A-ANNO-TTLB-BRDR'],
+  ['TITLEBLOCK', 'A-ANNO-TTLB'],
+  ['VIEWPORT-LABELS', 'A-ANNO-TITL'], // the view titles and the sheet's notes
+  ['SITE-SYMBOLS', 'A-ANNO-NRTH'], // the north arrow and the scale bar
+  ['LEGEND', 'A-ANNO-LEGN'],
+  ['SCHEDULE', 'A-ANNO-SCHD'],
+  ['SCHEDULE-SYMBOLS', 'A-ANNO-SCHD'],
+  ['SITE-BALANCE', 'A-ANNO-SCHD'],
+  ['REVISION-TABLE', 'A-ANNO-REVS'],
+  ['KEY-PLAN', 'A-ANNO-KEYP'],
+  ['GRID', 'A-GRID'],
+  ['SITE-FOOTPRINT', 'C-BLDG'],
+  ['SITE-SETBACKS', 'C-PROP-STBK'],
+  ['SHEET', UNNAMED_SHEET_LAYER],
+];
+
 /** The element layer standard: a table of CAD layer rules (`cad-layers.ts`), the first match winning. A new array on every call. */
 export function elementLayerRules(): CadLayerRule[] {
   const one = (id: string, layer: string, more: Partial<CadLayerRule>): CadLayerRule => ({ id: `aia-${id}`, layer, ...more });
@@ -92,6 +128,8 @@ export function elementLayerRules(): CadLayerRule[] {
     one(id, layer, more),
   ];
   return [
+    // A colour scheme's fills first: the engine's sheet knows the class of what a fill colours and the app's does not, and both write it here.
+    one('colour', SCHEME_LAYER, { source: 'COLOUR' }),
     ...rule('wall-extr', 'A-WALL-EXTR', { ifcClasses: WALLS, external: true }),
     ...rule('wall-intr', 'A-WALL-INTR', { ifcClasses: WALLS, external: false }),
     ...rule('wall', 'A-WALL', { ifcClasses: WALLS }),
@@ -111,6 +149,13 @@ export function elementLayerRules(): CadLayerRule[] {
     one('dims', 'A-ANNO-DIMS', { kind: 'dimension' }),
     one('text', 'A-ANNO-TEXT', { kind: 'text' }),
     one('patt', 'A-ANNO-PATT', { kind: 'hatch' }),
+    // Nothing stays on a pen layer. An element of a class no row above names goes on the generic layer, whole: it is an element, and
+    // its class does not say of which discipline.
+    ...rule('other', GENERIC_LAYER, { anyClass: true }),
+    // What is no element: the drawing's own linework that names none, then each thing of the sheet on its named layer (`PLAIN_LAYERS`).
+    one('no-element-hidd', `${NO_ELEMENT_LAYER}-HIDD`, { source: 'HIDDEN', anyClass: false }),
+    ...['CUT', 'SEEN', 'FILL'].map((source) => one(`no-element-${source.toLowerCase()}`, NO_ELEMENT_LAYER, { source, anyClass: false })),
+    ...PLAIN_LAYERS.map(([source, layer]) => one(`plain-${source.toLowerCase()}`, layer, { source })),
   ];
 }
 

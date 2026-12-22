@@ -66,7 +66,7 @@ describe.skipIf(missing !== null)('AC20-FZK-Haus, sheet A-301', () => {
     expect(code).toBe(EXIT.ok);
     const entities = dxfEntities(readFileSync(join(dir, 'dxf', 'A-301.dxf'), 'latin1'));
     // The two drawings are the two runs of x the model's polylines cover (frame, title block and titles left out).
-    const drawn = entities.filter((e) => e.type === 'LWPOLYLINE' && e.points.length > 0 && /^[AS]-/.test(e.layer));
+    const drawn = entities.filter((e) => e.type === 'LWPOLYLINE' && e.points.length > 0 && /^[AS]-/.test(e.layer) && !e.layer.startsWith('A-ANNO'));
     const spans = drawn.map((e) => ({ x0: Math.min(...e.points.map((p) => p.x)), x1: Math.max(...e.points.map((p) => p.x)), y0: Math.min(...e.points.map((p) => p.y)) }))
       .sort((a, b) => a.x0 - b.x0);
     const runs: { x1: number; y0: number }[] = [];
@@ -76,7 +76,8 @@ describe.skipIf(missing !== null)('AC20-FZK-Haus, sheet A-301', () => {
     }
     expect(runs).toHaveLength(2);
     expect(runs[0].y0).toBeCloseTo(runs[1].y0, 2);
-    const titles = entities.filter((e) => e.layer === 'VIEWPORT-LABELS' && e.type === 'TEXT');
+    // By element the view titles are on A-ANNO-TITL (`PLAIN_LAYERS`), not on the pen layer VIEWPORT-LABELS.
+    const titles = entities.filter((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT');
     // Each title is its bubble's number and its text, at two heights: in one row, the two titles give two heights between them.
     expect(titles).toHaveLength(4);
     expect(new Set(titles.map((t) => t.points[0].y.toFixed(2))).size).toBe(2);
