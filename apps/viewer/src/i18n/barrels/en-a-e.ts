@@ -5,6 +5,7 @@
 import { axisChoicesEn } from '../catalogues/axis-choices.en';
 import { dimensionLeadersEn } from '../catalogues/dimension-leaders.en';
 import { drawingMenuEn } from '../catalogues/drawing-menu.en';
+import { drawingCheckEn } from '../catalogues/drawing-check.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { docsLinksEn } from '../catalogues/docs-links.en';
@@ -180,6 +181,7 @@ export const enAE = {
   ...creditsEn,
   ...draftSetEn,
   ...drawingMenuEn,
+  ...drawingCheckEn,
   ...draftingStandardsEn,
   ...draftingEn,
   ...drawOrderEn,

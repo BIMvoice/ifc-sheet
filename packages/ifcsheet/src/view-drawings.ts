@@ -150,6 +150,8 @@ export async function generateViewDrawings(
   floors: readonly number[] | null = null,
   terrain: readonly MeshData[] = [],
   dataStore: IfcDataStore | null = null,
+  /** Called before each view is drawn, with how many are done: the caller's turn (a page repaints, a Cancel is read). What it throws stops the drawing. */
+  turn?: (done: number, total: number) => Promise<void> | void,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
@@ -158,7 +160,9 @@ export async function generateViewDrawings(
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
-    for (const view of views) {
+    for (const [done, view] of views.entries()) {
+      // Outside the view's own try: a turn that throws stops the set, it is not one view's failure.
+      if (turn) await turn(done, views.length);
       if (isVectorAxonometric(view)) {
         try {
           // Hidden lines are classified and left out unless the view asks, as the app shows a 3D view (`view-appearance.ts`).

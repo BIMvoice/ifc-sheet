@@ -18,11 +18,11 @@ import { useViewDrawings } from '@/project/view-drawings';
 import { dropListOverridesOf } from '@/joinery/list-schedule-actions';
 import { dropJoineryOverridesOf } from '@/joinery/joinery-override-actions';
 import { requestFocus } from './focus';
-import type { Finding } from './types';
+import type { Finding, FindingPlace } from './types';
 
 /** How a surface brings a finding's place in front. False when there is nothing to open. */
 export interface FindingNav {
-  open(f: Finding): boolean;
+  open(f: FindingPlace): boolean;
 }
 
 /** The sheet panel's: the view's tab, else the sheet's. */
@@ -68,7 +68,7 @@ export async function whenInView(viewId: string, drawn: boolean): Promise<boolea
 }
 
 /** Opens the place a finding is about; selects its annotation, or zooms to and highlights its model elements. False when there is nothing to open. */
-export function goToFinding(f: Finding, nav: FindingNav): boolean {
+export function goToFinding(f: FindingPlace, nav: FindingNav): boolean {
   if (!nav.open(f)) return false;
   const { viewId, draftId } = f;
   if (viewId && !draftId && f.guids?.length) requestFocus(viewId, f.guids);
