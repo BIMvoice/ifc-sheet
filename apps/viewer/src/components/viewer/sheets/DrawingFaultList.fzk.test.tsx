@@ -39,6 +39,23 @@ function button(root: Element, label: RegExp): HTMLButtonElement {
   return found as HTMLButtonElement;
 }
 
+/**
+ * Runs `act` the moment `root` first shows text matching `pattern`. A check of a small house is over in about a second, between
+ * two polls of `waitFor`, so a step that must happen while it is drawing is taken from the DOM change itself: the observer's
+ * callback runs before the check's next turn of the event loop.
+ */
+function whenShown(root: Element, pattern: RegExp, act: () => void): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (!pattern.test(root.textContent ?? '')) return;
+      observer.disconnect();
+      act();
+      resolve();
+    });
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
+  });
+}
+
 describe('the drafting faults of the sheets, in the app (#994)', { skip }, () => {
   before(async () => { await loadHouse(); });
   beforeEach(() => {
@@ -97,12 +114,13 @@ describe('the drafting faults of the sheets, in the app (#994)', { skip }, () =>
     drawTextOverText();
     const drawn = useProjectStore.getState().drafts;
     const ui = render(<DrawingFaultList nav={{ open: () => false }} skin={PANEL_SKIN} />);
+    // Cancel is pressed as soon as the list says which view it draws.
+    const cancelled = whenShown(ui, /Checking… drawing view \d+ of \d+/, () => click(button(ui, /^Cancel$/)));
     click(button(ui, /^Check the drawings$/));
     const status = () => ui.querySelector('[role="status"]');
     assert.match(status()?.textContent ?? '', /^Checking…/, 'it says so before the first view is drawn');
     assert.equal(button(ui, /^Check the drawings$/).disabled, true);
-    await waitFor(() => /Checking… drawing view \d+ of \d+/.test(status()?.textContent ?? ''), 'it says which view it draws', DRAWN_MS);
-    click(button(ui, /^Cancel$/));
+    await cancelled;
     await waitFor(() => /The check was stopped/.test(ui.textContent ?? ''), 'the check stops', DRAWN_MS);
     assert.equal(ui.querySelectorAll('[data-fault-kind]').length, 0);
     assert.equal(ui.querySelector('[role="alert"]'), null, 'stopping is not a failure');
@@ -113,9 +131,10 @@ describe('the drafting faults of the sheets, in the app (#994)', { skip }, () =>
   it('a check still drawing when the list goes away is stopped, and what it drew is not kept', { timeout: 2 * DRAWN_MS }, async () => {
     drawTextOverText();
     const ui = render(<DrawingFaultList nav={{ open: () => false }} skin={PANEL_SKIN} />);
+    // The list goes away as soon as it says it is drawing a view.
+    const gone = whenShown(ui, /drawing view/, () => cleanup());
     click(button(ui, /^Check the drawings$/));
-    await waitFor(() => /drawing view/.test(ui.querySelector('[role="status"]')?.textContent ?? ''), 'the check is drawing', DRAWN_MS);
-    cleanup();
+    await gone;
     // Asked for again by nobody's list: every view is drawn again, so nothing of the stopped check was kept.
     const views: number[] = [];
     const again = await checkAppDrawings({ onProgress: (at) => { if (at.phase === 'views') views.push(at.done); } });
