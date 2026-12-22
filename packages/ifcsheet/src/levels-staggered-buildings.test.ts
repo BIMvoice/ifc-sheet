@@ -127,6 +127,31 @@ describe('two buildings whose storeys state one elevation at different heights',
   });
 });
 
+describe('the architecture and structure models of one building', () => {
+  /** One storey elevation stated by both; the structure model places its storeys at the top of the slab, 0.4 m under the finished floor. */
+  const FEDERATED: StoreyInput[] = [
+    { name: 'Level 0', elevation: 0, globalId: 'A0', floorY: 0, building: 'Architecture' },
+    { name: 'Structure L0', elevation: 0, globalId: 'S0', floorY: -0.4, building: 'Structure' },
+    { name: 'Level 1', elevation: 3, globalId: 'A1', floorY: 3, building: 'Architecture' },
+    { name: 'Structure L1', elevation: 3, globalId: 'S1', floorY: 2.6, building: 'Structure' },
+  ];
+
+  it('are one level per stated elevation, their floors 0.4 m apart, with one plan each', () => {
+    const set = setOf(FEDERATED);
+    expect(summary(set)).toEqual([{ name: 'Level 1', floor: 3, storeys: 2 }, { name: 'Level 0', floor: 0, storeys: 2 }]);
+    expect(plansOf(set).map((p) => p.name)).toEqual(['Level 1', 'Level 0']);
+  });
+
+  it('a slab apart is one level; a storey apart is two (floors 0.9 m and 1.1 m apart)', () => {
+    const levelsApart = (metres: number) => levelsFromStoreys([
+      { name: 'Ground', elevation: 0, globalId: 'a', floorY: 0, building: 'A' },
+      { name: 'Ground', elevation: 0, globalId: 'b', floorY: metres, building: 'B' },
+    ]).length;
+    expect(levelsApart(0.9)).toBe(1);
+    expect(levelsApart(1.1)).toBe(2);
+  });
+});
+
 describe('what stays as it was', () => {
   it('two buildings on one ground: their storeys of one floor are one level, as before', async () => {
     const set = setOf(await storeysOf(sameHeight()));

@@ -29,6 +29,15 @@ export const NEXT_FLOOR_CLEARANCE_M = 0.5;
 /** Levels closer than this are the same level (federated models repeat them). */
 export const LEVEL_MATCH_TOLERANCE_M = 0.25;
 
+/**
+ * Storeys of one stated elevation whose floors (`floorY`) are closer than this are one level ({@link sameLevel}). The models of
+ * one building place a storey up to a slab's depth plus screed apart (the architecture model at the finished floor, the
+ * structure model at the top of the structural slab: often 0.1 to 0.5 m), and must stay one level; two buildings on a slope
+ * whose storeys state one elevation stand a storey or more apart (2.5 m and up). One metre is above any slab offset and below
+ * any storey.
+ */
+const FLOOR_MATCH_TOLERANCE_M = 1.0;
+
 export const ELEVATION_DIRECTIONS: readonly ElevationDirection[] = ['north', 'east', 'south', 'west'];
 
 /** The default name of an elevation, in the active language: stored as plain text when the view is made. */
@@ -91,8 +100,8 @@ export function planDepthBelowCut(viewDepth: number, cut: number, modelTop: numb
 
 /**
  * Merge storeys from every model into levels: storeys that are one level
- * ({@link sameLevel}: their stated elevations, and their floors when both
- * resolve, within {@link LEVEL_MATCH_TOLERANCE_M}) are one level (the shortest
+ * ({@link sameLevel}: their stated elevations within {@link LEVEL_MATCH_TOLERANCE_M},
+ * and their floors when both resolve within 1 m) are one level (the shortest
  * name wins), sorted top-down like a project browser lists them. Levels left
  * with one name are named with their buildings ({@link nameByBuilding}).
  */
@@ -148,13 +157,14 @@ export function sameElevation(a: number, b: number): boolean {
 
 /**
  * Whether two storeys, or levels, are one level: their stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their
- * floors in the drawing frame (`floorY`) too when both resolve. `IfcBuildingStorey.Elevation` is relative to its own building,
- * so two buildings on a slope both state 0.0 for floors metres apart: the floors tell them apart. Without a floor, the stated
- * elevation alone, as before.
+ * floors in the drawing frame (`floorY`) within {@link FLOOR_MATCH_TOLERANCE_M} when both resolve. `IfcBuildingStorey.Elevation`
+ * is relative to its own building, so two buildings on a slope both state 0.0 for floors metres apart: the floors tell them
+ * apart. The architecture and structure models of one building state one elevation for floors a slab apart, and stay one level.
+ * Without a floor, the stated elevation alone, as before.
  */
 export function sameLevel(a: Pick<ProjectLevel, 'elevation' | 'floorY'>, b: Pick<ProjectLevel, 'elevation' | 'floorY'>): boolean {
   if (!sameElevation(a.elevation, b.elevation)) return false;
-  return a.floorY === undefined || b.floorY === undefined || sameElevation(a.floorY, b.floorY);
+  return a.floorY === undefined || b.floorY === undefined || Math.abs(a.floorY - b.floorY) < FLOOR_MATCH_TOLERANCE_M;
 }
 
 /**

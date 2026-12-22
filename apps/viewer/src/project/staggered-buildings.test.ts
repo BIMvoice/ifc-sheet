@@ -94,3 +94,18 @@ describe('two buildings whose storeys state one elevation at different heights, 
     assert.equal(round(levelFloorY(level) + again.cutHeight), 5.7);
   });
 });
+
+describe('the architecture and structure models of one building, in the app', () => {
+  it('keeps the architecture and structure models of one building one level per stated elevation, their floors 0.4 m apart', () => {
+    resetProject();
+    // The structure model places its storeys at the top of the slab, 0.4 m under the architecture model's finished floor.
+    syncProjectWithModels([{ key: 'arch', name: 'arch' }, { key: 'str', name: 'str' }], [
+      { name: 'Level 0', elevation: 0, globalId: 'A0', floorY: 0, building: 'Architecture' },
+      { name: 'Structure L0', elevation: 0, globalId: 'S0', floorY: -0.4, building: 'Structure' },
+      { name: 'Level 1', elevation: 3, globalId: 'A1', floorY: 3, building: 'Architecture' },
+      { name: 'Structure L1', elevation: 3, globalId: 'S1', floorY: 2.6, building: 'Structure' },
+    ]);
+    assert.deepEqual(state().levels.map((l) => [l.name, levelFloorY(l), [...l.storeyGlobalIds].sort()]), [['Level 1', 3, ['A1', 'S1']], ['Level 0', 0, ['A0', 'S0']]]);
+    assert.deepEqual(plans().map((p) => p.name), ['Level 1', 'Level 0']);
+  });
+});

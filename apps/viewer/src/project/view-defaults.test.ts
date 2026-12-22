@@ -29,12 +29,11 @@ describe('levelsFromStoreys', () => {
   });
 
   it('a merged level takes the first floor in the drawing frame any of its storeys resolved', () => {
-    // Floors within the match tolerance: two floors further apart are two levels (two buildings on a slope).
     const levels = levelsFromStoreys([
       { name: 'Level 0', elevation: 250, globalId: 'A0' },
       { name: 'Structure L0', elevation: 250, globalId: 'S0', floorY: 0.2 },
       { name: 'Level 1', elevation: 253, globalId: 'A1', floorY: 3 },
-      { name: 'Structure L1', elevation: 253, globalId: 'S1', floorY: 3.1 },
+      { name: 'Structure L1', elevation: 253, globalId: 'S1', floorY: 3.4 },
     ]);
     assert.deepEqual(levels.map((l) => [l.name, l.floorY]), [['Level 1', 3], ['Level 0', 0.2]]);
   });
