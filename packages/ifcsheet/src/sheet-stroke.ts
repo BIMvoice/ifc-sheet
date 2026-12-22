@@ -13,6 +13,7 @@ import { readableDeg } from './draft-look.js';
 import type { ModelTags } from './dxf-export-options.js';
 import type { DxfTags } from './dxf-pen-tags.js';
 import type { ArrowKind, TextStyle } from './draft-styles.js';
+import type { CurvedShape } from './dxf-dimension-curved.js';
 import type { SheetText } from './sheet-graphic.js';
 
 /**
@@ -56,6 +57,16 @@ export interface SheetStroke extends ModelTags {
   ref?: SheetRef;
   /** On a linear dimension's lines, drawn whole: the points it measures, for a DXF DIMENSION (`sheet-dimension.ts`). */
   dimension?: SheetDimension;
+  /** On the lines of a radius, diameter or angular dimension drawn whole: what it measures, for a DXF DIMENSION (`sheet-dimension-curved.ts`). */
+  curved?: SheetCurvedDimension;
+}
+
+/** A radius, diameter or angular dimension on the paper (mm): its points and how its style draws it. */
+export interface SheetCurvedDimension {
+  shape: CurvedShape<Point2D>;
+  arrowSize: number;
+  tick: boolean;
+  above: boolean;
 }
 
 /** A linear dimension on the paper (mm): the points it measures, its dimension line's ends, and how its style draws it. */
