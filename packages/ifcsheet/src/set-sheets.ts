@@ -22,7 +22,7 @@ import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
 import { containerIndexOf, meshesOfView } from './container-index.js';
 import { drawnBoundsOf, withPlanSlots } from './plan-slots.js';
 import { inElementOrder } from '@ifc-lite/drawing-2d';
-import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
+import { generateViewDrawings, siteMeshesOf, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
 import { planOpeningSymbols, viewOpeningSymbols } from './plan-openings.js';
@@ -106,7 +106,7 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   const containers = model.dataStore ? containerIndexOf(model.dataStore) : undefined;
   const hung = new Set(doc.sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawings = options.drawings === false || !model.extent ? new Map()
-    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })));
+    : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })), siteMeshesOf(model.meshes));
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's.
   for (const view of terrain.length > 0 ? doc.views : []) {
     const drawing = drawings.get(view.id);

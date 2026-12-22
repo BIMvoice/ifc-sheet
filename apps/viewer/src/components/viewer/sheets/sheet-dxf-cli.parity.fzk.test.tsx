@@ -330,14 +330,9 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       // The frame is the one outline on its layer, and the view titles are texts on theirs.
       assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT'), `${side}: the view titles`);
     }
-    // Every layer is the same on both sides but one, and that one is a real difference between the app and the CLI, not
-    // the test's: the app's plan cuts the site (IfcSite is shown by default, `TYPE_VISIBILITY_SEMANTIC_DEFAULTS`), so its
-    // terrain is on C-TOPO; the CLI's plan cuts what the storeys contain (`storeyElementIds`) and draws no terrain there.
-    // A real export of A-101 from the app's build and `ifcsheet build --dxf-layers element` give the same two lists. It is
-    // named here so a change on either side shows: drawing the site on the CLI's plans, or not on the app's.
-    const SITE_ONLY_IN_APP = ['C-TOPO'];
-    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities).filter((l) => !SITE_ONLY_IN_APP.includes(l)));
-    assert.deepEqual(layersOf(app.entities).filter((l) => SITE_ONLY_IN_APP.includes(l)), SITE_ONLY_IN_APP, 'the site on the app\'s plan');
+    // Every layer is the same on both sides, the site's terrain on C-TOPO included: the CLI's plans draw IfcSite as the app's do.
+    assert.ok(layersOf(app.entities).includes('C-TOPO'), 'the site on the app\'s plan');
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
     // The same texts on the title layer but the app's drawing numbers, as by pen (the first test).
     const titles = (file: typeof app) => textsOf(file.entities.filter((e) => e.layer === 'A-ANNO-TITL')).filter((t) => !/^\d+$/.test(t));
     assert.deepEqual(titles(cli), titles(app));

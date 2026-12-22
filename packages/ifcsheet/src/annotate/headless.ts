@@ -51,7 +51,7 @@ import type { JoineryCellOverride } from '../joinery-overrides.js';
 import { joineryScheduleData } from '../joinery-schedule.js';
 import { scheduleModelsOf } from '../schedule-models.js';
 import type { SheetLocale } from '../units-and-numbers.js';
-import { generateViewDrawings, terrainMeshesOf } from '../view-drawings.js';
+import { generateViewDrawings, siteMeshesOf, terrainMeshesOf } from '../view-drawings.js';
 import type { AnnotateChoices } from './choices.js';
 import { roomNumberOf } from '../labels/room-number.js';
 import { annotateViews, type AnnotateReaders, type AnnotateView, type AnnotateViewsResult, type LabelPresetChoice, type ReadCall } from './views.js';
@@ -260,7 +260,7 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const beside = new Set(set.document.sheets.filter((s) => s.viewports?.some((vp) => ids.has(vp.viewId))).flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawn = set.document.views.filter((v) => ids.has(v.id) || beside.has(v.id));
   const drawings = model.extent && views.length > 0
-    ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore)
+    ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore, undefined, siteMeshesOf(model.meshes))
     : new Map<string, Drawing2D>();
   const result = await annotateViews<HeadlessView, Drawing2D>({
     views, choices, ...(input.tagParts || input.labelPreset ? { presets: { ...(input.tagParts ? { tagParts: input.tagParts } : {}), ...(input.labelPreset ? { labelPreset: input.labelPreset } : {}) } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes, input.modelName),
