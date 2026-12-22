@@ -28,7 +28,7 @@ import { generateDefaultSet, type DefaultSet } from './default-set.js';
 import type { PlanProjectView } from './document.js';
 import { modelOfStores } from './model.js';
 import { allPlans } from './set-template.js';
-import { DEFAULT_PLAN_CUT_HEIGHT_M, levelFloorY, levelsFromStoreys, resolvePlanLevel, syncDefaultViews, type StoreyBuilding, type StoreyInput } from './view-defaults.js';
+import { DEFAULT_PLAN_CUT_HEIGHT_M, defaultPlanCutHeight, levelFloorY, levelsFromStoreys, resolvePlanLevel, syncDefaultViews, type StoreyBuilding, type StoreyInput } from './view-defaults.js';
 
 const STAGGERED = fileURLToPath(new URL('./__fixtures__/staggered-buildings.ifc', import.meta.url));
 const ONE_BUILDING = fileURLToPath(new URL('./__fixtures__/one-building.ifc', import.meta.url));
@@ -247,5 +247,75 @@ describe('(e) storeys without placement or meshes: as on main', () => {
     const set = setOf(await storeysOf(unplaced(house(), 2)));
     expect(summary(set)).toEqual([{ name: 'First', floor: 3, storeys: 1 }, { name: 'Ground', floor: 0, storeys: 1 }]);
     expect(plansOf(set).map((p) => [p.name, p.cutHeight])).toEqual([['First', DEFAULT_PLAN_CUT_HEIGHT_M], ['Ground', DEFAULT_PLAN_CUT_HEIGHT_M]]);
+  });
+});
+
+/** Walls on House A's and House B's ground floors (`#18`, `#30` of `staggered-buildings.ifc`), #39 and #40, for the meshes that give each house a footprint. */
+function withGroundWalls(text: string): string {
+  const end = text.lastIndexOf('ENDSEC;');
+  const walls = [
+    "#39=IFCWALL('0Wa1lLA2gR3oU4nD5wA6lL',$,'House A wall',$,$,$,$,$,$);",
+    "#40=IFCWALL('1Wa1lLB2gR3oU4nD5wA6lL',$,'House B wall',$,$,$,$,$,$);",
+    "#41=IFCRELCONTAINEDINSPATIALSTRUCTURE('2Co1nTA2gR3oU4nD5wA6lL',$,$,$,(#39),#18);",
+    "#42=IFCRELCONTAINEDINSPATIALSTRUCTURE('2Co1nTB2gR3oU4nD5wA6lL',$,$,$,(#40),#30);",
+  ].join('\n');
+  return `${text.slice(0, end)}${walls}\n${text.slice(end)}`;
+}
+
+const A_PLAN = [0, -8, 10, 0];
+const B_PLAN = [20, -8, 30, 0];
+/** A structure model drawn over both houses: 16 m² of House A, 64 m² of House B. */
+const OVER_BOTH = [8, -8, 28, 0];
+/** The structure model's Ground storey (`one-building.ifc`'s, its GlobalIds renumbered by `structureModel`). */
+const STRUCTURE_GROUND = '2Gr1oU2nD3fL4oO5rS6tOr';
+
+describe('(f) a structure model whose footprint overlaps both buildings of the architecture model', () => {
+  const architecture = () => storeysOf(withGroundWalls(sameHeight()), [wall(39, A_PLAN, 0), wall(40, B_PLAN, 0)], 'architecture.ifc');
+  const structure = () => storeysOf(structureModel(), walls(OVER_BOTH), 'structure.ifc');
+
+  it('goes with the building it overlaps most, and the levels are the same whichever file loaded first', async () => {
+    const [arch, str] = [await architecture(), await structure()];
+    const first = levelsFromStoreys([...arch, ...str]);
+    const second = levelsFromStoreys([...str, ...arch]);
+    // Before: the structure's storeys went with the first level found at their height (House A's) and, loaded first, gave
+    // House A's levels their floors 0.4 m and 0.8 m low; loaded second, the architecture's floors.
+    expect(second).toEqual(first);
+    expect(first.map((l) => [l.name, round(levelFloorY(l)), l.storeyGlobalIds.length])).toEqual([
+      ['First (House A)', 3, 1], ['First (House B)', 3, 2], ['Ground (House A)', 0, 1], ['Ground (House B)', 0, 2],
+    ]);
+    expect(first.find((l) => l.name === 'Ground (House B)')?.storeyGlobalIds).toContain(STRUCTURE_GROUND);
+  });
+
+  it('two overlaps of one area: the building first by name, either way round', async () => {
+    const [arch, str] = [await architecture(), await storeysOf(structureModel(), walls([5, -8, 25, 0]), 'structure.ifc')];
+    const first = levelsFromStoreys([...arch, ...str]);
+    expect(levelsFromStoreys([...str, ...arch])).toEqual(first);
+    expect(first.find((l) => l.name === 'Ground (House A)')?.storeyGlobalIds).toContain(STRUCTURE_GROUND);
+  });
+});
+
+describe('(g) the default plan cut over two buildings of one file', () => {
+  it('counts the next floor of its own building only', async () => {
+    // House B's floors 1.5 m over House A's, both at Elevation 0 and 3.
+    const set = setOf(await storeysOf(staggered().replace(B_ORIGIN, '#23=IFCCARTESIANPOINT((20.,0.,1.5));')));
+    const cut = (name: string) => plansOf(set).find((p) => p.name === name)?.cutHeight;
+    // Before: House A's plans were cut at 1.0 m, House B's floor 1.5 m up taken for their next floor.
+    expect(cut('Ground (House A)')).toBe(DEFAULT_PLAN_CUT_HEIGHT_M);
+    expect(cut('First (House A)')).toBe(DEFAULT_PLAN_CUT_HEIGHT_M);
+    expect(cut('Ground (House B)')).toBe(DEFAULT_PLAN_CUT_HEIGHT_M);
+  });
+
+  it('still keeps below the next floor of its own building, and passes over the other building\'s', () => {
+    const a = { model: 'f', id: 1, name: 'A' }, b = { model: 'f', id: 2, name: 'B' };
+    const levels = levelsFromStoreys([
+      { name: 'Ground', elevation: 0, globalId: 'a0', floorY: 0, building: a },
+      { name: 'Mezzanine', elevation: 1, globalId: 'a1', floorY: 1, building: a },
+      { name: 'Ground', elevation: 0, globalId: 'b0', floorY: 0.6, building: b },
+    ]);
+    const level = (name: string) => levels.find((l) => l.name === name)!;
+    // A's mezzanine 1 m over its ground floor: the cut keeps 0.5 m under it.
+    expect(defaultPlanCutHeight(level('Ground (A)'), levels)).toBe(0.5);
+    // B's ground floor, 0.4 m under A's mezzanine: before, cut at 0.2 m.
+    expect(defaultPlanCutHeight(level('Ground (B)'), levels)).toBe(DEFAULT_PLAN_CUT_HEIGHT_M);
   });
 });

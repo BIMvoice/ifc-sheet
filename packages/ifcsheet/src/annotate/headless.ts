@@ -212,7 +212,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       // A detail is dimensioned through what its cut passes through (`planDetailDimAll`): the crop, and on a section or elevation the floors.
-      ...(detailViewOf(c) ? { lines: c.drawing.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), detail: detailInputsOf(detailViewOf(c)!, c.view.kind, (p) => levelHeightAt(c.drawing.config.plane, p, model.coordinateInfo), set.levels.map((l) => l.elevation), measureOf(c.drawing).frame) } : {}),
+      ...(detailViewOf(c) ? { lines: c.drawing.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), detail: detailInputsOf(detailViewOf(c)!, c.view.kind, (p) => levelHeightAt(c.drawing.config.plane, p, model.coordinateInfo), set.levels, measureOf(c.drawing).frame) } : {}),
     }),
     tagall: (c) => {
       const onPlan = c.view.kind === 'plan';

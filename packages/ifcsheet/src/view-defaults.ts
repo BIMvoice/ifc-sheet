@@ -13,6 +13,7 @@
 import { nameOf } from './names.js';
 import type { ElevationDirection, ProjectLevel, ProjectView, PlanProjectView } from './document.js';
 import { freshProjectId } from './ids.js';
+import { buildingGroups, byText, keyOfBuilding } from './building-groups.js';
 import type { Footprint } from './section-proposals.js';
 
 export { freshProjectId } from './ids.js';
@@ -94,14 +95,16 @@ export function levelFloorZ(level: Pick<ProjectLevel, 'elevation' | 'floorY' | '
  * sits above its storey's elevation moves both ends together; the 0.5 m
  * clearance is what covers the next slab's underside reaching below its
  * elevation line. The top level, and a project of one level, have no next
- * level and keep 1.2 m. A cut a user sets is stored in the view and is never
- * recomputed from this.
+ * level and keep 1.2 m. Only the next floor of the same building counts: a
+ * level of another building (`buildingKey`) is passed over. A cut a user sets
+ * is stored in the view and is never recomputed from this.
  */
-export function defaultPlanCutHeight(level: Pick<ProjectLevel, 'elevation' | 'floorY'>, levels: readonly Pick<ProjectLevel, 'elevation' | 'floorY'>[] = []): number {
+export function defaultPlanCutHeight(level: Pick<ProjectLevel, 'elevation' | 'floorY' | 'buildingKey'>, levels: readonly Pick<ProjectLevel, 'elevation' | 'floorY' | 'buildingKey'>[] = []): number {
   const floor = levelFloorY(level);
   let gap = Infinity;
   for (const other of levels) {
-    if (sameLevel(other, level)) continue;
+    // Another building's floor is not this one's next floor, however close (`buildingKey`).
+    if (sameLevel(other, level) || (other.buildingKey !== undefined && level.buildingKey !== undefined && other.buildingKey !== level.buildingKey)) continue;
     const d = levelFloorY(other) - floor;
     if (d > 0 && d < gap) gap = d;
   }
@@ -123,67 +126,72 @@ export function planDepthBelowCut(viewDepth: number, cut: number, modelTop: numb
 
 /**
  * Merge storeys from every model into levels, sorted top-down like a project browser lists them. What the model says comes
- * first: storeys of one building ({@link sameBuilding}) are one level when they are at one height ({@link sameLevel}: their
- * stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their floors when both resolve within 1 m), the shortest name
- * winning; two buildings keep their own levels however close their heights. Levels left with one name are named with their
- * buildings ({@link nameByBuilding}).
+ * first: storeys of one building ({@link buildingGroups}) are one level when they are at one height ({@link sameLevel}: their
+ * stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their floors when both resolve within 1 m); two buildings keep
+ * their own levels however close their heights. A level is named by its storey of the shortest name (of two as short, the first
+ * in alphabetical order, then the higher floor) and stands at that storey's floor (when it has none, at the first that resolved
+ * in the same order); levels left with one name are named with their buildings ({@link nameByBuilding}). The storeys are taken
+ * in an order of their own (height, floor, name, GlobalId, building), so the levels are the same whichever model loaded first.
  */
 export function levelsFromStoreys(storeys: readonly StoreyInput[]): ProjectLevel[] {
-  const levels: ProjectLevel[] = [];
-  // The storeys of each level, and the one it takes its name from.
-  const members = new Map<ProjectLevel, StoreyInput[]>();
-  const namedBy = new Map<ProjectLevel, StoreyInput>();
-  const sorted = [...storeys].sort((a, b) => a.elevation - b.elevation);
-  for (const storey of sorted) {
+  const groups = buildingGroups(storeys.flatMap((s) => (s.building ? [s.building] : [])));
+  const groupOf = (s: StoreyInput): string | undefined => (s.building ? groups.get(keyOfBuilding(s.building)) : undefined);
+  // One file: one IfcBuilding is one building. Two files: their groups decide; a building with no footprint yet, or a storey
+  // under none, goes with any, and their heights decide, as they did before buildings were read.
+  const oneBuilding = (a: StoreyInput, b: StoreyInput): boolean => {
+    if (!a.building || !b.building) return true;
+    if (a.building.model === b.building.model) return a.building.id === b.building.id;
+    const ga = groupOf(a), gb = groupOf(b);
+    return ga === undefined || gb === undefined || ga === gb;
+  };
+  const found: StoreyInput[][] = [];
+  for (const storey of [...storeys].sort(storeyOrder)) {
     // A level that holds a storey of another building is not this storey's, whatever its height.
-    const match = levels.find((l) => sameLevel(l, storey) && (members.get(l) ?? []).every((m) => sameBuilding(m.building, storey.building)));
-    if (match) {
-      members.get(match)?.push(storey);
-      if (storey.globalId && !match.storeyGlobalIds.includes(storey.globalId)) match.storeyGlobalIds.push(storey.globalId);
-      // The shortest name, and of two as short the first in alphabetical order: the same level whichever model lists it first (#863).
-      if (storey.name.length < match.name.length || (storey.name.length === match.name.length && storey.name < match.name)) {
-        match.name = storey.name;
-        namedBy.set(match, storey);
-      }
-      if (match.floorY === undefined && storey.floorY !== undefined) {
-        match.floorY = storey.floorY;
-        if (storey.floorZ !== undefined) match.floorZ = storey.floorZ;
-      }
-      continue;
-    }
-    const level: ProjectLevel = { name: storey.name, elevation: storey.elevation, storeyGlobalIds: storey.globalId ? [storey.globalId] : [], ...(storey.floorY !== undefined ? { floorY: storey.floorY } : {}), ...(storey.floorZ !== undefined ? { floorZ: storey.floorZ } : {}) };
-    levels.push(level);
-    members.set(level, [storey]);
-    namedBy.set(level, storey);
+    const members = found.find((m) => m.every((other) => sameLevel(other, storey) && oneBuilding(other, storey)));
+    if (members) members.push(storey);
+    else found.push([storey]);
   }
+  // A building with no footprint yet whose storey went into a level of a group stands in that group (`buildingKey`).
+  const adopted = new Map<string, string>();
+  for (const members of found) {
+    const group = members.map(groupOf).find((g) => g !== undefined);
+    if (group === undefined) continue;
+    for (const s of members) if (s.building && !adopted.has(keyOfBuilding(s.building))) adopted.set(keyOfBuilding(s.building), group);
+  }
+  const keyOf = (s: StoreyInput): string | undefined => (s.building ? groupOf(s) ?? adopted.get(keyOfBuilding(s.building)) ?? keyOfBuilding(s.building) : undefined);
+  const namedBy = new Map<ProjectLevel, StoreyInput>();
+  const levels = found.map((members): ProjectLevel => {
+    // Of one name, the higher floor: the finished floor of the architecture model over the structure model's slab.
+    const named = [...members].sort((a, b) => a.name.length - b.name.length || byText(a.name, b.name) || (b.floorY ?? -Infinity) - (a.floorY ?? -Infinity) || storeyOrder(a, b));
+    const floor = named.find((s) => s.floorY !== undefined);
+    const building = named.map(keyOf).find((k) => k !== undefined);
+    const level: ProjectLevel = {
+      name: named[0].name,
+      elevation: members[0].elevation,
+      storeyGlobalIds: [...new Set(members.flatMap((s) => (s.globalId ? [s.globalId] : [])))],
+      ...(floor?.floorY !== undefined ? { floorY: floor.floorY } : {}),
+      ...(floor?.floorZ !== undefined ? { floorZ: floor.floorZ } : {}),
+      ...(building !== undefined ? { buildingKey: building } : {}),
+    };
+    namedBy.set(level, named[0]);
+    return level;
+  });
   nameByBuilding(levels, namedBy);
   // Two levels of one stated elevation (two buildings at different heights): the higher floor first.
-  return levels.sort((a, b) => b.elevation - a.elevation || (b.floorY ?? b.elevation) - (a.floorY ?? a.elevation));
+  return levels.sort((a, b) => b.elevation - a.elevation || levelFloorY(b) - levelFloorY(a) || byText(a.name, b.name) || byText(a.storeyGlobalIds[0] ?? '', b.storeyGlobalIds[0] ?? ''));
 }
 
-/**
- * Whether two storeys' buildings are one building, as the model says. One file: one IfcBuilding is one building, two are two.
- * Two files: one building when their footprints overlap on plan (the architecture and the structure model of one building), two
- * when they don't. Without a footprint to compare (a model with no meshes yet) two files' buildings are taken as one, and a
- * storey under no building goes with any: their heights decide, as they did before buildings were read.
- */
-function sameBuilding(a: StoreyBuilding | undefined, b: StoreyBuilding | undefined): boolean {
-  if (!a || !b) return true;
-  if (a.model === b.model) return a.id === b.id;
-  if (!a.footprint || !b.footprint) return true;
-  return footprintsOverlap(a.footprint, b.footprint);
-}
-
-/** Whether two plan boxes share an area; two that only touch along an edge do not. */
-function footprintsOverlap(a: Footprint, b: Footprint): boolean {
-  return a.min.x < b.max.x && b.min.x < a.max.x && a.min.z < b.max.z && b.min.z < a.max.z;
+/** The order storeys are matched in: by stated elevation, then floor (none last), name, GlobalId and building. */
+function storeyOrder(a: StoreyInput, b: StoreyInput): number {
+  return a.elevation - b.elevation || (a.floorY ?? Infinity) - (b.floorY ?? Infinity) || byText(a.name, b.name) || byText(a.globalId ?? '', b.globalId ?? '')
+    || byText(a.building?.model ?? '', b.building?.model ?? '') || (a.building?.id ?? 0) - (b.building?.id ?? 0);
 }
 
 /**
  * Levels left with one name, two buildings' "Ground", are each named with the building of the storey it takes its name from:
- * "Ground (House A)", "Ground (House B)". Only when every one of them has a named building and no two the same name; else they
- * keep the name, and their plans are told apart as any two views of one name are (`uniqueViewName`). The storeys of a model of
- * one building share their building, so its levels keep their names.
+ * "Ground (House A)", "Ground (House B)", keeping the storeys' own name (`storeyName`). Only when every one of them has a named
+ * building and no two the same name; else they keep the name, and their plans are told apart as any two views of one name are
+ * (`uniqueViewName`). The storeys of a model of one building share their building, so its levels keep their names.
  */
 function nameByBuilding(levels: readonly ProjectLevel[], namedBy: ReadonlyMap<ProjectLevel, StoreyInput>): void {
   const byName = new Map<string, ProjectLevel[]>();
@@ -195,7 +203,10 @@ function nameByBuilding(levels: readonly ProjectLevel[], namedBy: ReadonlyMap<Pr
     if (same.length < 2) continue;
     const buildings = same.map((l) => namedBy.get(l)?.building?.name?.trim() ?? '');
     if (buildings.some((b) => !b) || new Set(buildings.map((b) => b.toLowerCase())).size < buildings.length) continue;
-    for (const [i, level] of same.entries()) level.name = `${level.name} (${buildings[i]})`;
+    for (const [i, level] of same.entries()) {
+      level.storeyName = level.name;
+      level.name = `${level.name} (${buildings[i]})`;
+    }
   }
 }
 

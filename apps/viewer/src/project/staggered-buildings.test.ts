@@ -73,15 +73,15 @@ function wall(id: number, [x0, z0, x1, z1]: readonly number[], y: number): MeshD
 const HOUSE_PLAN = [0, -8, 10, 0];
 const ANNEX_PLAN = [30, -8, 40, 0];
 
-interface Loaded { id: string; text: string; plan?: readonly number[]; idOffset?: number }
+interface Loaded { id: string; text: string; plan?: readonly number[]; idOffset?: number; meshes?: MeshData[] }
 
 /** The models held as the viewer holds them: parsed, each with its meshes under its id offset, in a frame that was not moved. */
 async function load(...models: Loaded[]): Promise<void> {
   const held: FederatedModel[] = [];
-  for (const { id, text, plan, idOffset = 0 } of models) {
+  for (const { id, text, plan, idOffset = 0, meshes: given } of models) {
     const bytes = new TextEncoder().encode(text);
     const ds = await new IfcParser().parseColumnar(bytes.buffer as ArrayBuffer, { disableWorkerScan: true });
-    const meshes = plan ? [wall(GROUND_WALL + idOffset, plan, 0), wall(FIRST_WALL + idOffset, plan, 3)] : [];
+    const meshes = given ?? (plan ? [wall(GROUND_WALL + idOffset, plan, 0), wall(FIRST_WALL + idOffset, plan, 3)] : []);
     const geometryResult = { meshes, totalTriangles: 0, totalVertices: 0, coordinateInfo: { originShift: { x: 0, y: 0, z: 0 }, originalBounds: BOX, shiftedBounds: BOX, hasLargeCoordinates: false } } as unknown as GeometryResult;
     held.push({ ...fixtureModel(id, { idOffset }), ifcDataStore: ds, geometryResult } as unknown as FederatedModel);
   }
@@ -180,5 +180,33 @@ describe('(e) storeys without placement or meshes, in the app: as on main', () =
   it('two models with no meshes, placed: one level per stated elevation while their floors are within 1 m', async () => {
     await load({ id: 'arch', text: house() }, { id: 'str', text: structureModel(), idOffset: 100 });
     assert.deepEqual(levelRows(), [['First', 3, 2], ['Ground', 0, 2]]);
+  });
+});
+
+/** Walls on House A's and House B's ground floors (`#18`, `#30` of `staggered-buildings.ifc`), #39 and #40, for the meshes that give each house a footprint. */
+function withGroundWalls(text: string): string {
+  const end = text.lastIndexOf('ENDSEC;');
+  const walls = [
+    "#39=IFCWALL('0Wa1lLA2gR3oU4nD5wA6lL',$,'House A wall',$,$,$,$,$,$);",
+    "#40=IFCWALL('1Wa1lLB2gR3oU4nD5wA6lL',$,'House B wall',$,$,$,$,$,$);",
+    "#41=IFCRELCONTAINEDINSPATIALSTRUCTURE('2Co1nTA2gR3oU4nD5wA6lL',$,$,$,(#39),#18);",
+    "#42=IFCRELCONTAINEDINSPATIALSTRUCTURE('2Co1nTB2gR3oU4nD5wA6lL',$,$,$,(#40),#30);",
+  ].join('\n');
+  return `${text.slice(0, end)}${walls}\n${text.slice(end)}`;
+}
+
+describe('(f) a structure model over both buildings of the architecture model, in the app', () => {
+  // House A on [0, 10], House B on [20, 30]; the structure on [8, 28]: 16 m² of House A, 64 m² of House B.
+  const architecture: Loaded = { id: 'arch', text: withGroundWalls(sameHeight()), meshes: [wall(39, [0, -8, 10, 0], 0), wall(40, [20, -8, 30, 0], 0)] };
+  const structure: Loaded = { id: 'str', text: structureModel(), plan: [8, -8, 28, 0], idOffset: 100 };
+
+  it('goes with the building it overlaps most, and the levels are the same whichever model loaded first', async () => {
+    await load(architecture, structure);
+    const first = state().levels;
+    await load(structure, architecture);
+    // Before: loaded first, the structure gave House A's levels its floors, 0.4 m and 0.8 m under the architecture's.
+    assert.deepEqual(state().levels, first);
+    assert.deepEqual(levelRows(), [['First (House A)', 3, 1], ['First (House B)', 3, 2], ['Ground (House A)', 0, 1], ['Ground (House B)', 0, 2]]);
+    assert.ok(state().levels.find((l) => l.name === 'Ground (House B)')?.storeyGlobalIds.includes('2Gr1oU2nD3fL4oO5rS6tOr'), 'the structure\'s Ground is House B\'s');
   });
 });

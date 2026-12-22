@@ -80,6 +80,17 @@ export interface ProjectLevel {
    * derived with `floorY` and never saved: what a level mark on a section reads at this floor. Read through `levelFloorZ`.
    */
   floorZ?: number;
+  /**
+   * The building the level stands in, as a key (`building-groups.ts`: the smallest `file#id` of the buildings found to be one),
+   * derived from the loaded models and never saved: a plan's default cut counts the next floor of its own building only. Absent
+   * when no storey of the level is under an IfcBuilding.
+   */
+  buildingKey?: string;
+  /**
+   * The storeys' own name when the level is named with its building as well (`Parter` of `Parter (Casa)`), derived and never
+   * saved: what a table of the whole plot (the urban indicators) and a reference saved before the building was named read.
+   */
+  storeyName?: string;
 }
 
 export interface ProjectViewBase {

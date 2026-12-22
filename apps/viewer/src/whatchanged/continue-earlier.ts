@@ -54,9 +54,9 @@ export async function continueEarlierProject(): Promise<ContinueOutcome | null> 
     if (result) return { changed: result.changed, lost: result.lost ?? 0 };
   }
   // No state to compare with: an annotation has lost its element when the model has no element of its GlobalId. A level
-  // mark may name its storey by name, which is no GlobalId.
+  // mark may name its storey by name, which is no GlobalId: the level's, or the storeys' own when the level is named with its building.
   const guids = modelGlobalIds();
-  const levelNames = new Set(useProjectStore.getState().levels.map((l) => l.name));
+  const levelNames = new Set(useProjectStore.getState().levels.flatMap((l) => (l.storeyName ? [l.name, l.storeyName] : [l.name])));
   const drafts = useProjectStore.getState().drafts.filter((d) => !isAutomaticCloud(d));
   const lost = annotationsWithoutElement(drafts, (g) => guids.has(g) || levelNames.has(g)).length;
   return { changed: null, lost };

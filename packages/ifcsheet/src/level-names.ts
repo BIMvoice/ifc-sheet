@@ -19,7 +19,7 @@ import { levelFloorZ } from './view-defaults.js';
 import type { SheetLocale } from './units-and-numbers.js';
 
 /** The storeys of the project, as far as a name needs them. */
-export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds'>>;
+export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds' | 'storeyName'>>;
 
 /** Heights closer than this (metres) are one level; the same as LEVELALL's. */
 export const LEVEL_NAME_TOLERANCE = 0.01;
@@ -30,14 +30,22 @@ export const LEVEL_NAME_MAX = 24;
 export function storeyNameOf(shape: Pick<LevelMarkShape, 'value' | 'ref'>, levels: readonly NamedLevel[]): string | null {
   const storey = shape.ref?.storey;
   if (storey !== undefined) {
-    const named = levels.find((l) => l.storeyGlobalIds?.includes(storey) || l.name === storey);
+    // A name saved before the level was named with its building (`Parter`, now `Parter (Casa)`) is its storeys' own name.
+    const named = levels.find((l) => l.storeyGlobalIds?.includes(storey) || l.name === storey || l.storeyName === storey);
     return named && named.name.trim() ? named.name : null;
   }
+  // A mark's number is a height of the model (`levelHeightAt`): the floor's own height (`levelFloorZ`) first, and only where no
+  // floor is, a storey's Elevation (what a plan's mark reads). Two buildings' storeys of one Elevation stand at their own floors:
+  // a mark at one's floor is not named by the other's Elevation.
+  return nearestName(levels, levelFloorZ, shape.value) ?? nearestName(levels, (l) => l.elevation, shape.value);
+}
+
+/** The name of the level whose `height` is nearest `value`, within `LEVEL_NAME_TOLERANCE`; null for none. */
+function nearestName(levels: readonly NamedLevel[], height: (l: NamedLevel) => number, value: number): string | null {
   let best: NamedLevel | null = null;
   let gap = Infinity;
   for (const l of levels) {
-    // A mark's number is a height of the model (`levelHeightAt`): the floor's own height (`levelFloorZ`), or its Elevation.
-    const d = Math.min(Math.abs(levelFloorZ(l) - shape.value), Math.abs(l.elevation - shape.value));
+    const d = Math.abs(height(l) - value);
     if (d <= LEVEL_NAME_TOLERANCE && d < gap && l.name.trim()) { best = l; gap = d; }
   }
   return best ? best.name : null;

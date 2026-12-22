@@ -22,7 +22,8 @@ import type { LevelResolver } from './level-mark';
 export function planLevelOf(view: ProjectView, levels: readonly ProjectLevel[], storey?: string): ProjectLevel | undefined {
   if (view.kind !== 'plan') return undefined;
   const own = resolvePlanLevel(view, levels) ?? view.level;
-  const named = storey ? levels.find((l) => l.storeyGlobalIds.includes(storey) || l.name === storey) : undefined;
+  // A name saved before the level was named with its building (`Parter`, now `Parter (Casa)`) is its storeys' own name.
+  const named = storey ? levels.find((l) => l.storeyGlobalIds.includes(storey) || l.name === storey || l.storeyName === storey) : undefined;
   return named ?? own;
 }
 

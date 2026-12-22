@@ -93,7 +93,8 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const slope = heightAt({ x: edge, y: 1 }) - h0;
   const yOf = (height: number): number => (Math.abs(slope) < 1e-9 ? height : (height - h0) / slope);
   const heights: { key: string; y: number }[] = [
-    ...input.levels.map((l) => ({ key: `level:${Math.round(l.elevation * 100)}`, y: yOf(levelFloorZ(l)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
+    // Keyed by its floor, not its stated elevation: two buildings' storeys of one Elevation stand at their own floors.
+    ...input.levels.map((l) => ({ key: `level:${Math.round(levelFloorZ(l) * 1000)}`, y: yOf(levelFloorZ(l)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
     { key: 'top', y: b.y1 },
   ].sort((p, q) => p.y - q.y);
   const widthOf = input.widthOf ?? tableWidthEm;
@@ -121,15 +122,16 @@ export function planLevels(input: LevelsInput): LevelsPlan {
     for (let column = 0; ; column++) if (!placed.some((t) => t.column === column && Math.abs(t.y - y) < BAND * h)) return column;
   };
   const higherFirst = (p: { y: number }, q: { y: number }): number => (slope >= 0 ? q.y - p.y : p.y - q.y);
-  const column = new Map<string, number>();
+  // By the mark itself: two marks never share a column through a shared key.
+  const column = new Map<{ key: string; y: number }, number>();
   for (const level of [...kept].sort(higherFirst)) {
     const c = columnOf(level.y);
     placed.push({ column: c, y: level.y });
-    column.set(level.key, c);
+    column.set(level, c);
   }
   const marks = kept.map((level): PlannedLevel => {
     const at: Pt = { x: edge, y: level.y };
-    return { key: level.key, shape: { type: 'level', p: { x: x + column.get(level.key)! * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true } };
+    return { key: level.key, shape: { type: 'level', p: { x: x + (column.get(level) ?? 0) * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true } };
   });
   return { marks, side, already };
 }
