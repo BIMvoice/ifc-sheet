@@ -15,11 +15,14 @@
 
 import { addStoreyToStore, fromNativeLength, resolveSpatialAnchor } from '@ifc-lite/create';
 import type { IfcDataStore } from '@ifc-lite/parser';
+import type { GeometryResult } from '@ifc-lite/geometry';
+import { storeyBuildings } from '@bimvoice/ifcsheet';
 import { useViewerStore } from '@/store';
+import type { FederatedModel } from '@/store/types';
 import { modelEditTarget, recordModellingEdit } from '@/store/slices/mutation-modelling-records';
 import { ensureStoreyPlacement } from '@/store/slices/storeyPlacement';
 import { mutationDenial } from '@/store/mutation-permission';
-import type { StoreyInput } from './view-defaults';
+import type { StoreyBuilding, StoreyInput } from './view-defaults';
 import { resolveStoreyOriginMeters } from '@/lib/geo/storey-elevation';
 import { dxfElevationRenderY } from '@/hooks/dxfUnderlayMath';
 
@@ -62,24 +65,56 @@ function floorOf(ds: IfcDataStore, storeyId: number, frame: Parameters<typeof dx
   return origin && Number.isFinite(origin.z) ? { floorY: dxfElevationRenderY(frame, origin.z), floorZ: origin.z } : {};
 }
 
-/** Every effective storey of a loaded model, unsorted. */
-export function modelLevels(modelId: string): ModelLevel[] {
+/**
+ * The buildings of a model with their footprints, by the geometry they were measured on. A batch of meshes makes a new
+ * `GeometryResult`, but a federation moves a model onto its shared anchor in place (`convergeFederationRtcFrame`): the frame
+ * and the mesh count are kept with them, and a change in either measures them again.
+ */
+const footprintCache = new WeakMap<GeometryResult, { frame: string; meshes: number; buildings: Map<number, StoreyBuilding> }>();
+
+/**
+ * The building each storey of `model` stands in (`storeyBuildings`, as the engine reads it). Its footprint only tells the
+ * buildings of two files apart, so it is measured on the meshes only when asked (`footprints`), once the model's meshes are
+ * all in (a model still streaming has none yet, and its buildings are matched as a model without meshes is), and once per geometry.
+ */
+function buildingsOf(model: FederatedModel, ds: IfcDataStore, footprints: boolean): Map<number, StoreyBuilding> {
+  const geometry = model.geometryResult;
+  const allIn = !model.loadState || model.loadState === 'complete';
+  if (!footprints || !geometry || !allIn) return storeyBuildings(ds, model.id);
+  const frame = JSON.stringify(geometry.coordinateInfo);
+  const cached = footprintCache.get(geometry);
+  if (cached && cached.frame === frame && cached.meshes === geometry.meshes.length) return cached.buildings;
+  const buildings = storeyBuildings(ds, model.id, { meshes: geometry.meshes, idOffset: model.idOffset ?? 0 });
+  footprintCache.set(geometry, { frame, meshes: geometry.meshes.length, buildings });
+  return buildings;
+}
+
+/**
+ * Every effective storey of a loaded model, unsorted, each with the building it stands in; with `footprints`, that building's
+ * footprint on the model's meshes, which the level list needs when two models or more are loaded (`loadedModels`).
+ */
+export function modelLevels(modelId: string, options: { footprints?: boolean } = {}): ModelLevel[] {
   const state = useViewerStore.getState();
-  const ds = state.models.get(modelId)?.ifcDataStore;
+  const model = state.models.get(modelId);
+  const ds = model?.ifcDataStore;
   const hierarchy = ds?.spatialHierarchy;
-  if (!ds || !hierarchy) return [];
+  if (!model || !ds || !hierarchy) return [];
   const view = state.mutationViews.get(modelId);
-  const frame = state.models.get(modelId)?.geometryResult?.coordinateInfo;
+  const frame = model.geometryResult?.coordinateInfo;
+  // Which storeys can be one level, and what two buildings' levels of one name are named by (`levelsFromStoreys`), as the engine's.
+  const buildings = buildingsOf(model, ds, options.footprints === true);
   const levels: ModelLevel[] = [];
   for (const id of hierarchy.byStorey.keys()) {
     if (view?.isDeleted(id)) continue;
     const renamed = view?.getAttributeMutationsForEntity(id).find((m) => m.name === 'Name')?.value;
+    const building = buildings.get(id);
     levels.push({
       expressId: id,
       name: (typeof renamed === 'string' && renamed) || ds.entities.getName(id) || `Storey #${id}`,
       elevation: hierarchy.storeyElevations.get(id) ?? 0,
       globalId: ds.entities.getGlobalId(id) || undefined,
       ...floorOf(ds, id, frame),
+      ...(building !== undefined ? { building } : {}),
       created: false,
     });
   }

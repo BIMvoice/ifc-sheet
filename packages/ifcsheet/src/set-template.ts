@@ -26,7 +26,7 @@
 import { groundPlan, sheetGroup } from './drawing-set.js';
 import type { ElevationDirection, NumberingScheme, Paper, PaperSize, PlanProjectView, ProjectSheet, ProjectView, SheetFrame } from './document.js';
 import type { ScheduleListKind } from './sub-reports.js';
-import { sameElevation } from './view-defaults.js';
+import { plansOfOneLevel } from './view-defaults.js';
 
 /** The series whose sheets are made by view rules; a room's interior elevations and the schedules are not (see `ScheduleRule`). */
 export type RuledSeries = 'plans' | 'elevations' | 'sections';
@@ -119,11 +119,12 @@ export function planStoreys(views: readonly ProjectView[]): { plans: PlanProject
 
 /**
  * The floor plans of the building, one per storey, from the lowest up: no site plan, detail, discipline plan or reflected
- * ceiling plan, and when a storey has several the first. A storey is a level (`sameElevation`), which federated models share.
+ * ceiling plan, and when a storey has several the first. Two plans are of one storey when they name one (`plansOfOneLevel`): federated
+ * models share a level, and two buildings' storeys of one stated elevation at different heights are two.
  */
 export function allPlans(views: readonly ProjectView[]): PlanProjectView[] {
   const plans = ruledViews(views).filter((v): v is PlanProjectView => v.kind === 'plan' && !v.discipline && !v.reflected).sort((a, b) => a.level.elevation - b.level.elevation);
-  return plans.filter((plan, i) => plans.findIndex((p) => sameElevation(p.level.elevation, plan.level.elevation)) === i);
+  return plans.filter((plan, i) => plans.findIndex((p) => plansOfOneLevel(p, plan)) === i);
 }
 
 /** Every view `rule` finds among `views` (one for a rule that names one storey, direction or section; none when there is no such view). */

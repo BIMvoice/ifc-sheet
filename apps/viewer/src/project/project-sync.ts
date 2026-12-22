@@ -57,11 +57,13 @@ export function loadedModels(): { refs: ProjectModelRef[]; storeys: StoreyInput[
   }
   const refs: ProjectModelRef[] = [];
   const storeys: StoreyInput[] = [];
+  // Two models' buildings are one when their footprints overlap (`levelsFromStoreys`): measured only when there are two.
+  const footprints = models.size > 1;
   for (const model of models.values()) {
     if (!model.ifcDataStore) continue;
     refs.push(modelRef(model));
     // Effective storeys: parsed ones not deleted, plus levels added in this session.
-    storeys.push(...modelLevels(model.id));
+    storeys.push(...modelLevels(model.id, { footprints }));
   }
   return { refs, storeys };
 }
