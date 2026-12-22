@@ -28,7 +28,7 @@ import { serializeProject } from '@/project/project-file';
 import { projectDocument, useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { goToFinding, type FindingNav } from './go';
-import { pageTurn, type Turn } from './page-turn';
+import { pageTurn, type Turn } from '@/issue/turns';
 import type { FindingPlace } from './types';
 
 /** Why the check did not run, or a fix was not applied: no model is open, several are, there is no sheet (or no geometry) to draw, or the project changed while the fixes were proved. */

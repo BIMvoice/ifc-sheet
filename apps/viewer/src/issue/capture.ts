@@ -22,6 +22,7 @@ import { useProjectStore } from '@/project/project-store';
 import { useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
 import type { TranslationKey } from '@/i18n';
+import { phase } from './turns';
 
 /** How long one sheet's drawings may take before the sheet is given up on. */
 export const WAIT_MS = 120_000;
@@ -103,6 +104,8 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
     for (const [i, sheet] of sheets.entries()) {
       if (options.signal?.aborted) break;
       options.onSheet?.(i + 1, sheets.length, sheet);
+      const whole = phase('draw-sheet', sheet.number);
+      const views = phase('draw-views');
       const drawn = new Set<string>();
       for (const vp of sheet.viewports ?? []) {
         const view = useProjectStore.getState().views.find((v) => v.id === vp.viewId);
@@ -113,6 +116,7 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       // A view that failed will not become ready: stop waiting for it as soon as it says so.
       const status = (id: string) => useViewDrawings.getState().byView[id]?.status;
       await until(() => [...drawn].every((id) => status(id) === 'ready' || status(id) === 'error'), waitMs, options.signal);
+      views();
       if (options.signal?.aborted) break;
       const stuck = [...drawn].find((id) => status(id) !== 'ready');
       if (stuck) {
@@ -122,18 +126,25 @@ export async function captureSheets(sheets: readonly ProjectSheet[], options: Ca
       }
       // A transition: React works the sheet out in slices and the page answers between them (a Cancel, a scroll),
       // where a heavy sheet held the main thread for seconds at a time (Holter: 4 s, 2026-12-18).
+      const paper = phase('draw-paper');
       startTransition(() => root.render(createElement(WallSheet, { sheet, width: 1000, currentCloudsOnly: options.currentCloudsOnly, issueDate: options.issueDate })));
       const found = await until(() => host.querySelector(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) !== null, PAPER_WAIT_MS, options.signal);
       await sleep(SETTLE_MS, options.signal);
+      paper();
       if (options.signal?.aborted) break;
       const svg = found ? host.querySelector<SVGSVGElement>(`svg[data-sheet-id="${CSS.escape(sheet.id)}"]`) : null;
       if (!svg) failed.push({ sheet, reason: 'blank' });
       else {
+        const read = phase('draw-svg-text');
         svgs.set(sheet.id, sheetSvgText(svg, sheet));
-        const views = options.dxf ? sheetDxfViews(svg, sheet) : null;
-        if (views) dxfViews.set(sheet.id, views);
+        read();
+        const wrote = phase('draw-dxf');
+        const perView = options.dxf ? sheetDxfViews(svg, sheet) : null;
+        if (perView) dxfViews.set(sheet.id, perView);
         else if (options.dxf) dxfs.set(sheet.id, sheetDxf(svg, sheet));
+        wrote();
       }
+      whole();
     }
   } finally {
     root.unmount();

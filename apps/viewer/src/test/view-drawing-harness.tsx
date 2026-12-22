@@ -25,6 +25,7 @@ import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { getDefaultDrawing2DState } from '@/store/slices/drawing2DSlice';
 import type { TypeVisibilityGate } from '@/store/typeVisibilityFilter';
 import { TYPE_VISIBILITY_SEMANTIC_DEFAULTS } from '@/store/constants';
+import { planLevelFloors } from '@bimvoice/ifcsheet';
 import { sectionPlaneForView, type ViewSectionPlane } from '@/project/view-plane';
 import { viewDisplayOverrides } from '@/project/view-drawings';
 import { drawingShownBy } from '@/project/view-shown';
@@ -49,6 +50,18 @@ export async function meshFile(file: URL): Promise<GeometryResult | null> {
   }
 }
 
+/** The elements of `meshes` in reverse, each one's submeshes in the order its one geometry job made them (as the workers deliver them). */
+export function elementsReversed<T extends { expressId: number; modelIndex?: number }>(meshes: readonly T[]): T[] {
+  const byElement = new Map<string, T[]>();
+  for (const m of meshes) {
+    const key = `${m.modelIndex ?? 0}:${m.expressId}`;
+    const list = byElement.get(key) ?? [];
+    list.push(m);
+    byElement.set(key, list);
+  }
+  return [...byElement.values()].reverse().flat();
+}
+
 /** The class toggles a fresh viewer starts with. */
 const VIEWER_START: TypeVisibilityGate = TYPE_VISIBILITY_SEMANTIC_DEFAULTS;
 
@@ -59,11 +72,12 @@ export function boundsOf(geometry: GeometryResult) {
 
 /** The drawing `view` shows (before any sheet), made the way an open view makes it (`planeOverride`: a plane the view cannot say, a flipped plan); with the model's `spatialHierarchy` (or its whole `dataStore`, which also tells a terrain from a tree) a plan is scoped to its storey, as in the app. */
 export async function viewDrawing(view: Exclude<ProjectView, { kind: '3d' }>, geometry: GeometryResult, spatialHierarchy?: SpatialHierarchy, typeVisibility: TypeVisibilityGate = VIEWER_START, planeOverride: Partial<ViewSectionPlane> = {}, dataStore?: IfcDataStore, levels: readonly ProjectLevel[] = []): Promise<Drawing2D | null> {
-  const resolved = sectionPlaneForView(view, boundsOf(geometry), [], geometry.coordinateInfo?.buildingRotation);
+  // The levels the host knows (`ViewDrawingHost`): a plan is cut on its level among them, and sees overhead up to the next one (`planLevelFloors`).
+  const resolved = sectionPlaneForView(view, boundsOf(geometry), levels, geometry.coordinateInfo?.buildingRotation);
   assert.ok(resolved, `view ${view.name} has no plane`);
   const plane = { ...resolved, ...planeOverride };
   const { showConstructionProjection, constructionProjectionDepth, overheadHeight } = viewDisplayOverrides(view);
-  const displayOptions = { ...getDefaultDrawing2DState().drawing2DDisplayOptions, useSymbolicRepresentations: false, showConstructionProjection, constructionProjectionDepth, overheadHeight };
+  const displayOptions = { ...getDefaultDrawing2DState().drawing2DDisplayOptions, useSymbolicRepresentations: false, showConstructionProjection, constructionProjectionDepth, overheadHeight, levelFloors: planLevelFloors(view, levels) };
   let drawing: Drawing2D | null = null;
   let run: (() => Promise<void>) | null = null;
   function Harness(): null {

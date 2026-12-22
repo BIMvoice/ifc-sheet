@@ -220,6 +220,11 @@
       "import": "./dist/dxf.js",
       "default": "./dist/dxf.js"
     },
+    "./pdf-paths": {
+      "types": "./dist/pdf-paths.d.ts",
+      "import": "./dist/pdf-paths.js",
+      "default": "./dist/pdf-paths.js"
+    },
     "./georef": {
       "types": "./dist/georef/index.d.ts",
       "import": "./dist/georef/index.js",
