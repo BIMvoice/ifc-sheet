@@ -17,6 +17,7 @@ import type { FieldKey } from '@/project/fields/define';
 import { diffById, isEmptyDelta, redoDelta, undoDelta, type Delta } from './step-delta';
 import { inDrawOrder, makeDraft } from '@bimvoice/ifcsheet';
 import type { DraftEntity, DraftLayer, DraftParamValue, EntityShape } from './types';
+import { withEditedTagsAsTheirType } from '@/labels/tag-first-edit';
 
 const HISTORY_LIMIT = 200;
 
@@ -108,12 +109,15 @@ function pushStep(step: Step): void {
   futureAt = [];
 }
 
-/** Replace the drafts with `next`, as one undoable step. */
+/**
+ * Replace the drafts with `next`, as one undoable step. A tag the step edits that was saved as a leader takes the form its
+ * type asks for in the same step (`labels/tag-first-edit.ts`), so Undo gives it back as it was.
+ */
 export function commitDrafts(next: DraftEntity[]): void {
   const current = useProjectStore.getState().drafts;
   if (next === current) return;
   if (!grouping) pushStep({ drafts: current });
-  useProjectStore.setState({ drafts: next, dirty: true });
+  useProjectStore.setState({ drafts: withEditedTagsAsTheirType(current, next), dirty: true });
 }
 
 /**

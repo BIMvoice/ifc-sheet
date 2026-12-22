@@ -73,7 +73,7 @@ The set is the one the app makes when the model opens: a plan per level, the fou
 
 | Option | What it does | Default |
 |---|---|---|
-| `annotate` | `true` drafts dimension strings and tags on the plans and level marks on the elevations and sections; or a list of `dimension`, `tag`, `level` | none |
+| `annotate` | `true` drafts dimension strings and tags on the plans, and level marks, door and window tags and the tags of the rooms cut on the elevations and sections; or a list of `dimension`, `tag`, `level` | none |
 | `name` | the project's name, on the set and in every title block | the name of the model's IfcProject |
 | `language` | `en` or `ro`: sheet and view names, labels, figures | `en` |
 | `standard` | `ro` or `de`: that drawing standard's pens, title block and sheet numbering | the engine's own |

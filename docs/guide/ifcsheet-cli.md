@@ -69,7 +69,7 @@ You need `--out`, `--handover`, or both. The options:
 | `--standard ro` | The Romanian pack: its pens and its title block with Romanian captions. |
 | `--standard iso7200` | The ISO 7200:2004 title block alone (180 mm wide; the pens stay the project's): captions in Romanian under `--locale ro`, else English. `--standard iso7200-de` has German captions. |
 | `--template office.bvset` | Make the sheets by the rules of your office's set template. |
-| `--annotate` | Draft the dimensions, tags and level marks of "Annotate the set" before writing: dimension strings and door, window and room tags on the plans, level marks on the elevations and sections. `--annotate=dimension,tag` picks commands (`dimension`, `tag`, `level`); `--annotate="Name"` runs an annotation preset of the `--project`. What the project already drew is kept, and a second run adds only what is missing. |
+| `--annotate` | Draft the dimensions, tags and level marks of "Annotate the set" before writing: dimension strings and door, window and room tags on the plans; on the elevations and sections, level marks, a tag for each door and window the view shows and the tags of the rooms a section cuts. `--annotate=dimension,tag` picks commands (`dimension`, `tag`, `level`); `--annotate="Name"` runs an annotation preset of the `--project`. What the project already drew is kept, and a second run adds only what is missing. |
 | `--include-far-elements` | Frame the views on everything, including small objects far from the building. |
 
 ### The office template
