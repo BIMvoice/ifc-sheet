@@ -10,11 +10,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { buildAnnotatedIfc, type AnnotatedIfcInput, type AnnotatedView } from './annotated-ifc.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -52,8 +52,12 @@ interface Seen {
   drawings: { name: string; target_view: string; group_parents: string[]; camera: [number, number, number, number[]]; camera_frame: { location: number[]; x: number[]; y: number[]; z: number[] } }[];
 }
 
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-bonsai-')); dirs.push(dir); return dir; };
+
 const run = (bytes: Uint8Array, highest: number): Seen => {
-  const file = join(mkdtempSync(join(tmpdir(), 'ifcsheet-bonsai-')), 'fzk.ifc');
+  const file = join(scratch(), 'fzk.ifc');
   writeFileSync(file, bytes);
   return JSON.parse(execFileSync(python as string, [SCRIPT, file, String(highest)], { encoding: 'utf8', maxBuffer: 1 << 26 })) as Seen;
 };

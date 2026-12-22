@@ -9,11 +9,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { buildAnnotatedIfc, type AnnotatedIfcInput, type AnnotatedIfcResult } from './annotated-ifc.js';
 import { exportSvg } from './svg-export.js';
 import type { SheetGraphic } from './sheet-graphic.js';
@@ -42,6 +42,10 @@ const sheet: SheetGraphic = {
   texts: [{ at: { x: 40, y: 100 }, text: 'Ground <floor>', size: 3.5 }, { at: { x: 240, y: 100 }, text: 'Roof floor', size: 3.5 }],
   viewports: [{ viewId: 'v-ground', box: { x: 20, y: 20, w: 180, h: 200 } }, { viewId: 'v-roof', box: { x: 220, y: 20, w: 180, h: 200 } }],
 };
+
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-svg-')); dirs.push(dir); return dir; };
 
 describe('exportSvg', () => {
   it('writes the sheet whole, and a viewport as its own box without the frame or the other view\'s text', () => {
@@ -90,7 +94,7 @@ describe.skipIf(missing !== null)('AC20-FZK-Haus exported with the SVGs of its d
   it.skipIf(!python)('every reference Bonsai reads points to a file that parses as SVG', async () => {
     const check = async (skipSvg: boolean): Promise<string[]> => {
       const r = await buildAnnotatedIfc(input(skipSvg));
-      const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-svg-'));
+      const dir = scratch();
       writeFileSync(join(dir, 'fzk.ifc'), r.bytes);
       for (const f of r.files) { mkdirSync(dirname(join(dir, f.path)), { recursive: true }); writeFileSync(join(dir, f.path), f.text); }
       const highest = Math.max(...[...new TextDecoder().decode(source).matchAll(/^#(\d+)\s*=/gm)].map((m) => Number(m[1])));

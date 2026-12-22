@@ -12,12 +12,12 @@
  * (`IFC_LITE_MODELS`, default `~/dev/ifclite/tests/models`) and skipped when not.
  */
 
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { MeshData } from '@ifc-lite/geometry';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EXIT, run } from './cli.js';
 import { generateDefaultSet, type DefaultSet } from './index.js';
 import { openModel, readinessOfModel, type OpenedModel } from './headless.js';
@@ -80,6 +80,10 @@ function expectBox(actual: Box, wanted: Box): void {
 
 const open = (path: string, options = {}): Promise<OpenedModel> => openModel(new Uint8Array(readFileSync(path)), options);
 
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-far-')); dirs.push(dir); return dir; };
+
 describe.skipIf(noWasm !== null || !existsSync(FZK))('AC20-FZK-Haus, with and without a survey marker 80 m west', () => {
   let plain: OpenedModel;
   let marked: OpenedModel;
@@ -140,7 +144,7 @@ describe.skipIf(noWasm !== null || !existsSync(FZK))('AC20-FZK-Haus, with and wi
 
 describe.skipIf(noWasm !== null || !existsSync(FZK))('ifcsheet check, on the FZK-Haus with a survey marker', () => {
   const file = (): string => {
-    const path = join(mkdtempSync(join(tmpdir(), 'ifcsheet-far-')), 'marked.ifc');
+    const path = join(scratch(), 'marked.ifc');
     writeFileSync(path, withFarMarker(readFileSync(FZK, 'utf8'), 80));
     return path;
   };
@@ -159,7 +163,7 @@ describe.skipIf(noWasm !== null || !existsSync(FZK))('ifcsheet check, on the FZK
   }, 300_000);
 
   it('says nothing about it when the saved project (--project) has the setting on', async () => {
-    const project = join(mkdtempSync(join(tmpdir(), 'ifcsheet-far-')), 'p.ifclite-project.json');
+    const project = join(scratch(), 'p.ifclite-project.json');
     writeFileSync(project, JSON.stringify({ format: 'ifclite-project', version: 1, name: 'Marked', includeFarElements: true }));
     const { report } = await check(file(), '--project', project);
     expect(report.findings.some((f) => f.kind === 'farElements')).toBe(false);

@@ -12,6 +12,8 @@ const BUILT_SIBLING = new RegExp(
 
 export default defineConfig({
   test: {
+    // The tests' temp folders go in one folder per run, removed at the end of it.
+    globalSetup: ['../../scripts/vitest-run-tmpdir.ts'],
     globals: true,
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
     // Many tests here mesh real IFC models through the wasm engine; on a shared

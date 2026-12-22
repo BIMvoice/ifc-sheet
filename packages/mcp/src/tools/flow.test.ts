@@ -194,19 +194,22 @@ describe('#5167 describe_flow / run_flow', () => {
   it('refuses a flow_path that escapes the allowed root (safe-path)', async () => {
     if (!describeFlow) throw new Error('describe_flow not registered');
     const outside = await mkdtemp(join(tmpdir(), 'ifc-lite-mcp-flow-outside-'));
-    const evil = join(outside, 'evil.flow.json');
-    await writeFile(evil, await readFile(AUDIT_FLOW, 'utf-8'));
-    const ctx: ToolContext = {
-      registry: new InMemoryModelRegistry(),
-      scope: fullScope(),
-      progress: NOOP_PROGRESS,
-      log: SILENT_LOGGER,
-      signal: new AbortController().signal,
-      // Allowed root is `tmp`, not `outside` — a sibling temp dir outside it.
-      config: { ...DEFAULT_CONFIG, allowedPaths: [tmp] },
-    };
-    await expect(describeFlow.handler({ flow_path: evil }, ctx)).rejects.toThrow(/outside allowed roots/);
-    await rm(outside, { recursive: true, force: true });
+    try {
+      const evil = join(outside, 'evil.flow.json');
+      await writeFile(evil, await readFile(AUDIT_FLOW, 'utf-8'));
+      const ctx: ToolContext = {
+        registry: new InMemoryModelRegistry(),
+        scope: fullScope(),
+        progress: NOOP_PROGRESS,
+        log: SILENT_LOGGER,
+        signal: new AbortController().signal,
+        // Allowed root is `tmp`, not `outside` — a sibling temp dir outside it.
+        config: { ...DEFAULT_CONFIG, allowedPaths: [tmp] },
+      };
+      await expect(describeFlow.handler({ flow_path: evil }, ctx)).rejects.toThrow(/outside allowed roots/);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('rejects a structurally invalid document with a diagnostic, not an opaque throw, from describe_flow', async () => {

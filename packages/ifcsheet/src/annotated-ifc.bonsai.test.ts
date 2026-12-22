@@ -10,11 +10,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { buildAnnotatedIfc, type AnnotatedIfcInput, type AnnotatedView } from './annotated-ifc.js';
 import { generateViewDrawings, openModel } from './headless.js';
 import { levelsFromStoreys } from './view-defaults.js';
@@ -50,6 +50,10 @@ const added = (source: string, out: string): string => {
   const had = new Set([...source.matchAll(/^#(\d+)\s*=/gm)].map((m) => m[1]));
   return [...out.matchAll(/^#(\d+)\s*=[^\n]*;$/gm)].filter((m) => !had.has(m[1])).map((m) => m[0]).join('\n');
 };
+
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-bonsai-')); dirs.push(dir); return dir; };
 
 describe.skipIf(missing !== null)('AC20-FZK-Haus with two views and a sheet, written for Bonsai (#548)', () => {
   const source = new Uint8Array(readFileSync(FZK));
@@ -114,7 +118,7 @@ describe.skipIf(missing !== null)('AC20-FZK-Haus with two views and a sheet, wri
     expect(again.sheets).toEqual([]); // the sheet is already there and its views have drawings
     expect(text.match(/'SHEET'/g)).toHaveLength(1);
     if (!python) return;
-    const file = join(mkdtempSync(join(tmpdir(), 'ifcsheet-bonsai-')), 'again.ifc');
+    const file = join(scratch(), 'again.ifc');
     writeFileSync(file, again.bytes);
     const highest = Math.max(...[...new TextDecoder().decode(first.bytes).matchAll(/^#(\d+)\s*=/gm)].map((m) => Number(m[1])));
     const seen = JSON.parse(execFileSync(python, [SCRIPT, file, String(highest)], { encoding: 'utf8', maxBuffer: 1 << 26 })) as {
@@ -134,7 +138,7 @@ describe.skipIf(missing !== null)('AC20-FZK-Haus with two views and a sheet, wri
 
   it.skipIf(!python)('lists as two drawings and a sheet by Bonsai\'s own rules, with no schema finding on what was added', async () => {
     const r = await buildAnnotatedIfc(input);
-    const file = join(mkdtempSync(join(tmpdir(), 'ifcsheet-bonsai-')), 'fzk.ifc');
+    const file = join(scratch(), 'fzk.ifc');
     writeFileSync(file, r.bytes);
     const highest = Math.max(...[...sourceText.matchAll(/^#(\d+)\s*=/gm)].map((m) => Number(m[1])));
     const seen = JSON.parse(execFileSync(python as string, [SCRIPT, file, String(highest)], { encoding: 'utf8', maxBuffer: 1 << 26 })) as {

@@ -8,11 +8,11 @@
  * which is the fixture for the elements that do not state a quantity. The article codes are EXAMPLES made up for the tests.
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RelationshipType } from '@ifc-lite/data';
 import { extractQuantitiesOnDemand } from '@ifc-lite/parser';
 import { run } from './cli.js';
@@ -31,6 +31,10 @@ if (missing) console.warn(`[ifcsheet] skipping the FZK-Haus bill of quantities t
 const TYPE_240 = 'Leichtbeton 102890359 240';
 const TYPE_300 = 'Leichtbeton 102890359 300';
 const example = (patch: Partial<BoqArticle>): BoqArticle => ({ ...newArticle('a1', 'm3'), code: 'EXAMPLE-01', description: 'EXAMPLE: walls', quantity: 'NetVolume', ...patch });
+
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'boq-')); dirs.push(dir); return dir; };
 
 describe.skipIf(missing !== null)('the bill of quantities of AC20-FZK-Haus', () => {
   let model: OpenedModel;
@@ -106,7 +110,7 @@ describe.skipIf(missing !== null)('the bill of quantities of AC20-FZK-Haus', () 
   });
 
   it('is what the command line prints, and the readiness check names the missing quantities', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'boq-'));
+    const dir = scratch();
     const articles = [example({ typeName: TYPE_240 }), example({ id: 'd', code: 'EXAMPLE-D', filter: { classes: ['IfcDoor'] } })];
     const projectFile = join(dir, 'p.ifclite-project.json');
     writeFileSync(projectFile, JSON.stringify({ format: 'ifclite-project', version: 1, name: 'p', boqArticles: articles }));

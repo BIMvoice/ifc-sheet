@@ -8,11 +8,11 @@
  * IfcSheet ships no Uniclass or OmniClass table. For the walls, a copy of the model gets a reference on one wall of the 240 type.
  */
 
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RelationshipType } from '@ifc-lite/data';
 import { run } from './cli.js';
 import { classificationOf, classifiedTypes, type ClassificationMapping } from './classification.js';
@@ -33,6 +33,10 @@ const EXAMPLE: ClassificationMapping = {
     { by: 'class', match: 'IfcSpace', code: 'EXAMPLE-Sp_10', title: 'EXAMPLE: spaces' },
   ],
 };
+
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'classify-')); dirs.push(dir); return dir; };
 
 describe.skipIf(missing !== null)('classification on AC20-FZK-Haus', () => {
   let text: string;
@@ -82,7 +86,7 @@ describe.skipIf(missing !== null)('classification on AC20-FZK-Haus', () => {
   }, 120_000);
 
   it('is what the command line prints, as text, CSV (formula-guarded) and JSON', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'classify-'));
+    const dir = scratch();
     const projectFile = join(dir, 'p.ifclite-project.json');
     const guarded: ClassificationMapping = { ...EXAMPLE, rules: [...EXAMPLE.rules, { by: 'type', match: 'Leichtbeton 102890359 300', code: '=EXAMPLE()', title: 'EXAMPLE: guarded' }] };
     writeFileSync(projectFile, JSON.stringify({ format: 'ifclite-project', version: 1, name: 'p', classificationMappings: [guarded] }));

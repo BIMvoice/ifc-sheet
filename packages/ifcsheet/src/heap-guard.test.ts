@@ -4,17 +4,21 @@
 
 /** The memory guard of the executable (#616): the pieces, and the real `dist/bin.js` run with a heap too small for the model. */
 
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { createAbortFilter, failureMessage, heapMegabytes, localeOfArgs, needsRoom, userSetHeap } from './heap-guard.js';
 
 const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url));
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
 const GB = 1024 ** 3;
+
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+const scratch = (): string => { const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-heap-')); dirs.push(dir); return dir; };
 
 describe('the heap the child runs with', () => {
   it('is three quarters of the memory up to 16 GB, and none when that is no more than the default', () => {
@@ -96,7 +100,7 @@ describe.skipIf(!existsSync(FZK))('the executable with a heap too small for the 
 
   it('exits 1 in words, with no V8 abort report on stderr and nothing on stdout', () => {
     expect(existsSync(BIN), 'dist/bin.js is built (pnpm --filter @bimvoice/ifcsheet build)').toBe(true);
-    const out = join(mkdtempSync(join(tmpdir(), 'ifcsheet-heap-')), 's.pdf');
+    const out = join(scratch(), 's.pdf');
     const result = run('--max-old-space-size=40', 'build', FZK, '--out', out);
     expect(result.status).toBe(1);
     // The user's own heap is set, so no heap number is in the words. The whole of stderr is V8's blank separator line (it comes before the report and passes) and the one line, so no part of the report is in it.
@@ -106,14 +110,14 @@ describe.skipIf(!existsSync(FZK))('the executable with a heap too small for the 
   });
 
   it('words it in Romanian with --locale ro', () => {
-    const out = join(mkdtempSync(join(tmpdir(), 'ifcsheet-heap-')), 's.pdf');
+    const out = join(scratch(), 's.pdf');
     const result = run('--max-old-space-size=40', 'build', FZK, '--out', out, '--locale', 'ro');
     expect(result.status).toBe(1);
     expect(result.stderr).toBe(`\n${failureMessage('memory', 'ro', undefined, totalmem())}`);
   });
 
   it('builds the same model with the default settings, and passes the child\'s exit code and stdout through', () => {
-    const out = join(mkdtempSync(join(tmpdir(), 'ifcsheet-heap-')), 's.pdf');
+    const out = join(scratch(), 's.pdf');
     const built = run('', 'build', FZK, '--out', out);
     expect(built.status).toBe(0);
     // The child's stdout is passed through whole: its last line is the one the command prints, `<path>: <summary>`.

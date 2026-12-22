@@ -13,7 +13,7 @@ import '@/test/setup-dom.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,14 +93,18 @@ describe('the annotated copy of AC20-FZK-Haus with the SVGs of its drawings and 
   it('check-bonsai.py opens every referenced file', { skip: python === null }, async () => {
     const { source, entries } = await exported(new Map([['sh1', SHEET_SVG]]));
     const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-app-svg-'));
-    for (const [path, bytes] of Object.entries(entries)) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), bytes); }
-    const highest = Math.max(...[...new TextDecoder().decode(source).matchAll(/^#(\d+)\s*=/gm)].map((m) => Number(m[1])));
-    const out = execFileSync(python as string, [SCRIPT,join(dir, 'Haus annotated.ifc'), String(highest), dir], { encoding: 'utf8', maxBuffer: 1 << 26 });
-    const seen = JSON.parse(out) as { new_findings: string[]; svg_problems: string[]; drawings: unknown[]; sheets: unknown[] };
-    console.log(`check-bonsai.py: new_findings=${JSON.stringify(seen.new_findings)} svg_problems=${JSON.stringify(seen.svg_problems)} drawings=${seen.drawings.length} sheets=${seen.sheets.length}`);
-    assert.deepEqual(seen.new_findings, []);
-    assert.deepEqual(seen.svg_problems, []);
-    assert.equal(seen.drawings.length, 2);
-    assert.equal(seen.sheets.length, 1);
+    try {
+      for (const [path, bytes] of Object.entries(entries)) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), bytes); }
+      const highest = Math.max(...[...new TextDecoder().decode(source).matchAll(/^#(\d+)\s*=/gm)].map((m) => Number(m[1])));
+      const out = execFileSync(python as string, [SCRIPT,join(dir, 'Haus annotated.ifc'), String(highest), dir], { encoding: 'utf8', maxBuffer: 1 << 26 });
+      const seen = JSON.parse(out) as { new_findings: string[]; svg_problems: string[]; drawings: unknown[]; sheets: unknown[] };
+      console.log(`check-bonsai.py: new_findings=${JSON.stringify(seen.new_findings)} svg_problems=${JSON.stringify(seen.svg_problems)} drawings=${seen.drawings.length} sheets=${seen.sheets.length}`);
+      assert.deepEqual(seen.new_findings, []);
+      assert.deepEqual(seen.svg_problems, []);
+      assert.equal(seen.drawings.length, 2);
+      assert.equal(seen.sheets.length, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
