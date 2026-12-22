@@ -9,13 +9,17 @@
  * are numbers, booleans, empty or absent, text and attributes with characters the serializer escapes, elements with
  * nothing in them, what the export leaves out, and components with hooks behind `memo`, `forwardRef` and a context.
  *
+ * And what a larger paper brings: a list of ten thousand children, a component that draws itself again after its first
+ * drawing, components that return a list, a text, a number or nothing, a `memo` component left alone for the same
+ * props, steps that end on the characters written, and one element drawn in two places, which is refused.
+ *
  * Only React's generated ids are normalised (`useId` counts up across the page).
  */
 
 import '@/test/setup-dom.js';
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { act, Component, createContext, forwardRef, memo, useContext, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { act, Component, createContext, createRef, forwardRef, Fragment, memo, useContext, useEffect, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { sheetSvgText } from '@/components/viewer/sheets/sheet-export';
 import type { ProjectSheet } from '@/project/types';
@@ -48,26 +52,39 @@ function withoutGeneratedIds(text: string): string {
   });
 }
 
-/** The paper's text read from the page, React's way. */
-function fromPage(paper: ReactElement): string {
-  const svg = mount(paper).querySelector<SVGSVGElement>('svg[data-sheet-id]');
+/** The text of the paper that is in the page under `host`. */
+function readFrom(host: HTMLElement): string {
+  const svg = host.querySelector<SVGSVGElement>('svg[data-sheet-id]');
   assert.ok(svg, 'the paper is in the page');
   return withoutGeneratedIds(sheetSvgText(svg, SHEET));
 }
 
-/** The paper's text written with no element in the page, `nodes` at a step; and how many steps it took. */
-function asText(paper: ReactElement, nodes = 1_000_000): { text: string; steps: number } {
-  const records = new PaperRecords();
-  const host = mount(withoutElements(paper, records));
+/** The paper's text read from the page, React's way. */
+const fromPage = (paper: ReactElement): string => readFrom(mount(paper));
+
+/** The text of `paper` from what its components returned (`records`), `nodes` and `chars` at a step; and how many steps it took. */
+function textOf(paper: ReactElement, records: PaperRecords, nodes = 1_000_000, chars = Infinity): { text: string; steps: number } {
   if (records.needsReact !== null) throw new NeedsReact(records.needsReact);
-  assert.equal(host.childNodes.length, 0, 'React put nothing in the page');
   const drawnBy = (element: object) => records.of(element);
   const svg = paperElement(drawnBy(paper)?.out, SHEET.id, drawnBy);
   assert.ok(svg, 'the paper is among what the components returned');
   const writer = new SvgTextWriter(svg.props.children, drawnBy);
   let steps = 1;
-  while (!writer.step(nodes)) steps++;
+  while (!writer.step(nodes, chars)) steps++;
+  // Joined in pieces of the same size: the text is the same however it is joined.
+  let pieces = 1;
+  while (!writer.gather(chars)) pieces++;
+  assert.ok(chars === Infinity ? pieces === 1 : pieces >= 1);
   return { text: withoutGeneratedIds(documentAround(svg.props, SHEET, writer.text())), steps };
+}
+
+/** The paper's text written with no element in the page, `nodes` and `chars` at a step; and how many steps it took. */
+function asText(paper: ReactElement, nodes = 1_000_000, chars = Infinity): { text: string; steps: number } {
+  const records = new PaperRecords();
+  const host = mount(withoutElements(paper, records));
+  if (records.needsReact !== null) throw new NeedsReact(records.needsReact);
+  assert.equal(host.childNodes.length, 0, 'React put nothing in the page');
+  return textOf(paper, records, nodes, chars);
 }
 
 const Ink = createContext('#000');
@@ -158,5 +175,111 @@ describe('a paper written as text is the paper read from the page', () => {
     assert.match(refused(<image href="javascript:void(0)" />), /javascript/);
     assert.match(refused(<Old />), /Old/);
     assert.equal(refused(<g data-anything="1" />), 'written');
+  });
+
+  it('a list of ten thousand children, some of them components, is written as the page writes it', () => {
+    const Mark = ({ i }: { i: number }) => <circle cx={i} cy={0} r={0.5} />;
+    const Long = () => (
+      <Frame>
+        <g>{Array.from({ length: 10_000 }, (_, i) => (i % 500 === 0 ? <Mark key={i} i={i} /> : <path key={i} d={`M${i} 0L${i} 1`} />))}</g>
+        <g>{Array.from({ length: 2001 }, (_, i) => <line key={i} x1={i} y1={0} x2={i} y2={1} />)}</g>
+      </Frame>
+    );
+    const page = fromPage(<Long />);
+    const { text } = asText(<Long />);
+    assert.equal(text, page);
+    assert.deepEqual([text.match(/<circle /g)?.length, text.match(/<path /g)?.length, text.match(/<line /g)?.length], [20, 9980, 2001]);
+  });
+
+  it('a component that draws itself again after its first drawing is written as it was last drawn', () => {
+    function Late() {
+      const [n, setN] = useState(1);
+      useEffect(() => {
+        if (n < 3) setN(n + 1);
+      }, [n]);
+      return <g data-rows={n}>{Array.from({ length: n }, (_, i) => <Label key={i} text={`row ${i}`} />)}</g>;
+    }
+    const Settling = () => <Frame><Late /></Frame>;
+    const page = fromPage(<Settling />);
+    const { text } = asText(<Settling />);
+    assert.equal(text, page);
+    assert.ok(text.includes('data-rows="3"') && text.includes('row 2'), text);
+  });
+
+  it('components that return a list, a text, a number or nothing, a keyed Fragment, and a forwardRef under memo', () => {
+    const Many = () => [<rect key="a" x={0} y={0} width={1} height={1} />, <Label key="b" text="in a list" />];
+    const Word = () => 'a word & more';
+    const Count = () => 12;
+    const Nothing = () => null;
+    const refAmongProps: boolean[] = [];
+    const Framed = memo(forwardRef<SVGGElement, { children?: ReactNode }>(function Framed(props, ref) {
+      refAmongProps.push('ref' in props);
+      return <g ref={ref} data-framed="">{props.children}</g>;
+    }));
+    const Tops = () => (
+      <Frame>
+        <g><Many /></g>
+        <text><Word /></text>
+        <text>{'n = '}<Count /></text>
+        <g><Nothing /></g>
+        {['x', 'y'].map((k) => <Fragment key={k}><Label text={k} /><line x1={0} y1={0} x2={1} y2={1} /></Fragment>)}
+        <Framed ref={createRef<SVGGElement>()}><Label text="under memo and forwardRef" /></Framed>
+      </Frame>
+    );
+    const page = fromPage(<Tops />);
+    const { text } = asText(<Tops />);
+    assert.equal(text, page);
+    assert.ok(text.includes('in a list') && text.includes('a word &amp; more') && text.includes('n = 12') && text.includes('under memo and forwardRef'), text);
+    // The ref is given beside the props, as React gives it, both ways.
+    assert.deepEqual(refAmongProps, [false, false]);
+  });
+
+  it('a memo component is run again only for new props, and is written either way', () => {
+    let runs = 0;
+    const Counted = memo(function Counted({ text }: { text: string }) {
+      runs++;
+      return <text>{text}</text>;
+    });
+    const parent: { again: () => void } = { again: () => {} };
+    function Parent() {
+      const [n, setN] = useState(0);
+      parent.again = () => setN((v) => v + 1);
+      return <Frame><g data-n={n} /><Counted text="kept" /><Counted text={`changed ${n}`} /></Frame>;
+    }
+    const inPage = mount(<Parent />);
+    act(() => parent.again());
+    const page = readFrom(inPage);
+    assert.equal(runs, 3, 'in the page: the one whose props changed was run again');
+
+    runs = 0;
+    const records = new PaperRecords();
+    const paper = <Parent />;
+    mount(withoutElements(paper, records));
+    assert.equal(runs, 2);
+    act(() => parent.again());
+    assert.equal(runs, 3, 'under the recorders: only the one whose props changed was run again');
+    const { text } = textOf(paper, records);
+    assert.equal(text, page);
+    assert.ok(text.includes('data-n="1"') && text.includes('>kept<') && text.includes('>changed 1<'), text);
+  });
+
+  it('a step ends on the characters written as well as on the nodes, and the text is the same', () => {
+    const pen = `M0 0${'L1 1'.repeat(5000)}`;
+    const Pens = () => <Frame>{Array.from({ length: 10 }, (_, i) => <path key={i} d={pen} />)}</Frame>;
+    const whole = asText(<Pens />);
+    const byChars = asText(<Pens />, 1_000_000, 30_000);
+    assert.equal(byChars.text, whole.text);
+    assert.equal(whole.steps, 1);
+    assert.ok(byChars.steps >= 5, `${byChars.steps} steps for ten pens of ${pen.length} characters, 30000 a step`);
+    assert.equal(asText(<Pens />, 1_000_000, 1).text, whole.text);
+  });
+
+  it('one element drawn in two places is refused, not written twice from one record', () => {
+    const mark = <Label text="twice" />;
+    const Twice = () => <Frame>{mark}<g>{mark}</g></Frame>;
+    assert.throws(() => asText(<Twice />), (error: unknown) => error instanceof NeedsReact && /two places/.test(error.what));
+    // The same component as two elements is two drawings, each with its own record.
+    const Two = () => <Frame><Label text="twice" /><g><Label text="twice" /></g></Frame>;
+    assert.equal(asText(<Two />).text, fromPage(<Two />));
   });
 });

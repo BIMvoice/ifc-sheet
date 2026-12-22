@@ -48,7 +48,7 @@ export interface SlicedPaper {
 export interface SlicedSeams {
   /** Makes the holder of the pens' path data. */
   pens?: () => PenData;
-  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn; at each step of the text being written (`text`, `capture-text.ts`) and of its pieces being joined (`join`). */
+  /** Called at each step of a value being worked out, with its kind (`style`, `pens`, `symbols`), before the page's turn; and, for a text (`capture-text.ts`), before its paper settles (`settle`), at each step of the text being written (`text`) and of its pieces being joined (`join`). */
   step?: (label: string) => void;
   /** How many nodes the text writer writes in one step (`capture-text.ts`); default: its own. */
   textNodes?: number;

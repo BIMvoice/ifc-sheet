@@ -11,8 +11,10 @@
  * What is normalised, and nothing else: the ids React generates (`useId`), as in `capture-parity.fzk.test.tsx`.
  * Each way styles and pens from cold (the drawings are given as new objects before each).
  *
- * Two more cases: a Cancel while a sheet's text is being written stops there, and a paper holding something the
- * writer does not write is drawn into the page and read there.
+ * More cases: a Cancel stops the issue where it comes (while a value is worked out between two runs of the paper,
+ * while the paper settles, while its text is written); a paper holding something the writer does not write is drawn
+ * in slices, and the capture says so; and the capture's own check of a text against React's paper in the same page
+ * (`checkText`, what the measure in the browser asks for).
  *
  * Not on this set, so not compared here: road drawings, a site plan with its key plan, pictures and DXF linework under
  * a view, a colour scheme's hatch and coloured surfaces.
@@ -116,18 +118,65 @@ describe('a sheet written as text is the sheet drawn by React, on AC20-FZK-Haus'
     assert.equal(firstDifference(withoutGeneratedIds(whole.svgs.get(sheet.id)!), withoutGeneratedIds(react.svgs.get(sheet.id)!)), null);
   });
 
-  it('a paper holding something the writer does not write is drawn into the page instead, and reads as React\'s', async () => {
+  for (const at of ['pens', 'settle'] as const) {
+    it(`a Cancel ${at === 'pens' ? 'while a value is worked out between two runs of the paper' : 'while the paper settles'} stops the issue there: no text for the sheet, nothing left in the page, and the next is not started`, async () => {
+      const sheet = await settledSheetWithDrawing();
+      const other = useProjectStore.getState().sheets.find((s) => s.id !== sheet.id)!;
+      drawingsFromCold();
+      const before = inPage();
+      const stop = new AbortController();
+      const steps: string[] = [];
+      const started: string[] = [];
+      const texts: string[] = [];
+      const stopped = await captureSheets([sheet, other], {
+        paper: 'text', signal: stop.signal, onSheet: (_place, _total, s) => void started.push(s.id), onText: (s) => void texts.push(s.id),
+        slices: { step: (label) => { steps.push(label); if (label === at) stop.abort(); } },
+      });
+      assert.equal(stopped.cancelled, true);
+      assert.equal(steps.at(-1), at, `nothing went on after the step the Cancel came at: ${steps.join(' ')}`);
+      assert.equal(steps.filter((l) => l === at).length, 1);
+      assert.deepEqual([[...stopped.svgs.keys()], stopped.failed, started, texts], [[], [], [sheet.id], []], 'the sheet has no text and is not reported as failed; the next is not started');
+      assert.deepEqual(inPage(), [0, before[1]], 'nothing of the capture is left in the page');
+    });
+  }
+
+  it('the capture\'s own check draws a sheet written as text by React too, in the same page, and finds the two texts the same', async () => {
+    const sheet = await settledSheetWithDrawing();
+    const page = globalThis as { __ifcsheetPaperCheck?: boolean; __ifcsheetPaperReports?: unknown[] };
+    const before = inPage();
+    // Asked for as the measure in the browser asks: by the page.
+    page.__ifcsheetPaperCheck = true;
+    page.__ifcsheetPaperReports = [];
+    try {
+      const out = await captureSheets([sheet], { paper: 'text' });
+      assert.deepEqual([out.failed, out.sentBack, out.compared, out.different], [[], [], 1, []]);
+      assert.deepEqual(page.__ifcsheetPaperReports, [{ sheets: 1, written: 1, compared: 1, sentBack: [], different: [] }], 'the report is left where the measure reads it');
+      assert.ok([...(out.svgs.get(sheet.id) ?? '').matchAll(/<path\b[^>]*\sd="([^"]*)"/g)].some((m) => m[1].length > 100), 'its line work is in the text');
+    } finally {
+      delete page.__ifcsheetPaperCheck;
+      delete page.__ifcsheetPaperReports;
+    }
+    assert.deepEqual(inPage(), [0, before[1]], 'nothing of the capture is left in the page');
+    // Not asked for: no sheet is drawn twice.
+    const plain = await captureSheets([sheet], { paper: 'text' });
+    assert.deepEqual([plain.compared, plain.different], [0, []]);
+  });
+
+  it('a paper holding something the writer does not write is drawn in slices instead, the capture says which and why, and it reads as React\'s', async () => {
     const sheet = await settledSheetWithDrawing();
     // A logo whose address React replaces with one of its own: the writer refuses to guess it.
     useProjectStore.setState((s) => ({ titleBlock: { ...s.titleBlock, [LOGO_FIELD]: 'javascript:void(0)' } }));
     const before = inPage();
     const how: TextHow[] = [];
-    const text = await captureSheets([sheet], { paper: 'text', onText: (_sheet, h) => void how.push(h) });
+    const inSlices: string[] = [];
+    const text = await captureSheets([sheet], { paper: 'text', onText: (_sheet, h) => void how.push(h), onSliced: (s) => void inSlices.push(s.id) });
     assert.deepEqual(inPage(), [0, before[1]], 'nothing of the capture is left in the page');
     const react = await captureSheets([sheet], { paper: 'react' });
     assert.deepEqual([text.failed, react.failed, text.cancelled], [[], [], false]);
     assert.equal(how.length, 1);
     assert.ok('needsReact' in how[0] && /javascript/.test(how[0].needsReact), JSON.stringify(how[0]));
+    assert.deepEqual(inSlices, [sheet.id], 'it was drawn in slices, not in one transition');
+    assert.deepEqual(text.sentBack.map((b) => [b.sheet.id, /javascript/.test(b.reason)]), [[sheet.id, true]]);
     const a = text.svgs.get(sheet.id);
     const b = react.svgs.get(sheet.id);
     assert.ok(a && b, `${sheet.number} was drawn both ways`);

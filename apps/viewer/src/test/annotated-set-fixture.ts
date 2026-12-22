@@ -23,16 +23,10 @@ import type { ProjectSheet } from '@/project/types';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
 import { cloudDraft } from '@/whatchanged/cloud';
+import { withoutGeneratedIds } from '@/issue/paper-check';
 import type { LoadedPlanModel } from './discipline-plan-fixture';
 
-/** The text with React's generated ids (`:r1:`, `«r1»`, `_r_1_`, by React version) each replaced by its order of first appearance. */
-export function withoutGeneratedIds(text: string): string {
-  const seen = new Map<string, string>();
-  return text.replace(/:r[0-9a-z]+:|«r[0-9a-z]+»|_r_[0-9a-z]+_/g, (id) => {
-    if (!seen.has(id)) seen.set(id, `generated-id-${seen.size}`);
-    return seen.get(id)!;
-  });
-}
+export { withoutGeneratedIds };
 
 /** Where two texts first differ, with what stands around it in each; null when they are the same. */
 export function firstDifference(a: string, b: string, names: [string, string] = ['text', 'react']): string | null {

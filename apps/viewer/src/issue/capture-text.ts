@@ -59,6 +59,7 @@ export async function drawText(
   if (records.needsReact !== null) return { needsReact: records.needsReact };
   if (drawn === 'timeout' || drawn === 'aborted') return drawn;
   const settled = phase('paper-settle');
+  seams.step?.('settle');
   await settle();
   settled();
   if (signal?.aborted) return 'aborted';

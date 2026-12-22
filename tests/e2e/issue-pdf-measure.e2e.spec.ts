@@ -26,6 +26,10 @@
  *                         `text`: their text is written with no element in the page (`capture-text.ts`; the pieces are
  *                         `paper-render`, `paper-style`, `paper-pens`, `paper-symbols`, `paper-settle`, `paper-text`);
  *                         default: in one React transition each
+ *   IFCSHEET_PDF_PARITY   with `text`, each sheet written as text is also drawn by React in the same page and the two
+ *                         texts are compared (the piece `parity-check`); the run fails, after printing, if a sheet
+ *                         differs. On by default with `text`; `0` leaves it out, for timings and long tasks that are
+ *                         the `text` way's alone
  *   IFCSHEET_PDF_ANNOTATE=1  annotate the whole set (tags, dimensions, levels) before issuing it
  *   IFCSHEET_PDF_GC=1     also record the browser's garbage collections and print the largest heap one found and one
  *                         left during the PDF step (the live heap's peak); the trace of a long run is large
@@ -33,6 +37,10 @@
  * The heap is read from outside every 50 ms, but the page answers only between two sheets, so the samples are the heap
  * as each sheet starts: what the PDF holds so far, not the top of a sheet's own work. The garbage-collection figures
  * do not have that gap.
+ *
+ * With `text` it also prints how many sheets were written as text, each sheet that was drawn in slices instead with
+ * what the writer does not write, and, with the check, how many sheets were compared with React's paper and each one
+ * that differs: the first character that is not the same and about eighty characters around it in each text.
  */
 
 import { mkdirSync, statSync } from 'node:fs';
@@ -77,6 +85,15 @@ function attribute(tasks: { start: number; duration: number }[], spans: Span[]):
   });
 }
 
+/** What a capture leaves for this measure (`PaperReport` in `apps/viewer/src/issue/paper-check.ts`). */
+interface PaperReport {
+  sheets: number;
+  written: number;
+  sentBack: { sheet: string; reason: string }[];
+  compared: number;
+  different: { sheet: string; where: { offset: number; lengths: [number, number]; text: string; react: string } | string }[];
+}
+
 interface TraceEvent { name?: string; ts?: number; pid?: number; tid?: number; args?: { usedHeapSizeBefore?: number; usedHeapSizeAfter?: number } }
 
 test.use({ viewport: { width: 1400, height: 900 } });
@@ -89,6 +106,9 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
   // How the issue draws a sheet's paper (`CaptureOptions.paper`), when the run names one.
   const paper = process.env.IFCSHEET_PDF_PAPER;
   if (paper === 'sliced' || paper === 'text') await page.addInitScript((mode) => { (window as unknown as { __ifcsheetPaper?: string }).__ifcsheetPaper = mode; }, paper);
+  // With `text`: every sheet is also drawn by React in the same page and the two texts are compared (`CaptureOptions.checkText`).
+  const parity = paper === 'text' && process.env.IFCSHEET_PDF_PARITY !== '0';
+  if (parity) await page.addInitScript(() => { (window as unknown as { __ifcsheetPaperCheck?: boolean }).__ifcsheetPaperCheck = true; });
   // The issue leaves a measure per piece of its work, and every long task of the page is kept.
   await page.addInitScript(() => {
     const w = window as unknown as { __ifcsheetIssueTimeline?: boolean; __ifcsheetLongTasks?: { start: number; duration: number }[] };
@@ -161,6 +181,7 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
     spans: performance.getEntriesByType('measure').filter((m) => m.name.startsWith(prefix))
       .map((m) => ({ name: m.name.slice(prefix.length), start: m.startTime, duration: m.duration, sheet: String((m as PerformanceMeasure).detail ?? '') })),
   }), PHASE);
+  const papers = await page.evaluate(() => (window as unknown as { __ifcsheetPaperReports?: PaperReport[] }).__ifcsheetPaperReports ?? []);
   const tasks = (timeline.tasks ?? []).filter((t) => t.start + t.duration > clickedAt);
   const stalls = attribute(tasks, timeline.spans);
   const over = stalls.filter((s) => s.duration > STALL_MS).sort((a, b) => b.duration - a.duration);
@@ -197,7 +218,11 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
       longestMs: Math.round(Math.max(0, ...tasks.map((t) => t.duration))), totalMs: Math.round(tasks.reduce((sum, t) => sum + t.duration, 0)),
       over200ByPieceMs: Object.fromEntries(Object.entries(byPiece).map(([k, v]) => [k, Math.round(v)])),
     },
+    papers,
   };
+  const sum = (of: (p: PaperReport) => number) => papers.reduce((n, p) => n + of(p), 0);
+  const sentBack = papers.flatMap((p) => p.sentBack);
+  const different = papers.flatMap((p) => p.different);
   console.log('--- issue PDF measure ---');
   console.log(`model            ${MODEL}`);
   console.log(`paper            ${paper === 'sliced' || paper === 'text' ? paper : 'react'}`);
@@ -221,5 +246,27 @@ test('measure: the whole default set issued as PDF', async ({ page, browser }) =
     }
     if (over.length > 40) console.log(`    and ${over.length - 40} more`);
   }
+  if (paper === 'text') {
+    if (papers.length === 0) console.log('written as text  the capture left no report (was the set drawn as text?)');
+    else console.log(`written as text  ${sum((p) => p.written)} of ${sum((p) => p.sheets)} sheets; ${sentBack.length} drawn in slices instead`);
+    for (const back of sentBack) console.log(`    ${back.sheet.padEnd(10)} ${back.reason}`);
+    if (!parity) console.log('text parity      not checked (IFCSHEET_PDF_PARITY=0)');
+    else {
+      console.log(`text parity      ${sum((p) => p.compared)} sheets also drawn by React in this page; ${different.length} differ (the times and long tasks above include this check, piece parity-check)`);
+      for (const { sheet, where } of different) {
+        if (typeof where === 'string') {
+          console.log(`    ${sheet.padEnd(10)} ${where}`);
+          continue;
+        }
+        console.log(`    ${sheet.padEnd(10)} first difference at character ${where.offset} (lengths: text ${where.lengths[0]}, React ${where.lengths[1]})`);
+        console.log(`      text   ${JSON.stringify(where.text)}`);
+        console.log(`      React  ${JSON.stringify(where.react)}`);
+      }
+    }
+  }
   console.log(`JSON ${JSON.stringify(result)}`);
+  if (parity) {
+    expect(sum((p) => p.compared), 'sheets were written as text and compared with React\'s paper').toBeGreaterThan(0);
+    expect(different.map((d) => d.sheet), 'sheets whose text differs from React\'s in this browser').toEqual([]);
+  }
 });
