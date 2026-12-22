@@ -15,6 +15,7 @@
 
 import { addStoreyToStore, fromNativeLength, resolveSpatialAnchor } from '@ifc-lite/create';
 import type { IfcDataStore } from '@ifc-lite/parser';
+import { storeyBuildings } from '@bimvoice/ifcsheet';
 import { useViewerStore } from '@/store';
 import { modelEditTarget, recordModellingEdit } from '@/store/slices/mutation-modelling-records';
 import { ensureStoreyPlacement } from '@/store/slices/storeyPlacement';
@@ -69,16 +70,20 @@ export function modelLevels(modelId: string): ModelLevel[] {
   if (!ds || !hierarchy) return [];
   const view = state.mutationViews.get(modelId);
   const frame = state.models.get(modelId)?.geometryResult?.coordinateInfo;
+  // The building each storey stands in names two buildings' storeys of one name apart (`levelsFromStoreys`), as the engine's do.
+  const buildings = storeyBuildings(hierarchy.project);
   const levels: ModelLevel[] = [];
   for (const id of hierarchy.byStorey.keys()) {
     if (view?.isDeleted(id)) continue;
     const renamed = view?.getAttributeMutationsForEntity(id).find((m) => m.name === 'Name')?.value;
+    const building = buildings.get(id);
     levels.push({
       expressId: id,
       name: (typeof renamed === 'string' && renamed) || ds.entities.getName(id) || `Storey #${id}`,
       elevation: hierarchy.storeyElevations.get(id) ?? 0,
       globalId: ds.entities.getGlobalId(id) || undefined,
       ...floorOf(ds, id, frame),
+      ...(building !== undefined ? { building } : {}),
       created: false,
     });
   }

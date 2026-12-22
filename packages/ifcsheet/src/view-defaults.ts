@@ -40,6 +40,8 @@ export interface StoreyInput {
   globalId?: string;
   /** The storey's floor in the drawing frame (`ProjectLevel.floorY`), when its placement resolves. */
   floorY?: number;
+  /** The name of the building the storey stands in (`storeyBuildings`): what tells two buildings' storeys of one name apart. */
+  building?: string;
 }
 
 /** Where a level's floor is in the drawing frame: the frame plan cuts, work planes and bands are in. */
@@ -67,7 +69,7 @@ export function defaultPlanCutHeight(level: Pick<ProjectLevel, 'elevation' | 'fl
   const floor = levelFloorY(level);
   let gap = Infinity;
   for (const other of levels) {
-    if (sameElevation(other.elevation, level.elevation)) continue;
+    if (sameLevel(other, level)) continue;
     const d = levelFloorY(other) - floor;
     if (d > 0 && d < gap) gap = d;
   }
@@ -88,35 +90,110 @@ export function planDepthBelowCut(viewDepth: number, cut: number, modelTop: numb
 }
 
 /**
- * Merge storeys from every model into levels: storeys within
- * {@link LEVEL_MATCH_TOLERANCE_M} of each other are one level (the shortest
- * name wins), sorted top-down like a project browser lists them.
+ * Merge storeys from every model into levels: storeys that are one level
+ * ({@link sameLevel}: their stated elevations, and their floors when both
+ * resolve, within {@link LEVEL_MATCH_TOLERANCE_M}) are one level (the shortest
+ * name wins), sorted top-down like a project browser lists them. Levels left
+ * with one name are named with their buildings ({@link nameByBuilding}).
  */
 export function levelsFromStoreys(storeys: readonly StoreyInput[]): ProjectLevel[] {
   const levels: ProjectLevel[] = [];
+  // The building of the storey each level takes its name from.
+  const buildingOf = new Map<ProjectLevel, string | undefined>();
   const sorted = [...storeys].sort((a, b) => a.elevation - b.elevation);
   for (const storey of sorted) {
-    const match = levels.find((l) => sameElevation(l.elevation, storey.elevation));
+    const match = levels.find((l) => sameLevel(l, storey));
     if (match) {
       if (storey.globalId && !match.storeyGlobalIds.includes(storey.globalId)) match.storeyGlobalIds.push(storey.globalId);
       // The shortest name, and of two as short the first in alphabetical order: the same level whichever model lists it first (#863).
-      if (storey.name.length < match.name.length || (storey.name.length === match.name.length && storey.name < match.name)) match.name = storey.name;
+      if (storey.name.length < match.name.length || (storey.name.length === match.name.length && storey.name < match.name)) {
+        match.name = storey.name;
+        buildingOf.set(match, storey.building);
+      }
       if (match.floorY === undefined && storey.floorY !== undefined) match.floorY = storey.floorY;
       continue;
     }
-    levels.push({ name: storey.name, elevation: storey.elevation, storeyGlobalIds: storey.globalId ? [storey.globalId] : [], ...(storey.floorY !== undefined ? { floorY: storey.floorY } : {}) });
+    const level: ProjectLevel = { name: storey.name, elevation: storey.elevation, storeyGlobalIds: storey.globalId ? [storey.globalId] : [], ...(storey.floorY !== undefined ? { floorY: storey.floorY } : {}) };
+    levels.push(level);
+    buildingOf.set(level, storey.building);
   }
-  return levels.sort((a, b) => b.elevation - a.elevation);
+  nameByBuilding(levels, buildingOf);
+  // Two levels of one stated elevation (two buildings at different heights): the higher floor first.
+  return levels.sort((a, b) => b.elevation - a.elevation || (b.floorY ?? b.elevation) - (a.floorY ?? a.elevation));
+}
+
+/**
+ * Levels left with one name, two buildings' "Ground" at different heights, are each named with their building: "Ground (House
+ * A)", "Ground (House B)". Only when every one of them has a building and no two the same one; else they keep the name, and
+ * their plans are told apart as any two views of one name are (`uniqueViewName`). The storeys of a model of one building share
+ * their building, so its levels keep their names.
+ */
+function nameByBuilding(levels: readonly ProjectLevel[], buildingOf: ReadonlyMap<ProjectLevel, string | undefined>): void {
+  const byName = new Map<string, ProjectLevel[]>();
+  for (const level of levels) {
+    const key = level.name.trim().toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), level]);
+  }
+  for (const same of byName.values()) {
+    if (same.length < 2) continue;
+    const buildings = same.map((l) => buildingOf.get(l)?.trim() ?? '');
+    if (buildings.some((b) => !b) || new Set(buildings.map((b) => b.toLowerCase())).size < buildings.length) continue;
+    for (const [i, level] of same.entries()) level.name = `${level.name} (${buildings[i]})`;
+  }
 }
 
 export function sameElevation(a: number, b: number): boolean {
   return Math.abs(a - b) < LEVEL_MATCH_TOLERANCE_M;
 }
 
+/**
+ * Whether two storeys, or levels, are one level: their stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their
+ * floors in the drawing frame (`floorY`) too when both resolve. `IfcBuildingStorey.Elevation` is relative to its own building,
+ * so two buildings on a slope both state 0.0 for floors metres apart: the floors tell them apart. Without a floor, the stated
+ * elevation alone, as before.
+ */
+export function sameLevel(a: Pick<ProjectLevel, 'elevation' | 'floorY'>, b: Pick<ProjectLevel, 'elevation' | 'floorY'>): boolean {
+  if (!sameElevation(a.elevation, b.elevation)) return false;
+  return a.floorY === undefined || b.floorY === undefined || sameElevation(a.floorY, b.floorY);
+}
+
+/**
+ * The loaded level a stored one stands for (a plan's, a cut-away's): the one that holds one of its storeys, else the first at
+ * its stated elevation (a level with no storey ids, or a model whose GlobalIds changed).
+ */
+export function resolveLevel<L extends Pick<ProjectLevel, 'elevation' | 'storeyGlobalIds'>>(stored: Pick<ProjectLevel, 'elevation' | 'storeyGlobalIds'>, levels: readonly L[]): L | undefined {
+  const byId = levels.find((l) => l.storeyGlobalIds.some((g) => stored.storeyGlobalIds.includes(g)));
+  return byId ?? levels.find((l) => sameElevation(l.elevation, stored.elevation));
+}
+
 /** The level a plan view resolves to among the loaded ones, if any. */
 export function resolvePlanLevel(view: PlanProjectView, levels: readonly ProjectLevel[]): ProjectLevel | undefined {
-  const byId = levels.find((l) => l.storeyGlobalIds.some((g) => view.level.storeyGlobalIds.includes(g)));
-  return byId ?? levels.find((l) => sameElevation(l.elevation, view.level.elevation));
+  return resolveLevel(view.level, levels);
+}
+
+/**
+ * Whether `view` is a plan of `level`: the level it resolves to among all the loaded `levels`, not among `level` alone, where
+ * the elevation fallback would take one building's "Ground" plan for the other's at the same stated elevation.
+ */
+export function isPlanOf(view: PlanProjectView, level: ProjectLevel, levels: readonly ProjectLevel[]): boolean {
+  return resolvePlanLevel(view, levels) === level;
+}
+
+/** The levels of `levels` that none of `plans` is a plan of ({@link isPlanOf}), in their order. */
+export function levelsWithoutPlan(plans: readonly PlanProjectView[], levels: readonly ProjectLevel[]): ProjectLevel[] {
+  const drawn = new Set(plans.map((p) => resolvePlanLevel(p, levels)));
+  return levels.filter((level) => !drawn.has(level));
+}
+
+/**
+ * Whether two plans are of one storey, as a set lists them (`allPlans`): they name a storey in common; when either names none,
+ * their stated elevations are one. Two buildings' storeys stating one elevation are named by different storeys, and stay apart.
+ */
+export function plansOfOneLevel(a: Pick<PlanProjectView, 'level'>, b: Pick<PlanProjectView, 'level'>): boolean {
+  const ids = a.level.storeyGlobalIds;
+  const other = b.level.storeyGlobalIds;
+  if (ids.length > 0 && other.length > 0) return ids.some((g) => other.includes(g));
+  return sameElevation(a.level.elevation, b.level.elevation);
 }
 
 /** `base`, or `base (2)`, `base (3)`… — the first name no other view uses (case-insensitive). */
@@ -162,7 +239,7 @@ export function defaultViews(levels: readonly ProjectLevel[], now = Date.now()):
 export function syncDefaultViews(views: readonly ProjectView[], levels: readonly ProjectLevel[], now = Date.now()): readonly ProjectView[] {
   // A discipline plan is a plan of its level for its discipline only: the level still gets its own.
   const plans = views.filter((v): v is PlanProjectView => v.kind === 'plan' && !v.discipline);
-  const missing = levels.filter((level) => !plans.some((p) => resolvePlanLevel(p, [level])));
+  const missing = levelsWithoutPlan(plans, levels);
   if (missing.length === 0) return views;
   const next = [...views];
   for (const level of missing) next.push(planViewFor(level, next, now, levels));
