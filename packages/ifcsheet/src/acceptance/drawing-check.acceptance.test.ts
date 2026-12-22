@@ -124,7 +124,9 @@ const NEAR_MM = 2;
 
 /** Whether `line` is the fault `pinnedLine` pins: the same line but for a place at most `NEAR_MM` away on each axis. */
 function sameFault(pinnedLine: string, line: string): boolean {
+  // @source-text-assertion-ok the place in a pinned fault line of the .txt snapshot (data, not source), as `pinned` reads it
   const a = PLACE.exec(pinnedLine);
+  // @source-text-assertion-ok the place in a fault line this run found, no source is read
   const b = PLACE.exec(line);
   if (!a || !b || pinnedLine.replace(PLACE, ' at _:') !== line.replace(PLACE, ' at _:')) return false;
   return Math.abs(Number(a[1]) - Number(b[1])) <= NEAR_MM && Math.abs(Number(a[2]) - Number(b[2])) <= NEAR_MM;
