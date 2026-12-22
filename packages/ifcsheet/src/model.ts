@@ -248,6 +248,15 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
       }
     }
   }
+  return modelOfStores(ds, meshes, frame, options);
+}
+
+/**
+ * A model that is already parsed and meshed, as `openModel` hands it on: its storeys, the building's meshes and the extent the set is
+ * measured on, read from `ds` and `meshes` by the one reading. `openModel` ends here, and the app's drawing check starts here from
+ * its own stores (#994), so the two lay a set out on the same extent. `meshes` are in the frame `frame` says (absent for IFCX).
+ */
+export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['coordinateInfo'] | undefined, options: OpenModelOptions = {}): OpenedModel {
   const storeys = storeysOf(ds, frame);
   const ids = buildingIds(ds, storeys, meshes);
   const includeFarElements = options.includeFarElements === true;

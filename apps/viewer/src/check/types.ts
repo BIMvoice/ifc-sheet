@@ -45,6 +45,9 @@ export interface Finding {
 }
 
 /** An element a plan shows: its GlobalId and IFC class. */
+/** Where a finding is: what going to it reads. A drafting fault of the drawing check (`drawing-faults.ts`) has a place too, and is gone to the same way. */
+export type FindingPlace = Pick<Finding, 'sheetId' | 'viewId' | 'draftId' | 'guids' | 'box'>;
+
 export interface PlanElement { guid: string; className: string }
 
 /** Everything the checks read; the app fills it from its stores (`collect.ts`). */

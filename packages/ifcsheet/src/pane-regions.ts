@@ -18,6 +18,7 @@
  */
 
 import { signedDepth, type SectionPlaneConfig } from '@ifc-lite/drawing-2d';
+import { boxFinder } from './box-finder.js';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { DraftShape } from './draft-types.js';
 import { worldToDrawing } from './drawing-frame.js';
@@ -132,6 +133,8 @@ export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig
   let tri = new Float64Array(STRIDE * 4096);
   let owner = new Int32Array(4096);
   let count = 0;
+  // Asked for every mesh and every triangle: through a grid of the boxes, not through every box (`box-finder.ts`).
+  const meetsBox = boxFinder(boxes);
   for (const mesh of meshes) {
     if ((!withGlass && isGlassMesh(mesh)) || (mesh.geometryClass ?? 0) === 2 || (mesh.ifcType && notSurface(mesh.ifcType)) || !shown(mesh)) continue;
     const { positions, indices, origin } = mesh;
@@ -145,13 +148,13 @@ export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig
       px[i] = p.x; py[i] = p.y; pd[i] = -signedDepth(w, plane);
       mx0 = Math.min(mx0, p.x); mx1 = Math.max(mx1, p.x); my0 = Math.min(my0, p.y); my1 = Math.max(my1, p.y);
     }
-    if (!boxes.some((b) => mx0 <= b.x1 && mx1 >= b.x0 && my0 <= b.y1 && my1 >= b.y0)) continue;
+    if (!meetsBox(mx0, my0, mx1, my1)) continue;
     for (let t = 0; t + 2 < indices.length; t += 3) {
       const a = indices[t], b = indices[t + 1], c = indices[t + 2];
       const d2 = Math.max(pd[a], pd[b], pd[c]);
       if (d2 < 0) continue;
       const x0 = Math.min(px[a], px[b], px[c]), x1 = Math.max(px[a], px[b], px[c]), y0 = Math.min(py[a], py[b], py[c]), y1 = Math.max(py[a], py[b], py[c]);
-      if (!boxes.some((q) => x0 <= q.x1 && x1 >= q.x0 && y0 <= q.y1 && y1 >= q.y0)) continue;
+      if (!meetsBox(x0, y0, x1, y1)) continue;
       if (count === owner.length) {
         const bigger = new Float64Array(tri.length * 2); bigger.set(tri); tri = bigger;
         const more = new Int32Array(owner.length * 2); more.set(owner); owner = more;

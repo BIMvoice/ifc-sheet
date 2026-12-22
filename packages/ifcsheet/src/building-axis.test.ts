@@ -71,6 +71,20 @@ describe('wallAxisRotation', () => {
     expect(wallAxisRotation([])).toBeNull();
   });
 
+  it('reads the same rotation, to its last digit, whatever order the wall meshes come in', () => {
+    // Walls of uneven sizes a few tenths of a degree apart, as a model's are: their areas add up to other last digits in another
+    // order (of these six meshes' 720 orders, 276 gave a rotation one digit off the other 444's, before the walls were put in order).
+    const faces: [number, number][][] = [[[30.2, 4.1], [120.1, 2.3]], [[29.9, 7.7]], [[30.4, 1.3], [210.3, 5.9]], [[119.8, 3.7]], [[30.05, 6.1], [299.7, 0.9]], [[30.15, 2.9]]];
+    const orders = <T,>(items: T[]): T[][] => (items.length < 2 ? [items] : items.flatMap((item, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest])));
+    // Each wall its own element, then all of them one element's meshes (told apart by their geometry alone).
+    for (const idOf of [(i: number) => 10 + i, () => 7]) {
+      const walls = faces.map((f, i) => ({ ...wallMesh(f), expressId: idOf(i) }));
+      const read = new Set(orders(walls).map((order) => wallAxisRotation(order)));
+      expect(read.size).toBe(1);
+      expect([...read][0]! / DEG).toBeCloseTo(30.1, 0);
+    }
+  });
+
   it('a stated site rotation wins; a square or absent one falls to the walls', () => {
     const walls = [wallMesh([[30, 10], [120, 6]])];
     expect(buildingRotationOf(48 * DEG, walls)).toBeCloseTo(48 * DEG, 12);
