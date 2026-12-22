@@ -8,7 +8,7 @@
  * it with `svgToDxf`. Both are DXF R2000, name their layers from the one CAD layer standard (`@bimvoice/ifcsheet/dxf`), and carry the same TEXT.
  * Two differences remain, both explained below: the drawing numbers in the rings before the view titles, and the marks of the two sections the
  * app's default set holds and the CLI's generated set does not. A project's own CAD rules are held by the
- * engine's `sheet-dxf.test.ts`.
+ * engine's `sheet-dxf.test.ts`. A wall cut hatched with its material's pattern is a HATCH of that pattern on both sides (the last test).
  */
 
 import '@/test/setup-dom.js';
@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { EXIT, run } from '@bimvoice/ifcsheet/cli';
 import { commitDrafts, newDraft } from '@/drafting/draft-store';
 import { addLayer } from '@/project/drafting-standards';
+import { setMaterial } from '@/project/materials';
 import { projectDocument } from '@/project/project-store';
 import { serializeProject } from '@/project/project-file';
 import { setExtent } from '@/draft-set/body';
@@ -32,6 +33,8 @@ import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
+import { DEFAULT_DXF_EXPORT } from '@bimvoice/ifcsheet/dxf';
+import { useDxfExportOptions } from './dxf-export-options';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 
 /** One entity of a DXF text: its type, layer and TEXT value, read from the group codes. */
@@ -61,6 +64,9 @@ const textsOf = (entities: readonly Entity[]) => entities.filter((e) => e.type =
 /** What draws a mark on REFERENCES now: its block's INSERT with the values that follow it (DXF audit, marks), or a loose line or text. */
 const MARK_ENTITIES = new Set(['LINE', 'TEXT', 'INSERT', 'ATTRIB', 'SEQEND']);
 
+/** The material the model's walls are made of (`materials-table.fzk.test.tsx`). */
+const WALL_MATERIAL = 'Leichtbeton 102890359';
+
 const WASM = new URL('../../../../../../packages/wasm/pkg/ifc-lite_bg.wasm', import.meta.url);
 const skip = planModelMissing(FZK_HAUS) || (existsSync(WASM) ? false : 'the wasm bundle is not built: run `pnpm build:wasm:fetch`');
 
@@ -76,7 +82,10 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     publishDrawingRuntime(null);
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
-  afterEach(() => resetProject());
+  afterEach(() => {
+    resetProject();
+    useDxfExportOptions.setState({ ...DEFAULT_DXF_EXPORT }, true);
+  });
 
   // happy-dom has no layout and does not map presentation attributes to computed style, which the DXF walker needs: a screen CTM (the identity: the sheet's units are
   // millimetres, only the layers and the text are compared here, not the places) and the stroke and fill an element's attributes give.
@@ -95,7 +104,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   });
 
   /** The app's A-101, as the DXF button writes it. */
-  async function appDxf(draft?: { layer: string; dimension?: true; level?: true; curved?: true }): Promise<string> {
+  async function appDxf(draft?: { layer: string; dimension?: true; level?: true; curved?: true }, hatch?: string): Promise<string> {
     resetProject();
     clearDraftHistory();
     useViewDrawings.setState({ byView: {} });
@@ -106,7 +115,10 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     assert.ok(startDrawingSet(meshes, extent), 'the Wall lays out a set');
     for (const view of useProjectStore.getState().views) {
       if (view.kind === '3d') continue;
-      const drawing = await model.planOf(view);
+      // A view holds its drawing as generated (`ViewDrawingHost`); the sheet styles it and joins its like cut faces (`useSheetContent`). The fixture's
+      // default hands it styled and joined already, which only reads the same while no material hatches the cut: a material's hatch is made per cut
+      // face before the join, so with one the sheet gets what the app gives it, the drawing before styling (`references`).
+      const drawing = await model.planOf(view, hatch ? { references: true } : undefined);
       useViewDrawings.setState((s) => ({ byView: { ...s.byView, [view.id]: { ...EMPTY_VIEW_DRAWING, drawing, status: 'ready' } } }));
     }
     const sheet = useProjectStore.getState().sheets.find((s) => s.number === 'A-101');
@@ -127,18 +139,20 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
           newDraft(vp.viewId, layerId, { type: 'angular', c: { x: vp.center.x, y: vp.center.y + 2 }, a: { x: vp.center.x + 1.5, y: vp.center.y + 2 }, b: { x: vp.center.x, y: vp.center.y + 3.5 }, at: { x: vp.center.x + 0.8, y: vp.center.y + 2.8 }, height: 0.25 }),
         ] : [])]);
     }
+    // The model's walls drawn by their material (`WALL_MATERIAL`): a row of the project's materials table gives it a hatch.
+    if (hatch) setMaterial(WALL_MATERIAL, { hatch, hatchScale: 1 });
     const captured = await captureSheets([sheet], { dxf: true });
     assert.deepEqual(captured.failed, []);
     return Buffer.from(captured.dxfs.get(sheet.id) ?? []).toString('latin1');
   }
 
   /** `ifcsheet build FZK --dxf`: the file the CLI wrote for A-101. */
-  async function cliDxf(project = false): Promise<string> {
+  async function cliDxf(project = false, more: readonly string[] = []): Promise<string> {
     const out = mkdtempSync(join(dir, 'run-'));
     const err: string[] = [];
     // The project the app holds now, saved as the app saves it (`build --project`): its drafts, the section marks and the hand-drawn line among them.
     const saved = project ? ['--project', (writeFileSync(join(out, 'set.ifcsheet'), serializeProject(projectDocument())), join(out, 'set.ifcsheet'))] : [];
-    const code = await run(['build', FZK_HAUS, ...saved, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf')], { stdout: () => undefined, stderr: (t) => void err.push(t) });
+    const code = await run(['build', FZK_HAUS, ...saved, '--out', join(out, 'set.pdf'), '--dxf', join(out, 'dxf'), ...more], { stdout: () => undefined, stderr: (t) => void err.push(t) });
     assert.equal(code, EXIT.ok, err.join(''));
     return readFileSync(join(out, 'dxf', 'A-101.dxf')).toString('latin1');
   }
@@ -265,7 +279,75 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       assert.equal(loose.filter((e) => e.type !== 'TEXT').length, 1, `${side}: one loose line, the hand-drawn one (${loose.map((e) => e.type).join(", ")})`);
     }
   });
+  it('write a wall cut by its material\'s pattern as HATCH entities of that pattern, the same on both sides, and no loose stroke (DXF audit, material patterns)', async () => {
+    const app = patternHatchesOf(await appDxf(undefined, 'BRICKCUT2'));
+    const cli = patternHatchesOf(await cliDxf(true));
+    assert.ok(cli.hatches.length > 0, 'the CLI writes the walls\' hatch as HATCH entities');
+    assert.equal(app.hatches.length, cli.hatches.length, 'one HATCH per hatched cut face as the sheet shows it, on both sides');
+    // The same regions: every HATCH of the app stands where one of the CLI's does (its boundary's box, to a twentieth of a millimetre). Walls
+    // joined round a corner are one region on both sides, the corner's outline, not a region per wall.
+    const left = [...cli.hatches];
+    for (const h of app.hatches) {
+      const at = left.findIndex((c) => c.box.every((v, i) => Math.abs(v - h.box[i]) <= 0.05));
+      assert.ok(at >= 0, `the app's region ${h.box.map((v) => v.toFixed(2)).join(' ')} (${h.vertices} points) is one of the CLI's: ${left.map((c) => c.box.map((v) => v.toFixed(2)).join(' ')).join('; ')}`);
+      left.splice(at, 1);
+    }
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      // Each is the pattern itself: named, type 1 (76) as ever, not solid and not associative (70, 71 = 0), with its two line families in the file.
+      assert.deepEqual([...new Set(file.hatches.map((h) => `${h.name} ${h.type} ${h.solid} ${h.associative} ${h.families.length}`))], ['BRICKCUT2 1 0 0 2'], side);
+      // And nothing else stands on the hatch layer: the strokes that draw the pattern on the sheet are not in the file.
+      assert.deepEqual(file.loose, [], `${side}: no stroke of the pattern is written as a line`);
+    }
+    assert.deepEqual([...new Set(app.hatches.map((h) => h.layer))], [...new Set(cli.hatches.map((h) => h.layer))]);
+    // The same pattern data: the scale (a pattern unit is a tenth of a metre, at the plans' scale on paper), and each line's angle, its step
+    // to the next line and its dashes. A plan's y runs down the paper, so the 45 degree lines fall, as the sheet draws them.
+    const data = (file: typeof app) => [...new Set(file.hatches.map((h) => `${h.scale.toFixed(3)} ${h.families.map((f) => `${f.angle} ${f.dx.toFixed(3)} ${f.dy.toFixed(3)} [${f.dashes.join(' ')}]`).join(' | ')}`))].sort();
+    assert.deepEqual(data(app), data(cli));
+    assert.ok(cli.hatches.every((h) => h.scale > 0 && h.families.every((f) => f.angle === -45)), `the pattern as the plan shows it (${data(cli).join('; ')})`);
+  });
+
+  // The way back for a reader that shows no HATCH pattern (FreeCAD 1.1.3 imports the file and draws none): `--dxf-hatches strokes` and
+  // the app's DXF option "Strokes" write the pattern as the lines the sheet draws it with, as before the pattern HATCH, and the same lines.
+  it('with hatches as strokes, write the wall\'s pattern as its strokes and no pattern HATCH, the same on both sides', async () => {
+    useDxfExportOptions.setState({ hatches: 'strokes' });
+    const app = await appDxf(undefined, 'BRICKCUT2');
+    const cli = await cliDxf(true, ['--dxf-hatches', 'strokes']);
+    for (const [side, file] of [['app', app], ['cli', cli]] as const) {
+      assert.deepEqual(patternHatchesOf(file).hatches, [], `${side}: no pattern HATCH`);
+      assert.ok(hatchStrokesOf(file).length > 50, `${side}: the pattern's strokes are on the hatch layer (${hatchStrokesOf(file).length})`);
+    }
+    // The same strokes, segment by segment to a fiftieth of a millimetre: the app may write two strokes that meet in line as one polyline
+    // where the CLI writes two lines, and an end may differ in the last written digit.
+    const left = hatchStrokesOf(cli);
+    const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 0.02);
+    for (const seg of hatchStrokesOf(app)) {
+      const at = left.findIndex((c) => near(c, seg) || near(c, [seg[2], seg[3], seg[0], seg[1]]));
+      assert.ok(at >= 0, `the app's stroke ${seg.map((v) => v.toFixed(2)).join(' ')} is one of the CLI's`);
+      left.splice(at, 1);
+    }
+    assert.deepEqual(left, [], 'every stroke of the CLI is one of the app\'s');
+  });
 });
+
+/** The stroke segments on the hatch layer of a DXF (`x0 y0 x1 y1`), a polyline's taken segment by segment. */
+function hatchStrokesOf(dxf: string): number[][] {
+  const l = dxf.split(/\r?\n/).map((v) => v.trim());
+  const start = l.findIndex((v, i) => v === 'ENTITIES' && l[i - 1] === '2');
+  const out: number[][] = [];
+  let type = '', codes: [string, string][] = [];
+  const flush = () => {
+    if (codes.find(([c]) => c === '8')?.[1] !== 'HATCH' || (type !== 'LINE' && type !== 'LWPOLYLINE')) return;
+    const n = (c: string) => codes.filter(([k]) => k === c).map(([, v]) => Number(v));
+    if (type === 'LINE') { out.push([n('10')[0], n('20')[0], n('11')[0], n('21')[0]]); return; }
+    const xs = n('10'), ys = n('20');
+    for (let i = 1; i < xs.length; i++) out.push([xs[i - 1], ys[i - 1], xs[i], ys[i]]);
+  };
+  for (let i = start + 1; i + 1 < l.length && !(l[i] === '0' && l[i + 1] === 'ENDSEC'); i += 2) {
+    if (l[i] === '0') { flush(); type = l[i + 1]; codes = []; } else codes.push([l[i], l[i + 1]]);
+  }
+  flush();
+  return out;
+}
 
 /** Each ATTRIB of a DXF: the block its INSERT places (the one before it), its tag and its value. */
 function attribsOf(dxf: string): { block: string; tag: string; value: string }[] {
@@ -320,4 +402,33 @@ function dimensionsOf(dxf: string): { layer: string; text: string; kind: number;
   }
   close();
   return out.map(({ block: name, ...d }) => ({ ...d, figures: blocks.get(name) ?? [] }));
+}
+
+/** The pattern HATCH entities of a DXF (not the solid ones), read from their group codes, and whatever else stands on their layers. */
+function patternHatchesOf(dxf: string): { hatches: { layer: string; name: string; type: string; solid: string; associative: string; scale: number; families: { angle: number; dx: number; dy: number; dashes: number[] }[]; /** Its boundary's box (x0, y0, x1, y1) and how many points its loops have. */ box: number[]; vertices: number }[]; loose: string[] } {
+  const l = dxf.split(/\r?\n/).map((v) => v.trim());
+  const start = l.findIndex((v, i) => v === 'ENTITIES' && l[i - 1] === '2');
+  const records: { type: string; codes: [string, string][] }[] = [];
+  for (let i = start + 1; i + 1 < l.length && !(l[i] === '0' && l[i + 1] === 'ENDSEC'); i += 2) {
+    if (l[i] === '0') records.push({ type: l[i + 1], codes: [] });
+    else records[records.length - 1]?.codes.push([l[i], l[i + 1]]);
+  }
+  const one = (r: (typeof records)[number], code: string) => r.codes.find(([c]) => c === code)?.[1] ?? '';
+  const hatches = records.filter((r) => r.type === 'HATCH' && one(r, '70') === '0').map((r) => {
+    const families: { angle: number; dx: number; dy: number; dashes: number[] }[] = [];
+    for (const [c, v] of r.codes.slice(r.codes.findIndex(([code]) => code === '78') + 1)) {
+      const f = families[families.length - 1];
+      if (c === '53') families.push({ angle: Number(v), dx: 0, dy: 0, dashes: [] });
+      else if (c === '45' && f) f.dx = Number(v);
+      else if (c === '46' && f) f.dy = Number(v);
+      else if (c === '49' && f) f.dashes.push(Number(v));
+    }
+    // The boundary: the points (10, 20) from the first loop's count (93) to the hatch style (75), where the pattern's own data starts.
+    const boundary = r.codes.slice(r.codes.findIndex(([code]) => code === '93'), r.codes.findIndex(([code]) => code === '75'));
+    const xs = boundary.filter(([c]) => c === '10').map(([, v]) => Number(v));
+    const ys = boundary.filter(([c]) => c === '20').map(([, v]) => Number(v));
+    return { layer: one(r, '8'), name: one(r, '2'), type: one(r, '76'), solid: one(r, '70'), associative: one(r, '71'), scale: Number(one(r, '41')), families, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], vertices: xs.length };
+  });
+  const layers = new Set(hatches.map((h) => h.layer));
+  return { hatches, loose: records.filter((r) => layers.has(one(r, '8')) && r.type !== 'HATCH').map((r) => r.type) };
 }

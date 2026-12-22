@@ -123,7 +123,7 @@ export function drawLanguage(document: ProjectDocument): 'en' | 'ro' {
 }
 
 /** Every sheet of the set as shapes on its paper, schedules included; a loaded project's drafts and placed schedules as `ifcsheet build --project` prints them, in the project's language (else English). */
-export async function drawSet(entry: SheetSetEntry, model: SheetModelEntry, dxf?: { byElement?: boolean; modelFrames?: boolean }): Promise<DrawnSet> {
+export async function drawSet(entry: SheetSetEntry, model: SheetModelEntry, dxf?: { byElement?: boolean; modelFrames?: boolean; hatchPatterns?: boolean }): Promise<DrawnSet> {
   const headless = await import('@bimvoice/ifcsheet/headless');
   const { projectSheetOptionsWithViews, sheetGraphics } = headless;
   const project = projectOf(entry.set.document, headless);

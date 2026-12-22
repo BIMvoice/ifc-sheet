@@ -21,6 +21,7 @@ import { encodeDxfCp1252 } from '@ifc-lite/drawing-2d';
 import { LINE_TYPE_NAME, lineTypeRecords } from './dxf-line-types.js';
 import { arcThrough } from './figure-leader.js';
 import type { HatchPattern } from './hatch-pattern.js';
+import { hasArea, patternCodes, patternFrame, type PatternAxes } from './dxf-hatch-pattern.js';
 import { DXF_R2000_SKELETON as skeleton } from './dxf-r2000-skeleton.js';
 import { blockBody, blockRecord, dimensionCodes, dimStyleKey, dimStyleRecord, figureStyle, measuredOf, type DimensionPoints, type DimStyleSpec } from './dxf-dimension.js';
 import { curvedCodes, type CurvedPoints } from './dxf-dimension-curved.js';
@@ -215,33 +216,26 @@ export class DxfR2000 {
   }
 
   /**
-   * The same loops hatched with `pattern` (#493), a HATCH that carries the pattern's own definition lines (so a program without the
-   * pattern file draws it too), `unit` DXF units per pattern millimetre. `mirrored`: the loops are in a frame whose y runs the other way
-   * from the pattern's (the sheet's y is flipped into DXF), so the pattern's angles and its perpendicular offsets turn with it.
+   * The same loops hatched with `pattern` (#493), a HATCH that carries the pattern's own definition lines (`dxf-hatch-pattern.ts`, so a
+   * program without the pattern file draws it too). `at`: DXF units per pattern millimetre, the pattern laid from the file's origin and
+   * `mirrored` when the loops are in a frame whose y runs the other way from the pattern's (the sheet's y is flipped into DXF); or where
+   * the pattern's own frame is in the file (`PatternAxes`), which says its place, size, turn and mirror itself. Not associative.
+   * False when there is nothing to write (no loop that encloses an area, a solid pattern or one with no lines, a frame of no size): the caller
+   * then keeps whatever drew the pattern.
    */
-  patternHatch(loops: readonly (readonly P[])[], pattern: HatchPattern, unit: number, layer: string, pen?: PenSpec, mirrored = true): void {
-    const paths = loops.filter((l) => l.length >= 3);
-    if (paths.length === 0 || pattern.solid || pattern.families.length === 0) return;
-    const sign = mirrored ? -1 : 1;
+  patternHatch(loops: readonly (readonly P[])[], pattern: HatchPattern, at: number | PatternAxes, layer: string, pen?: PenSpec, mirrored = true): boolean {
+    // A loop of no area (a face that only touches its viewport's edge, clipped to points along it) bounds nothing: it is left out.
+    const paths = loops.filter(hasArea);
+    const frame = patternFrame(at, mirrored);
+    if (paths.length === 0 || !frame || pattern.solid || pattern.families.length === 0) return false;
     this.out.push(...this.head('HATCH', layer, pen), '100', 'AcDbHatch', '10', '0', '20', '0', '30', '0', '210', '0', '220', '0', '230', '1', '2', safeName(pattern.name).toUpperCase().replace(/\s+/g, '_'), '70', '0', '71', '0', '91', String(paths.length));
     paths.forEach((path, i) => {
       this.out.push('92', i === 0 ? '3' : '2', '72', '0', '73', '1', '93', String(path.length));
       for (const p of path) this.out.push('10', fmt(p.x), '20', fmt(p.y));
       this.out.push('97', '0');
     });
-    // Style normal, pattern type predefined; the definition lines follow, each scaled by `unit` (dashes: positive on, negative off).
-    this.out.push('75', '0', '76', '1', '52', '0', '41', '1', '77', '0', '78', String(pattern.families.length));
-    for (const f of pattern.families) {
-      // DXF writes the line's offset to the next line in the drawing's axes (code 45/46), while a `.pat` file gives it along and across the line:
-      // turn it by the line's angle (as written, so a mirrored frame turns it the other way), or an angled family is spaced wrongly in CAD.
-      const turn = (sign * f.angleDeg * Math.PI) / 180;
-      const dx = f.deltaX * unit;
-      const dy = sign * f.deltaY * unit;
-      this.out.push('53', fmt(sign * f.angleDeg), '43', fmt(f.origin.x * unit), '44', fmt(sign * f.origin.y * unit),
-        '45', fmt(dx * Math.cos(turn) - dy * Math.sin(turn)), '46', fmt(dx * Math.sin(turn) + dy * Math.cos(turn)), '79', String(f.dashes.length));
-      for (const d of f.dashes) this.out.push('49', fmt(d * unit));
-    }
-    this.out.push('98', '0');
+    this.out.push(...patternCodes(pattern, frame), '98', '0');
+    return true;
   }
 
   /** The text style of `face`, its STYLE record written with the tables. */

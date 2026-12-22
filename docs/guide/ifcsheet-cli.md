@@ -62,6 +62,9 @@ You need `--out`, `--handover`, or both. The options:
 | --- | --- |
 | `--out set.pdf` | Where to write the PDF. |
 | `--dxf dir` | Also write one DXF per sheet into `dir`. The folder is created. |
+| `--dxf-layers element` | Put each element class on its own layer (A-WALL-EXTR, A-DOOR, A-GLAZ...) instead of a layer per pen. |
+| `--dxf-units model` | Write each view at its true size in metres, a CAD working file, instead of paper millimetres. `model-mm`: in millimetres. |
+| `--dxf-hatches strokes` | Write a cut face's material pattern as the lines the sheet draws it with, instead of one HATCH of the pattern. See below. |
 | `--handover pack.zip` | Also write the handover ZIP. The app's package adds the schedules as XLSX. |
 | `--pattern "{number} {sheet}"` | How the files in the ZIP are named. Fields: `{project}` `{number}` `{sheet}` `{revision}` `{date}` `{issue}`. |
 | `--name "Casa FZK"` | The project name in the title blocks. Default: the name in the model. |
@@ -71,6 +74,8 @@ You need `--out`, `--handover`, or both. The options:
 | `--template office.bvset` | Make the sheets by the rules of your office's set template. |
 | `--annotate` | Draft the dimensions, tags and level marks of "Annotate the set" before writing: dimension strings and door, window and room tags on the plans; on the elevations and sections, level marks, a tag for each door and window the view shows and the tags of the rooms a section cuts. `--annotate=dimension,tag` picks commands (`dimension`, `tag`, `level`); `--annotate="Name"` runs an annotation preset of the `--project`. What the project already drew is kept, and a second run adds only what is missing. |
 | `--include-far-elements` | Frame the views on everything, including small objects far from the building. |
+
+A cut face hatched with its material's pattern (brick, concrete, insulation) is one HATCH of that pattern in the DXF, its lines defined in the file as the DXF format describes it, so it can be edited as a hatch. FreeCAD 1.1.3 imports the file but shows no pattern, because its DXF importer skips HATCH entities. For FreeCAD, add `--dxf-hatches strokes`: the pattern is then written as lines, as the sheet draws it. In the app, the same choice is "DXF hatches: Strokes (for FreeCAD)" in the DXF options. The file was opened in FreeCAD only; other CAD programs were not tried.
 
 Two runs on the same model draw the same sheets. The PDF files still differ in two places: the creation date and the file identifier, which every PDF carries. To get the same file byte for byte, set `SOURCE_DATE_EPOCH` (seconds since 1970) for both runs:
 

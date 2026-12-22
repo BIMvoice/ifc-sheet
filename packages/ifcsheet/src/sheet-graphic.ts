@@ -53,8 +53,8 @@ import { withoutHiddenOnShapes } from './line-overlap.js';
 import { openingSheetPens, solidSymbolShapes, symbolOverhangs, symbolsClipped, withoutOpeningBodies } from './plan-openings.js';
 import type { OpeningSymbol } from './opening-symbols.js';
 import { materialDrawing, materialFaces, type MaterialResolver } from './material-drawing.js';
-import { joinLikeCuts, likeCutKey } from './cut-join-drawing.js';
-import { materialPens } from './sheet-material-pens.js';
+import { likeCutKey } from './cut-join-drawing.js';
+import { joinedMaterialFaces, materialPens } from './sheet-material-pens.js';
 import type { Obstacle } from './free-spot.js';
 import { siteMarks, siteObstacles } from './site-marks.js';
 import { markArea, markBox, northDegrees, viewportMarkFlags, viewportMarks, titleScaleBar } from './viewport-marks.js';
@@ -289,13 +289,13 @@ export function sheetGraphic(
       // A plan's overhead lines are not drawn inside a cut face this view shows (`withoutOverheadInCutFaces`), as in the app's `styledDrawing`.
       const lines = drawing.config.plane.axis === 'y' ? withoutOverheadInCutFaces(drawing.lines, drawing.cutPolygons.filter((p) => styler.face(p).visible)) : drawing.lines;
       const seen = lines === drawing.lines ? drawing : { ...drawing, lines };
-      const faces = joinLikeCuts(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
+      const faces = joinedMaterialFaces(materials ? materialFaces(seen, materialDrawing(seen, materials)) : { cutPolygons: seen.cutPolygons, lines: seen.lines, hatches: [], membranes: [] }, (p) => {
         // A face a colour scheme paints joins faces of its colour only, as the app's do (`withScheme` marks them `schemeColour`).
         const colour = painted?.get(p.entityId);
         const k = likeCutKey(colour ? { ...p, schemeColour: colour } : p, materials?.nameOf?.(p));
         const s = k === null ? null : styler.face(p);
         return s?.visible ? `${k}|${s.fill}|${s.stroke}|${s.weight}` : null;
-      });
+      }, dxf.hatchPatterns);
       for (const polygon of faces.cutPolygons.filter((p) => styler.face(p).visible)) {
         for (const ring of [polygon.polygon.outer, ...polygon.polygon.holes]) out.cut.push(...clipPolyline(closeRing(ring.map(at)), box));
       }
@@ -310,7 +310,7 @@ export function sheetGraphic(
         const runs = g.lines.flatMap((l) => clipPolyline([at(l.line.start), at(l.line.end)], box));
         if (regions.length || runs.length) out.pens.push({ layer: g.layer, stroke: g.stroke, width: g.width, fill: g.fill, ...(g.dash ? { dash: g.dash.split(' ').map(Number) } : {}), runs, regions, ...element.tags(g.lines[0] ?? g.faces[0]) });
       }
-      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns), ...panes.pens);
+      out.pens.push(...materialPens(faces, styler, at, box, pens, patterns, dxf.hatchPatterns), ...panes.pens);
       for (const p of symbols ? openingSheetPens(symbols, detail, pens, at, symbolsClipped(view) ? box : null, dxf.byElement, coverLinesOf(faces.lines, styler)).filter((q) => q.runs.length > 0) : []) { out.pens.push({ ...p, ...(p.owners ? { owners: p.owners.map((o) => `${out.viewports.length}:${o}`) } : {}) }); symbolRuns.push(...p.runs); overhangs.push(...symbolOverhangs(p.runs, box)); } // A plan's whole, the title clear of them (#831).
       if (own) for (const p of out.pens.slice(firstPen)) Object.assign(p, own);
       for (const label of contoured?.texts ?? []) {

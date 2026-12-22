@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "s.pdf",
+  "--dxf-hatches",
+  "strokes"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build has --dxf-layers, --dxf-units and --dxf-hatches only with --dxf or --handover.\n"
+}

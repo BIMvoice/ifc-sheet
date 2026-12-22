@@ -18,7 +18,7 @@ import { DEFAULT_GRAPHIC_STANDARD } from '@/drafting/graphic-standard';
 import type { CategoryLineWeight, PhaseId, ResolvedViewGraphics, ViewGraphics } from './types';
 import { materialFaces, type MaterialDrawing, type MaterialHatch } from '@bimvoice/ifcsheet/material-drawing';
 import { shownRooms, type SchemeResult } from '@bimvoice/ifcsheet/colour-fills';
-import { VIEW_CATEGORY_CLASSES, elementShown, itemRules, hasElementGraphics, hiddenClassesOf, joinLikeCuts, likeCutKey, lineHidden, resolveElementGraphics, type ElementStyle } from '@bimvoice/ifcsheet';
+import { VIEW_CATEGORY_CLASSES, elementShown, itemRules, hasElementGraphics, hiddenClassesOf, joinLikeCuts, likeCutKey, likeHatchKeys, lineHidden, resolveElementGraphics, type ElementStyle } from '@bimvoice/ifcsheet';
 import type { SurfaceFill } from '@bimvoice/ifcsheet/surface-fills';
 import { withScheme } from './view-scheme-style';
 import type { DraftShape } from '@/drafting/types';
@@ -36,7 +36,8 @@ export type StyledDrawing = Omit<Drawing2D, 'lines' | 'cutPolygons'> & {
   schemeFills?: (DrawingPolygon & { schemeColour: string; /** The pattern drawn over the room's colour (#493). */ schemeHatch?: string })[];
   /** The coloured style of an elevation or section (#499): the visible surfaces in the colours of the materials, painted far to near under everything else (`view-surface-fills.ts`). */
   surfaceFills?: SurfaceFill[];
-  materialHatches?: (MaterialHatch & HatchSource)[];
+  /** `join`: what makes a hatch alike its neighbours (`likeHatchKeys`), where its face joins others; the DXF writes like hatches that meet as one region. */
+  materialHatches?: (MaterialHatch & HatchSource & { join?: string })[];
   membranes?: DraftShape[];
 };
 
@@ -128,7 +129,13 @@ export function styledDrawing(
   const seen = lines === shown.lines ? shown : { ...shown, lines };
   const styled = withScheme(seen, shownRooms(scheme, graphics, globalIdOf));
   // Like cut faces joined where they meet (#349), the engine's one function, which the headless sheets call too.
-  return joinLikeCuts(styled, (p) => likeCutKey(p, materialNameOf?.(p)));
+  const keyOf = (p: StyledDrawing['cutPolygons'][number]) => likeCutKey(p, materialNameOf?.(p));
+  const joined = joinLikeCuts(styled, keyOf);
+  const hatches = styled.materialHatches;
+  if (joined === styled || !hatches?.length) return joined;
+  // The material hatches stay one per cut face (their strokes are laid so); each says what it joins by, as its face did, for the regions a DXF writes.
+  const keys = likeHatchKeys(hatches, styled.cutPolygons, keyOf);
+  return { ...joined, materialHatches: hatches.map((h, i) => { const join = keys[i]; return join === null ? h : { ...h, join }; }) };
 }
 
 function styledByGraphics(
@@ -206,6 +213,8 @@ export interface CutHatch {
   source?: HatchSource;
   /** A colour scheme's hatch over a room (#493), not a cut face's: the sheet and the DXF write it on its own. */
   scheme?: true;
+  /** A material's hatch whose face joined its neighbours: what it is alike them by (`likeHatchKeys`). */
+  join?: string;
 }
 
 /**
@@ -236,7 +245,7 @@ export function cutHatches(
   }
   for (const h of drawing.materialHatches ?? []) {
     if (overridden(h.ifcType, h.elementStyle, h.entityId, h.materialId)) continue;
-    out.push({ loops: h.loops, pattern: h.pattern, scale: h.scale, color: '#000000', width: hatchPens[h.pen], source: { ifcType: h.ifcType, entityId: h.entityId, materialId: h.materialId } });
+    out.push({ loops: h.loops, pattern: h.pattern, scale: h.scale, color: '#000000', width: hatchPens[h.pen], source: { ifcType: h.ifcType, entityId: h.entityId, materialId: h.materialId }, ...(h.join ? { join: h.join } : {}) });
   }
   for (const polygon of drawing.cutPolygons) {
     const id = categoryOf(polygon.ifcType ?? '');
