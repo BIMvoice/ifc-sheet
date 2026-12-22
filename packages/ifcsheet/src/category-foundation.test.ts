@@ -14,7 +14,6 @@ import { VIEW_CATEGORY_CLASSES, hiddenClassesOf } from './view-templates.js';
 import { readGraphics } from './view-graphics-read.js';
 import { withCoveringsMark } from './category-coverings.js';
 
-const face = (ifcType: string): StyleItem => ({ entityId: 1, ifcType });
 const line = (ifcType: string, category: string): StyleItem => ({ entityId: 1, ifcType, category, visibility: 'visible' });
 
 describe('foundations: a category and pen of their own', () => {
