@@ -4,7 +4,7 @@
 
 /**
  * Milestone 1 review (#557): below an elevation's ground line every hidden line was drawn (#1059), so a basement printed as a band of
- * dashed windows, stairs and wall joints (HouseZ, C20, schependomlaan, skolebygg). By default a facade now draws the dashed outer
+ * dashed windows, stairs and wall joints (models A, B, C and a second large model). By default a facade now draws the dashed outer
  * outline of what lies below its ground, one shape per connected part; the view can ask for all of it or for nothing.
  */
 

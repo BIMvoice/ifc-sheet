@@ -4,7 +4,7 @@
 
 /**
  * AC20-FZK-Haus with a survey cube added (#268): a proxy named like the
- * Skolebygg sample's "NUS - 0,0 - Kake", 0.6 x 0.8 x 1 m (small by the 13 m
+ * survey marker of a second large model (6 sheets), 0.6 x 0.8 x 1 m (small by the 13 m
  * house), contained in the ground storey and placed `west` metres from it.
  * The engine's own test builds the same model (`framing.models.test.ts`).
  */

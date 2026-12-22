@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Milestone 1 review (#557): rvt01's underground tank plan drew the outside road dashed, 13 m from the two tanks it cuts, and
+ * Milestone 1 review (#557): a sample model's underground tank plan drew the outside road dashed, 13 m from the two tanks it cuts, and
  * was framed 70 m wide. The road is the lowest element of the storey above, so the overhead band, which ends at that storey's
  * floor, reaches its underside. A plan leaves out an element it sees overhead whose footprint lies wholly farther than
  * `OVERHEAD_REACH_M` from the box of what it cuts; what stands beside or over the cut stays.

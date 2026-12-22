@@ -15,7 +15,7 @@ import { SectionTray } from './SectionTray.js';
 
 /**
  * The tray of sections under a sheet of sections stays out of the sheet's way
- * however many sections the model suggests. A school (ISSUE_068) suggests 89:
+ * however many sections the model suggests. A school, a second large model (6 sheets), suggests 89:
  * as a row of buttons the tray stood 990 px high and covered the whole sheet,
  * and Esc did nothing to it. Past a handful the tray is one button opening a
  * list with its own scroll and a search, closed by Esc or a press outside.
@@ -51,7 +51,7 @@ const opener = (ui: HTMLElement): HTMLButtonElement => {
   return b;
 };
 
-describe('SectionTray with many sections (ISSUE_068, 89 suggested)', () => {
+describe('SectionTray with many sections (second large model, 89 suggested)', () => {
   it('lays out one button, not 89, and opens a list of all 89 whose height is bounded and scrolls', () => {
     const ui = render(<SectionTray sheet={sheet} slotId="vp" proposals={MANY} />);
     assert.equal(sectionButtons(ui).length, 0, 'no section is laid out as a button of the tray itself');

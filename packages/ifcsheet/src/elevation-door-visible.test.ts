@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * An elevation draws a door's opening lines only for a door on its facade (most of its face seen). Measured on Office_A: 132 door symbols on
+ * An elevation draws a door's opening lines only for a door on its facade (most of its face seen). Measured on a sample model: 132 door symbols on
  * the four elevations, 126 of them of doors of which the drawing keeps only a sliver (an inner door seen through a window, one behind a
  * wall); the six doors of the outer walls are the ones left.
  */

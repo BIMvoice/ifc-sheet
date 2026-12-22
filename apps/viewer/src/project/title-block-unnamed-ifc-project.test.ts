@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * An IFC model whose IfcProject has no Name and no LongName (ISSUE_034_HouseZ) prints its file name in the
+ * An IFC model whose IfcProject has no Name and no LongName (a sample model) prints its file name in the
  * title block's Project field, as `ifcsheet build` does (`projectNameOf`); a name the person typed wins.
  */
 
@@ -18,7 +18,7 @@ import { resetProject, setProjectName } from './project-store';
 import { effectiveTitleBlock } from './title-block-model';
 
 const FZK = readFileSync(resolve(process.cwd(), 'src/test/__fixtures__/AC20-FZK-Haus.ifc'), 'latin1');
-// The FZK model with its IfcProject's Name emptied and its LongName removed, as HouseZ has them.
+// The FZK model with its IfcProject's Name emptied and its LongName removed, as a sample model has them.
 const UNNAMED = FZK.replace(/(IFCPROJECT\('[^']*',#\d+,)'[^']*','[^']*'/, "$1'',$");
 
 async function openUnnamed(file: string): Promise<void> {

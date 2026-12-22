@@ -4,7 +4,7 @@
 
 /**
  * A door that is a part of a curtain wall is drawn in the curtain wall, not on its own footprint. In the Hybrid BIM-office model
- * (01_BIMcollab_Example_ARC.ifc) the entrance is a double-acting double door in a glass wall whose body carries its open leaves, 3.3 m
+ * (a sample model) the entrance is a double-acting double door in a glass wall whose body carries its open leaves, 3.3 m
  * across the wall. `hostWallMeshes` gave a curtain wall host no meshes, so the symbol was drawn on that footprint: its hinge 1.2 m off the
  * glass and its swing landing 2.5 m out of the building, on the concrete frame round it. Synthetic geometry stands in for the model (CI
  * has no `tests/models`): the stated invariant is that the leaf hinges on the curtain wall's face.

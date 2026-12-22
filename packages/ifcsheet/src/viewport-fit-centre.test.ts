@@ -7,7 +7,7 @@
  * A plan of the set is centred on the model's extent (`viewCentre`), not on its
  * own bounds, so a storey smaller than the building lies to one side of the
  * viewport's position. The box was fitted to the bounds around that position,
- * and the frame cut the plan off: skolebygg A-102, Plan 03, 36 mm on the right
+ * and the frame cut the plan off: Plan 03 of a second large model (6 sheets), sheet A-102, 36 mm on the right
  * and 34 mm at the top. `boundsAbout` makes the bounds even about the centre.
  */
 
@@ -31,7 +31,7 @@ function measure(bounds: Bounds, vp: SheetViewport) {
 
 const vp = (center: SheetViewport['center']): SheetViewport => ({ id: 'vp', viewId: 'v', x: 400, y: 300, scale: 200, width: 0, height: 0, center });
 
-describe('the frame of a drawing centred off its own bounds (skolebygg A-102)', () => {
+describe('the frame of a drawing centred off its own bounds (second large model, A-102)', () => {
   // A storey 70 x 69 m whose middle lies 9 m east and 6 m north of the building's (the extent's centre, the viewport's `center`).
   const storey: Bounds = { min: { x: -26, y: -40.5 }, max: { x: 44, y: 28.5 } };
 

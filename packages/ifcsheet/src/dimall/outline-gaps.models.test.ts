@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * #642 on the models it was found on, the plans drawn by the engine: rvt01's first and ground floors left strings out
+ * #642 on the models it was found on, the plans drawn by the engine: a sample model's first and ground floors left strings out
  * because their outline was torn by gaps something else on the plan fills (column casings, a door at a corner), and the
  * IfcOpenHouse ran a 4.64 string between the inner faces of two walls because its glazed south-west corner was open.
  * The fixtures are fetched with `pnpm fixtures`; the test skips without them.
@@ -62,7 +62,7 @@ describe.skipIf(missing !== null)('#642: the outline of a plan whose gaps someth
 
   const level = (prefix: string) => [...rvt01].find(([name]) => name.startsWith(prefix))?.[1] ?? [];
 
-  it('leaves no string out on rvt01 (F1 left 15 out and the ground floor 17), and draws as many', () => {
+  it('leaves no string out on a sample model (F1 left 15 out and the ground floor 17), and draws as many', () => {
     const f1 = planDimensions(level('F1'), SETTINGS);
     const gr = planDimensions(level('GR'), SETTINGS);
     expect([f1.droppedStrings, gr.droppedStrings]).toEqual([0, 0]);
@@ -70,7 +70,7 @@ describe.skipIf(missing !== null)('#642: the outline of a plan whose gaps someth
     expect(gr.strings.length).toBeGreaterThanOrEqual(19);
   });
 
-  it('stands no string of rvt01 across a wall: not across the site wall round the plot, on the ground floor or at road level', () => {
+  it('stands no string of a sample model across a wall: not across the site wall round the plot, on the ground floor or at road level', () => {
     for (const prefix of ['GR', 'GA']) {
       const parts = level(prefix);
       const rings = parts.filter((q) => q.kind === 'wall').flatMap((q) => q.rings);

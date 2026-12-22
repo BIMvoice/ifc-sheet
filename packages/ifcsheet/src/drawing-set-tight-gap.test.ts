@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Milestone 1 review (#557): HouseZ's two 25.0 m plans needed 575 mm of A2's 574 mm drawing area at 1:100 with 25 mm gaps, so
+ * Milestone 1 review (#557): a sample model's two 25.0 m plans needed 575 mm of A2's 574 mm drawing area at 1:100 with 25 mm gaps, so
  * its whole set went to A1, every sheet a tenth full. A row that misses by a little is laid out with tighter gaps, down to
  * 15 mm, before it takes a larger paper; the placement uses the gap the row was fitted with.
  */

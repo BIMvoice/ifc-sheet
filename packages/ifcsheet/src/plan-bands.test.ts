@@ -70,7 +70,7 @@ describe('storeyFloorsOf', () => {
 });
 
 /**
- * A foundation plan draws nothing of the ground floor overhead. Schependomlaan's foundation storey is 1 m deep (levels at
+ * A foundation plan draws nothing of the ground floor overhead. A sample model's foundation storey is 1 m deep (levels at
  * -1 and 0 m) and its plan cuts at -0.5 m; four ground-floor columns standing on the foundations reach -0.61 m, so the
  * ground floor's storey floor (its lowest mesh) was under the cut and the plan, scoped by the cut alone, saw the whole
  * ground floor up to the first floor (2.58 m) as overhead: 7,300 dashed lines of doors, walls and floor finishes.

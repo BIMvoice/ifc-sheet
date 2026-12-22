@@ -6,7 +6,7 @@
  * What a sheet works out from a view's drawing, shared by every sheet that shows it (`shared-memo.ts`, #154).
  *
  * The lines a view's door and window symbols give way to (`coverLinesOf`), held per drawing and styler (`shared-memo.ts`) as
- * its pens are: every sheet that shows the view, the Wall's and the issue's, used to merge the same lines again. On Holter's set
+ * its pens are: every sheet that shows the view, the Wall's and the issue's, used to merge the same lines again. On the set of a large model (28 sheets)
  * that was 25 s of the issue's main thread (2026-12-18, production build).
  */
 import type { Drawing2D } from '@ifc-lite/drawing-2d';

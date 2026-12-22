@@ -31,7 +31,7 @@ import { startSet } from '@/set-template/start';
 import { useViewerStore } from '@/store';
 import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
 
-/** Lloyd's Bonsai house (2026-11-03): not committed, so this part skips when the file is absent. */
+/** A sample Bonsai house (2026-11-03): not committed, so this part skips when the file is absent. */
 const LLOYD = '/Users/petruc/dev/bimvoice/_workspace/models/lloyd/ifc-from-bonsai-2026-11-03.ifc';
 /** Where the section was picked: the plane's origin, metres above the model's zero. */
 const ORIGIN_Y = [0, 1.37];

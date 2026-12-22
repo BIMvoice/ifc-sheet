@@ -5,7 +5,7 @@
 /**
  * The layout of the default set on FZK-Haus and bloc-p4 (acceptance review 2026-12-10):
  *  1. a view's title stands directly under its drawing, left-aligned with it, not at the corner of the room the layout made for it
- *     (skolebygg A-101 had "1 Plan 00U" far below and left of a small drawing in a large frame);
+ *     (A-101 of a second large model, 6 sheets, had "1 Plan 00U" far below and left of a small drawing in a large frame);
  *  2. the drawings fill the sheet: on FZK, at least 35% of the drawing area, or the paper is the smallest one the set can be made on;
  *  3. no viewport overlaps another or the title block.
  * Models are read from the repository (FZK-Haus, `apps/viewer/public/samples/bloc-p4.ifc`); the suite skips when the wasm runtime is not built.
@@ -24,7 +24,7 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 const FZK = here('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc');
 const BLOC = here('../../../apps/viewer/public/samples/bloc-p4.ifc');
-/** The Norwegian school of the acceptance set (ara3d ISSUE_068): where the defect was seen, a small drawing in a large frame; fetched by `pnpm fixtures`, skipped when absent. */
+/** The Norwegian school of the acceptance set (a second large model, 6 sheets): where the defect was seen, a small drawing in a large frame; fetched by `pnpm fixtures`, skipped when absent. */
 const SKOLE = here('../../../tests/models/ara3d/ISSUE_068_ARK_NUS_skolebygg.ifc');
 const WASM = here('../../wasm/pkg/ifc-lite_bg.wasm');
 const missing = ![FZK, BLOC].every(existsSync) ? 'a model is not found' : !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;

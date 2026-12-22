@@ -4,7 +4,7 @@
 
 /**
  * The lines of one pen joined end to end for a DXF. A drawing's lines come as separate segments, and written so, a wall was as many loose
- * two-point polylines as it has edges: nothing to pick or offset as one, and a large set was mostly entity headers (Holter Tower: 212 MB).
+ * two-point polylines as it has edges: nothing to pick or offset as one, and a large set was mostly entity headers (212 MB for a large model of 28 sheets).
  *
  * Points are compared as the file prints them, so a join never moves a line: two ends are one point when they print the same. Where just two
  * ends meet they are joined; where three meet, the two that run straight on are (a T: the wall's line goes through, the other ends on it).

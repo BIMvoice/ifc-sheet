@@ -4,7 +4,7 @@
 
 /**
  * #665: the starting set's two sections look in different directions (one cuts across X, one across Y) and neither runs along the
- * thickness of a wall. On a plain house, and on AC20-FZK-Haus and Lloyd's Bonsai house through the engine the command line runs.
+ * thickness of a wall. On a plain house, and on AC20-FZK-Haus and a sample Bonsai house through the engine the command line runs.
  * The app lays its set out from the same `proposeSections` (`apps/viewer/src/project/section-proposals.test.ts` pins that).
  */
 
@@ -96,7 +96,7 @@ describe.skipIf(wasmMissing !== null || !existsSync(FZK))('the starting set on A
   }, 120_000);
 });
 
-describe.skipIf(wasmMissing !== null || !existsSync(LLOYD))("the starting set on Lloyd's Bonsai house (#665; reads a file that is not committed)", () => {
+describe.skipIf(wasmMissing !== null || !existsSync(LLOYD))("the starting set on a sample Bonsai house (#665; reads a file that is not committed)", () => {
   it('has one section across X and one across Y, neither along a wall', async () => {
     const model = await openModel(new Uint8Array(readFileSync(LLOYD)));
     const set = generateDefaultSet(model, {});
