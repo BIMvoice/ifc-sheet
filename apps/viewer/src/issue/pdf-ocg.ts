@@ -16,6 +16,7 @@
  */
 
 import type { jsPDF } from 'jspdf';
+import { pdfText } from '@bimvoice/ifcsheet/pdf-paths';
 
 /** Everything this needs of jsPDF that its typings leave out. */
 type Writer = jsPDF['internal'] & { newObject(): number; write(...parts: string[]): void };
@@ -25,14 +26,6 @@ export interface LayerName {
   name: string;
   /** The heading it is listed under. */
   group: string;
-}
-
-/** A PDF text string: plain when ASCII, else UTF-16BE in hex. */
-export function pdfText(s: string): string {
-  if (/^[\x20-\x7e]*$/.test(s)) return `(${s.replace(/[\\()]/g, '\\$&')})`;
-  let hex = 'FEFF';
-  for (let i = 0; i < s.length; i++) hex += s.charCodeAt(i).toString(16).padStart(4, '0');
-  return `<${hex.toUpperCase()}>`;
 }
 
 export interface OptionalContent {
