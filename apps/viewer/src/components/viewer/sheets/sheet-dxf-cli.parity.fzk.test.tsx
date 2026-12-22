@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EXIT, run } from '@bimvoice/ifcsheet/cli';
 import { commitDrafts, newDraft } from '@/drafting/draft-store';
+import { publishSetExtent } from '@/project/set-extent';
 import { addLayer } from '@/project/drafting-standards';
 import { setMaterial } from '@/project/materials';
 import { projectDocument } from '@/project/project-store';
@@ -85,6 +86,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
   afterEach(() => {
+    publishSetExtent(null);
     resetProject();
     useDxfExportOptions.setState({ ...DEFAULT_DXF_EXPORT }, true);
   });
@@ -114,6 +116,7 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
     const meshes = [...useViewerStore.getState().models.values()].flatMap((m) => m.geometryResult?.meshes ?? []);
     const { models, geometryResult } = useViewerStore.getState();
     const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
+    publishSetExtent(extent); // as the Wall does: the sheet crops each plan to its room
     assert.ok(startDrawingSet(meshes, extent), 'the Wall lays out a set');
     for (const view of useProjectStore.getState().views) {
       if (view.kind === '3d') continue;
@@ -330,14 +333,10 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       // The frame is the one outline on its layer, and the view titles are texts on theirs.
       assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TITL' && e.type === 'TEXT'), `${side}: the view titles`);
     }
-    // Every layer is the same on both sides but one, and that one is a real difference between the app and the CLI, not
-    // the test's: the app's plan cuts the site (IfcSite is shown by default, `TYPE_VISIBILITY_SEMANTIC_DEFAULTS`), so its
-    // terrain is on C-TOPO; the CLI's plan cuts what the storeys contain (`storeyElementIds`) and draws no terrain there.
-    // A real export of A-101 from the app's build and `ifcsheet build --dxf-layers element` give the same two lists. It is
-    // named here so a change on either side shows: drawing the site on the CLI's plans, or not on the app's.
-    const SITE_ONLY_IN_APP = ['C-TOPO'];
-    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities).filter((l) => !SITE_ONLY_IN_APP.includes(l)));
-    assert.deepEqual(layersOf(app.entities).filter((l) => SITE_ONLY_IN_APP.includes(l)), SITE_ONLY_IN_APP, 'the site on the app\'s plan');
+    // Every layer is the same on both sides. FZK's ground lies outside the plan's room or under its walls, so once the sheet crops each
+    // plan to its room, as the Wall does, neither side writes C-TOPO; before the terrain was drawn by its outline, its slabs' seams were.
+    assert.ok(!layersOf(app.entities).includes('C-TOPO') && !layersOf(cli.entities).includes('C-TOPO'), 'the terrain is cropped away');
+    assert.deepEqual(layersOf(cli.entities), layersOf(app.entities));
     // The same texts on the title layer but the app's drawing numbers, as by pen (the first test).
     const titles = (file: typeof app) => textsOf(file.entities.filter((e) => e.layer === 'A-ANNO-TITL')).filter((t) => !/^\d+$/.test(t));
     assert.deepEqual(titles(cli), titles(app));

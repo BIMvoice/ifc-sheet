@@ -22,7 +22,7 @@ import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
 import { containerIndexOf, meshesOfView } from './container-index.js';
 import { drawnBoundsOf, withPlanSlots } from './plan-slots.js';
 import { inElementOrder } from '@ifc-lite/drawing-2d';
-import { generateViewDrawings, terrainMeshesOf } from './view-drawings.js';
+import { generateViewDrawings, siteMeshesOf, terrainMeshesOf } from './view-drawings.js';
 import { withContours } from './contour-drawing.js';
 import { storeyFloorsOf } from './plan-projection.js';
 import type { OpeningSymbol } from './opening-symbols.js';
@@ -73,7 +73,7 @@ export interface SheetGraphicsOptions {
    * The models the given one is joined from (`joinModels`, #994): its meshes then carry joined ids, and what the sheets read of an
    * element is read in the model it belongs to (`set-sheets-joined.ts`). Absent: the given model is one model, read as always.
    */
-  joined?: Pick<JoinedModels, 'parts' | 'terrain'>;
+  joined?: Pick<JoinedModels, 'parts' | 'terrain' | 'site'>;
 }
 
 /**
@@ -101,6 +101,8 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
     : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView,
       // A plan of several models is not scoped to one model's storey floors (as the app, which scopes a single model only).
       joined ? null : storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, joined ? null : model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })),
+      // The site a plan is cut from beside the building (#1186): of several models, the first that has one, once (`joinModels`).
+      options.joined ? options.joined.site : siteMeshesOf(model.meshes),
       joined ? { containers: joined.containers, isRoof: joined.isRoof } : undefined);
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's.
   for (const view of terrain.length > 0 ? doc.views : []) {

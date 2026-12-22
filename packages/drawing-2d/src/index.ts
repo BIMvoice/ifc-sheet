@@ -122,6 +122,7 @@ export type { ProjectionBand, ProjectionBandDepths } from './projection-bands.js
 export { currentFloorBands, storeyFloorsFromMeshes } from './storey-bands.js';
 export type { StoreyFloorMesh } from './storey-bands.js';
 export { isFeatureElementType } from './feature-elements.js';
+export { isSiteType } from './terrain-outline.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // HIDDEN LINE REMOVAL
