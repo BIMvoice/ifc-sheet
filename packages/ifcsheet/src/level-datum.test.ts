@@ -52,11 +52,11 @@ describe('the project\'s ±0.00', () => {
     const bare = levels.map(({ floorZ: _z, ...l }) => l);
     expect(projectDatum(bare)).toBeNull();
     expect(levelMarkAt(plane, { x: 0, y: 2.5 }, frame, bare)).toBeCloseTo(133.7, 9);
-    expect(levelMarkFloor({ name: 'Loose', elevation: 6, storeyGlobalIds: [] }, bare)).toBe(6);
+    expect(levelMarkFloor({ elevation: 6 }, bare)).toBe(6);
   });
 
   it('a level made without its floor stands on ±0.00 and reads its Elevation', () => {
-    expect(levelMarkFloor({ name: 'Added', elevation: 6, storeyGlobalIds: [] }, levels)).toBe(6);
+    expect(levelMarkFloor({ elevation: 6 }, levels)).toBe(6);
   });
 });
 
