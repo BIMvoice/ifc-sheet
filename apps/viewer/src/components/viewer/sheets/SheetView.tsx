@@ -22,6 +22,7 @@ import { useSheetContent } from './useSheetContent';
 import { SheetPanel } from './SheetPanel';
 import { exportSheetSvg, printSheet } from './sheet-export';
 import { exportSheetDxf } from './sheet-dxf';
+import { whenPensDrawn } from './pens-on-paper';
 import { useSheetDrafting } from './useSheetDrafting';
 import { CommandLine } from '../drafting/CommandLine';
 import { useDraftingKeys } from '../drafting/useDraftingKeys';
@@ -177,9 +178,9 @@ export function SheetView({ sheet }: { sheet: ProjectSheet }) {
         viewport={selectedVp}
         box={selectedVp ? boxOf(selectedVp) : null}
         viewportName={views.find((v) => v.id === selectedVp?.viewId)?.name ?? ''}
-        onExportSvg={() => svgRef.current && exportSheetSvg(svgRef.current, sheet)}
-        onPrint={() => svgRef.current && printSheet(svgRef.current, sheet)}
-        onExportDxf={() => svgRef.current && exportSheetDxf(svgRef.current, sheet)}
+        onExportSvg={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, 'svg', () => exportSheetSvg(svg, sheet)); }}
+        onPrint={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, 'print', () => printSheet(svg, sheet)); }}
+        onExportDxf={() => { const svg = svgRef.current; if (svg) whenPensDrawn(svg, 'dxf', () => exportSheetDxf(svg, sheet)); }}
       />
     </div>
   );

@@ -225,6 +225,11 @@
       "import": "./dist/pdf-paths.js",
       "default": "./dist/pdf-paths.js"
     },
+    "./line-overlap-plan": {
+      "types": "./dist/line-overlap-plan.d.ts",
+      "import": "./dist/line-overlap-plan.js",
+      "default": "./dist/line-overlap-plan.js"
+    },
     "./georef": {
       "types": "./dist/georef/index.d.ts",
       "import": "./dist/georef/index.js",

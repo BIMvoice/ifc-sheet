@@ -48,7 +48,7 @@ export {
   type ItemStyle, type PenKind, type PenTable, type StyleItem, type ViewStyleInputs, type ViewStyler, type WeightPair,
 } from '../view-style.js';
 export { shapesOffLines, withoutHiddenOnShapes, type CoverLine, type SymbolShapes } from '../line-overlap.js';
-export { coverLinesOf, linesDrawnOnce, penGroups, penOrder, type PenGroup, type PenLayer } from '../drawing-pens.js';
+export { coverLinesOf, hasMergedLines, linesDrawnOnce, mergeAhead, penGroups, penOrder, type MergeAhead, type PenGroup, type PenLayer } from '../drawing-pens.js';
 // Like cut faces joined where they meet (#349): no mitre diagonal at a wall corner, no line across a T; the app's styled drawing and the headless sheets call it
 export { joinLikeCuts, joinLikeHatches, likeCutKey, likeHatchKeys, type JoinedHatch } from '../cut-join-drawing.js';
 export { inDrawOrder, layerOrder, movedInOrder } from '../draw-order.js';
