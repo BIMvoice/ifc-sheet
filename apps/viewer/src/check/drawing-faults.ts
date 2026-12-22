@@ -15,24 +15,24 @@
  * The engine draws in the page's own thread, so the work is given a turn of the event loop before each view and each sheet
  * (`DrawingCheckRun`): the page says how far it is and a signal stops it there.
  *
- * What it reads is one model, as the command line does: with several models open the check says so and does not run. The sheets
- * are the engine's print of the project, so what the engine does not print yet (`leftOut`) is not checked.
+ * With several models open it reads every model the views show (`drawing-models.ts`): the engine cuts each view from all of them
+ * at once, as the app draws it, so a fault over the linked model's wall is found on the sheet that draws it. The schedules are
+ * still the host model's alone, which the list says (`leftOut`). The sheets are the engine's print of the project, so what the
+ * engine does not print yet (`leftOut`) is not checked.
  */
 
-import type { GeometryResult } from '@ifc-lite/geometry';
-import type { IfcDataStore } from '@ifc-lite/parser';
 import { applySafeFixes, checkDrawings, fixDrawings, type DrawingFault, type DrawingFixChange } from '@bimvoice/ifcsheet';
 import { entityBounds } from '@/drafting/annotation';
 import { commitDrafts } from '@/drafting/draft-store';
 import { serializeProject } from '@/project/project-file';
 import { projectDocument, useProjectStore } from '@/project/project-store';
-import { useViewerStore } from '@/store';
 import { goToFinding, type FindingNav } from './go';
 import { pageTurn, type Turn } from '@/issue/turns';
 import type { FindingPlace } from './types';
+import { checkModels, modelNames, openedForCheck, sameModels, type CheckModels } from './drawing-models';
 
-/** Why the check did not run, or a fix was not applied: no model is open, several are, there is no sheet (or no geometry) to draw, or the project changed while the fixes were proved. */
-export type DrawingCheckRefusal = 'noModel' | 'severalModels' | 'noSheets' | 'changed';
+/** Why the check did not run, or a fix was not applied: no model is open, several are and every one is hidden, there is no sheet (or no geometry) to draw, or the project changed while the fixes were proved. */
+export type DrawingCheckRefusal = 'noModel' | 'allHidden' | 'noSheets' | 'changed';
 
 export interface DrawingCheckDone {
   faults: DrawingFault[];
@@ -40,6 +40,8 @@ export interface DrawingCheckDone {
   sheets: number;
   /** What the project holds that the engine's sheets do not print yet, so the check did not see it. */
   leftOut: string[];
+  /** The names of the models the sheets were drawn from, the host first: one, or every model shown when several are open. */
+  models: string[];
 }
 
 export interface DrawingFixDone extends DrawingCheckDone {
@@ -88,25 +90,10 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
   throw signal.reason instanceof Error ? signal.reason : new DOMException('The drawing check was stopped.', 'AbortError');
 }
 
-interface ModelSource { ds: IfcDataStore; geometry: GeometryResult; name: string }
-
-/** The one model the check reads, from the app's stores; a refusal when there is none or more than one. */
-function modelSource(): ModelSource | Refused {
-  const state = useViewerStore.getState();
-  const loaded = [...state.models.values()].filter((m) => m.ifcDataStore && m.geometryResult);
-  // An offset model's meshes carry federation ids, which the engine's readers would not find in its data store.
-  if (loaded.length > 1 || (loaded.length === 1 && (loaded[0].idOffset ?? 0) !== 0)) return { refused: 'severalModels' };
-  const [one] = loaded;
-  if (one?.ifcDataStore && one.geometryResult) return { ds: one.ifcDataStore, geometry: one.geometryResult, name: one.name };
-  // A model held outside the models map has no record to name it: the file the last load read is its file, as the command line names a model.
-  if (state.models.size === 0 && state.ifcDataStore && state.geometryResult) return { ds: state.ifcDataStore, geometry: state.geometryResult, name: state.loadingFileName ?? '' };
-  return { refused: 'noModel' };
-}
-
 type Drawn = NonNullable<Awaited<ReturnType<Run['drawProjectForCheck']>>>;
 
 /** A drawing of the project's sheets, with the project text and the model it was made from. */
-interface DrawnSheets { text: string; ds: IfcDataStore; geometry: GeometryResult; drawn: Drawn; leftOut: string[] }
+interface DrawnSheets { text: string; models: CheckModels; drawn: Drawn; leftOut: string[] }
 
 /** The project file's text but for the moment it is saved at: the same project gives the same text. */
 const SAVED_AT = new Date(0);
@@ -120,24 +107,23 @@ let holders = 0;
 
 /** The project's sheets as the engine draws them, with what it left out. Drawn again only when the project or the model has changed since. */
 async function drawn(step: Step): Promise<DrawnSheets | Refused> {
-  const source = modelSource();
+  const source = checkModels();
   // No model to read: what was drawn from the one that was open is let go with it.
   if ('refused' in source) { last = null; return source; }
   const doc = projectDocument();
   if (doc.sheets.length === 0) return { refused: 'noSheets' };
   const text = serializeProject(doc, SAVED_AT);
-  if (last && last.text === text && last.ds === source.ds && last.geometry === source.geometry) return last;
+  if (last && last.text === text && sameModels(last.models, source)) return last;
   // What was drawn from another project or another model is let go before the new drawing is made, not when it ends.
   last = null;
   const mine = generation;
   // A turn before the work starts: the list shows that it is checking.
   await step();
   const { drawProjectForCheck, modelOfStores } = await engine();
-  const model = modelOfStores(source.ds, source.geometry.meshes, source.geometry.coordinateInfo, { includeFarElements: doc.includeFarElements === true, ...(source.name ? { fileName: source.name } : {}) });
   const leftOut: string[] = [];
-  const result = await drawProjectForCheck({ model, modelName: source.name, projectText: text, onLeftOut: (left) => leftOut.push(`${left.sheet}: ${left.what}`), turn: step });
+  const result = await drawProjectForCheck({ ...openedForCheck(source, doc.includeFarElements === true, modelOfStores), projectText: text, onLeftOut: (left) => leftOut.push(`${left.sheet}: ${left.what}`), turn: step });
   if (!result) return { refused: 'noSheets' };
-  const made: DrawnSheets = { text, ds: source.ds, geometry: source.geometry, drawn: result, leftOut };
+  const made: DrawnSheets = { text, models: source, drawn: result, leftOut };
   // Forgotten meanwhile (the last list left, a test started over): it is handed back, not kept.
   if (generation === mine) last = made;
   return made;
@@ -145,8 +131,8 @@ async function drawn(step: Step): Promise<DrawnSheets | Refused> {
 
 /** Whether the project and the model are still the ones `made` was drawn from. */
 function stillAsDrawn(made: DrawnSheets): boolean {
-  const source = modelSource();
-  return !('refused' in source) && source.ds === made.ds && source.geometry === made.geometry && serializeProject(projectDocument(), SAVED_AT) === made.text;
+  const source = checkModels();
+  return !('refused' in source) && sameModels(source, made.models) && serializeProject(projectDocument(), SAVED_AT) === made.text;
 }
 
 /** Forget the last drawing (a test starts from none). A drawing still being made is not kept either. */
@@ -185,7 +171,7 @@ export async function checkAppDrawings(run: DrawingCheckRun = {}): Promise<Drawi
   const step = stepOf(run);
   const made = await drawn(step);
   if ('refused' in made) return made;
-  return { faults: await faultsOf(made.drawn.sheets, step), sheets: made.drawn.sheets.length, leftOut: made.leftOut };
+  return { faults: await faultsOf(made.drawn.sheets, step), sheets: made.drawn.sheets.length, leftOut: made.leftOut, models: modelNames(made.models) };
 }
 
 /**
@@ -212,7 +198,7 @@ export async function fixAppDrawings(run: DrawingCheckRun = {}): Promise<Drawing
     if (next.changes.length > 0) commitDrafts(next.drafts);
     applied = next.changes;
   }
-  return { faults: result.after, sheets: sheets.length, leftOut: made.leftOut, applied, reverted: result.reverted };
+  return { faults: result.after, sheets: sheets.length, leftOut: made.leftOut, models: modelNames(made.models), applied, reverted: result.reverted };
 }
 
 /** A key for each fault of a list, from what the fault is (kind, place, what it is about), not from where it stands in the list: a fault keeps its key when another leaves. */

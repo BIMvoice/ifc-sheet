@@ -8,6 +8,12 @@
  * proved on). The one drawing for every caller of the check: `ifcsheet check-drawings` opens the model from its file and calls
  * `drawForCheck`; the app hands over its own parsed model and the project file it would save and calls `drawProjectForCheck`. So the
  * same project on the same model gives the check the same sheets wherever it is run. No file is read or written here.
+ *
+ * With several models open (`linked`, `joinModels`), the views are cut from all of them at once, as the app draws them: every
+ * model's elements, an element's style and symbol read in its own model. The schedules still list the host model alone, which is
+ * said through `onLeftOut` for each one a sheet shows; the title block, the north and the project's name are the host's. With
+ * several models open and only one of them shown, the app draws its plans as it draws several (none scoped to one model's
+ * storeys), so that one is handed over joined too (`linked` empty), and the check's plans are the app's.
  */
 
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
@@ -19,6 +25,7 @@ import { readAnnotationPresets, type AnnotationPreset } from './annotate/presets
 import type { AnnotateSpec } from './annotate/spec.js';
 import type { DraftEntity } from './draft-types.js';
 import { projectTagAllTypes } from './labels/label-spec-read.js';
+import { joinModels, type JoinedModels, type ModelPart } from './joined-models.js';
 import { modelOfStores, type OpenedModel } from './model.js';
 import type { NameLanguage } from './names.js';
 import { readProjectFile, type ProjectFacts } from './project-read.js';
@@ -26,10 +33,11 @@ import { projectSetOf } from './project-set.js';
 import { projectSheetOptionsWithViews, type LeftOut } from './project-sheets.js';
 import { sheetGraphics, type DrawTurn } from './set-sheets.js';
 import type { SheetGraphic } from './sheet-graphic.js';
+import type { SheetSchedules } from './sheet-schedules.js';
 import { withTypedProjectName } from './title-block-fields.js';
 import { sheetFormat } from './units-and-numbers.js';
 
-export { modelOfStores, type DrawTurn, type OpenedModel };
+export { joinModels, modelOfStores, type DrawTurn, type JoinedModels, type ModelPart, type OpenedModel };
 
 export interface DrawnForCheck {
   sheets: SheetGraphic[];
@@ -55,7 +63,13 @@ export function readCheckProject(text: string): CheckProject {
 }
 
 export interface DrawForCheckInput {
+  /** The model; with `joined`, the host among the models (its own store and ids). */
   model: OpenedModel;
+  /**
+   * The models drawn together, `model` among them as the host (`joinModels`): the set is laid out on them all and every view is cut
+   * from them all. Absent: `model` alone, as `ifcsheet check-drawings` reads one file. `annotate` still annotates `model` alone.
+   */
+  joined?: JoinedModels;
   /** The model's file name, as the title block and the schedules name it. */
   modelName: string;
   /** The project whose set is drawn; absent: the model's starting set. */
@@ -72,15 +86,18 @@ export interface DrawForCheckInput {
 }
 
 /** The sheets as `build` draws them; null when the model has no geometry to lay a set out on. */
-export async function drawForCheck({ model, modelName, project, tagAllTypes, annotate, language, standard, onLeftOut, turn }: DrawForCheckInput): Promise<DrawnForCheck | null> {
-  const own = project ? projectSetOf({ ...project }, model) : null;
-  const generated = own ?? generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
+export async function drawForCheck({ model, joined, modelName, project, tagAllTypes, annotate, language, standard, onLeftOut, turn }: DrawForCheckInput): Promise<DrawnForCheck | null> {
+  // What the set is laid out on and cut from: the models joined, else the one model.
+  const drawnFrom = joined?.whole ?? model;
+  const own = project ? projectSetOf({ ...project }, drawnFrom) : null;
+  const generated = own ?? generateDefaultSet(drawnFrom, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
   const set = generated && withTitleBlock(generated, standard);
   if (!set) return null;
   const typed = withTypedProjectName(set.document.titleBlock, undefined);
   const document = typed ? { ...set.document, titleBlock: typed } : set.document;
   const format = sheetFormat(language, standard.unitsAndNumbers);
   const extras: Partial<Awaited<ReturnType<typeof projectSheetOptionsWithViews>>> = own && project ? await projectSheetOptionsWithViews(project, model, language, format, modelName, onLeftOut) : {};
+  if (joined && own && project && onLeftOut) schedulesOfHostAlone(project, extras.schedules, onLeftOut);
   let annotations = extras.annotations;
   let sheets = document.sheets;
   if (annotate) {
@@ -90,14 +107,42 @@ export async function drawForCheck({ model, modelName, project, tagAllTypes, ann
   }
   const drawWith = (drafts: readonly DraftEntity[] | undefined, between: DrawTurn | undefined): Promise<SheetGraphic[]> => {
     const drawn = drafts && annotations ? { ...annotations, drafts: [...drafts] } : annotations;
-    return sheetGraphics({ ...set, document: { ...document, sheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(drawn ? { annotations: drawn } : {}), ...(between ? { turn: between } : {}) });
+    return sheetGraphics({ ...set, document: { ...document, sheets } }, drawnFrom, { ...(joined ? { joined } : {}), ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(drawn ? { annotations: drawn } : {}), ...(between ? { turn: between } : {}) });
   };
   return { sheets: await drawWith(undefined, turn), language, drafts: [...(annotations?.drafts ?? [])], redraw: (drafts, between) => drawWith(drafts, between) };
 }
 
+/**
+ * Says, for each schedule a sheet prints (`printed`), that it lists the host model alone: the other models' rows are not printed yet,
+ * so the check did not see them. A schedule the sheets do not print at all is already said to be left out, whole
+ * (`projectSheetOptions`), and is not said again.
+ */
+function schedulesOfHostAlone(project: ProjectFacts, printed: SheetSchedules | undefined, onLeftOut: (left: LeftOut) => void): void {
+  const said = new Set<string>();
+  for (const sheet of project.set.sheets) {
+    for (const vp of sheet.viewports ?? []) {
+      // The drawing register lists the set's own sheets, not a model.
+      const schedule = project.schedules.find((s) => s.id === vp.viewId && s.kind !== 'register');
+      if (!schedule || !(printed?.tables.has(schedule.id) || printed?.pages?.has(schedule.id)) || said.has(`${sheet.id}\n${schedule.id}`)) continue;
+      said.add(`${sheet.id}\n${schedule.id}`);
+      onLeftOut({ sheet: `${sheet.number} ${sheet.name}`.trim(), what: `the rows of the linked models in the ${schedule.kind} schedule "${schedule.name}"` });
+    }
+  }
+}
+
 export interface DrawProjectForCheckInput {
+  /** The model; with `linked`, the host among the models open. */
   model: OpenedModel;
   modelName: string;
+  /** What is added to `model`'s express ids when it is drawn with `linked` (`ModelPart.idOffset`); default 0. Read only with `linked`. */
+  idOffset?: number;
+  /**
+   * The other models open with `model`, each opened by itself and meshed in `model`'s frame. Absent: `model` alone, as `ifcsheet
+   * check-drawings` reads one file, its plans scoped to the storey they cut. Present, even empty: `model` is one of several models
+   * open (the others hidden when it is empty), drawn joined with these as the app draws several: no plan is scoped to one model's
+   * storeys (the app scopes a plan only with one model loaded, `useDrawingGeneration`).
+   */
+  linked?: readonly ModelPart[];
   /** The project file's text (what the app saves and `--project` reads). */
   projectText: string;
   onLeftOut?: (left: LeftOut) => void;
@@ -110,10 +155,11 @@ export interface DrawProjectForCheckInput {
  * (else English), with the project's standard. Null when the project holds no sheet or the model has no geometry. Throws for a text
  * that is not a project file.
  */
-export async function drawProjectForCheck({ model, modelName, projectText, onLeftOut, turn }: DrawProjectForCheckInput): Promise<DrawnForCheck | null> {
+export async function drawProjectForCheck({ model, modelName, idOffset, linked, projectText, onLeftOut, turn }: DrawProjectForCheckInput): Promise<DrawnForCheck | null> {
   const { project, tagAllTypes } = readCheckProject(projectText);
   const standard = buildStandard(undefined, project);
   if (!standard) return null;
-  if (!projectSetOf({ ...project }, model)) return null;
-  return drawForCheck({ model, modelName, project, tagAllTypes, language: resolveLanguage({ project }).language, standard, ...(onLeftOut ? { onLeftOut } : {}), ...(turn ? { turn } : {}) });
+  const joined = linked ? joinModels({ model, name: modelName, idOffset: idOffset ?? 0 }, linked) : undefined;
+  if (!projectSetOf({ ...project }, joined?.whole ?? model)) return null;
+  return drawForCheck({ model, ...(joined ? { joined } : {}), modelName, project, tagAllTypes, language: resolveLanguage({ project }).language, standard, ...(onLeftOut ? { onLeftOut } : {}), ...(turn ? { turn } : {}) });
 }

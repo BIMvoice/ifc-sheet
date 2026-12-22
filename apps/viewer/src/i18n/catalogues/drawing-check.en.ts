@@ -30,7 +30,6 @@ export const drawingCheckEn = {
   'drawingCheck.leftOut': 'Not printed by the check yet, so not checked: {list}',
   'drawingCheck.failed': 'The drawings could not be checked: {reason}',
   'drawingCheck.refused.noModel': 'Open a model first: the check draws the sheets from it.',
-  'drawingCheck.refused.severalModels': 'The drawing check reads one model, and several are open.',
   'drawingCheck.refused.noSheets': 'There is no sheet to check, or the model has no geometry to draw.',
   'drawingCheck.refused.changed': 'The drawings changed while the fixes were being checked, so none was applied. Check the drawings again.',
   'drawingCheck.kind.text-over-text': 'Text over text',

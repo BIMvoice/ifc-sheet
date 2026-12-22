@@ -13,7 +13,7 @@
  * sheet components; that styling has not moved here yet.
  */
 
-import { containerIndexOf, meshesOfView } from './container-index.js';
+import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
 import { createSectionConfig, Drawing2DGenerator, inElementOrder, isSiteType, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
@@ -159,6 +159,8 @@ export async function generateViewDrawings(
   /** Called before each view is drawn, with how many are done: the caller's turn (a page repaints, a Cancel is read). What it throws stops the drawing. */
   turn?: (done: number, total: number) => Promise<void> | void,
   site: readonly MeshData[] = [],
+  /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers and the roofs read in each model, in place of `dataStore`'s. */
+  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean },
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
@@ -167,7 +169,8 @@ export async function generateViewDrawings(
   meshes = inElementOrder(meshes);
   terrain = inElementOrder([...terrain]);
   // A view limited to spatial containers (#933) is cut from what they keep, before the generator, so what is left out occludes nothing (as the app).
-  const containers = dataStore ? containerIndexOf(dataStore) : undefined;
+  const containers = reads?.containers ?? (dataStore ? containerIndexOf(dataStore) : undefined);
+  const isRoof = reads?.isRoof;
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
@@ -203,7 +206,7 @@ export async function generateViewDrawings(
           outlineProvider,
         });
         // A roof above the cut is drawn by its whole footprint and without its framing, as the app draws it (`roof-framing.ts`).
-        const raw = view.kind === 'plan' ? drawingWithOverheadRoof(cutDrawing, viewMeshes, config.plane, roofTest(dataStore), outlineProvider) : cutDrawing;
+        const raw = view.kind === 'plan' ? drawingWithOverheadRoof(cutDrawing, viewMeshes, config.plane, isRoof ?? roofTest(dataStore), outlineProvider) : cutDrawing;
         // A facade elevation without terrain stands on a ground line at the ground storey (as the app: `drawingWithGround`).
         const facade = view.kind === 'elevation' && !view.interior;
         const generated = grounded ? drawingWithGround(raw, view.kind as 'elevation' | 'section')

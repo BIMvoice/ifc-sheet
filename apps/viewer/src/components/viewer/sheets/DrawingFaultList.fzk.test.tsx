@@ -7,7 +7,7 @@
  * texts drawn over each other on A-101's plan; the list is the real one, the check and the fix the engine's. Asked to check, the
  * list shows the fault under its sheet with its kind, its place on the paper and the two texts; a click on it names the annotation
  * to go to; "fix the safe ones" moves one of the two texts and nothing else, the fault leaves the list, and one undo puts the
- * drafts back. With two models open the check says it reads one, through the list of what is missing that every surface shows.
+ * drafts back. Several models open together are `DrawingFaultList.federated.test.tsx`.
  */
 
 import '@/test/setup-dom.js';
@@ -19,12 +19,10 @@ import { checkAppDrawings, forgetDrawnSheets } from '@/check/drawing-faults';
 import type { FindingPlace } from '@/check/types';
 import { undoDrafts } from '@/drafting/draft-store';
 import { useProjectStore } from '@/project/project-store';
-import { useViewerStore } from '@/store';
 import { FZK_HAUS, planModelMissing } from '@/test/discipline-plan-fixture';
 import { drawTextOverText, layOutHouseSet, loadHouse } from '@/test/drawing-check-fixture';
 import { cleanup, click, render, waitFor } from '@/test/render.js';
 import { DrawingFaultList } from './DrawingFaultList';
-import { FindingList } from './FindingList';
 import { PANEL_SKIN } from './set-skin';
 
 const WASM = new URL('../../../../../../packages/wasm/pkg/ifc-lite_bg.wasm', import.meta.url);
@@ -140,23 +138,5 @@ describe('the drafting faults of the sheets, in the app (#994)', { skip }, () =>
     const again = await checkAppDrawings({ onProgress: (at) => { if (at.phase === 'views') views.push(at.done); } });
     assert.ok(!('refused' in again), JSON.stringify(again));
     assert.ok(views.length > 1 && views[0] === 0, 'the set is drawn from its first view');
-  });
-
-  it('says it reads one model when several are open, in the list every surface shows', async () => {
-    drawTextOverText();
-    const one = useViewerStore.getState().models;
-    const [first] = [...one.values()];
-    useViewerStore.setState({ models: new Map([...one, ['n', { ...first, id: 'n', idOffset: 1_000_000 }]]) });
-    try {
-      const drawn = useProjectStore.getState().drafts;
-      const ui = render(<FindingList nav={{ open: () => false }} skin={PANEL_SKIN} />);
-      click(button(ui, /^Check the drawings$/));
-      await waitFor(() => ui.querySelector('[role="alert"]') !== null, 'the check answers');
-      assert.match(ui.querySelector('[role="alert"]')?.textContent ?? '', /reads one model/);
-      assert.equal(ui.querySelectorAll('[data-fault-kind]').length, 0);
-      assert.equal(useProjectStore.getState().drafts, drawn);
-    } finally {
-      useViewerStore.setState({ models: one });
-    }
   });
 });
