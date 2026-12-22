@@ -59,6 +59,9 @@ const TEXT_HEIGHT = 0.72;
 /** A run that ends where it starts is a closed ring: written once round, not as a run with a doubled corner. */
 const closes = (run: Polyline): boolean => run.length > 3 && run[0].x === run[run.length - 1].x && run[0].y === run[run.length - 1].y;
 
+/** What the CAD layer standard reads of a pen: the class, `IsExternal`, curtain panel and name key the sheet tagged it with (`elementPens`). */
+const subjectOf = (p: SheetPen): DxfSubject => ({ ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}), ...(p.nameKey ? { nameKey: p.nameKey } : {}) });
+
 /** One sheet as DXF R2000 text (windows-1252 bytes), paper millimetres with y up and the origin at the paper's bottom-left corner. */
 export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions = {}): Uint8Array {
   const cad = dxfCadRules(options.cadLayers, options.layers ?? 'pen');
@@ -190,7 +193,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
       const frame = frameInUnits(p.frame, units);
       writer.setEntityLineTypeScale((firstFrame?.s ?? p.frame.s) / p.frame.s);
       const to = (q: Point2D) => modelPoint(frame, q);
-      const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
+      const subject = subjectOf(p);
       if (penLines(p, subject, to)) continue;
       if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, to);
     }
@@ -223,7 +226,7 @@ export function sheetGraphicToDxf(sheet: SheetGraphic, options: SheetDxfOptions 
   // A pen's strokes, and a fill pen's regions (the cut faces' poché) as a solid hatch on the pen's own layer, as the model-units branch above
   // and the app's DXF (`data-dxf-fill="solid"`) write them: FILL by pen, the element's layer by element (`penGroups` splits fills by subject).
   for (const p of sheet.pens) {
-    const subject: DxfSubject = { ...(p.ifcType ? { ifcType: p.ifcType } : {}), ...(p.external !== undefined ? { external: p.external } : {}), ...(p.curtainPanel ? { curtainPanel: true } : {}) };
+    const subject = subjectOf(p);
     if (penLines(p, subject)) continue;
     if (p.fill && p.regions.length > 0) solid(p.regions.flat(), p.layer, 0, p.fill, undefined, flip, subject);
   }
