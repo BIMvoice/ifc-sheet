@@ -22,7 +22,11 @@ import { shapesOffLines, withoutHiddenOnShapes, type SymbolShapes } from './line
 import { viewStyler, type StyleItem } from './view-style.js';
 
 type P = { x: number; y: number };
-const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
+// Each number to the micrometre: `Math.sin` and `Math.cos` (a turned plan, a curved face) may differ in their last bit from one
+// platform to another (V8 on Linux x86-64 and on macOS arm64), and a pin taken on one must hold on the other. A real change of a
+// line or a symbol moves far more than a micrometre, or changes which lines there are.
+const micro = (_key: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value, micro)).digest('hex').slice(0, 16);
 const styler = viewStyler({ graphics: undefined });
 const KINDS = ['cut', 'projection', 'hidden'] as const;
 
@@ -71,7 +75,8 @@ function facade(count: number, seed: number): StyleItem[] {
     } else {
       // A curved face: facets a few millimetres to a few centimetres long, each a second time rounded to single precision.
       const c = { x: -8 + Math.floor(next() * 8) * 4, y: Math.floor(next() * 4) * 3 }, r = 0.05 + next() * 1.5, n = 8 + Math.floor(next() * 40);
-      const at = (i: number): P => ({ x: c.x + r * Math.cos((i / n) * Math.PI), y: c.y + r * Math.sin((i / n) * Math.PI) });
+      // Points on a half circle from + − × ÷ alone ((1 − u², 2u) / (1 + u²)), so the drawing is the same to the bit on every platform.
+      const at = (i: number): P => { const u = (2 * i) / n - 1, q = 1 + u * u; return { x: c.x + (r * (1 - u * u)) / q, y: c.y + (r * 2 * u) / q }; };
       const single = (p: P): P => ({ x: Math.fround(p.x), y: Math.fround(p.y) });
       for (let i = 0; i < n && lines.length < count; i++) {
         add(at(i), at(i + 1));
@@ -89,13 +94,13 @@ describe('the line merge on a large drawing', () => {
     const lines = facade(24000, 11);
     const out = drawn(lines);
     // Taken with the merge that read each cell's lists by registration order (before this change), on this drawing.
-    expect(hash(out)).toBe('e6c24b45ee2d9449');
+    expect(hash(out)).toBe('addd9ec71c691cd7');
   });
 
   it('groups them into the same pens, and gives the same lines for the symbols to give way to', () => {
     const lines = facade(9000, 29);
-    expect(hash(penGroups([], lines, styler).map((g) => [g.key, g.lines.map((l) => [l.entityId, l.line])]))).toBe('c3cf4514b5027523');
-    expect(hash(coverLinesOf([...lines], styler))).toBe('9b8d7a574c7c53cf');
+    expect(hash(penGroups([], lines, styler).map((g) => [g.key, g.lines.map((l) => [l.entityId, l.line])]))).toBe('5387a2b521fb8063');
+    expect(hash(coverLinesOf([...lines], styler))).toBe('c8c2086e7dcd608f');
   });
 
   it('gives the same lines when the same drawing is merged again, from a new array', () => {
@@ -120,8 +125,8 @@ describe('the line merge on a large drawing', () => {
       };
     });
     const off = shapesOffLines(symbols, cover);
-    expect(hash(off)).toBe('d2fee1730005ed67');
+    expect(hash(off)).toBe('d6620207d02a18a2');
     const drawing = { lines: lines.map((l) => ({ ...l, depth: 0, modelIndex: 0 })) } as unknown as Pick<Drawing2D, 'lines'>;
-    expect(hash(withoutHiddenOnShapes(drawing, off.flatMap((s) => [...s.heavy, ...s.thin])).lines.map((l) => [l.entityId, l.line]))).toBe('259a4779877f97b7');
+    expect(hash(withoutHiddenOnShapes(drawing, off.flatMap((s) => [...s.heavy, ...s.thin])).lines.map((l) => [l.entityId, l.line]))).toBe('e5ed3166822e6a26');
   });
 });

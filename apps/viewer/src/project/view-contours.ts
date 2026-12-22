@@ -14,6 +14,7 @@ import type { GeometryResult, MeshData } from '@ifc-lite/geometry';
 import { layoutContourLabels, withContours } from '@bimvoice/ifcsheet';
 import { geometryOfView } from './view-element-filter';
 import { terrainTester } from './terrain-elements';
+import { inModelOrder } from '@/lib/drawing/generation/model-order';
 import type { SheetLocale } from '@bimvoice/ifcsheet/names';
 import type { ProjectView } from './types';
 
@@ -28,7 +29,8 @@ export function terrainMeshes(models: ReadonlyMap<string, TerrainSource>, runtim
   }
   const isTerrain = terrainTester();
   for (const mesh of runtime ?? []) if (isTerrain(mesh)) out.add(mesh);
-  return [...out];
+  // In the model's order, as the meshes of the cut are: the workers deliver them in another order each load, and the contour lines come out in the order of the meshes they are cut from.
+  return inModelOrder([...out]);
 }
 
 /** `drawing` with the terrain drawn as contours when `view` takes them (a site plan, or the plan of a model with no storeys); the same object otherwise. */

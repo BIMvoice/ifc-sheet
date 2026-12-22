@@ -199,11 +199,10 @@ export type { CameraFrame, CameraSectionPlane, WorldBounds3D } from './view-plan
 
 // CPU half-space clip standing in for the GPU section clip.
 export { clipMeshToHalfSpace, clipMeshesToHalfSpace } from './half-space-clip.js';
-export type {
-  HalfSpaceClipResult,
-  HalfSpaceClipBatchResult,
-  WorldSegment,
-} from './half-space-clip.js';
+export type { HalfSpaceClipResult, HalfSpaceClipBatchResult, WorldSegment } from './half-space-clip.js';
+
+// The generator's mesh order, for callers that read the same meshes beside it (symbols, surfaces).
+export { inElementOrder } from './element-order.js';
 
 // World segments -> classified drawing lines (feeds `GeneratorOptions.extraLines`).
 export { projectWorldLineSeeds } from './world-line-seeds.js';

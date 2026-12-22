@@ -25,7 +25,7 @@
 
 import type { Polyline, SheetGraphic, SheetText } from './sheet-graphic.js';
 import { FILL_HATCH } from './sheet-colours.js';
-import { paintRegions, strokeRuns } from './pdf-paths.js';
+import { paintRegions, pdfDateUtc, pdfFileId, strokeRuns } from './pdf-paths.js';
 
 /** jsPDF line widths, mm, of the sheet's own marks (the drawings take their pens from `sheet.pens`). */
 const PEN = { frame: 0.5, mark: 0.18, symbol: 0.25 } as const;
@@ -83,6 +83,13 @@ export interface PdfOptions {
   font?: Uint8Array;
   /** The bold of that font. Default: the Inter Bold the package ships (Node); absent, bold text is set in the regular face. */
   boldFont?: Uint8Array;
+  /**
+   * The creation date the file states (`/CreationDate`), written in UTC; now, in local time, when omitted. With `fileId`,
+   * one of the two things that differ between two PDFs of the same sheets: give both and the bytes are the same.
+   */
+  created?: Date;
+  /** The file's identifier (`/ID`), 32 hexadecimal digits; a random one when omitted, as a file's identifier is meant to be its own. */
+  fileId?: string;
 }
 
 /** The set as one PDF, a page per sheet in the order given. Empty input makes no PDF. */
@@ -93,6 +100,10 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
   const page = (s: SheetGraphic): { format: number[]; orientation: 'landscape' | 'portrait' } => ({ format: [s.paper.w, s.paper.h], orientation: s.paper.w > s.paper.h ? 'landscape' : 'portrait' });
   const doc = new jsPDF({ unit: 'mm', ...page(sheets[0]), compress: true });
   doc.setProperties({ title: options.title ?? '', creator: 'IfcSheet' });
+  // jsPDF stamps the time it was made and a random identifier on every document: the two fields that differ between two PDFs of the same sheets.
+  // The date is written in UTC, so the same moment is the same text on a machine in any time zone (jsPDF writes a `Date` in local time).
+  if (options.created) doc.setCreationDate(pdfDateUtc(options.created) ?? options.created);
+  if (options.fileId !== undefined) doc.setFileId(pdfFileId(options.fileId));
   doc.addFileToVFS('Inter-Regular.ttf', binary(font));
   doc.addFont('Inter-Regular.ttf', 'Inter', 'normal', undefined, 'Identity-H');
   const bold = options.boldFont ?? (options.font ? undefined : await packagedBold());
