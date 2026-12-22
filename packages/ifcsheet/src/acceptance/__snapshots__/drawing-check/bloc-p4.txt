@@ -1,0 +1,5 @@
+# bloc-p4 (residential block, five storeys): the drafting faults of its starting set, plain and annotated, and the safe fixes (drawing-check.acceptance.test.ts).
+# Written by the test, never by hand: IFCSHEET_DRAWING_CHECK_UPDATE=1 pnpm --filter @bimvoice/ifcsheet exec vitest run src/acceptance/drawing-check.acceptance.test.ts
+plain: 6 sheets, 0 faults (0 errors, 0 warnings)
+annotated: 6 sheets, 0 faults (0 errors, 0 warnings)
+fixed: 0 safe fixes applied, 0 taken back, 0 faults left
