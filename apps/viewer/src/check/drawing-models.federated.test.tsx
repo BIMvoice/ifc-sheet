@@ -118,7 +118,10 @@ describe('the drawing check with two models loaded and one hidden draws its plan
     layOutLoadedSet();
     loaded = useViewerStore.getState().models;
   });
-  beforeEach(() => useViewerStore.setState({ models: new Map(loaded), activeModelId: 'arch' }));
+  // The store as the app holds it with both loaded: the host active and its store the one `useIfc` reads (`addModel` sets it from
+  // the first model). `loadFederated` leaves `ifcDataStore` null, and a plan drawn without it has no spatial hierarchy to scope
+  // by, so the app's tab would be unscoped for that reason and not for the one this file is about (`models.size <= 1`).
+  beforeEach(() => useViewerStore.setState({ models: new Map(loaded), activeModelId: 'arch', ifcDataStore: loaded.get('arch')?.ifcDataStore ?? null }));
   afterEach(() => cleanup());
   after(() => forgetDrawnSheets());
 
@@ -132,14 +135,20 @@ describe('the drawing check with two models loaded and one hidden draws its plan
     assert.ok(beamLines(await appDrawing(plan)) > 0, 'with a model hidden the app draws the beam overhead on the Level 0 plan');
     const hidden = await checkDashedMm(plan.id);
 
-    // The structure closed, one model loaded: the app scopes the plan to its storey, and the beam is not drawn.
+    // The structure closed, one model loaded: the app scopes the plan to its storey, and the beam is not drawn. The store as
+    // closing it leaves it (`removeModel`: the models left, and `ifcDataStore` the active one's, `dataSlice.teardown`).
     const arch = useViewerStore.getState().models.get('arch');
     assert.ok(arch, 'the architecture is loaded');
-    useViewerStore.setState({ models: new Map([['arch', arch]]), activeModelId: 'arch' });
+    useViewerStore.setState({ models: new Map([['arch', arch]]), activeModelId: 'arch', ifcDataStore: arch.ifcDataStore });
     assert.equal(beamLines(await appDrawing(plan)), 0, 'with one model loaded the app scopes the plan to its storey');
     const alone = await checkDashedMm(plan.id);
 
     // The same architecture shown both times: what the check draws more with a model hidden is the beam the app draws then.
+    // Either half of the fix reverted turns this red, and the same way: the check then draws the architecture alone with the
+    // structure hidden, scoped to its storey like the one-model plan, so `hidden` equals `alone`. Reverting `drawing-models.ts`
+    // (`openedForCheck` hands over `linked: []` when `several`) gives the engine no `linked` at all; reverting `drawing-check-run.ts`
+    // (it joins whenever `linked !== undefined`, empty included) leaves an empty `linked` unjoined, and an unjoined model's plan
+    // is the one the engine scopes.
     assert.ok(hidden > alone + 1, `the check's Level 0 plan draws the beam overhead with a model hidden, as the app does (${hidden.toFixed(1)} mm dashed, ${alone.toFixed(1)} mm with one model loaded)`);
   });
 
