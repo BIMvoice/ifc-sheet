@@ -8,32 +8,19 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
-import { generateDefaultSet } from './default-set.js';
+import { basename } from 'node:path';
 import { commandLanguage } from './cli-language.js';
 import { EXIT, type CliIo } from './cli-command.js';
-import { buildStandard, unknownStandardMessage, withTitleBlock } from './cli-standard.js';
-import { annotateSetHeadless, annotationsOf, openModel, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, type ProjectFacts, type SheetGraphic } from './headless.js';
-import type { DraftEntity } from './draft-types.js';
-import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from './exports/annotate.js';
-import { projectTagAllTypes } from './labels/label-spec-read.js';
-import { projectSetOf } from './project-set.js';
-import { sheetFormat } from './units-and-numbers.js';
-import { withTypedProjectName } from './title-block-fields.js';
-import { basename } from 'node:path';
+import { buildStandard, unknownStandardMessage } from './cli-standard.js';
+import { drawForCheck, readCheckProject, type CheckProject, type DrawnForCheck } from './drawing-check-run.js';
+import { readAnnotateSpec, type AnnotateSpec } from './annotate/spec.js';
+import { openModel } from './model.js';
 
-export interface DrawnForCheck {
-  sheets: SheetGraphic[];
-  language: 'en' | 'ro';
-  /** The drafts the sheets print (the project's, and with `--annotate` the annotated ones). */
-  drafts: DraftEntity[];
-  /** The sheets drawn again with other drafts (`--fix` proves a fix on them). */
-  redraw: (drafts: readonly DraftEntity[]) => Promise<SheetGraphic[]>;
-}
+export type { DrawnForCheck };
 
 const unreadable = (file: string, error: unknown): string => `ifcsheet: cannot read ${file}: ${(error as NodeJS.ErrnoException).code === 'ENOENT' ? 'no such file' : (error as Error).message}\n`;
 
-/** The sheets as `build` draws them, or the exit code to leave with (its message already said). */
+/** The sheets as `build` draws them, or the exit code to leave with (its message already said). The drawing itself is `drawForCheck`, which the app's check calls too. */
 export async function drawnForCheck(args: { model: string; project?: string; annotate?: string; locale?: string; includeFarElements: boolean }, io: CliIo): Promise<DrawnForCheck | number> {
   let bytes: Uint8Array;
   try {
@@ -42,9 +29,7 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
     io.stderr(unreadable(args.model, error));
     return EXIT.failed;
   }
-  let project: ProjectFacts | undefined;
-  let presets: ReturnType<typeof readAnnotationPresets> = [];
-  let tagAllTypes: ReturnType<typeof projectTagAllTypes> | undefined;
+  let read: CheckProject | undefined;
   if (args.project !== undefined) {
     let text: string;
     try { text = await readFile(args.project, 'utf8'); } catch (error) {
@@ -52,18 +37,16 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
       return EXIT.failed;
     }
     try {
-      project = readProjectFile(text);
-      const json = JSON.parse(text) as { annotationPresets?: unknown; annotationTypes?: unknown };
-      presets = readAnnotationPresets(json.annotationPresets);
-      tagAllTypes = projectTagAllTypes(json.annotationTypes);
+      read = readCheckProject(text);
     } catch (error) {
       io.stderr(`ifcsheet: ${args.project} cannot be used as a project: ${(error as Error).message}\n`);
       return EXIT.failed;
     }
   }
+  const project = read?.project;
   let annotate: AnnotateSpec | undefined;
   if (args.annotate !== undefined) {
-    const spec = readAnnotateSpec(args.annotate, presets);
+    const spec = readAnnotateSpec(args.annotate, read?.presets ?? []);
     if ('error' in spec) {
       io.stderr(`ifcsheet check-drawings --annotate: ${spec.error}\n`);
       return EXIT.usage;
@@ -77,27 +60,13 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
     return EXIT.usage;
   }
   const model = await openModel(bytes, { includeFarElements: args.includeFarElements, fileName: basename(args.model) });
-  const own = project ? projectSetOf({ ...project }, model) : null;
-  const generated = own ?? generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
-  const set = generated && withTitleBlock(generated, standard);
-  if (!set) {
+  const drawn = await drawForCheck({
+    model, modelName: basename(args.model), ...(project ? { project } : {}), ...(read ? { tagAllTypes: read.tagAllTypes } : {}), ...(annotate ? { annotate } : {}), language, standard,
+    onLeftOut: (left) => io.stderr(`ifcsheet: ${left.sheet}: ${left.what} not printed yet.\n`),
+  });
+  if (!drawn) {
     io.stderr(`ifcsheet: ${args.model} has no geometry to lay a drawing set out on.\n`);
     return EXIT.failed;
   }
-  const typed = withTypedProjectName(set.document.titleBlock, undefined);
-  const document = typed ? { ...set.document, titleBlock: typed } : set.document;
-  const extras: Partial<Awaited<ReturnType<typeof projectSheetOptionsWithViews>>> = own && project ? await projectSheetOptionsWithViews(project, model, language, sheetFormat(language, standard.unitsAndNumbers), basename(args.model), (left) => io.stderr(`ifcsheet: ${left.sheet}: ${left.what} not printed yet.\n`)) : {};
-  const format = sheetFormat(language, standard.unitsAndNumbers);
-  let annotations = extras.annotations;
-  let sheets = document.sheets;
-  if (annotate) {
-    const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });
-    annotations = annotations ? { ...annotations, drafts: done.all } : annotationsOf(done.all, format);
-    sheets = done.sheets;
-  }
-  const drawWith = (drafts: readonly DraftEntity[] | undefined): Promise<SheetGraphic[]> => {
-    const own = drafts && annotations ? { ...annotations, drafts: [...drafts] } : annotations;
-    return sheetGraphics({ ...set, document: { ...document, sheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(own ? { annotations: own } : {}) });
-  };
-  return { sheets: await drawWith(undefined), language, drafts: [...(annotations?.drafts ?? [])], redraw: (drafts) => drawWith(drafts) };
+  return drawn;
 }

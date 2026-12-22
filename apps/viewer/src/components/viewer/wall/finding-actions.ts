@@ -9,13 +9,13 @@
  */
 
 import type { FindingNav } from '@/check/go';
-import type { Finding } from '@/check/types';
+import type { FindingPlace } from '@/check/types';
 import { useProjectStore } from '@/project/project-store';
 import { sheetsShowing } from '@/project/sheets';
 import { stepInto } from './wall-nav';
 
 /** The sheet a finding is on: its own, else the first that shows its drawing. */
-function sheetOf(f: Finding): string | null {
+function sheetOf(f: FindingPlace): string | null {
   const { sheets } = useProjectStore.getState();
   if (f.sheetId && sheets.some((s) => s.id === f.sheetId)) return f.sheetId;
   return f.viewId ? sheetsShowing(f.viewId)[0]?.id ?? null : null;
