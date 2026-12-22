@@ -68,6 +68,7 @@ SetInput: type (type-only)
 SheetLayout: type (type-only)
 SheetNoteLine: type (type-only)
 SheetRelayout: type (type-only)
+StoreyBuilding: type (type-only)
 StoreyInput: type (type-only)
 TARGET_SCALE: value
 TITLE_BLOCK_MM: value

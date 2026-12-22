@@ -13,6 +13,7 @@
 import { nameOf } from './names.js';
 import type { ElevationDirection, ProjectLevel, ProjectView, PlanProjectView } from './document.js';
 import { freshProjectId } from './ids.js';
+import type { Footprint } from './section-proposals.js';
 
 export { freshProjectId } from './ids.js';
 
@@ -30,11 +31,11 @@ export const NEXT_FLOOR_CLEARANCE_M = 0.5;
 export const LEVEL_MATCH_TOLERANCE_M = 0.25;
 
 /**
- * Storeys of one stated elevation whose floors (`floorY`) are closer than this are one level ({@link sameLevel}). The models of
- * one building place a storey up to a slab's depth plus screed apart (the architecture model at the finished floor, the
- * structure model at the top of the structural slab: often 0.1 to 0.5 m), and must stay one level; two buildings on a slope
- * whose storeys state one elevation stand a storey or more apart (2.5 m and up). One metre is above any slab offset and below
- * any storey.
+ * Storeys of one building and one stated elevation whose floors (`floorY`) are closer than this are one level ({@link sameLevel}).
+ * The models of one building place a storey up to a slab's depth plus screed apart (the architecture model at the finished
+ * floor, the structure model at the top of the structural slab: often 0.1 to 0.5 m), and must stay one level; one building's
+ * storeys stand a storey apart (2.5 m and up). One metre is above any slab offset and below any storey. It is the limit within
+ * one building only: two buildings keep their own levels however close their floors ({@link levelsFromStoreys}).
  */
 const FLOOR_MATCH_TOLERANCE_M = 1.0;
 
@@ -43,14 +44,26 @@ export const ELEVATION_DIRECTIONS: readonly ElevationDirection[] = ['north', 'ea
 /** The default name of an elevation, in the active language: stored as plain text when the view is made. */
 export const elevationName = (direction: ElevationDirection): string => nameOf(`names.view.${direction}` as const);
 
+/** The building a storey stands in (`storeyBuildings`): which storeys can be one level, and what levels of one name are named by. */
+export interface StoreyBuilding {
+  /** The file the storey is read from, by any key its reader tells files apart by. */
+  model: string;
+  /** The IfcBuilding's express id in that file. */
+  id: number;
+  /** Its LongName, else its Name. */
+  name?: string;
+  /** The plan box, in the drawing frame, of the meshes of the elements its storeys contain; absent when none has a mesh. */
+  footprint?: Footprint;
+}
+
 export interface StoreyInput {
   name: string;
   elevation: number;
   globalId?: string;
   /** The storey's floor in the drawing frame (`ProjectLevel.floorY`), when its placement resolves. */
   floorY?: number;
-  /** The name of the building the storey stands in (`storeyBuildings`): what tells two buildings' storeys of one name apart. */
-  building?: string;
+  /** The building the storey stands in; absent for a storey under none (or added in this session), which goes with any. */
+  building?: StoreyBuilding;
 }
 
 /** Where a level's floor is in the drawing frame: the frame plan cuts, work planes and bands are in. */
@@ -99,45 +112,67 @@ export function planDepthBelowCut(viewDepth: number, cut: number, modelTop: numb
 }
 
 /**
- * Merge storeys from every model into levels: storeys that are one level
- * ({@link sameLevel}: their stated elevations within {@link LEVEL_MATCH_TOLERANCE_M},
- * and their floors when both resolve within 1 m) are one level (the shortest
- * name wins), sorted top-down like a project browser lists them. Levels left
- * with one name are named with their buildings ({@link nameByBuilding}).
+ * Merge storeys from every model into levels, sorted top-down like a project browser lists them. What the model says comes
+ * first: storeys of one building ({@link sameBuilding}) are one level when they are at one height ({@link sameLevel}: their
+ * stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their floors when both resolve within 1 m), the shortest name
+ * winning; two buildings keep their own levels however close their heights. Levels left with one name are named with their
+ * buildings ({@link nameByBuilding}).
  */
 export function levelsFromStoreys(storeys: readonly StoreyInput[]): ProjectLevel[] {
   const levels: ProjectLevel[] = [];
-  // The building of the storey each level takes its name from.
-  const buildingOf = new Map<ProjectLevel, string | undefined>();
+  // The storeys of each level, and the one it takes its name from.
+  const members = new Map<ProjectLevel, StoreyInput[]>();
+  const namedBy = new Map<ProjectLevel, StoreyInput>();
   const sorted = [...storeys].sort((a, b) => a.elevation - b.elevation);
   for (const storey of sorted) {
-    const match = levels.find((l) => sameLevel(l, storey));
+    // A level that holds a storey of another building is not this storey's, whatever its height.
+    const match = levels.find((l) => sameLevel(l, storey) && (members.get(l) ?? []).every((m) => sameBuilding(m.building, storey.building)));
     if (match) {
+      members.get(match)?.push(storey);
       if (storey.globalId && !match.storeyGlobalIds.includes(storey.globalId)) match.storeyGlobalIds.push(storey.globalId);
       // The shortest name, and of two as short the first in alphabetical order: the same level whichever model lists it first (#863).
       if (storey.name.length < match.name.length || (storey.name.length === match.name.length && storey.name < match.name)) {
         match.name = storey.name;
-        buildingOf.set(match, storey.building);
+        namedBy.set(match, storey);
       }
       if (match.floorY === undefined && storey.floorY !== undefined) match.floorY = storey.floorY;
       continue;
     }
     const level: ProjectLevel = { name: storey.name, elevation: storey.elevation, storeyGlobalIds: storey.globalId ? [storey.globalId] : [], ...(storey.floorY !== undefined ? { floorY: storey.floorY } : {}) };
     levels.push(level);
-    buildingOf.set(level, storey.building);
+    members.set(level, [storey]);
+    namedBy.set(level, storey);
   }
-  nameByBuilding(levels, buildingOf);
+  nameByBuilding(levels, namedBy);
   // Two levels of one stated elevation (two buildings at different heights): the higher floor first.
   return levels.sort((a, b) => b.elevation - a.elevation || (b.floorY ?? b.elevation) - (a.floorY ?? a.elevation));
 }
 
 /**
- * Levels left with one name, two buildings' "Ground" at different heights, are each named with their building: "Ground (House
- * A)", "Ground (House B)". Only when every one of them has a building and no two the same one; else they keep the name, and
- * their plans are told apart as any two views of one name are (`uniqueViewName`). The storeys of a model of one building share
- * their building, so its levels keep their names.
+ * Whether two storeys' buildings are one building, as the model says. One file: one IfcBuilding is one building, two are two.
+ * Two files: one building when their footprints overlap on plan (the architecture and the structure model of one building), two
+ * when they don't. Without a footprint to compare (a model with no meshes yet) two files' buildings are taken as one, and a
+ * storey under no building goes with any: their heights decide, as they did before buildings were read.
  */
-function nameByBuilding(levels: readonly ProjectLevel[], buildingOf: ReadonlyMap<ProjectLevel, string | undefined>): void {
+function sameBuilding(a: StoreyBuilding | undefined, b: StoreyBuilding | undefined): boolean {
+  if (!a || !b) return true;
+  if (a.model === b.model) return a.id === b.id;
+  if (!a.footprint || !b.footprint) return true;
+  return footprintsOverlap(a.footprint, b.footprint);
+}
+
+/** Whether two plan boxes share an area; two that only touch along an edge do not. */
+function footprintsOverlap(a: Footprint, b: Footprint): boolean {
+  return a.min.x < b.max.x && b.min.x < a.max.x && a.min.z < b.max.z && b.min.z < a.max.z;
+}
+
+/**
+ * Levels left with one name, two buildings' "Ground", are each named with the building of the storey it takes its name from:
+ * "Ground (House A)", "Ground (House B)". Only when every one of them has a named building and no two the same name; else they
+ * keep the name, and their plans are told apart as any two views of one name are (`uniqueViewName`). The storeys of a model of
+ * one building share their building, so its levels keep their names.
+ */
+function nameByBuilding(levels: readonly ProjectLevel[], namedBy: ReadonlyMap<ProjectLevel, StoreyInput>): void {
   const byName = new Map<string, ProjectLevel[]>();
   for (const level of levels) {
     const key = level.name.trim().toLowerCase();
@@ -145,7 +180,7 @@ function nameByBuilding(levels: readonly ProjectLevel[], buildingOf: ReadonlyMap
   }
   for (const same of byName.values()) {
     if (same.length < 2) continue;
-    const buildings = same.map((l) => buildingOf.get(l)?.trim() ?? '');
+    const buildings = same.map((l) => namedBy.get(l)?.building?.name?.trim() ?? '');
     if (buildings.some((b) => !b) || new Set(buildings.map((b) => b.toLowerCase())).size < buildings.length) continue;
     for (const [i, level] of same.entries()) level.name = `${level.name} (${buildings[i]})`;
   }
@@ -156,11 +191,11 @@ export function sameElevation(a: number, b: number): boolean {
 }
 
 /**
- * Whether two storeys, or levels, are one level: their stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their
- * floors in the drawing frame (`floorY`) within {@link FLOOR_MATCH_TOLERANCE_M} when both resolve. `IfcBuildingStorey.Elevation`
- * is relative to its own building, so two buildings on a slope both state 0.0 for floors metres apart: the floors tell them
- * apart. The architecture and structure models of one building state one elevation for floors a slab apart, and stay one level.
- * Without a floor, the stated elevation alone, as before.
+ * Whether two storeys, or levels, of one building are at one height: their stated elevations within
+ * {@link LEVEL_MATCH_TOLERANCE_M}, and their floors in the drawing frame (`floorY`) within {@link FLOOR_MATCH_TOLERANCE_M} when
+ * both resolve. The architecture and structure models of one building state one elevation for floors a slab apart, and stay
+ * one level. Without a floor, the stated elevation alone, as before. Which building is not asked here: storeys of two buildings
+ * are never one level ({@link levelsFromStoreys}).
  */
 export function sameLevel(a: Pick<ProjectLevel, 'elevation' | 'floorY'>, b: Pick<ProjectLevel, 'elevation' | 'floorY'>): boolean {
   if (!sameElevation(a.elevation, b.elevation)) return false;
