@@ -17,7 +17,7 @@ import { forwardRef, type ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { create } from 'zustand';
 import { useTranslation } from '@/i18n';
-import { WALL_CARD_HOST, WALL_PILL } from './wall-type';
+import { BESIDE_WALL_CARD, WALL_CARD_HOST, WALL_PILL } from './wall-type';
 
 /** The subject of the sheet's own cards (drawing, paper, title block, revisions, DXF, hatch). A tool's subject is its command. */
 export const SHEET_CARD = 'sheet';
@@ -50,8 +50,8 @@ export const CardHost = forwardRef<HTMLDivElement, CardHostProps>(function CardH
           {t('cardFold.show')}
         </button>
       ) : (
-        // Beside the card's left edge, never over its fields: the card is 340 px wide and 0.75 rem from the right.
-        <button type="button" data-card-fold aria-expanded aria-label={t('cardFold.hide')} title={t('cardFold.hideTitle')} className="absolute right-[calc(340px+1rem)] top-3 inline-flex size-7 items-center justify-center rounded-full border border-sky-300/30 bg-[#0b2348]/95 text-sky-100 shadow-lg hover:border-sky-300/70" onClick={() => toggle(subject)}>
+        // Beside the card's left edge, never over its fields.
+        <button type="button" data-card-fold aria-expanded aria-label={t('cardFold.hide')} title={t('cardFold.hideTitle')} className={`${BESIDE_WALL_CARD} inline-flex size-7 items-center justify-center rounded-full border border-sky-300/30 bg-[#0b2348]/95 text-sky-100 shadow-lg hover:border-sky-300/70`} onClick={() => toggle(subject)}>
           <PanelRightClose aria-hidden className="size-4" />
         </button>
       )}
