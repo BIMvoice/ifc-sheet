@@ -5894,6 +5894,7 @@
     "getViewDirectionForPlane: function",
     "ifcTypeCriterion: function",
     "importDxf: function",
+    "inElementOrder: function",
     "isCounterClockwise: function",
     "isDoorOrWindow: function",
     "isFeatureElementType: function",

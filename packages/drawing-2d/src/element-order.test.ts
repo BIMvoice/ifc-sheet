@@ -49,7 +49,7 @@ function orders<T>(items: T[]): T[][] {
 }
 
 describe('inElementOrder', () => {
-  it('orders by model, then by express id, and keeps an element\'s own items as they came', () => {
+  it('orders by model, then by express id, and keeps items it cannot tell apart as they came', () => {
     const items = [{ expressId: 9, k: 'a' }, { expressId: 3, modelIndex: 1, k: 'b' }, { expressId: 3, k: 'c' }, { expressId: 9, k: 'd' }, { expressId: 3, k: 'e' }];
     expect(inElementOrder(items).map((i) => i.k)).toEqual(['c', 'e', 'a', 'd', 'b']);
     expect(items.map((i) => i.k)).toEqual(['a', 'b', 'c', 'd', 'e']);
@@ -63,6 +63,33 @@ describe('inElementOrder', () => {
   it('hands back the items themselves when they are in order already', () => {
     const items = [{ expressId: 1 }, { expressId: 1 }, { expressId: 5 }, { expressId: 2, modelIndex: 1 }];
     expect(inElementOrder(items)).toBe(items);
+  });
+
+  it('orders the meshes of one element by their geometry, whatever order they came in', () => {
+    // Before, an element's meshes kept the order they came in: every one of these orders was "in order" and came back as given.
+    const near = box(4, [0, 0, 0], [1, 1, 1]), far = box(4, [5, 0, 0], [6, 1, 1]);
+    const moved = { ...box(4, [0, 0, 0], [1, 1, 1]), origin: [2, 0, 0] as [number, number, number] };
+    const red: MeshData = { ...box(4, [0, 0, 0], [1, 1, 1]), color: [1, 0, 0, 1] };
+    const small: MeshData = { ...near, positions: near.positions.slice(0, 9), indices: new Uint32Array([0, 1, 2]) };
+    const meshes = [near, far, moved, red, small];
+    const expected = inElementOrder(meshes);
+    expect(new Set(expected).size).toBe(meshes.length);
+    for (const order of orders(meshes)) {
+      const got = inElementOrder(order);
+      expect(got.map((m) => meshes.indexOf(m))).toEqual(expected.map((m) => meshes.indexOf(m)));
+    }
+    expect(inElementOrder(expected)).toBe(expected);
+  });
+
+  it('orders the profiles of one element by their own numbers', () => {
+    const profile = (depth: number, x: number) => ({
+      expressId: 8, ifcType: 'IfcWall', modelIndex: 0, outerPoints: new Float32Array([0, 0, x, 0, x, 1]), holeCounts: new Uint32Array(0),
+      holePoints: new Float32Array(0), transform: new Float32Array(16), extrusionDir: new Float32Array([0, 0, 1]), extrusionDepth: depth,
+    });
+    const profiles = [profile(3, 1), profile(2, 1), profile(2, 4)];
+    const expected = inElementOrder(profiles);
+    for (const order of orders(profiles)) expect(inElementOrder(order).map((p) => profiles.indexOf(p))).toEqual(expected.map((p) => profiles.indexOf(p)));
+    expect(expected.map((p) => profiles.indexOf(p))).toEqual([1, 0, 2]);
   });
 });
 
@@ -92,14 +119,24 @@ describe('a drawing from meshes in any order', () => {
     expect(await drawn([other[1], ...below, other[0], ...cut], plan(0), true)).toEqual(expected);
   });
 
-  it('keeps the meshes of one element in the order they came', async () => {
-    // Two meshes of element 10 side by side: their cut faces stay first mesh first, behind element 7's.
+  it('draws the meshes of one element in one order, whichever came first', async () => {
+    // Two meshes of element 10 side by side. Before, they kept the order they came in, so the element's cut lines
+    // came out first mesh first: two loads of one model that delivered them the other way round drew another drawing.
     const first = box(10, [0, 0, -1], [1, 1, 1]), second = box(10, [5, 0, -1], [6, 1, 1]), other = box(7, [2, 3, -1], [3, 4, 1]);
     const a = await drawn([first, other, second], plan(0), false);
     const b = await drawn([second, other, first], plan(0), false);
-    const xOf = (d: Drawing2D) => d.lines.filter((l) => l.entityId === 10 && l.category === 'cut').map((l) => Math.min(l.line.start.x, l.line.end.x) < 2);
     expect(a.lines[0].entityId).toBe(7);
-    expect(xOf(a)[0]).toBe(true);
-    expect(xOf(b)[0]).toBe(false);
+    expect(a.lines.filter((l) => l.entityId === 10).length).toBeGreaterThan(0);
+    expect(b).toEqual(a);
+  });
+
+  it('is the same drawing with every mesh in reverse, an element\'s own meshes included, lines merged', async () => {
+    // An element of three meshes that share edges: its lines merge from the first line met, which the meshes' order decides.
+    const parts = [box(60, [0, 0, -1], [1, 1, 1]), box(60, [1, 0, -1], [2, 1, 1]), box(60, [2, 0, -1], [3, 2, 1])];
+    const all = [...parts, ...below, box(7, [5, 3, -1], [6, 4, 1])];
+    const expected = await drawn(all, plan(0), true);
+    expect(expected.lines.some((l) => l.entityId === 60)).toBe(true);
+    for (const order of orders(parts)) expect(await drawn([...below, ...order, all[all.length - 1]], plan(0), true)).toEqual(expected);
+    expect(await drawn([...all].reverse(), plan(0), true)).toEqual(expected);
   });
 });

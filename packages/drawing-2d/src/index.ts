@@ -205,6 +205,9 @@ export type {
   WorldSegment,
 } from './half-space-clip.js';
 
+// The order the generator works through its meshes in, for callers that read the same meshes beside it (symbols, surfaces).
+export { inElementOrder } from './element-order.js';
+
 // World segments -> classified drawing lines (feeds `GeneratorOptions.extraLines`).
 export { projectWorldLineSeeds } from './world-line-seeds.js';
 export type { WorldLineSeed } from './world-line-seeds.js';
