@@ -79,7 +79,11 @@ describe('the sheet DXF (#619)', () => {
     };
     const g = scheduleGraphics(layout, { x: 200, y: 150 });
     const scheduled: SheetGraphic = { ...sheet, pens: [], symbols: { strokes: [], solids: [] }, frame: [], texts: g.texts, strokes: g.strokes };
-    expect([...entityLayers(dxfText(scheduled)).keys()].sort()).toEqual(['SCHEDULE']);
-    expect([...entityLayers(dxfText(scheduled, { layers: 'element' })).keys()].sort()).toEqual(['A-ANNO-SCHD']);
+    // Its two rules and its text; the title block's insert is on its own layer whatever the sheet holds.
+    const byPen = entityLayers(dxfText(scheduled)), byElement = entityLayers(dxfText(scheduled, { layers: 'element' }));
+    expect(byPen.get('SCHEDULE')).toBe(3);
+    expect(byPen.has('SHEET')).toBe(false);
+    expect(byElement.get('A-ANNO-SCHD')).toBe(3);
+    expect(byElement.has('A-ANNO-MISC')).toBe(false);
   });
 });
