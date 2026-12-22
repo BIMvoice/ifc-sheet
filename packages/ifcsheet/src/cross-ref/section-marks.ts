@@ -47,6 +47,25 @@ const REF_MARGIN_SHARE = 0.4;
 const REF_SLIDE_REACH = 14;
 const REF_SLIDE_STEP = 0.5;
 
+/** A spot a reference may slide to: how far along the section's end (`s`) and outward (`o`), drawing metres, and how far that is. */
+interface SlideSpot { s: number; o: number; cost: number }
+
+/**
+ * The spots a reference slides to for one step, nearest first. A stable sort by distance, so of two as near the one listed first:
+ * the order each letter sorted its own spots into, now worked out once per step (the letters of one height share it) rather
+ * than once per letter. The same distances in the same list sorted by the same comparison give the same order.
+ */
+function slideOrder(step: number): SlideSpot[] {
+  const spots: SlideSpot[] = [];
+  for (let outward = 0; outward <= 3; outward++) {
+    for (let k = -REF_SLIDE_REACH * 2; k <= REF_SLIDE_REACH * 2; k++) {
+      const s = k * step, o = outward * step * 2;
+      spots.push({ s, o, cost: Math.hypot(s, o) });
+    }
+  }
+  return spots.sort((a, b) => a.cost - b.cost);
+}
+
 export interface SectionReferenceOptions {
   /** How a text is measured and which way the plan's screen runs (`DimAllMeasure`). */
   measure: DimAllMeasure;
@@ -77,6 +96,8 @@ export function sectionReferenceDrafts(
   const taken: CrossRefBox[] = [...(options.obstacles ?? [])];
   // The box every text on the plan prints in, read once for all its letters (#154).
   let letterBoxes: (CrossRefBox | null)[] | null = null;
+  // The spots a reference slides to, nearest first, by the step they are measured in (`slideOrder`).
+  const slideOrders = new Map<number, readonly SlideSpot[]>();
   for (const d of drafts) {
     const id = namedSection(d, views);
     const ref = id ? viewReference(id, viewIds, sheets) : null;
@@ -101,21 +122,25 @@ export function sectionReferenceDrafts(
     const margin = REF_MARGIN_SHARE * height * factor;
     const step = REF_SLIDE_STEP * height * factor;
     const along = { x: -n.y, y: n.x };
-    const spots: { p: Pt; cost: number }[] = [];
-    for (let outward = 0; outward <= 3; outward++) {
-      for (let k = -REF_SLIDE_REACH * 2; k <= REF_SLIDE_REACH * 2; k++) {
-        const s = k * step, o = outward * step * 2;
-        spots.push({ p: { x: home.x + along.x * s + n.x * o, y: home.y + along.y * s + n.y * o }, cost: Math.hypot(s, o) });
-      }
-    }
+    let order = slideOrders.get(step);
+    if (!order) slideOrders.set(step, (order = slideOrder(step)));
     // The other letters on the plan are in the way too, the next section's among them.
     const blocked = [...taken, ...letterBoxes.filter((b, i): b is CrossRefBox => b !== null && drafts[i] !== d)];
-    // Each spot's box once, not once per box it is tested against (#154).
-    const best = spots.sort((a, b) => a.cost - b.cost).find(({ p }) => {
-      const box = boxAt(p);
-      return blocked.every((t) => !boxesOverlap(box, t, margin));
-    });
-    const p = best?.p ?? home;
+    // A box found in the way of an earlier spot is asked first: a spot it meets is not clear whatever else is there, so each spot
+    // gets the answer a test against every box gives, mostly without reading them all. Each spot's box once (#154).
+    const inTheWay: CrossRefBox[] = [];
+    const clearAt = (at: Pt): boolean => {
+      const box = boxAt(at);
+      if (inTheWay.some((t) => boxesOverlap(box, t, margin))) return false;
+      const hit = blocked.find((t) => boxesOverlap(box, t, margin));
+      if (hit) inTheWay.push(hit);
+      return hit === undefined;
+    };
+    let p = home;
+    for (const { s, o } of order) {
+      const at = { x: home.x + along.x * s + n.x * o, y: home.y + along.y * s + n.y * o };
+      if (clearAt(at)) { p = at; break; }
+    }
     taken.push(boxAt(p));
     out.push({ ...d, id: `${d.id}${XREF}`, params: { ...withoutSectionLink(d.params), [SECTION_REFERENCE]: id }, shape: { type: 'text', p, text: label, height, rotation: 0 } });
   }

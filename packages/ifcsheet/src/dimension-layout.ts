@@ -210,13 +210,46 @@ export function formatLevel(locale: SheetLocale, m: number): string {
 
 const ARC_STEP = Math.PI / 48;
 
-/** An arc (or, over a full turn, a circle) as the points a drawing strokes it by, counter-clockwise from `start` to `end`. */
-export function arcPoints(c: Pt, r: number, start: number, end: number): Pt[] {
+/** How many arcs' angles are kept (`arcTurns`): every circle shares one entry and door swings a few; past this the store starts over. */
+const KEPT_ARCS = 256;
+/** An arc of at most a full turn has 96 steps, or 97 if the division rounds up: longer ones are not kept. */
+const KEPT_STEPS = 128;
+const keptArcs = new Map<number, Map<number, Float64Array>>();
+let keptCount = 0;
+
+/**
+ * The cosine and sine of each angle an arc from `start` to `end` is stroked at, interleaved. The angles are worked out by the
+ * expression `arcPoints` always used, so each cosine and sine is the double it always was; they are kept per start and end, so
+ * every circle (0 to 2π) and every arc drawn again costs no trigonometry. A start or end of -0 shares the entry of 0: the
+ * angles come out the same.
+ */
+function arcTurns(start: number, end: number): Float64Array {
+  const kept = keptArcs.get(start)?.get(end);
+  if (kept) return kept;
   let sweep = end - start;
   while (sweep <= 0) sweep += Math.PI * 2;
   const steps = Math.max(2, Math.ceil(sweep / ARC_STEP));
-  return Array.from({ length: steps + 1 }, (_, i) => {
+  // A NaN sweep makes no points, as `Array.from` with a NaN length made none.
+  const turns = new Float64Array(2 * (steps + 1));
+  for (let i = 0; i <= steps; i++) {
     const a = start + (sweep * i) / steps;
-    return { x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) };
-  });
+    turns[2 * i] = Math.cos(a);
+    turns[2 * i + 1] = Math.sin(a);
+  }
+  if (steps <= KEPT_STEPS) {
+    if (keptCount >= KEPT_ARCS) { keptArcs.clear(); keptCount = 0; }
+    let byEnd = keptArcs.get(start);
+    if (!byEnd) keptArcs.set(start, (byEnd = new Map()));
+    byEnd.set(end, turns);
+    keptCount++;
+  }
+  return turns;
+}
+
+/** An arc (or, over a full turn, a circle) as the points a drawing strokes it by, counter-clockwise from `start` to `end`. */
+export function arcPoints(c: Pt, r: number, start: number, end: number): Pt[] {
+  const turns = arcTurns(start, end);
+  const pts: Pt[] = [];
+  for (let i = 0; i < turns.length; i += 2) pts.push({ x: c.x + r * turns[i]!, y: c.y + r * turns[i + 1]! });
+  return pts;
 }

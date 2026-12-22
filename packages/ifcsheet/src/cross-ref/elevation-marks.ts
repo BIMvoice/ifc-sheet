@@ -15,6 +15,7 @@ import type { AnnotationShape, DraftEntity, DraftShape, Pt } from '../draft-type
 import type { ElevationDirection, ProjectSheet, ProjectView } from '../document.js';
 import { groundPlan } from '../ground-plan.js';
 import { anchorFor, boxesOverlap, boxOfPoints, halfAlong, type CrossRefBox } from './boxes.js';
+import { nearestClearShift } from './nearest-clear.js';
 import { referenceLabel, viewReference } from './reference.js';
 import { XREF } from './section-marks.js';
 import { turnedPoint, worldToDrawing, type DrawingPlane } from '../drawing-frame.js';
@@ -165,36 +166,21 @@ export function elevationMarkDrafts(input: ElevationMarkInput): DraftEntity[] {
       const box = boxOfPoints([...head.pts, ...textBoxIn(measure, p, label, textH, rotation)]);
       return { drafts, box };
     };
-    // The nearest place along the side that is clear; if the whole side is taken, one step further out, up to LIFT_STEPS times.
-    const nearestClear = (lift: number): { shift: number; placed: { drafts: DraftEntity[]; box: CrossRefBox } } | null => {
+    // The nearest place along the side that is clear (`nearestClearShift`); if the whole side is taken, one step further out, up to LIFT_STEPS times.
+    const nearestClear = (lift: number): { drafts: DraftEntity[]; box: CrossRefBox } | null => {
       const start = build(0, lift);
-      const lo = horizontal ? start.box.x0 : start.box.y0;
-      const hi = horizontal ? start.box.x1 : start.box.y1;
-      // A mark slides along its own facade, not past the building's corners.
-      const sideLo = horizontal ? bounds.min.x : bounds.min.y;
-      const sideHi = horizontal ? bounds.max.x : bounds.max.y;
-      // Only a box that meets the band the mark slides in can stop it: the mark keeps its place across the side, and along it
-      // stays where it starts or within the side. Every other box clears every shift, so leaving it out changes no answer.
-      const reachLo = Math.min(lo, sideLo) - margin, reachHi = Math.max(hi, sideHi) + margin;
-      const near = taken.filter((t) => horizontal
-        ? start.box.y0 - margin < t.y1 && start.box.y1 + margin > t.y0 && reachLo < t.x1 && reachHi > t.x0
-        : start.box.x0 - margin < t.x1 && start.box.x1 + margin > t.x0 && reachLo < t.y1 && reachHi > t.y0);
-      const clear = (shift: number): boolean => {
-        if (shift !== 0 && (lo + shift < sideLo || hi + shift > sideHi)) return false;
-        const b = horizontal ? { ...start.box, x0: start.box.x0 + shift, x1: start.box.x1 + shift } : { ...start.box, y0: start.box.y0 + shift, y1: start.box.y1 + shift };
-        return near.every((t) => !boxesOverlap(b, t, margin));
-      };
-      // Just past one of their edges, either side.
-      const candidates = taken.flatMap((t) => (horizontal ? [t.x0 - margin - hi, t.x1 + margin - lo] : [t.y0 - margin - hi, t.y1 + margin - lo]));
-      // Nearest first (a stable sort, so of two as near the earlier wins), then the first that is clear: testing every candidate against every box was quadratic in the obstacles (#154).
-      const shift = [0, ...candidates].sort((a, b) => Math.abs(a) - Math.abs(b)).find(clear);
-      return shift === undefined ? null : { shift, placed: shift === 0 ? start : build(shift, lift) };
+      const shift = nearestClearShift({
+        box: start.box, horizontal, margin, taken,
+        sideLo: horizontal ? bounds.min.x : bounds.min.y,
+        sideHi: horizontal ? bounds.max.x : bounds.max.y,
+      });
+      return shift === undefined ? null : shift === 0 ? start : build(shift, lift);
     };
     // How far past the building the boxes to clear reach on this side.
     const reach = Math.max(0, ...(input.clearOf ?? []).map((b) => (o.x > 0 ? b.x1 - edge : o.x < 0 ? edge - b.x0 : o.y > 0 ? b.y1 - edge : edge - b.y0)));
     let found: ReturnType<typeof nearestClear> = null;
     for (let step = 0, last = liftSteps(reach, margin); step <= last && !found; step++) found = nearestClear(step * margin);
-    const placed = found?.placed ?? build(0, 0);
+    const placed = found ?? build(0, 0);
     taken.push(placed.box);
     out.push(...placed.drafts);
   }
