@@ -74,8 +74,15 @@ export function mergePendingNow(): void {
   const jobs = [...(current ? [current] : []), ...queue.splice(0)];
   current = null;
   for (const job of jobs) {
-    mergeHere(job);
-    job.done();
+    // Each view is answered whatever becomes of another's merge. One whose merge fails here is answered unmerged: its pens then merge
+    // in its render, where the failure shows on that view as it did before the worker, and the views behind it are not left waiting.
+    try {
+      mergeHere(job);
+    } catch (err) {
+      console.error('[sheets] merging a view\'s lines on the page failed', err);
+    } finally {
+      job.done();
+    }
   }
 }
 

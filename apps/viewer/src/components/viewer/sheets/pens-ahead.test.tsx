@@ -19,7 +19,8 @@ import { heavyDrawing, heldWorker, type HeldWorker } from '@/test/pens-worker-fi
 import { addProjectSheet, addProjectView, resetProject, useProjectStore } from '@/project/project-store';
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { SheetPaper } from './SheetPaper';
-import { PENS_WORKER_MIN_LINES, setPensWorkerForTests } from './pens-ahead';
+import { hasMergedLines, type StyleItem, type ViewStyler } from '@bimvoice/ifcsheet';
+import { mergeOffThread, PENS_WORKER_MIN_LINES, setPensWorkerForTests } from './pens-ahead';
 import { whenPensDrawn } from './pens-on-paper';
 import { Toaster } from '@/components/ui/toast';
 
@@ -205,5 +206,28 @@ describe('an export of a sheet on screen waits for its pens', () => {
     await advance(120);
     assert.equal(ran, false);
     assert.match(ui.ownerDocument.body.textContent ?? '', /not exported/);
+  });
+});
+
+describe('the pens worker, when a view\'s merge fails on the page', () => {
+  // A view whose merge throws on the page (here a line whose end cannot be read, as packing does) must not leave the views queued
+  // behind it waiting for ever: each is answered, the failing one unmerged (its render then merges it and fails there, as before).
+  it('answers every view queued behind it, and merges those it can', async () => {
+    const held = install();
+    const styler = { line: () => ({ visible: true, weight: 0.25, kind: 'seen', restyled: false }) } as unknown as ViewStyler;
+    const linesOf = (d: Drawing2D) => d.lines as unknown as StyleItem[];
+    const first = linesOf(heavyDrawing()), after = linesOf(heavyDrawing(10));
+    const bad = linesOf(heavyDrawing(20)).map((l, i) => (i === 0 ? { ...l, line: { get start(): never { throw new Error('this line has no start'); }, end: { x: 0, y: 0 } } } : l));
+    const answered: string[] = [];
+    void mergeOffThread(first, styler).then(() => answered.push('first'));
+    void mergeOffThread(bad, styler).then(() => answered.push('bad'));
+    void mergeOffThread(after, styler).then(() => answered.push('after'));
+    assert.equal(held.posts.length, 1, 'one merge at a time in the worker');
+    held.crash();
+    await new Promise((settle) => setTimeout(settle, 0));
+    assert.deepEqual(answered, ['first', 'bad', 'after']);
+    assert.equal(hasMergedLines(first, styler), true);
+    assert.equal(hasMergedLines(bad, styler), false, 'the failing view is answered unmerged');
+    assert.equal(hasMergedLines(after, styler), true, 'the view behind it is merged');
   });
 });
