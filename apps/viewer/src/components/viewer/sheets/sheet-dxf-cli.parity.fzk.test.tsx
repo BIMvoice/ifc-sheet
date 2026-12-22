@@ -189,7 +189,8 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
   });
 
   // The rest of CAD-ready DXF (ROADMAP, milestone 2): by element both sides name every layer from the one element standard, a hatch on
-  // its element's layer and what has no element on its pen layer, so the layer tables are the same and nothing is on layer 0.
+  // its element's layer and what has no element on the layer named for what it is (the frame, the title block, the view titles, the
+  // marks), so the layer tables are the same, nothing is on layer 0 and nothing known is left on a pen's layer.
   it('by element, write the same layer table and the same layers under their entities, none of them layer 0', async () => {
     useDxfExportOptions.setState({ layers: 'element' });
     const appText = await appDxf();
@@ -203,6 +204,12 @@ describe('A-101 of AC20-FZK-Haus: ifcsheet build --dxf and the app write the sam
       assert.ok(!file.entities.some((e) => e.layer === '0'), `${side}: nothing on layer 0`);
       // A wall's lines are on the walls' layers, so the pen layers hold no element's line: CUT is not a layer of the file.
       assert.ok(!layersOf(file.entities).includes('CUT'), `${side}: no CUT layer by element (${layersOf(file.entities).join(', ')})`);
+      // What has no element is on the layer named for what it is, not on the pen that draws it.
+      const layers = layersOf(file.entities);
+      for (const name of ['A-ANNO-TTLB-BORD', 'A-ANNO-TTLB', 'A-ANNO-TITL', 'A-ANNO-SYMB']) assert.ok(layers.includes(name), `${side}: ${name} (${layers.join(', ')})`);
+      assert.deepEqual(layers.filter((l) => ['FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'SITE-SYMBOLS', 'REFERENCES', 'HATCH', 'SYMBOLS', 'LEGEND', 'COLOUR', 'SHEET'].includes(l)), [], `${side}: nothing known on a pen's layer`);
+      assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TTLB-BORD' && e.type !== 'TEXT'), `${side}: the frame's line`);
+      assert.ok(file.entities.some((e) => e.layer === 'A-ANNO-TTLB' && (e.type === 'ATTRIB' || e.type === 'TEXT')), `${side}: the title block's texts`);
     }
   });
 

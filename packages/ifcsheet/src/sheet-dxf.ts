@@ -11,7 +11,9 @@
  * same CAD layer standard (`SheetStroke.dxf`, `SheetText.dxf`: the tags the app's sheet puts on it).
  *
  * Left out, as in the app: the cut faces' grey fills, a coloured surface (#499), the underlays (a picture). What carries no tags goes on SHEET.
- * By element (`layers`), a pen with no element keeps its pen layer, and a generic element's goes on its sublayer (`dxf-element-sublayers.ts`).
+ * By element (`layers`), a generic element's pen goes on its sublayer (`dxf-element-sublayers.ts`), and what has no element goes on the
+ * layer named for what it is (`dxf-unowned-layers.ts`: the frame on A-ANNO-TTLB-BORD, the title block on A-ANNO-TTLB, a view title on
+ * A-ANNO-TITL); only a line or a cut face with no element keeps its pen layer (CUT, SEEN, HIDDEN, FILL).
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';

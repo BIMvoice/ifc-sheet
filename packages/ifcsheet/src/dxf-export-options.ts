@@ -8,9 +8,9 @@
  * - Layers: `pen` (CUT, SEEN, HIDDEN...) or `element` (AIA-style names from the IFC class: A-WALL-EXTR, A-WALL-INTR, A-DOOR, A-GLAZ...,
  *   the door symbols on A-DOOR-SYMB and the window symbols on A-GLAZ-SYMB, and A-ANNO-DIMS for dimensions). The element names are an ordinary CAD layer standard (`elementLayerRules`), so a project's own rules, when it
  *   has any, still win over them. A proxy, or another element whose class does not say what it is, is on X-ELEM-<what it is> (`dxf-element-sublayers.ts`).
- *   What has no element (a line the cut gives no element for, a hatch of a colour scheme, a membrane, the frame, the title block, the view
- *   titles) keeps its pen layer by element too: no rule here matches without a class, a kind or a drafting layer's name, and nothing is
- *   written on layer 0.
+ *   What has no element but is known for what it is (the frame, the title block, the view titles, a legend, a grid, a membrane, a hatch
+ *   or a symbol no element owns) is on a layer named for that (`dxf-unowned-layers.ts`: A-ANNO-TTLB, A-ANNO-TITL, A-GRID, ...). Only a
+ *   line or a cut face the drawing has no element for keeps its pen layer (CUT, SEEN, HIDDEN, FILL), and nothing is written on layer 0.
  * - Units: `paper` (millimetres on the sheet) or `model` (each viewport's drawing at its true size, in metres, at its model coordinates; the
  *   sheet's frame, title block and notes are left out, they are not the building).
  * One module for the app's DXF button and `ifcsheet build --dxf`.
@@ -20,6 +20,7 @@ import type { Point2D } from '@ifc-lite/drawing-2d';
 import type { CadLayerRule } from './cad-layers.js';
 import { REFERENCE_LAYER } from './cross-ref/reference-layer.js';
 import { DEFAULT_DRAFT_LAYER } from './default-draft-layer.js';
+import { unownedLayerRules } from './dxf-unowned-layers.js';
 
 export type DxfLayerScheme = 'pen' | 'element';
 /** `paper`: the sheet in millimetres. `model`: each view at its model size in metres; `model-mm`: the same in millimetres (#1078). */
@@ -99,8 +100,7 @@ export function elementLayerRules(): CadLayerRule[] {
     // A proxy, and any other class that does not say what it is, on the generic layer's sublayer for what it is (`sublayerBase`).
     ...rule('generic', GENERIC_LAYER, { ifcClasses: [...GENERIC_CLASSES], sublayerBase: GENERIC_LAYER }),
     // The section and elevation marks (their own drafting layer, `REFERENCE_LAYER`; before the text rule their letters would otherwise
-    // match), and the drafted annotations. A symbol no class names is not a door's: it stays on SYMBOLS, as every line with no element
-    // stays on its pen layer.
+    // match), and the drafted annotations. A symbol no class names is not a door's: it has a layer of its own, below.
     one('anno-symb', 'A-ANNO-SYMB', { source: REFERENCE_LAYER.name }),
     one('dims', 'A-ANNO-DIMS', { kind: 'dimension' }),
     one('text', 'A-ANNO-TEXT', { kind: 'text' }),
@@ -108,6 +108,9 @@ export function elementLayerRules(): CadLayerRule[] {
     // What is drafted on the app's layer "0" and is none of the above (a line, a circle, a symbol, a grid line): in a CAD file layer 0
     // is the one layer nothing should be drawn on, so it goes with the other drafted marks.
     one('anno-0', 'A-ANNO-SYMB', { source: DEFAULT_DRAFT_LAYER.name }),
+    // What no element, kind or mark above claimed, by the tag of the pen that draws it: the frame, the title block, the view titles, a
+    // legend, a grid, a hatch no element owns. Last, so an element's hatch or symbol stays on its element's layer.
+    ...unownedLayerRules(),
   ];
 }
 

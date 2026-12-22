@@ -5,8 +5,9 @@
 /**
  * The rest of CAD-ready DXF (ROADMAP, milestone 2): by element, every IfcBuildingElementProxy was on the one layer X-ELEM, so an office
  * could not switch off the furniture a model holds as proxies. Each is now on X-ELEM-<what it is>: its type's Name, else its ObjectType,
- * else its Name, written as one field of a layer name, at most `SUBLAYER_CAP` of them a model. And what has no element keeps its pen
- * layer: never an element's layer (a symbol no class names went on the doors' A-DOOR-SYMB), never layer 0.
+ * else its Name, written as one field of a layer name, at most `SUBLAYER_CAP` of them a model. And what has no element is never on an
+ * element's layer (a symbol no class names went on the doors' A-DOOR-SYMB) and never on layer 0: a line or a cut face keeps its pen
+ * layer, the rest is on the layer named for what it is (`dxf-unowned-layers.test.ts`).
  * Read on `__fixtures__/proxy-layers.ifc`; the files `ifcsheet build --dxf` writes from it are in `dxf-proxy-layers.test.ts`.
  */
 
@@ -219,8 +220,8 @@ describe(`at most ${SUBLAYER_CAP} sublayers a model`, () => {
   });
 });
 
-describe('by element, what has no element keeps its pen layer', () => {
-  it.each(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'HATCH', 'MEMBRANE', 'SYMBOLS', 'COLOUR', 'FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'SITE-SYMBOLS', 'LEGEND', 'SHEET'])('%s', (source) => {
+describe('by element, a line or a cut face with no element keeps its pen layer', () => {
+  it.each(['CUT', 'SEEN', 'HIDDEN', 'FILL', 'SHEET'])('%s', (source) => {
     expect(layerOfTags(penTags(source, 0.25))).toBe(source);
   });
 
@@ -262,7 +263,7 @@ describe('by element, what has no element keeps its pen layer', () => {
     };
     const layers = dxfLayers(dxfText(sheet, { layers: 'element' }));
     expect(layers).toEqual([
-      'A-ANNO-SYMB', 'A-DOOR-SYMB', 'A-WALL-EXTR', 'CUT', 'FRAME', 'HATCH', 'HIDDEN', 'MEMBRANE', 'SEEN', 'SITE-SYMBOLS', 'SYMBOLS', 'TITLEBLOCK', 'VIEWPORT-LABELS',
+      'A-ANNO-NRTH', 'A-ANNO-PATT', 'A-ANNO-SYMB', 'A-ANNO-SYMB-OPNG', 'A-ANNO-TITL', 'A-ANNO-TTLB', 'A-ANNO-TTLB-BORD', 'A-DETL-MEMB', 'A-DOOR-SYMB', 'A-WALL-EXTR', 'CUT', 'HIDDEN', 'SEEN',
       'X-ELEM', 'X-ELEM-CHAIR', 'X-ELEM-CHAIR-HIDD',
     ].sort());
     expect(layers).not.toContain('0');
