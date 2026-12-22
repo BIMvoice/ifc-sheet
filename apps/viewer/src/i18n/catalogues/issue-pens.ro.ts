@@ -1,0 +1,11 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import type { TranslationKey } from '../en';
+import type { TranslationValue } from '../types';
+
+/** Romanian for `issue-pens.en.ts`. Term choices: `../ro-glossary.md`. */
+export const issuePensRo = {
+  'issue.msg.pensNotDrawn': 'Planșa {number} nu a fost desenată: liniile uneia dintre vederile ei nu au fost gata la timp. Emite setul din nou.',
+} as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

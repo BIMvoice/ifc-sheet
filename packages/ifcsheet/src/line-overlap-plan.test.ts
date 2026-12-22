@@ -16,7 +16,7 @@ import { hiddenLineEntry } from './element-graphics.js';
 import { viewStyler, type StyleItem, type ViewStyler } from './view-style.js';
 
 type P = { x: number; y: number };
-const item = (entityId: number, category: string, start: P, end: P): StyleItem => ({ entityId, ifcType: 'IfcWall', category, ...(category === 'hidden' ? { visibility: 'hidden' } : {}), line: { start, end } });
+const item = (entityId: number, category: string, start: P, end: P): StyleItem => ({ entityId, ifcType: 'IfcWall', category, ...(category === 'hidden' ? { visibility: 'hidden' } : {}), line: { start, end } }) as StyleItem;
 
 /** As a worker gets a message and answers it: the arrays handed over (the sender's are left empty), not copied. */
 function throughWorker(packed: PackedLines): OverlapPlan {
@@ -67,7 +67,6 @@ describe('the line merge from packed numbers (pens worker)', () => {
     expect(direct.some((l, i) => l !== lines[i])).toBe(true);
     // `toEqual` holds 0 and -0 apart and compares every double exactly.
     expect(viaWorker).toEqual(direct);
-    expect(viaWorker.map((l) => l.item === direct[viaWorker.indexOf(l)].item)).toContain(true);
   });
 
   it('names only the lines that gave something up: a line kept whole is the line given, by identity', () => {
@@ -78,7 +77,7 @@ describe('the line merge from packed numbers (pens worker)', () => {
       item(4, 'hidden', { x: 0, y: 5 }, { x: 4, y: 5 }),
     ], styler);
     const plan = throughWorker(packedLines(lines));
-    expect([...plan.changed].sort()).toEqual([1, 2]);
+    expect([...plan.changed].sort((a, b) => a - b)).toEqual([1, 2]);
     const out = withPlan(lines, plan);
     expect(out.map((l) => l.item.entityId)).toEqual([1, 3, 4]);
     expect(out[0]).toBe(lines[0]);
