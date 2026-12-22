@@ -4,10 +4,9 @@
 
 /** `ifcsheet rooms`: the room and area schedule (#42). The argument checks and the call, as `run` in `cli.ts` had them before the commands became a registry. */
 
-import { basename } from 'node:path';
 import { rooms } from '../cli-rooms.js';
 import { localeProblem } from '../cli-language.js';
-import { EXIT, type CliCommand } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 
 export const roomsCommand: CliCommand = {
   name: 'rooms',
@@ -32,8 +31,7 @@ export const roomsCommand: CliCommand = {
     try {
       return await rooms({ model: rest[0], csv: values.csv === true, json: values.json === true, ...(values.locale !== undefined ? { locale: values.locale } : {}), ...(values.project ? { project: values.project } : {}) }, io);
     } catch (error) {
-      io.stderr(`ifcsheet: rooms of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('rooms', rest[0], error, io);
     }
   },
 };

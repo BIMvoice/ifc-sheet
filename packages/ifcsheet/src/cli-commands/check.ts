@@ -5,11 +5,10 @@
 /** `ifcsheet check`: the model-readiness report. The argument checks and the call, as `run` in `cli.ts` had them before the commands became a registry. */
 
 import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
 import { byggesaksbimReadiness, ModelRefusal, openModel, readProjectFile, readinessWithProject, type ProjectFacts } from '../headless.js';
 import { describeReadiness, WARNING_KINDS } from '../readiness.js';
 import { type CliIo } from '../cli-command.js';
-import { EXIT, type CliCommand } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 import { commandLanguage, localeProblem } from '../cli-language.js';
 import { cliSayFor } from '../cli-words.js';
 
@@ -104,8 +103,7 @@ export const checkCommand: CliCommand = {
     try {
       return await check(rest[0], values.json === true, values.project, values['include-far-elements'] === true, values.ids, values.locale, io);
     } catch (error) {
-      io.stderr(`ifcsheet: check of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('check', rest[0], error, io);
     }
   },
 };

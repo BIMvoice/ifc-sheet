@@ -29,7 +29,7 @@ import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
 import { type CliIo } from '../cli-command.js';
 import { pdfStampsOf, sourceDateEpoch } from '../cli-pdf-stamps.js';
-import { EXIT, type CliCommand } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 
 interface BuildArgs {
   model: string;
@@ -328,8 +328,7 @@ export const buildCommand: CliCommand = {
     try {
       return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.book !== undefined ? { book: values.book } : {}), ...(values['label-preset'] !== undefined ? { labelPreset: values['label-preset'] } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
     } catch (error) {
-      io.stderr(`ifcsheet: build of ${basename(rest[0])} failed: ${(error as Error).message}\n`);
-      return EXIT.failed;
+      return failedOn('build', rest[0], error, io);
     }
   },
 };

@@ -148,6 +148,9 @@ describe('the starters', () => {
     for (const hidden of ['doors', 'windows', 'furniture', 'stairs', 'railings']) assert.equal(structural[hidden]?.visible, false, hidden);
     assert.equal(structural.walls?.lineWeight, 'heavy');
     assert.equal(structural.columns?.lineWeight, 'heavy');
+    // Footings and piles have their own category since the foundations pen: both plans that show them draw them heavy, as they did under Other.
+    assert.equal(structural.foundation?.lineWeight, 'heavy');
+    assert.equal(disciplineViewFor('foundation', levels[2], []).graphics?.categories?.foundation?.lineWeight, 'heavy');
     const roof = disciplineViewFor('roof', levels[1], []).graphics?.categories ?? {};
     assert.equal(roof.windows?.visible, undefined, 'skylights stay visible');
     assert.equal(roof.doors?.visible, false);

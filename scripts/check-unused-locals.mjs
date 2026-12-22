@@ -29,7 +29,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
 import { writeTestProgram, GENERATED_CONFIG } from './typecheck-tests.mjs';
-import { classifyTscOutput, syncExitShape, untrustworthyExitReason } from './lib/unused-locals-classify.mjs';
+import { judgeTscFailure, syncExitShape } from './lib/unused-locals-classify.mjs';
 
 const execFileAsync = promisify(execFile);
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -113,62 +113,20 @@ async function countViolations(dir) {
     // upstream of tsc in this spawn chain that ignores both of the above)
     // before matching, rather than trusting the two defenses above blindly.
     const output = stripAnsi(`${err.stdout ?? ''}${err.stderr ?? ''}`);
-    // Before the text is classified at all: was this even a tsc run that
-    // finished? A truncated capture (ENOBUFS) or a killed child (OOM/SIGKILL)
-    // hands back a PREFIX of tsc's diagnostics, and a prefix of well-formed
-    // diagnostics parses perfectly — 5000 diagnostics came back as a confident
-    // `{ kind: 'violations', count: 97 }` in the #2663 review, with err.code
-    // unread. `--update` would then bake that undercount into the baseline and
-    // lower the bar permanently. Only a plain numeric exit status is trusted.
-    const badExit = untrustworthyExitReason(err);
-    if (badExit) {
-      console.error(`❌ check-unused-locals could not run tsc to completion for ${dir}: ${badExit}.`);
-      console.error('   Any diagnostics captured are a truncated prefix, not a complete count,');
-      console.error('   so this run cannot be measured — and must never be written to the baseline.');
-      console.error('\n   Raw (ANSI-stripped) partial output:\n');
-      console.error(output.split('\n').map((l) => `   ${l}`).join('\n'));
+    // What the run means lives in scripts/lib/unused-locals-classify.mjs, tested there on real child processes:
+    // - a killed child, a truncated capture or a failed spawn hands back a PREFIX of tsc's diagnostics, and a prefix
+    //   parses perfectly (5000 diagnostics came back as a confident 97 in the #2663 review), so it is never counted;
+    // - a TS diagnostic the parser cannot account for fails loud, even beside ones it can (#2634 review);
+    // - a tsc that ran out of memory or crashed (a signal, also behind pnpm's exit 1, or a non-zero exit with no TS
+    //   diagnostic) says so, instead of being called "does not compile standalone" (2026-12-22);
+    // - a real compile error leaves the package unmeasurable, which fails the run below: breaking a build must not be
+    //   a way to drop out of the ratchet.
+    const verdict = judgeTscFailure(dir, err, output, stripAnsi(err.stderr ?? ''));
+    if (verdict.kind === 'fatal') {
+      console.error(verdict.lines.join('\n'));
       process.exit(1);
     }
-    // The actual accounting lives in scripts/lib/unused-locals-classify.mjs,
-    // unit-tested on its own (scripts/lib/unused-locals-classify.test.mjs) —
-    // including the mixed-output case where one diagnostic parses fine and a
-    // second, in the same run, does not. That case must fail loud too, not
-    // just the fully-unparseable one (#2634 review).
-    const result = classifyTscOutput(output);
-    if (result.kind === 'does-not-compile') {
-      // The package does not compile. That belongs to the typecheck lane, not
-      // here — but it must not silently drop out of the ratchet either, or
-      // breaking a build becomes a way to lose the guard. Reported, not skipped.
-      return { count: result.count, unmeasurable: true };
-    }
-    if (result.kind === 'unparseable') {
-      // tsc printed at least one `TS####`-shaped diagnostic that classifyTscOutput
-      // could not fully account for — whether or not OTHER diagnostics in the
-      // same run parsed fine. That is not a compile error to report and fold
-      // into the ratchet; it means this script's own parsing is broken (a tsc
-      // output-format change, an escape sequence the strip above doesn't
-      // cover, etc). Reporting only the recognised diagnostics would be a
-      // confidently wrong answer wearing the same clothes as a real, complete
-      // count. Fail the whole run loudly instead of guessing.
-      console.error(`❌ check-unused-locals cannot parse tsc's output for ${dir}.`);
-      console.error('   tsc reported at least one TS diagnostic that matched neither the');
-      console.error('   unused-locals codes nor the generic "other error" pattern — this is a');
-      console.error('   bug in the check\'s parsing, not a compile error in the package.');
-      console.error('\n   Raw (ANSI-stripped) output:\n');
-      console.error(output.split('\n').map((l) => `   ${l}`).join('\n'));
-      process.exit(1);
-    }
-    if (result.kind === 'no-diagnostics') {
-      // Non-zero exit, and nothing here explains it: no unused diagnostics, no
-      // other `error TS####`, no TS diagnostic of any kind. The exit itself
-      // was clean (a killed child, a truncated capture and a failed spawn all
-      // exited above), so tsc ran and returned non-zero while printing a
-      // failure in a shape this does not parse. The one thing that must not
-      // happen is calling it zero, which would read as a clean package and
-      // could be written into the baseline as one (review, #2603).
-      return { count: 0, unmeasurable: true };
-    }
-    return { count: result.count, unmeasurable: false };
+    return { count: verdict.count, unmeasurable: verdict.kind === 'does-not-compile' };
   }
 }
 

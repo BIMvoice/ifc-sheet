@@ -74,6 +74,7 @@ import { textWrapRo } from '../catalogues/text-wrap.ro';
 import { toursRo } from '../catalogues/tours.ro';
 import { unitsNumbersRo } from '../catalogues/units-numbers.ro';
 import { viewCoveringsRo } from '../catalogues/view-coverings.ro';
+import { viewFoundationRo } from '../catalogues/view-foundation.ro';
 import { viewTemplatesRo } from '../catalogues/view-templates.ro';
 import { windowPanesRo } from '../catalogues/window-panes.ro';
 import { viewerShellRo } from '../catalogues/viewer-shell.ro';
@@ -111,6 +112,8 @@ import { wallRenameRo } from '../catalogues/wall-rename.ro';
 import { wallRo } from '../catalogues/wall.ro';
 import { plainHintsRo } from '../catalogues/plain-hints.ro';
 import { wallDxfCardRo } from '../catalogues/wall-dxf-card.ro';
+import { savedFileLineRo } from '../catalogues/saved-file-line.ro';
+import { wallUnreadableRo } from '../catalogues/wall-unreadable.ro';
 import { whatChangedRo } from '../catalogues/whatchanged.ro';
 import { selectMatchRo } from '../catalogues/select-match.ro';
 import { whatsNewRo } from '../catalogues/whats-new.ro';
@@ -186,6 +189,7 @@ export const roMZ = {
   ...toursRo,
   ...unitsNumbersRo,
   ...viewCoveringsRo,
+  ...viewFoundationRo,
   ...viewTemplatesRo,
   ...windowPanesRo,
   ...viewerShellRo,
@@ -228,5 +232,7 @@ export const roMZ = {
   ...penRo,
   ...selectMatchRo,
   ...wallDxfCardRo,
+  ...savedFileLineRo,
+  ...wallUnreadableRo,
   ...planSlotsRo,
 } as const;

@@ -8,7 +8,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { failedOn } from './cli-command.js';
 import { openModel } from './headless.js';
 import { materialReport, materialReportText, readProjectMaterials } from './materials-report.js';
 import { materialsUnder, unknownStandardMessage } from './cli-standard.js';
@@ -99,7 +99,6 @@ export async function materialsCommand(args: MaterialsArgs, io: CliIo): Promise<
   try {
     return await materials(args.rest[0], args.json, args.project, args.standard, args.locale, io);
   } catch (error) {
-    io.stderr(`ifcsheet: materials of ${basename(args.rest[0])} failed: ${(error as Error).message}\n`);
-    return FAILED;
+    return failedOn('materials', args.rest[0], error, io);
   }
 }

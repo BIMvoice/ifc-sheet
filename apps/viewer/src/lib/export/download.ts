@@ -18,6 +18,12 @@
 
 import { emitFileDownloaded } from '@/lib/tours/events';
 
+/**
+ * A file was handed to the browser to save (detail: `{ filename }`). For the app's own "Saved ..." line (`SavedFileLine`): the
+ * tours' `emitFileDownloaded` carries only the kind, so tour telemetry never sees a name; this one never leaves the page.
+ */
+export const EVENT_FILE_SAVED = 'ifc-lite:file-saved';
+
 export interface SanitizeFilenameOptions {
   /** Returned (and used as the base) when sanitising yields an empty string. Default `'file'`. */
   fallback?: string;
@@ -158,6 +164,7 @@ function clickDownloadAnchor(href: string, filename: string): void {
   // Every save-as path funnels through here, which makes it the one seam
   // task-gated tours (and anything else) can observe exports from.
   emitFileDownloaded(filename);
+  window.dispatchEvent(new CustomEvent(EVENT_FILE_SAVED, { detail: { filename } }));
 }
 
 /** Trigger a browser download of a `Blob`. No-op outside the browser. */
