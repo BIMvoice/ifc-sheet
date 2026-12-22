@@ -73,7 +73,7 @@ export interface SheetGraphicsOptions {
    * The models the given one is joined from (`joinModels`, #994): its meshes then carry joined ids, and what the sheets read of an
    * element is read in the model it belongs to (`set-sheets-joined.ts`). Absent: the given model is one model, read as always.
    */
-  joined?: Pick<JoinedModels, 'parts' | 'terrain'>;
+  joined?: Pick<JoinedModels, 'parts' | 'terrain' | 'site'>;
 }
 
 /**
