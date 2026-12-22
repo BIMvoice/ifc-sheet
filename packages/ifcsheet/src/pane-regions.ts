@@ -14,7 +14,7 @@
  * measured one-light symbol is a guess at the glass, not what the model says.
  *
  * Hidden parts stay hidden: a pane is cut to what lies in front of it (a balcony slab, a canopy), by sampling the drawing's depth at
- * the pane's points, so the fill never shows through a nearer element.
+ * the pane's points, so the fill never shows through a nearer element. What lies in front is found through grids (`occluder-grid.ts`).
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
@@ -25,6 +25,9 @@ import type { DraftShape } from './draft-types.js';
 import { worldToDrawing } from './drawing-frame.js';
 import { clipPolygon } from './clip.js';
 import { notSurface } from './surface-fills.js';
+import { coverTest, nearTriangles, STRIDE } from './occluder-grid.js';
+
+export { STRIDE };
 
 type Pt = { x: number; y: number };
 type V3 = { x: number; y: number; z: number };
@@ -113,9 +116,10 @@ export interface Occluders {
   /** The expressId of each triangle. */
   owner: Int32Array;
   plane: SectionPlaneConfig;
+  /** The extent of the boxes the triangles were kept for: where the panes and symbols asked about lie (`occluder-grid.ts` lays its grid over it). */
+  extent?: Box;
 }
 
-export const STRIDE = 13;
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 export const boxOfShapes = (shapes: readonly DraftShape[]): Box | null => {
   let b: Box | null = null;
@@ -169,7 +173,13 @@ export function occluders(meshes: readonly MeshData[], plane: SectionPlaneConfig
       owner[count++] = mesh.expressId;
     }
   }
-  return { tri, count, owner, plane };
+  // Where the boxes lie, by their finite coordinates: what the panes and symbols will ask about.
+  let ex0 = Infinity, ey0 = Infinity, ex1 = -Infinity, ey1 = -Infinity;
+  for (const b of boxes) {
+    for (const x of [b.x0, b.x1]) if (Number.isFinite(x)) { ex0 = Math.min(ex0, x); ex1 = Math.max(ex1, x); }
+    for (const y of [b.y0, b.y1]) if (Number.isFinite(y)) { ey0 = Math.min(ey0, y); ey1 = Math.max(ey1, y); }
+  }
+  return { tri, count, owner, plane, ...(ex1 >= ex0 && ey1 >= ey0 ? { extent: { x0: ex0, y0: ey0, x1: ex1, y1: ey1 } } : {}) };
 }
 
 /** Whether (x, y) is inside `ring` (even-odd). */
@@ -180,35 +190,6 @@ function inside(ring: readonly Pt[], x: number, y: number): boolean {
     if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) on = !on;
   }
   return on;
-}
-
-/** The offsets in `occ.tri` of the triangles not of `self` whose box meets `box` and that come nearer than `limit` somewhere. */
-export function nearTriangles(occ: Occluders, box: Box, self: number, limit: number): number[] {
-  const near: number[] = [];
-  for (let t = 0; t < occ.count; t++) {
-    const o = t * STRIDE;
-    if (occ.owner[t] === self || occ.tri[o + 9] > box.x1 || occ.tri[o + 11] < box.x0 || occ.tri[o + 10] > box.y1 || occ.tri[o + 12] < box.y0) continue;
-    if (Math.min(occ.tri[o + 6], occ.tri[o + 7], occ.tri[o + 8]) < limit) near.push(o);
-  }
-  return near;
-}
-
-/** Whether one of the `near` triangles (`nearTriangles`) covers (x, y) at a view depth in front of the view plane and nearer than `limit`. */
-export function coveredAt(occ: Occluders, near: readonly number[], x: number, y: number, limit: number): boolean {
-  const T = occ.tri;
-  for (const o of near) {
-    if (x < T[o + 9] || x > T[o + 11] || y < T[o + 10] || y > T[o + 12]) continue;
-    const ax = T[o], ay = T[o + 1], bx = T[o + 2], by = T[o + 3], cx = T[o + 4], cy = T[o + 5];
-    const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    if (Math.abs(det) < 1e-12) continue;
-    const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
-    const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
-    const w = 1 - u - v;
-    if (u < 0 || v < 0 || w < 0) continue;
-    const d = u * T[o + 6] + v * T[o + 7] + w * T[o + 8];
-    if (d >= 0 && d < limit) return true;
-  }
-  return false;
 }
 
 /**
@@ -226,7 +207,7 @@ export function visiblePanes(panes: readonly DraftShape[], depth: number, self: 
     if (!box) continue;
     const near = nearTriangles(occ, box, self, limit);
     if (near.length === 0) { out.push(shape); continue; }
-    const covered = (x: number, y: number): boolean => coveredAt(occ, near, x, y, limit);
+    const covered = coverTest(occ, near, box, limit);
     const w = box.x1 - box.x0, h = box.y1 - box.y0;
     const step = Math.max(STEP, Math.sqrt((w * h) / MAX_SAMPLES));
     const nx = Math.max(1, Math.ceil(w / step)), ny = Math.max(1, Math.ceil(h / step));
@@ -239,8 +220,9 @@ export function visiblePanes(panes: readonly DraftShape[], depth: number, self: 
       let start = -1;
       for (let i = 0; i <= nx; i++) {
         const x = box.x0 + (i + 0.5) * sx, y = box.y0 + (j + 0.5) * sy;
-        const free = i < nx && inside(ring, x, y) && !covered(x, y);
-        if (i < nx && inside(ring, x, y)) { total++; if (!free) blocked++; }
+        const inPane = i < nx && inside(ring, x, y);
+        const free = inPane && !covered(x, y);
+        if (inPane) { total++; if (!free) blocked++; }
         if (free && start < 0) start = i;
         if (!free && start >= 0) { row.push({ x0: box.x0 + start * sx, x1: box.x0 + i * sx }); start = -1; }
       }

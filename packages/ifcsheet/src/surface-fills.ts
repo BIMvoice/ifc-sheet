@@ -30,8 +30,20 @@ export type SurfaceFill = DrawingPolygon & { surfaceColour: string };
 
 /** Classes that are not surfaces of the building: they are never drawn as a face. */
 const NOT_SURFACES = new Set(['IFCSPACE', 'IFCOPENINGELEMENT', 'IFCVIRTUALELEMENT', 'IFCGRID', 'IFCANNOTATION', 'IFCZONE', 'IFCSITE']);
+/** The answer of `notSurface` for each class name met, as the meshes spell it: a few dozen names, asked of every mesh of an elevation three times. */
+const notSurfaceOf = new Map<string, boolean>();
+/** More names than any model has classes: past them a name is not kept. */
+const NAMES_KEPT = 4096;
 /** A type object (IfcWallType) carries the shape its occurrences share, not a thing standing in the building; the headless sheets never mesh it. */
-export const notSurface = (ifcType: string): boolean => NOT_SURFACES.has(ifcType.toUpperCase()) || ifcType.toUpperCase().endsWith('TYPE');
+export const notSurface = (ifcType: string): boolean => {
+  let not = notSurfaceOf.get(ifcType);
+  if (not === undefined) {
+    const upper = ifcType.toUpperCase();
+    not = NOT_SURFACES.has(upper) || upper.endsWith('TYPE');
+    if (notSurfaceOf.size < NAMES_KEPT) notSurfaceOf.set(ifcType, not);
+  }
+  return not;
+};
 
 /** Depth of one layer of the painter's order, metres. */
 const LAYER = 0.01;

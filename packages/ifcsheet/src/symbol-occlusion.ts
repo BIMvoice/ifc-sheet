@@ -14,7 +14,8 @@
  */
 
 import type { DraftShape } from './draft-types.js';
-import { boxOfShapes, coveredAt, nearTriangles, STRIDE, type Occluders } from './pane-regions.js';
+import { coverTest, nearTriangles, STRIDE } from './occluder-grid.js';
+import { boxOfShapes, type Occluders } from './pane-regions.js';
 import { flattenShape } from './symbols.js';
 
 type Pt = { x: number; y: number };
@@ -47,10 +48,10 @@ export function visibleSymbolShapes(shapes: readonly DraftShape[], limit: number
   if (shapes.length === 0 || occ.count === 0) return [...shapes];
   const box = boxOfShapes(shapes.map((s) => ({ type: 'polyline' as const, pts: flattenShape(s).pts, closed: false })));
   if (!box) return [...shapes];
-  const near = nearTriangles(occ, { x0: box.x0 - EDGE, y0: box.y0 - EDGE, x1: box.x1 + EDGE, y1: box.y1 + EDGE }, self, limit)
-    .filter((o) => (farthest.get(occ.owner[o / STRIDE]) ?? Infinity) < limit);
+  const around = { x0: box.x0 - EDGE, y0: box.y0 - EDGE, x1: box.x1 + EDGE, y1: box.y1 + EDGE };
+  const near = nearTriangles(occ, around, self, limit).filter((o) => (farthest.get(occ.owner[o / STRIDE]) ?? Infinity) < limit);
   if (near.length === 0) return [...shapes];
-  const at = (x: number, y: number) => coveredAt(occ, near, x, y, limit);
+  const at = coverTest(occ, near, around, limit);
   // Hidden only where the point and its four neighbours at `EDGE` are all covered.
   const hidden = (p: Pt) => at(p.x, p.y) && at(p.x + EDGE, p.y) && at(p.x - EDGE, p.y) && at(p.x, p.y + EDGE) && at(p.x, p.y - EDGE);
   const out: DraftShape[] = [];

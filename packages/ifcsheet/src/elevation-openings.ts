@@ -75,27 +75,32 @@ export function elevationOpeningSymbols(
   const view = new MeshView(plane);
   const onFacade = doorsShown(meshes, plane, doorWorld, (m) => !hidden.has((m.ifcType ?? '').toUpperCase()), view);
   for (const id of doorWorld.keys()) if (!onFacade.has(id)) byId.delete(id);
+  // Each element's nearest view depth, read once: its panes and its symbol are cut by what lies in front of it.
+  const depthOf = new Map<number, number>();
+  for (const [id, entry] of byId) {
+    let depth = Infinity;
+    for (let i = 0; i + 2 < entry.world.length; i += 3) depth = Math.min(depth, -signedDepth({ x: entry.world[i], y: entry.world[i + 1], z: entry.world[i + 2] }, plane));
+    depthOf.set(id, depth);
+  }
   const out: OpeningSymbol[] = [];
   /** The panes of a window: its symbol's lights when it has a type, else its translucent glass (`pane-regions.ts`). */
   const found: { index: number; panes: DraftShape[]; depth: number; id: number }[] = [];
-  const addPanes = (index: number, id: number, entry: { world: number[] }, panes: DraftShape[]) => {
+  const addPanes = (index: number, id: number, panes: DraftShape[]) => {
     if (!options.panes || panes.length === 0) return;
-    let depth = Infinity;
-    for (let i = 0; i + 2 < entry.world.length; i += 3) depth = Math.min(depth, -signedDepth({ x: entry.world[i], y: entry.world[i + 1], z: entry.world[i + 2] }, plane));
-    found.push({ index, panes, depth, id });
+    found.push({ index, panes, depth: depthOf.get(id)!, id });
   };
   for (const [id, entry] of byId) {
     const drawn = entry.l2w ? reads.typedOf(id) : null;
     const placed = drawn && entry.l2w ? typedElevationSymbol(drawn.spec, entry.world, entry.l2w, plane, drawn.flips, placement) : null;
-    if (placed) { out.push({ id, kind: entry.kind, shapes: placed.thin, dashed: placed.dashed }); if (entry.kind === 'window') addPanes(out.length - 1, id, entry, placed.panes); continue; }
+    if (placed) { out.push({ id, kind: entry.kind, shapes: placed.thin, dashed: placed.dashed }); if (entry.kind === 'window') addPanes(out.length - 1, id, placed.panes); continue; }
     // A window with no type (mesh-only): the plain window of its measured box, so it has its frame (#651); its glass is the model's own.
     const measured = entry.kind === 'window' && !drawn && entry.l2w ? measuredWindowSpec(entry.world, entry.l2w) : null;
     const plain = measured && entry.l2w ? typedElevationSymbol(measured, entry.world, entry.l2w, plane, 0, placement) : null;
-    if (plain) { out.push({ id, kind: 'window', shapes: plain.thin, dashed: plain.dashed }); addPanes(out.length - 1, id, entry, glassPanes(entry.glass, plane)); continue; }
+    if (plain) { out.push({ id, kind: 'window', shapes: plain.thin, dashed: plain.dashed }); addPanes(out.length - 1, id, glassPanes(entry.glass, plane)); continue; }
     if (entry.kind === 'window' && !drawn && options.panes && entry.glass.length > 0) {
       // A window too small or oddly placed for a symbol still has its glass.
       out.push({ id, kind: 'window', shapes: [] });
-      addPanes(out.length - 1, id, entry, glassPanes(entry.glass, plane));
+      addPanes(out.length - 1, id, glassPanes(entry.glass, plane));
       continue;
     }
     // No configured type: a door's stated operation, turned by the drawing's own flips as its plan symbol is (a configured type wins, above).
@@ -104,12 +109,6 @@ export function elevationOpeningSymbols(
     if (own) out.push({ id, kind: 'door', shapes: own.thin, dashed: own.dashed });
   }
   // What lies in front of a symbol hides it (a column, a frame, a balcony, a canopy): its lines and panes keep only the part nothing covers.
-  const depthOf = new Map<number, number>();
-  for (const [id, entry] of byId) {
-    let depth = Infinity;
-    for (let i = 0; i + 2 < entry.world.length; i += 3) depth = Math.min(depth, -signedDepth({ x: entry.world[i], y: entry.world[i + 1], z: entry.world[i + 2] }, plane));
-    depthOf.set(id, depth);
-  }
   const boxes = [...out.flatMap((s) => { const b = boxOfShapes(symbolShapes(s).map((x) => ({ type: 'polyline' as const, pts: flattenShape(x).pts, closed: false }))); return b ? [b] : []; }),
     ...found.flatMap((f) => { const b = boxOfShapes(f.panes); return b ? [b] : []; })];
   if (boxes.length === 0) return out;
