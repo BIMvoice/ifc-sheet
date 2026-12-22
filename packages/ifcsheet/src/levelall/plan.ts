@@ -20,7 +20,6 @@ import { levelLabel, storeyNameOf } from '../level-names.js';
 import { tableWidthEm } from '../text-advance.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { floorAboveDatum, projectDatum } from '../level-datum.js';
-import { levelFloorZ } from '../view-defaults.js';
 
 export type LevelShape = Extract<AnnotationShape, { type: 'level' }>;
 
@@ -83,6 +82,24 @@ function room(side: 'left' | 'right', input: LevelsInput): number {
   return side === 'left' ? b.x0 - Math.max(...beside.map((r) => r.x1)) : Math.min(...beside.map((r) => r.x0)) - b.x1;
 }
 
+/**
+ * Each level's key, saved with its mark (`levelAll`): `level:` and its stated Elevation in centimetres, the key LEVELALL has always
+ * given it. Two buildings' storeys of one Elevation stand at two floors and are two marks: the lowest keeps the key and each higher
+ * one takes `:2`, `:3` after it, so no mark made before loses its key.
+ */
+function levelKeys(levels: LevelsInput['levels'], datum: number | null): string[] {
+  const order = levels.map((l, i) => ({ i, at: floorAboveDatum(l, datum) })).sort((p, q) => p.at - q.at || p.i - q.i);
+  const taken = new Map<string, number>();
+  const keys: string[] = [];
+  for (const { i } of order) {
+    const key = `level:${Math.round(levels[i].elevation * 100)}`;
+    const n = (taken.get(key) ?? 0) + 1;
+    taken.set(key, n);
+    keys[i] = n === 1 ? key : `${key}:${n}`;
+  }
+  return keys;
+}
+
 export function planLevels(input: LevelsInput): LevelsPlan {
   const { bounds: b, textHeight: h } = input;
   const side = room('left', input) > room('right', input) ? 'left' : 'right';
@@ -94,9 +111,9 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const slope = heightAt({ x: edge, y: 1 }) - h0;
   const yOf = (height: number): number => (Math.abs(slope) < 1e-9 ? height : (height - h0) / slope);
   const datum = projectDatum(input.levels);
+  const keys = levelKeys(input.levels, datum);
   const heights: { key: string; y: number }[] = [
-    // Keyed by its floor, not its stated elevation: two buildings' storeys of one Elevation stand at their own floors.
-    ...input.levels.map((l) => ({ key: `level:${Math.round(levelFloorZ(l) * 1000)}`, y: yOf(floorAboveDatum(l, datum)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
+    ...input.levels.map((l, i) => ({ key: keys[i], y: yOf(floorAboveDatum(l, datum)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
     { key: 'top', y: b.y1 },
   ].sort((p, q) => p.y - q.y);
   const widthOf = input.widthOf ?? tableWidthEm;

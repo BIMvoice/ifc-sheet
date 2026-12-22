@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The app's live plan cut over two IfcBuildings of one file keeps under the next floor of its own building only, as the sheet plans
- * do (`defaultPlanCutHeight` over levels that carry their `buildingKey`). The plan pane (`storeyPlanCutHeight`) and the Section bar
- * and floor-plan command (`collectStoreys`, `storeyCutElevation`) read which building a storey stands in through the engine's
- * `storeyBuildingKeys`; they passed bare elevations, so another building's floor was taken for the next one.
+ * The plan pane's live cut over two IfcBuildings of one file keeps under the next floor of its own building only, as the sheet plans
+ * do (`defaultPlanCutHeight` over levels that carry their `buildingKey`). The plan pane (`storeyPlanCutHeight`) reads the one file
+ * its storey is in, with this session's edits, and which building each storey stands in through the engine's `storeyBuildingKeys`;
+ * it passed bare elevations, so another building's floor was taken for the next one. The Section bar and the floor-plan command
+ * read the project's levels instead (`lib/section/live-cut-levels.test.ts`).
  *
  * The fixture is `packages/ifcsheet/src/__fixtures__/staggered-buildings.ifc` with House B 1.5 m over House A and its storeys stating
  * that height (Elevation 1.5 and 4.5; the live cut reads the stated Elevation). House A's Ground, at 0.0, was cut at
@@ -20,7 +21,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { IfcParser } from '@ifc-lite/parser';
 import { DEFAULT_PLAN_CUT_HEIGHT_M } from '@bimvoice/ifcsheet';
-import { collectStoreys, storeyCutElevation } from '@/lib/section/section-distance';
 import { storeyPlanCutHeight } from './usePlanCut.js';
 
 const FIXTURE = new URL('../../../../../../packages/ifcsheet/src/__fixtures__/staggered-buildings.ifc', import.meta.url);
@@ -56,18 +56,4 @@ describe('the live plan cut over two buildings of one file', () => {
     assert.equal(DEFAULT_PLAN_CUT_HEIGHT_M, 1.2);
   });
 
-  it('the Section bar and the floor-plan command cut them where the plan pane does', async () => {
-    const store = await staggered();
-    const storeys = collectStoreys(new Map([['m', { ifcDataStore: store }]]), null);
-    const storey = (id: number) => {
-      const found = storeys.find((s) => s.expressId === id);
-      assert.ok(found, `storey #${id} is listed`);
-      return found;
-    };
-    const a = storey(A_GROUND), b = storey(B_GROUND);
-    assert.notEqual(a.buildingKey, b.buildingKey, 'the two ground floors stand in two buildings');
-    assert.equal(storey(A_FIRST).buildingKey, a.buildingKey);
-    assert.equal(storeyCutElevation(a, storeys), 1.2);
-    assert.ok(Math.abs(storeyCutElevation(b, storeys) - 2.7) < 1e-12, `House B's Ground is cut at 2.7, not ${storeyCutElevation(b, storeys)}`);
-  });
 });

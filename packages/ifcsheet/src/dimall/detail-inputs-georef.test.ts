@@ -25,7 +25,7 @@ const levels: ProjectLevel[] = [
   { name: 'Ground', elevation: 0, storeyGlobalIds: ['G'], floorY: 0, floorZ: 131.2 },
 ];
 /** A section across x: the drawing's y is the meshes' height. */
-const plane = createSectionConfig('z', 0);
+const plane = createSectionConfig('z', 0).plane;
 
 describe('a detail of a section of a model far from the origin', () => {
   it('finds its floors where the section draws them, at 0 and 3 in the drawing', () => {

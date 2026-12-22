@@ -51,18 +51,15 @@ export function storeyBuildings(store: IfcDataStore, model: string, geometry?: B
 }
 
 /**
- * Which building each storey of a file stands in, by the storey's express id, as the key a level carries (`keyOfBuilding`,
- * `ProjectLevel.buildingKey`): for a reading of the live storeys that only needs to know which floors are one building's, the next
- * floor a plan cut keeps under (`defaultPlanCutHeight`), in the app's plan pane and Section bar. `model` names the file in the key,
- * for a list that holds the storeys of several. Empty for a file of one building: its storeys go with every other storey, as a
- * building of another file may be the same building, which only footprints tell (`buildingGroups`).
+ * Which building each storey of ONE file stands in, by the storey's express id, as a key (`keyOfBuilding`): within one file one
+ * IfcBuilding is one building, as the levels read it (`levelsFromStoreys`). For a reading of one file's live storeys that only needs
+ * to know which floors are one building's: the next floor the plan pane's cut keeps under (`defaultPlanCutHeight`). The storeys of
+ * several files are told apart by the project's levels (`ProjectLevel.buildingKey`), which group two files' buildings by footprint.
  */
-export function storeyBuildingKeys(store: { spatialHierarchy?: { project?: SpatialNode } | null } | null | undefined, model = ''): Map<number, string> {
+export function storeyBuildingKeys(store: { spatialHierarchy?: { project?: SpatialNode } | null } | null | undefined): Map<number, string> {
   const out = new Map<number, string>();
-  const storeysOf = storeysByBuilding(store?.spatialHierarchy?.project);
-  if (storeysOf.size < 2) return out;
-  for (const [node, storeys] of storeysOf) {
-    const key = keyOfBuilding({ model, id: node.expressId });
+  for (const [node, storeys] of storeysByBuilding(store?.spatialHierarchy?.project)) {
+    const key = keyOfBuilding({ model: '', id: node.expressId });
     for (const storey of storeys) out.set(storey, key);
   }
   return out;

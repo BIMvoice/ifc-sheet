@@ -18,7 +18,7 @@ import { storeyNameOf } from './level-names.js';
 import { levelHeightAt } from './model-height.js';
 
 /** A section across x: the drawing's y is the meshes' height. */
-const plane = createSectionConfig('z', 0);
+const plane = createSectionConfig('z', 0).plane;
 /** The site at Z 131.2, the meshes rebased by an RTC offset of that Z. */
 const frame: RenderFrameInfo = { originShift: { x: 0, y: 0, z: 0 }, wasmRtcOffset: { x: 500000, y: 6000000, z: 131.2 } };
 const ground: ProjectLevel = { name: 'Ground', elevation: 0, storeyGlobalIds: ['G'], floorY: 0, floorZ: 131.2 };
@@ -57,6 +57,24 @@ describe('the project\'s ±0.00', () => {
 
   it('a level made without its floor stands on ±0.00 and reads its Elevation', () => {
     expect(levelMarkFloor({ name: 'Added', elevation: 6, storeyGlobalIds: [] }, levels)).toBe(6);
+  });
+});
+
+describe('a ground floor off its Elevation by float noise', () => {
+  // A placement chain's rounding, not a height: 0.1 * 3 - 0.3 is 5.6e-17. A model at the origin must read its heights as it did
+  // before there was a datum, bit for bit (`detail.fzk.test.ts` pins FZK's elevations), and its ground floor ±0.00, not -0.00.
+  const noise = 0.1 * 3 - 0.3;
+  const g: ProjectLevel = { name: 'Ground', elevation: 0, storeyGlobalIds: ['G'], floorY: noise, floorZ: noise };
+  const f: ProjectLevel = { name: 'First', elevation: 3, storeyGlobalIds: ['F'], floorY: 3, floorZ: 3 };
+
+  it('is the datum 0, and a section reads the model height as it is', () => {
+    expect(noise).not.toBe(0);
+    expect(projectDatum([f, g])).toBe(0);
+    for (const y of [0, 1e-3, 2.5]) expect(levelMarkAt(plane, { x: 0, y }, null, [f, g])).toBe(levelHeightAt(plane, { x: 0, y }, null));
+  });
+
+  it('a ground floor a millimetre off its Elevation is a datum', () => {
+    expect(projectDatum([f, { ...g, floorY: 0.001, floorZ: 0.001 }])).toBeCloseTo(0.001, 12);
   });
 });
 

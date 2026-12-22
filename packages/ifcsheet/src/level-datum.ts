@@ -24,7 +24,12 @@ export type DatumLevel = Pick<ProjectLevel, 'elevation' | 'floorY' | 'floorZ'>;
 
 /** Closer than this (metres) two figures are one: float noise, not a height. */
 const SAME = 1e-9;
-/** A floor this close (metres) to its storey's Elevation reads the Elevation itself, figure for figure. */
+/**
+ * A micrometre: a floor this close to its storey's Elevation reads the Elevation itself, figure for figure, and a datum this close to
+ * 0 is 0, so a model whose ground floor stands at its Elevation reads every height as it is, bit for bit. Three orders below the
+ * millimetre a figure is written to, and far above the float noise of a placement chain (a double's step is about 1e-9 m even at
+ * 5,000 km); a real offset of the ground floor from its Elevation, a slab's build-up, is centimetres.
+ */
 const SAME_FIGURE = 1e-6;
 
 /**
@@ -47,12 +52,14 @@ export function groundLevelOf<L extends Pick<ProjectLevel, 'elevation' | 'floorY
 /**
  * The project's ±0.00 as a height of the model, metres: the floor of the ground storey (`groundLevelOf`) less its stated Elevation,
  * the height the storeys' Elevations are stated from. Read from the levels whose floor is known as a model height (`floorZ`); null
- * when none is (levels made in this session, or before the geometry was in), and a mark then reads the height as it is.
+ * when none is (levels made in this session, or before the geometry was in), and a mark then reads the height as it is. 0 when the
+ * ground floor stands at its Elevation to a micrometre (`SAME_FIGURE`).
  */
 export function projectDatum(levels: readonly DatumLevel[]): number | null {
   const ground = groundLevelOf(levels.filter((l) => l.floorZ !== undefined));
   if (!ground || ground.floorZ === undefined) return null;
-  return ground.floorZ - ground.elevation;
+  const datum = ground.floorZ - ground.elevation;
+  return Math.abs(datum) <= SAME_FIGURE ? 0 : datum;
 }
 
 /**
