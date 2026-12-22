@@ -140,10 +140,10 @@ describe('the door and window symbols of an elevation with many openings', () =>
     expect(front.some((s) => (s.panes?.length ?? 0) > 0)).toBe(true);
     expect(front.length).toBeLessThan(visible.size);
     // Taken with the code that projected every mesh for each of its two questions (before this change), on this facade.
-    expect(hash(front)).toBe('PINNED');
-    expect(hash(symbolsOf(BACK, true))).toBe('PINNED');
-    expect(hash(symbolsOf(FRONT, false))).toBe('PINNED');
-    expect(hash(symbolsOf(SIDE, true))).toBe('PINNED');
+    expect(hash(front)).toBe('f4d62d59ca67ec15');
+    expect(hash(symbolsOf(BACK, true))).toBe('72b07dbbcb9e50f4');
+    expect(hash(symbolsOf(FRONT, false))).toBe('f50866fe8096fc33');
+    expect(hash(symbolsOf(SIDE, true))).toBe('90c08293e45d9459');
   });
 
   it('shows the same doors', () => {
@@ -153,8 +153,8 @@ describe('the door and window symbols of an elevation with many openings', () =>
     expect(front.size).toBeGreaterThan(5);
     expect(front.size).toBeLessThan(doors.size);
     // Taken with the code before this change, on this facade: the ids in the order they are found.
-    expect(hash([...front])).toBe('PINNED');
-    expect(hash([...doorsShown(f.meshes, BACK, doors, shown)])).toBe('PINNED');
-    expect(hash([...doorsShown(f.meshes, SIDE, doors, () => true)])).toBe('PINNED');
+    expect(hash([...front])).toBe('d43e8e63a2b88981');
+    expect(hash([...doorsShown(f.meshes, BACK, doors, shown)])).toBe('fc5a8e74f8540659');
+    expect(hash([...doorsShown(f.meshes, SIDE, doors, () => true)])).toBe('0b34f8c4587dd0d4');
   });
 });
