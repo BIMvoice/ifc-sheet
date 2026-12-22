@@ -45,9 +45,9 @@ const paper: Schema = {
 
 const level: Schema = {
   type: 'object',
-  description: 'A building level: its name, floor elevation in metres and the GlobalIds of the storeys it merges.',
+  description: 'A building level: its name, floor elevation in metres and the GlobalIds of the storeys it merges. floorY, floorZ, buildingKey and storeyName are derived from the loaded models.',
   required: ['name', 'elevation', 'storeyGlobalIds'],
-  properties: { name: str, elevation: num, storeyGlobalIds: strings, floorY: num },
+  properties: { name: str, elevation: num, storeyGlobalIds: strings, floorY: num, floorZ: num, buildingKey: str, storeyName: str },
 };
 
 const sectionPlane: Schema = {
