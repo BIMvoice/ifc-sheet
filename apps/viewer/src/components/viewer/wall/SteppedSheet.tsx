@@ -339,7 +339,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
             <button type="button" className={issue} {...keyProps(t, t('wall.fit'), 'wall.fit')} onClick={fit}>{t('wall.fit')}</button>
             <button type="button" className={issue} {...keyProps(t, t('printPreview.open'), 'wall.printPreview')} onClick={preview}>{t('printPreview.open')}</button>
             <button type="button" className={issue} aria-label={t('wall.export.pdf')} {...keyProps(t, t('wall.export.pdf'), 'wall.print')} onClick={print}>{t('wall.export.pdfShort')}</button>
-            <button type="button" className={issue} aria-pressed={dxfing} {...keyProps(t, t('wall.export.dxf'), 'wall.exportDxf')} onClick={exportDxf}>{t('wall.export.dxf')}</button>
+            <button type="button" className={issue} aria-pressed={dxfing} {...keyProps(t, t('wall.export.open'), 'wall.exportDxf')} onClick={exportDxf}>{t('wall.export.open')}</button>
           </>
         ) : null}
       </div>

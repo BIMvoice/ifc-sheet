@@ -110,6 +110,7 @@ export function DrawingFaultList({ nav, skin, onLeave }: Props) {
               {shown.fixed.reverted.length > 0 ? ` ${t('drawingCheck.reverted', { count: shown.fixed.reverted.length })}` : ''}
             </output>
           ) : null}
+          {shown.result.models.length > 1 ? <p className={skin.note} data-fault-models>{t('drawingCheckModels.together', { list: shown.result.models.join(', ') })}</p> : null}
           <p className={skin.note}>{faults.length === 0 ? t('drawingCheck.none', { count: shown.result.sheets }) : t('drawingCheck.count', { count: faults.length })}</p>
           {faultsBySheet(faults).map((g) => (
             <div key={g.sheetId} data-fault-sheet={g.title} className="mb-2">

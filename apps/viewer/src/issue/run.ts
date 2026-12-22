@@ -8,7 +8,6 @@
  * the outputs meet the app's stores.
  */
 
-import { zipSync } from 'fflate';
 import { downloadFile, sanitizeFilename } from '@/lib/export/download';
 import { registeredTranslations, resolve } from '@/i18n/registry';
 import { useProjectStore } from '@/project/project-store';
@@ -17,11 +16,13 @@ import type { TranslationKey } from '@/i18n';
 import { currentFindings } from '@/check/collect';
 import { captureSheets, failureLine } from './capture';
 import { drawingListCsv, issueFileNames, sheetFileStem, uniqueNames, type ListLabels } from './output';
-import { buildHandover, type HandoverWorkbook } from './handover';
+import { handoverFiles, type HandoverWorkbook } from './handover';
 import { loadedModels, registerWorkbook } from './handover-collect';
 import { projectPacOpis } from './pac-opis';
 import { buildIssuePdf, type PdfLabels } from './pdf-build';
-import { isAbort } from './turns';
+import { isAbort, phase } from './turns';
+import { zipOffThread, type PageZip } from './issue-zip-client';
+import type { ZipFile } from './issue-zip';
 import { titleBlockOf } from '@/project/title-block';
 import { effectiveTitleBlock } from '@/project/title-block-model';
 import { rasterViewNames } from '@/project/view-raster';
@@ -69,7 +70,7 @@ export interface IssueResult {
   pdf: Uint8Array | null;
   /** The drawing list as CSV, always. */
   csv: string;
-  /** The zipped set (SVG and DXF formats). */
+  /** The zipped set (SVG and DXF formats), or the handover package. */
   zip: Uint8Array | null;
   /** The names of the files in the handover ZIP, in order. */
   files?: string[];
@@ -149,6 +150,18 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   let pdf: Uint8Array | null = null;
   let zip: Uint8Array | null = null;
   let files: string[] | undefined;
+  /** The ZIP of `inZip`, dated to the issue and written off the page (`issue-zip-client.ts`); null when a Cancel stopped it. */
+  const zipped = async (inZip: PageZip['files']): Promise<Uint8Array | null> => {
+    const end = phase('zip');
+    try {
+      return await zipOffThread({ files: inZip, date: plan.date }, options.signal);
+    } catch (err) {
+      if (isAbort(err)) return null;
+      throw err;
+    } finally {
+      end();
+    }
+  };
   if (options.format === 'pdf' || options.format === 'handover') {
     const projectFields = effectiveTitleBlock();
     const projectName = plan.sheets.map((s) => titleBlockOf(s.sheet, projectFields, project.name).project).find((n) => n) || project.name;
@@ -162,11 +175,12 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
     if (options.format === 'handover') {
       const schedules = await options.handoverSchedules?.() ?? [];
       const register = await registerWorkbook(plan, listLabels());
-      // The workbooks took turns of their own; the package itself is built in one go.
+      // The workbooks took turns of their own; a Cancel that came in one of them is read before the package is written.
       if (options.signal?.aborted) return cancelled();
-      const built = buildHandover({ pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, dxfViews, models: loadedModels(), schedules, register });
-      zip = built.zip;
-      files = built.files.map((f) => f.name);
+      const named = handoverFiles({ pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, dxfViews, models: loadedModels(), schedules, register });
+      zip = await zipped(named.map((f): PageZip['files'][number] => [f.name, f.data]));
+      if (!zip) return cancelled();
+      files = named.map((f) => f.name);
       pdf = null;
     }
   } else {
@@ -181,9 +195,8 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
       return data ? [{ stem, data }] : [];
     });
     const names = uniqueNames(perSheet.map((f) => `${sanitizeFilename(f.stem, { fallback: 'sheet' })}.${ext}`));
-    const files: Record<string, Uint8Array> = { [issueFileNames(plan.name, ext, listLabels()).inZipList]: enc.encode(`﻿${csv}`) };
-    perSheet.forEach((f, i) => { files[names[i]] = f.data; });
-    zip = zipSync(files);
+    zip = await zipped([[issueFileNames(plan.name, ext, listLabels()).inZipList, enc.encode(`﻿${csv}`)], ...perSheet.map((f, i): ZipFile => [names[i], f.data])]);
+    if (!zip) return cancelled();
   }
   // The last look at a Cancel: from here to the record there is no turn of the event loop, so none can arrive after it.
   if (options.signal?.aborted) return cancelled();

@@ -70,8 +70,8 @@ describe('coverings as a category (#960)', () => {
 
   it('the mark is added only where `other` is, and never over an entry', () => {
     expect(withCoveringsMark({ walls: { visible: false } })).toEqual({ walls: { visible: false } });
-    expect(withCoveringsMark({ other: { visible: false } })).toEqual({ other: { visible: false }, coverings: {} });
-    const given = { other: { visible: false }, coverings: { lineWeight: 'heavy' as const } };
+    expect(withCoveringsMark({ other: { visible: false } })).toEqual({ other: { visible: false }, coverings: {}, foundation: {} });
+    const given = { other: { visible: false }, coverings: { lineWeight: 'heavy' as const }, foundation: {} };
     expect(withCoveringsMark(given)).toBe(given);
   });
 });

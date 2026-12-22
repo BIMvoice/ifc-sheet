@@ -98,7 +98,7 @@ describe('a stepped-into sheet while a heavy view waits for the pens worker', ()
 
   it('the DXF card: writes the file the sheet gives with no worker', async () => {
     onThePage((ui) => {
-      click(buttonNamed(ui, 'DXF'));
+      click(buttonNamed(ui, 'Export'));
       click(buttonNamed(ui, 'Export DXF'));
     });
     assert.equal(writing.saved.length, 1);
@@ -107,7 +107,7 @@ describe('a stepped-into sheet while a heavy view waits for the pens worker', ()
     // What a DXF read from the waiting paper would be: the same file short of the view's lines.
     const bare = new TextDecoder('latin1').decode(sheetDxf(paperOf(ui), sheet));
     assert.ok(bare.length < expected.length, 'the view\'s lines are in the file with no worker');
-    click(buttonNamed(ui, 'DXF'));
+    click(buttonNamed(ui, 'Export'));
     click(buttonNamed(ui, 'Export DXF'));
     assert.equal(writing.saved.length, 1, 'nothing is written from a paper without its pens');
     await waitFor(() => writing.saved.length === 2, 'the DXF was written once the pens were drawn');

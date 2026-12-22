@@ -28,7 +28,6 @@ export const drawingCheckRo = {
   'drawingCheck.leftOut': 'Verificarea nu tipărește încă, deci nu a verificat: {list}',
   'drawingCheck.failed': 'Desenele nu au putut fi verificate: {reason}',
   'drawingCheck.refused.noModel': 'Deschideți mai întâi un model: verificarea desenează planșele din el.',
-  'drawingCheck.refused.severalModels': 'Verificarea desenelor citește un singur model, iar acum sunt deschise mai multe.',
   'drawingCheck.refused.noSheets': 'Nu există nicio planșă de verificat sau modelul nu are geometrie de desenat.',
   'drawingCheck.refused.changed': 'Desenele s-au schimbat în timp ce corectările erau verificate, așa că nu s-a aplicat niciuna. Verificați din nou desenele.',
   'drawingCheck.kind.text-over-text': 'Text peste text',

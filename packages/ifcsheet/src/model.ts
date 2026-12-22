@@ -16,19 +16,17 @@ import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, pa
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
-import { foundationBottomOf } from './foundation-plan.js';
-import { farElementLabel, frameEntities } from './framing.js';
+import { farElementLabel } from './framing.js';
 import { buildingElementIds } from './building-ids.js';
 import { holdsStepData } from './ifc-data.js';
-import { groundReachOf } from './ground-frame.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import { storeyFloor } from './storey-origin.js';
 import { storeyBuildings } from './storey-buildings.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
 import type { StoreyInput } from './view-defaults.js';
-import { turnedFootprintLookup, withSquareFrame } from './plan-orientation.js';
-import { buildingRotationOf } from './building-axis.js';
+import { turnedFootprintLookup } from './plan-orientation.js';
+import { buildingFrameOf } from './model-framing.js';
 import { isPlaceholder, projectNameFromFile } from './title-block-sources.js';
 
 export interface OpenModelOptions {
@@ -275,27 +273,15 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
   const storeys = storeysOf(ds, meshes, frame, options.fileName ?? '');
   const ids = buildingIds(ds, storeys, meshes);
   const includeFarElements = options.includeFarElements === true;
-  const framing = ids.length && meshes.length ? frameEntities(meshes, ids, { includeFar: includeFarElements }) : null;
-  // The terrain the building stands on is outside its extent but inside the frame of an elevation and a section, which draw it (#557).
   const typeOf = predefinedTypeReader(ds);
-  const ground = framing ? groundReachOf(meshes.filter((m) => isTerrainMesh(m, typeOf))) : undefined;
-  const framed = framing?.extent ?? null;
-  const farElements = (framing?.farElements ?? []).map((f): FarElementInfo => ({
+  // The extent, the building's meshes and the foundations' depth by the one rule several models joined are framed by too (`model-framing.ts`).
+  const { extent, far, buildingMeshes, foundationBottom } = buildingFrameOf(meshes, ids, { includeFar: includeFarElements, rotation: frame?.buildingRotation, isTerrain: (m) => isTerrainMesh(m, typeOf) });
+  const farElements = far.map((f): FarElementInfo => ({
     expressId: f.key,
     label: farElementLabel({ name: ds.entities.getName(f.key), type: ds.entities.getTypeName(f.key), globalId: ds.entities.getGlobalId(f.key) }),
     distance: f.distance,
   }));
-  const inBuilding = new Set(ids);
-  // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
-  const left = new Set(farElements.map((f) => f.expressId));
-  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: a sample model turns its walls, not its site).
-  const framedMeshes = meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
-  const squared = framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(frame?.buildingRotation, meshes)) : null;
-  const extent = squared && ground ? { ...squared, ground } : squared;
   const project = ds.spatialHierarchy?.project;
-  const buildingMeshes = meshes.filter((m) => inBuilding.has(m.expressId));
-  // Over the meshes the extent is framed on: a stray footing the framing left out as far away decides no plan's depth.
-  const foundationBottom = foundationBottomOf(framedMeshes);
   return {
     // An exporter's default ("Project Number") is not a name: the set is named by the next source (`isPlaceholder`).
     projectName: projectNameOf([project?.longName, project?.name], options.fileName),

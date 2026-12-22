@@ -13,7 +13,8 @@ import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzlibSync, Zlib } from 'fflate';
 import * as jspdf from 'jspdf';
-import { CHUNK, deflateAnswers, zlibFeed, type DeflateRequest, type DeflateWorker } from './pdf-deflate.js';
+import { inProcessDeflateWorker, newDeflateLog as newLog, type DeflateLog } from '@/test/deflate-worker-fixture.js';
+import { CHUNK, zlibFeed } from './pdf-deflate.js';
 import { deflateStrings, deflateStringsOffThread, pageStreams, setDeflateWorkerFactoryForTests, SLICE_BYTES, WORKER_BATCH_BYTES, type StreamFilters } from './pdf-streams.js';
 import { stoppable } from './turns.js';
 
@@ -45,32 +46,8 @@ function reference(strings: readonly string[]): Uint8Array {
   return Uint8Array.from(Buffer.concat(parts));
 }
 
-interface Log { posts: number[]; events: ('post' | 'turn')[]; ended: number; made: number }
-const newLog = (): Log => ({ posts: [], events: [], ended: 0, made: 0 });
-
 /** A worker that answers on a later task and is given the buffer, as a real one is. `fail.at`: the request (from 1) it fails on. */
-function fakeWorker(log: Log, fail?: { at: number; how: 'error' | 'reply' }): DeflateWorker {
-  const answer = deflateAnswers();
-  let over = false;
-  log.made++;
-  const w: DeflateWorker = {
-    onmessage: null,
-    onerror: null,
-    terminate: () => { over = true; log.ended++; },
-    postMessage(message: DeflateRequest, transfer?: Transferable[]) {
-      log.posts.push(message.bytes.length);
-      log.events.push('post');
-      const nth = log.posts.length;
-      const request = structuredClone(message, { transfer });
-      setTimeout(() => {
-        if (over) return;
-        if (fail?.at === nth) return void (fail.how === 'error' ? w.onerror?.({ message: 'boom' }) : w.onmessage?.({ data: { error: 'bad' } }));
-        w.onmessage?.({ data: answer(request) });
-      }, 0);
-    },
-  };
-  return w;
-}
+const fakeWorker = (log: DeflateLog, fail?: { at: number; how: 'error' | 'reply' }) => inProcessDeflateWorker(log, fail ? { fail } : {});
 
 let restore: (() => void) | null = null;
 afterEach(() => { restore?.(); restore = null; mock.restoreAll(); });
