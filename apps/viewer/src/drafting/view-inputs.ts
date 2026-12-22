@@ -18,7 +18,7 @@
 
 import type { Drawing2D, SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
-import { levelHeightAt, planParts } from '@bimvoice/ifcsheet';
+import { levelMarkAt, levelMarkFloor, planParts } from '@bimvoice/ifcsheet';
 import { viewElements } from '@bimvoice/ifcsheet';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import type { ProjectLevel, ProjectView } from '@/project/types';
@@ -48,7 +48,7 @@ export interface ViewInputsSource {
   /** The drawing's plane, else the view's work plane. */
   plane: SectionPlaneConfig | undefined;
   levels: readonly ProjectLevel[];
-  /** The frame the drawing's meshes are in, which a level mark's number is read through (`levelHeightAt`); absent: the runtime geometry's. */
+  /** The frame the drawing's meshes are in, which a level mark's number is read through (`levelMarkAt`); absent: the runtime geometry's. */
   frame?: RenderFrameInfo | null;
 }
 
@@ -69,10 +69,10 @@ export function viewInputs({ view, drawing, entities, plane, levels, frame = cur
     closedLoops: () => closedLoopsOf(entities, drawing),
     // The cut faces by element and material, for HATCH JOINED and MATERIAL (#985); read once per drawing.
     cutFaces: () => cutFacesOfDrawing(drawing),
-    // Level marks: the plan's level, or the point's height on a section / elevation, a height of the model as the resolver reads it.
+    // Level marks: the plan's level, or the point's height on a section / elevation, above the project's ±0.00 as the resolver reads it.
     levelAt: (p) => {
-      if (view.kind === 'plan') return (resolvePlanLevel(view, levels) ?? view.level).elevation;
-      return plane ? levelHeightAt(plane, p, frame) : 0;
+      if (view.kind === 'plan') return levelMarkFloor(resolvePlanLevel(view, levels) ?? view.level, levels);
+      return plane ? levelMarkAt(plane, p, frame, levels) : 0;
     },
     // A plan's mark reads its storey, a section's the height of its reference.
     levelRefAt: (p) => (view.kind === 'plan' ? { at: p, storey: storeyOf(view, levels) } : { at: p }),

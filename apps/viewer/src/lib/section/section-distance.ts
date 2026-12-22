@@ -21,8 +21,9 @@
  * use too (#256), so the live cut and the sheet cannot disagree.
  */
 
+import type { SpatialNode } from '@ifc-lite/data';
 import type { GeometryResult } from '@ifc-lite/geometry';
-import { defaultPlanCutHeight } from '@bimvoice/ifcsheet';
+import { defaultPlanCutHeight, storeyBuildingKeys } from '@bimvoice/ifcsheet';
 import type { SectionPlaneAxis } from '@/store/types';
 
 interface Vec3Like { x: number; y: number; z: number }
@@ -41,6 +42,8 @@ interface StoreyModel {
     spatialHierarchy?: {
       byStorey: ReadonlyMap<number, unknown>;
       storeyElevations: ReadonlyMap<number, number>;
+      /** The spatial tree, which tells which IfcBuilding each storey stands in (`storeyBuildingKeys`). */
+      project?: SpatialNode;
     } | null;
     entities: { getName(id: number): string | null };
   } | null;
@@ -52,6 +55,8 @@ export interface SectionStorey {
   name: string;
   /** Floor elevation, metres, in the model's (Z-up) frame. */
   elevation: number;
+  /** The IfcBuilding the storey stands in, when its file holds more than one (`storeyBuildingKeys`): a plan cut keeps under the next floor of its own building only. */
+  buildingKey?: string;
 }
 
 /** Viewer is Y-up: `down` cuts along viewer Y (IFC Z), `front` along viewer Z (IFC Y), `side` along X. */
@@ -152,10 +157,12 @@ export function collectStoreys(
   const collect = (modelId: string, ds: StoreyModel['ifcDataStore']) => {
     if (!ds?.spatialHierarchy) return;
     const { byStorey, storeyElevations } = ds.spatialHierarchy;
+    const buildings = storeyBuildingKeys(ds, modelId);
     for (const storeyId of byStorey.keys()) {
       const elevation = storeyElevations.get(storeyId) ?? 0;
       const name = ds.entities.getName(storeyId) || `Storey #${storeyId}`;
-      storeys.push({ expressId: storeyId, modelId, name, elevation });
+      const buildingKey = buildings.get(storeyId);
+      storeys.push({ expressId: storeyId, modelId, name, elevation, ...(buildingKey !== undefined ? { buildingKey } : {}) });
     }
   };
   if (models.size > 0) {
@@ -175,10 +182,11 @@ export function collectStoreys(
 /**
  * Where a plan cut through `storey` sits: its floor plus
  * {@link defaultPlanCutHeight}, the sheet plans' rule (1.2 m, kept below the
- * next storey's floor build-up when that is closer). `storeys` is every storey
+ * next storey's floor build-up when that is closer; another building's floor
+ * is not the next, `buildingKey`). `storeys` is every storey
  * of the model(s), the list the rule looks the next storey up in; it is
  * required so a caller cannot fall back to a plain floor + 1.2 m (#256).
  */
-export function storeyCutElevation(storey: Pick<SectionStorey, 'elevation'>, storeys: readonly Pick<SectionStorey, 'elevation'>[]): number {
+export function storeyCutElevation(storey: Pick<SectionStorey, 'elevation' | 'buildingKey'>, storeys: readonly Pick<SectionStorey, 'elevation' | 'buildingKey'>[]): number {
   return storey.elevation + defaultPlanCutHeight(storey, storeys);
 }

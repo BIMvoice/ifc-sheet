@@ -6,9 +6,10 @@
  * Heights of the model from heights of its meshes. The meshes are not in the file's coordinates: the geometry pass moves a model far
  * from the origin by an RTC offset (the median of its sampled placements, Z included, `rtc_offset_from_translations`), and
  * `CoordinateHandler` may move it by an origin shift, so a mesh's height is `renderY = ifcZ - originShift.y - rtc.z`. A cut is made at a
- * height of the meshes; a printed number (a level mark, a contour's label) is a height of the model. This is the one conversion between
- * the two, on the canonical sum (`totalYupOffset`): the storeys' floors (`storey-origin.ts`), the contours of a site plan and the level
- * marks of a section or elevation, in the app and in the headless engine (`ifcsheet build`, its PDF and DXF), all read it here.
+ * height of the meshes; a printed number (a contour's label, a level mark less the project's ±0.00, `level-datum.ts`) is a height of
+ * the model. This is the one conversion between the two, on the canonical sum (`totalYupOffset`): the storeys' floors
+ * (`storey-origin.ts`), the contours of a site plan and the level marks of a section or elevation, in the app and in the headless
+ * engine (`ifcsheet build`, its PDF and DXF), all read it here.
  */
 
 import { totalYupOffset, type RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
@@ -26,7 +27,7 @@ function modelHeightOf(renderY: number, frame: RenderFrameInfo | null | undefine
   return datum === 0 ? renderY : renderY + datum;
 }
 
-/** The model height a drawing point of a section or elevation stands for: what a level mark there reads, in the app (`levelAt`) and in the engine's LEVELALL. */
+/** The model height a drawing point of a section or elevation stands for; a level mark there reads it less the project's ±0.00 (`levelMarkAt`). */
 export function levelHeightAt(plane: DrawingPlane, p: Pt, frame: RenderFrameInfo | null | undefined): number {
   return modelHeightOf(drawingToWorld(plane, p).y, frame);
 }

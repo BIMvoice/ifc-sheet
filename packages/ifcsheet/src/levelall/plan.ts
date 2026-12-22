@@ -19,6 +19,7 @@ import type { ProjectLevel } from '../document.js';
 import { levelLabel, storeyNameOf } from '../level-names.js';
 import { tableWidthEm } from '../text-advance.js';
 import type { SheetLocale } from '../units-and-numbers.js';
+import { floorAboveDatum, projectDatum } from '../level-datum.js';
 import { levelFloorZ } from '../view-defaults.js';
 
 export type LevelShape = Extract<AnnotationShape, { type: 'level' }>;
@@ -42,8 +43,8 @@ export interface LevelsInput {
   /**
    * The height a drawing point stands for (metres): the view's own reading (`levelAt`), the one a mark reads once it is dragged. A
    * section's drawing y is measured from its plane's origin, not from the model's zero, so a level's height is not its drawing y (#675);
-   * and it is a height of the model, the meshes' frame's shift added back (`levelHeightAt`), the frame the levels' `floorZ` is in.
-   * Absent: the drawing's y is the height.
+   * and it is a height above the project's ±0.00 (`levelMarkAt`: the meshes' frame's shift added back, the datum taken off), the
+   * frame each level's floor is placed in (`floorAboveDatum`). Absent: the drawing's y is the height.
    */
   heightAt?: (p: Pt) => number;
   /** Drawing units per paper millimetre. */
@@ -92,9 +93,10 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const h0 = heightAt({ x: edge, y: 0 });
   const slope = heightAt({ x: edge, y: 1 }) - h0;
   const yOf = (height: number): number => (Math.abs(slope) < 1e-9 ? height : (height - h0) / slope);
+  const datum = projectDatum(input.levels);
   const heights: { key: string; y: number }[] = [
     // Keyed by its floor, not its stated elevation: two buildings' storeys of one Elevation stand at their own floors.
-    ...input.levels.map((l) => ({ key: `level:${Math.round(levelFloorZ(l) * 1000)}`, y: yOf(levelFloorZ(l)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
+    ...input.levels.map((l) => ({ key: `level:${Math.round(levelFloorZ(l) * 1000)}`, y: yOf(floorAboveDatum(l, datum)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
     { key: 'top', y: b.y1 },
   ].sort((p, q) => p.y - q.y);
   const widthOf = input.widthOf ?? tableWidthEm;

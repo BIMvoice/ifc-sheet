@@ -75,8 +75,9 @@ export function levelFloorY(level: Pick<ProjectLevel, 'elevation' | 'floorY'>): 
 }
 
 /**
- * A level's floor as a height of the model, the frame a level mark's number is in (`levelHeightAt`): `floorZ`, else (a level made
- * without it) where its floor is in the drawing frame, else its `Elevation`. For a model near the origin the two frames are one.
+ * A level's floor as a height of the model, the frame `levelHeightAt` reads (a level mark reads it less the project's ±0.00,
+ * `levelMarkFloor`): `floorZ`, else (a level made without it) where its floor is in the drawing frame, else its `Elevation`. For a
+ * model near the origin the two frames are one.
  */
 export function levelFloorZ(level: Pick<ProjectLevel, 'elevation' | 'floorY' | 'floorZ'>): number {
   return level.floorZ ?? levelFloorY(level);

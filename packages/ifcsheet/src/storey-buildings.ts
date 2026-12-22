@@ -18,6 +18,7 @@ import { IfcTypeEnum, type SpatialNode } from '@ifc-lite/data';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { buildingElementIds } from './building-ids.js';
+import { keyOfBuilding } from './building-groups.js';
 import { createEntityBoundsLookup } from './entity-bounds.js';
 import { frameElements } from './framing.js';
 import type { Footprint } from './section-proposals.js';
@@ -36,9 +37,41 @@ export interface BuildingMeshes {
  */
 export function storeyBuildings(store: IfcDataStore, model: string, geometry?: BuildingMeshes): Map<number, StoreyBuilding> {
   const out = new Map<number, StoreyBuilding>();
-  const project = store.spatialHierarchy?.project;
-  if (!project) return out;
+  const storeysOf = storeysByBuilding(store.spatialHierarchy?.project);
+  const meshes = geometry?.meshes ?? null;
+  // One index of the meshes for every building of the file.
+  const boundsOf = meshes && meshes.length > 0 ? createEntityBoundsLookup(meshes, Number.MAX_SAFE_INTEGER) : null;
+  for (const [node, storeys] of storeysOf) {
+    const name = node.longName?.trim() || node.name.trim() || undefined;
+    const footprint = boundsOf ? footprintOf(store, storeys, boundsOf, geometry?.idOffset ?? 0) : undefined;
+    const building: StoreyBuilding = { model, id: node.expressId, ...(name ? { name } : {}), ...(footprint ? { footprint } : {}) };
+    for (const storey of storeys) out.set(storey, building);
+  }
+  return out;
+}
+
+/**
+ * Which building each storey of a file stands in, by the storey's express id, as the key a level carries (`keyOfBuilding`,
+ * `ProjectLevel.buildingKey`): for a reading of the live storeys that only needs to know which floors are one building's, the next
+ * floor a plan cut keeps under (`defaultPlanCutHeight`), in the app's plan pane and Section bar. `model` names the file in the key,
+ * for a list that holds the storeys of several. Empty for a file of one building: its storeys go with every other storey, as a
+ * building of another file may be the same building, which only footprints tell (`buildingGroups`).
+ */
+export function storeyBuildingKeys(store: { spatialHierarchy?: { project?: SpatialNode } | null } | null | undefined, model = ''): Map<number, string> {
+  const out = new Map<number, string>();
+  const storeysOf = storeysByBuilding(store?.spatialHierarchy?.project);
+  if (storeysOf.size < 2) return out;
+  for (const [node, storeys] of storeysOf) {
+    const key = keyOfBuilding({ model, id: node.expressId });
+    for (const storey of storeys) out.set(storey, key);
+  }
+  return out;
+}
+
+/** The storeys of each IfcBuilding under `project`, by the building's node: each storey under the nearest IfcBuilding above it. */
+function storeysByBuilding(project: SpatialNode | undefined): Map<SpatialNode, number[]> {
   const storeysOf = new Map<SpatialNode, number[]>();
+  if (!project) return storeysOf;
   const seen = new Set<SpatialNode>();
   const stack: { node: SpatialNode; building: SpatialNode | undefined }[] = [{ node: project, building: undefined }];
   for (let next = stack.pop(); next; next = stack.pop()) {
@@ -50,16 +83,7 @@ export function storeyBuildings(store: IfcDataStore, model: string, geometry?: B
     if (node.type === IfcTypeEnum.IfcBuildingStorey && building) storeysOf.set(building, [...(storeysOf.get(building) ?? []), node.expressId]);
     for (const child of node.children) stack.push({ node: child, building });
   }
-  const meshes = geometry?.meshes ?? null;
-  // One index of the meshes for every building of the file.
-  const boundsOf = meshes && meshes.length > 0 ? createEntityBoundsLookup(meshes, Number.MAX_SAFE_INTEGER) : null;
-  for (const [node, storeys] of storeysOf) {
-    const name = node.longName?.trim() || node.name.trim() || undefined;
-    const footprint = boundsOf ? footprintOf(store, storeys, boundsOf, geometry?.idOffset ?? 0) : undefined;
-    const building: StoreyBuilding = { model, id: node.expressId, ...(name ? { name } : {}), ...(footprint ? { footprint } : {}) };
-    for (const storey of storeys) out.set(storey, building);
-  }
-  return out;
+  return storeysOf;
 }
 
 /** The plan box of what `storeys` contain, framed as the set is; undefined when none of it has a mesh or a storey has no GlobalId to find it by. */

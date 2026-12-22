@@ -38,7 +38,7 @@ export {
 export { boundsInRoom } from '../bounds-in-room.js';
 export { sheetScaleReason, type Reason } from '../scale-reason.js';
 export { resolveStoreyOriginMeters, storeyFloorY, type Point3 } from '../storey-origin.js';
-export { storeyBuildings } from '../storey-buildings.js';
+export { storeyBuildingKeys, storeyBuildings } from '../storey-buildings.js';
 export { boundsFromIndex, createEntityBoundsLookup, getEntityBounds, indexMeshesByEntity, isValidCoord, unionEntityBounds, type BoundingBox3D, type Point3D } from '../entity-bounds.js';
 export { FRAMING_RULE, boxGap, farElementLabel, frameElements, frameEntities, type FarElement, type FramedElement, type Framing, type FramingOptions } from '../framing.js';
 export { storeyElementIds } from '../storey-elements.js';

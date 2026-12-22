@@ -15,7 +15,7 @@
 import type { ProjectLevel, ProjectView } from './document.js';
 import { formatLevel } from './dimension-layout.js';
 import type { LevelMarkShape } from './draft-types.js';
-import { levelFloorZ } from './view-defaults.js';
+import { floorAboveDatum, projectDatum } from './level-datum.js';
 import type { SheetLocale } from './units-and-numbers.js';
 
 /** The storeys of the project, as far as a name needs them. */
@@ -34,10 +34,11 @@ export function storeyNameOf(shape: Pick<LevelMarkShape, 'value' | 'ref'>, level
     const named = levels.find((l) => l.storeyGlobalIds?.includes(storey) || l.name === storey || l.storeyName === storey);
     return named && named.name.trim() ? named.name : null;
   }
-  // A mark's number is a height of the model (`levelHeightAt`): the floor's own height (`levelFloorZ`) first, and only where no
-  // floor is, a storey's Elevation (what a plan's mark reads). Two buildings' storeys of one Elevation stand at their own floors:
-  // a mark at one's floor is not named by the other's Elevation.
-  return nearestName(levels, levelFloorZ, shape.value) ?? nearestName(levels, (l) => l.elevation, shape.value);
+  // A mark's number is a height above the project's ±0.00 (`levelMarkAt`): the floor's own height above it (`floorAboveDatum`) first,
+  // and only where no floor is, a storey's Elevation. Two buildings' storeys of one Elevation stand at their own floors: a mark at one's
+  // floor is not named by the other's Elevation.
+  const datum = projectDatum(levels);
+  return nearestName(levels, (l) => floorAboveDatum(l, datum), shape.value) ?? nearestName(levels, (l) => l.elevation, shape.value);
 }
 
 /** The name of the level whose `height` is nearest `value`, within `LEVEL_NAME_TOLERANCE`; null for none. */

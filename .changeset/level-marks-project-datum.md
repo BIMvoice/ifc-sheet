@@ -1,0 +1,6 @@
+---
+"@bimvoice/ifcsheet": minor
+"@ifc-lite/viewer": patch
+---
+
+Level marks read heights relative to the project's ±0.00, on plans as on sections and elevations. The datum is the ground storey's floor less its stated Elevation (the storey whose Elevation is nearest 0; of two as near, the lower Elevation, then the lower floor), so a model that keeps its altitude in its placement (a site at 131.2 m, its ground storey at Elevation 0) prints ±0.00 at the ground floor on a section as on its plan, where the section printed +131.20. One reading for every level mark: `levelMarkAt` (a point of a section or elevation) and `levelMarkFloor` (a level's floor, what a plan's mark reads), used by the app's LEVEL and LEVELALL, the marks a sheet re-reads, the engine's LEVELALL, the storey a mark is named by and the floors a detail measures from, and so the PDF and the DXF. They replace the export `levelHeightAt`. Contour labels on a site plan stay heights of the model. The facade's ground line stands at the same ground storey: of two buildings' ground floors at one Elevation, now the lower one's. The app's live plan cut, in the plan pane, the Section bar and the floor-plan command, counts only the next floor of a storey's own building, as the sheet plans do: `storeyBuildingKeys` gives each storey of a file with several buildings the key of its building.

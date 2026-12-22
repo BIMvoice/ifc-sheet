@@ -10,8 +10,8 @@
  * Here: a model rebased by an offset whose Z is -3 m (the frame `openModel` gives the engine test of the same case,
  * `packages/ifcsheet/src/level-marks-georeferenced.test.ts`), Nivel 1 at Elevation -3.0 and Nivel 2 at 0.0, a building 3.3 m high.
  * In the render frame the floors are at y = 0 and 3 and the top at 3.3. The app's readings (`levelResolverFor`, which re-settles a
- * placed mark, and `viewInputs().levelAt`, which LEVEL and LEVELALL read) and the engine's (`levelHeightAt`, `annotate/headless.ts`)
- * give -3.00, 0.00 and +0.30. Before the fix the app read the drawing's y: 0.00, +3.00, +3.30, and every `equal` on a height below
+ * placed mark, and `viewInputs().levelAt`, which LEVEL and LEVELALL read) and the engine's (`levelMarkAt`, `annotate/headless.ts`)
+ * give -3.00, 0.00 and +0.30: Nivel 2 is the ground storey, its floor at its Elevation, so the project's ±0.00 is the model's 0. Before the fix the app read the drawing's y: 0.00, +3.00, +3.30, and every `equal` on a height below
  * breaks.
  */
 
@@ -20,7 +20,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
-import { levelHeightAt, planLevelAll, storeyNameOf } from '@bimvoice/ifcsheet';
+import { levelMarkAt, planLevelAll, storeyNameOf } from '@bimvoice/ifcsheet';
 import type { ElevationProjectView, ProjectLevel } from '@/project/types';
 import { levelResolverFor } from './level-resolver';
 import { viewInputs } from './view-inputs';
@@ -46,7 +46,7 @@ describe('level marks on an elevation of a model far from the origin', () => {
       const p = { x: 0, y };
       assert.equal(round(resolve({ at: p })!), height, `the resolver at drawing y ${y}`);
       assert.equal(round(levelAt(p)), height, `levelAt at drawing y ${y}`);
-      assert.equal(round(levelHeightAt(plane, p, georeferenced)), height, `the engine at drawing y ${y}`);
+      assert.equal(round(levelMarkAt(plane, p, georeferenced, levels)), height, `the engine at drawing y ${y}`);
     }
   });
 

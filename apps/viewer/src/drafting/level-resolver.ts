@@ -3,17 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * What a level mark reads in a given view: a plan's mark reads the elevation
- * of its storey, a section's or elevation's the height of its reference on the
- * view's plane, as a height of the model (`levelHeightAt`: the meshes of a model
- * far from the origin are moved down by their RTC offset's Z). One place, so the
- * drafting view that edits a mark and a sheet that prints it cannot disagree on
- * the number, and the engine's LEVELALL reads the same function.
+ * What a level mark reads in a given view: a height above the project's ±0.00,
+ * on a plan its storey's floor (`levelMarkFloor`), on a section or elevation the
+ * height of its reference on the view's plane (`levelMarkAt`: the model's height,
+ * the meshes of a model far from the origin being moved down by their RTC
+ * offset's Z, less the ground storey's floor below its Elevation). One place, so
+ * the drafting view that edits a mark and a sheet that prints it cannot disagree
+ * on the number, and the engine's LEVELALL reads the same functions.
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
-import { levelHeightAt } from '@bimvoice/ifcsheet';
+import { levelMarkAt, levelMarkFloor } from '@bimvoice/ifcsheet';
 import { resolvePlanLevel } from '@/project/view-defaults';
 import type { ProjectLevel, ProjectView } from '@/project/types';
 import type { LevelResolver } from './level-mark';
@@ -39,7 +40,10 @@ export function storeyOf(view: ProjectView, levels: readonly ProjectLevel[]): st
  */
 export function levelResolverFor(view: ProjectView, levels: readonly ProjectLevel[], plane: SectionPlaneConfig | undefined, frame?: RenderFrameInfo | null): LevelResolver {
   return (ref) => {
-    if (view.kind === 'plan') return ref.storey === undefined ? null : planLevelOf(view, levels, ref.storey)?.elevation ?? null;
-    return plane ? levelHeightAt(plane, ref.at, frame) : null;
+    if (view.kind === 'plan') {
+      const level = ref.storey === undefined ? undefined : planLevelOf(view, levels, ref.storey);
+      return level ? levelMarkFloor(level, levels) : null;
+    }
+    return plane ? levelMarkAt(plane, ref.at, frame, levels) : null;
   };
 }

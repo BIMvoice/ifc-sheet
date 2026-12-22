@@ -61,7 +61,7 @@ function lengthUnitScale(ds: IfcDataStore, referenceStorey: number | undefined):
 function floorOf(ds: IfcDataStore, storeyId: number, frame: Parameters<typeof dxfElevationRenderY>[0]): { floorY?: number; floorZ?: number } {
   if (!frame) return {};
   const origin = resolveStoreyOriginMeters(ds, storeyId);
-  // `floorZ`, the placement's Z itself, is the height a level mark on a section reads at this floor (`levelFloorZ`).
+  // `floorZ`, the placement's Z itself, is the floor as a height of the model; a level mark reads it less the project's ±0.00 (`levelMarkFloor`).
   return origin && Number.isFinite(origin.z) ? { floorY: dxfElevationRenderY(frame, origin.z), floorZ: origin.z } : {};
 }
 
