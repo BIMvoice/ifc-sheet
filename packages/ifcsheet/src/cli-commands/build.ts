@@ -23,7 +23,7 @@ import { PAC_INTERVENTIONS, PAC_MODES, type PacIntervention, type PacMode } from
 import { pacPages, pacTemplateFor } from '../cli-pac.js';
 import { sheetFormat } from '../units-and-numbers.js';
 import { buildStandard, unknownStandardMessage, withTitleBlock } from '../cli-standard.js';
-import { DEFAULT_DXF_EXPORT, DXF_LAYER_SCHEMES, DXF_UNITS, isModelUnits, type DxfExportOptions } from '../dxf-export-options.js';
+import { DEFAULT_DXF_EXPORT, DXF_HATCHES, DXF_LAYER_SCHEMES, DXF_UNITS, isModelUnits, type DxfExportOptions } from '../dxf-export-options.js';
 import { underlayNotes } from '../cli-underlays.js';
 import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
@@ -193,7 +193,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     for (const view of done.summary.views) io.stderr(`ifcsheet: annotated ${view.name}: ${view.skipped ? 'left out, the view has no drawing' : view.results.map((r) => `${r.command} ${r.outcome === 'added' ? `+${r.added}` : r.outcome === 'already' ? 'complete' : 'nothing to do'}`).join(', ')}\n`);
   }
   const dxfWanted = args.dxfOptions ?? DEFAULT_DXF_EXPORT;
-  const sheets = await sheetGraphics({ ...set, document: { ...document, sheets: annotatedSheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units) }, onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
+  const sheets = await sheetGraphics({ ...set, document: { ...document, sheets: annotatedSheets } }, model, { ...(standard.pens ? { pens: standard.pens } : {}), locale: language, ...(project?.materials ? { materials: project.materials } : {}), ...(project?.unitsAndNumbers ? { units: project.unitsAndNumbers } : {}), language, ...(project || standard.openingLines ? { joinery: { ...(project ?? { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING }), ...(standard.openingLines ? { openingLines: standard.openingLines } : {}) } } : {}), ...extras, ...(annotations ? { annotations } : {}), dxf: { byElement: dxfWanted.layers === 'element', modelFrames: isModelUnits(dxfWanted.units), hatchPatterns: Boolean(args.dxf || args.handover) && dxfWanted.hatches !== 'strokes' }, onEmptyView: (view) => io.stderr(`${emptyPlanNote(sheetNumbersOf(document, view), view, language)}\n`) });
   // The DXF is written through the project's CAD layer standard and line types, as the app's is (#619).
   // A working file per view (`sheetDxfFiles`) is named by its view.
   const viewName = (id: string) => set.document.views.find((v) => v.id === id)?.name;
@@ -246,7 +246,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
 export const buildCommand: CliCommand = {
   name: 'build',
   usageRank: 100,
-  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model|model-mm>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--label-preset <name>] [--book <name>]`,
+  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model|model-mm>] [--dxf-hatches <pattern|strokes>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--label-preset <name>] [--book <name>]`,
   helpRank: 100,
   help: `  build   Lay out the starting drawing set of the model (a plan per level, the
           elevations, the proposed sections) and write it as one PDF, a page per
@@ -254,7 +254,9 @@ export const buildCommand: CliCommand = {
           puts each element class on its own AIA-style layer (A-WALL-EXTR, A-DOOR, A-GLAZ, A-ANNO-DIMS...), --dxf-units model writes
           each view at its model size in metres (a CAD working file) instead of paper millimetres, and
           --dxf-units model-mm the same in millimetres. In model units a sheet of several views is one file per view,
-          named by the sheet and the view (A-101_Ground_floor.dxf).
+          named by the sheet and the view (A-101_Ground_floor.dxf). A cut face's material pattern is one HATCH of the
+          pattern; --dxf-hatches strokes writes the lines the sheet draws it with instead, for a CAD program that shows
+          no HATCH pattern (FreeCAD 1.1.3 imports the file and shows none).
           With --template, the sheets are made by the rules of a set template (a .bvset file
           saved from a project) instead: the same plan-per-storey, elevation and section
           rules the app applies, a rule the model cannot meet skipped and said.
@@ -305,15 +307,16 @@ export const buildCommand: CliCommand = {
     }
     const layers = DXF_LAYER_SCHEMES.find((l) => l === values['dxf-layers']);
     const units = DXF_UNITS.find((u) => u === values['dxf-units']);
-    if ((values['dxf-layers'] !== undefined && !layers) || (values['dxf-units'] !== undefined && !units)) {
-      io.stderr(`ifcsheet build --dxf-layers is one of ${DXF_LAYER_SCHEMES.join(', ')} and --dxf-units one of ${DXF_UNITS.join(', ')}.\n`);
+    const hatches = DXF_HATCHES.find((h) => h === values['dxf-hatches']);
+    if ((values['dxf-layers'] !== undefined && !layers) || (values['dxf-units'] !== undefined && !units) || (values['dxf-hatches'] !== undefined && !hatches)) {
+      io.stderr(`ifcsheet build --dxf-layers is one of ${DXF_LAYER_SCHEMES.join(', ')}, --dxf-units one of ${DXF_UNITS.join(', ')} and --dxf-hatches one of ${DXF_HATCHES.join(', ')}.\n`);
       return EXIT.usage;
     }
-    if ((layers || units) && !values.dxf && !values.handover) {
-      io.stderr('ifcsheet build has --dxf-layers and --dxf-units only with --dxf or --handover.\n');
+    if ((layers || units || hatches) && !values.dxf && !values.handover) {
+      io.stderr('ifcsheet build has --dxf-layers, --dxf-units and --dxf-hatches only with --dxf or --handover.\n');
       return EXIT.usage;
     }
-    const dxfOptions: DxfExportOptions | undefined = layers || units ? { ...DEFAULT_DXF_EXPORT, ...(layers ? { layers } : {}), ...(units ? { units } : {}) } : undefined;
+    const dxfOptions: DxfExportOptions | undefined = layers || units || hatches ? { ...DEFAULT_DXF_EXPORT, ...(layers ? { layers } : {}), ...(units ? { units } : {}), ...(hatches ? { hatches } : {}) } : undefined;
     if (values['label-preset'] !== undefined && !values.project) {
       io.stderr('ifcsheet build --label-preset runs a label preset of the --project; it needs --project.\n');
       return EXIT.usage;

@@ -4,7 +4,9 @@
           puts each element class on its own AIA-style layer (A-WALL-EXTR, A-DOOR, A-GLAZ, A-ANNO-DIMS...), --dxf-units model writes
           each view at its model size in metres (a CAD working file) instead of paper millimetres, and
           --dxf-units model-mm the same in millimetres. In model units a sheet of several views is one file per view,
-          named by the sheet and the view (A-101_Ground_floor.dxf).
+          named by the sheet and the view (A-101_Ground_floor.dxf). A cut face's material pattern is one HATCH of the
+          pattern; --dxf-hatches strokes writes the lines the sheet draws it with instead, for a CAD program that shows
+          no HATCH pattern (FreeCAD 1.1.3 imports the file and shows none).
           With --template, the sheets are made by the rules of a set template (a .bvset file
           saved from a project) instead: the same plan-per-storey, elevation and section
           rules the app applies, a rule the model cannot meet skipped and said.

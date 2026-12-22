@@ -54,6 +54,7 @@ HIDDEN_DASH_MM: value
 InteriorElevation: type (type-only)
 ItemRules: type (type-only)
 ItemStyle: type (type-only)
+JoinedHatch: type (type-only)
 LineStyleOverride: type (type-only)
 LineStyleType: type (type-only)
 MAX_CONTOUR_LEVELS: value
@@ -148,10 +149,12 @@ isTerrainMesh: value
 isolateContainer: value
 itemRules: value
 joinLikeCuts: value
+joinLikeHatches: value
 layerOrder: value
 layoutContourLabels: value
 leftOutWithoutHidden: value
 likeCutKey: value
+likeHatchKeys: value
 lineHidden: value
 lineKey: value
 lineOverride: value

@@ -62,7 +62,7 @@ export interface SheetGraphicsOptions {
   /** The project's building materials table (#633): a material whose Fill is the IFC colour or a colour paints the faces of elevations and sections. */
   materials?: readonly ProjectMaterial[];
   /** What a DXF of these sheets needs (#831): see `sheetGraphic`'s last argument. */
-  dxf?: { byElement?: boolean; modelFrames?: boolean };
+  dxf?: { byElement?: boolean; modelFrames?: boolean; hatchPatterns?: boolean };
   /** The caller's turn between two views and between two sheets (`DrawTurn`); absent, the set is drawn in one go. */
   turn?: DrawTurn;
 }

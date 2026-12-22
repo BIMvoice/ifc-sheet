@@ -90,7 +90,8 @@ describe('the DXF button of a stepped-into sheet (#1055)', () => {
     act(() => click(named(ui, 'DXF')!));
     assert.equal(saved.length, 0);
     assert.ok(ui.querySelector('aside[aria-label="DXF export"]'));
-    assert.equal(ui.querySelectorAll('aside select').length, 2);
+    // Layers, units, and how a material pattern is written (a HATCH, or strokes for FreeCAD).
+    assert.deepEqual([...ui.querySelectorAll('aside select')].map((s) => (s as HTMLSelectElement).value), ['pen', 'paper', 'pattern']);
   });
 
   it('exports in model units with layers by element when those are chosen', async () => {

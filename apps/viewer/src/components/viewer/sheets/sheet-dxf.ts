@@ -14,7 +14,7 @@
  * generated drawing on CUT / SEEN / HIDDEN / HATCH / SYMBOLS with its pens,
  * the sheet on FRAME / TITLEBLOCK / VIEWPORT-LABELS. Fills are left out, but a
  * colour scheme's (#92: its rooms, elements and legend swatches, tagged
- * `data-dxf-fill="solid"`), which go out as solid hatches, and the pattern hatch over a room (`data-dxf-pattern`, #493), a HATCH with the pattern's definition; so are raster images (a 3D view captured as one): `exportSheetDxf` and
+ * `data-dxf-fill="solid"`), which go out as solid hatches, and the pattern hatch over a room or a cut face (`data-dxf-pattern`, #493), a HATCH with the pattern's definition; so are raster images (a 3D view captured as one): `exportSheetDxf` and
  * the issue say which.
  */
 
@@ -143,7 +143,9 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     return { x0: x, x1: x + w, y0: h - (y + hh), y1: h - y };
   };
   // In a working file the sheet's own parts (frame, title block, notes) and a viewport's title are left out: they are not the building.
-  const skip = (el: Element) => !!el.closest('[data-export-ignore="true"], [data-export-ignore-dxf="true"], clipPath, defs') || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS' || (only !== undefined && !only.some((g) => g.contains(el)))));
+  // A cut face's pattern: one HATCH (its strokes skipped), or with `hatches: 'strokes'` its strokes as lines and no HATCH (`dxfIgnore`).
+  const strokes = useDxfExportOptions.getState().hatches === 'strokes';
+  const skip = (el: Element) => !!el.closest(`[data-export-ignore="true"], [data-export-ignore-dxf="true"], ${strokes ? '' : '[data-export-ignore-dxf="pattern"], '}clipPath, defs`) || (model && (!el.closest('[data-dxf-frame]') || layerOf(el) === 'VIEWPORT-LABELS' || (only !== undefined && !only.some((g) => g.contains(el)))));
   // Paper millimetres of an element's size in the file's units: one in paper, 1/s of a metre in a model.
   const unitOf = (el: Element) => (model ? 1 / (frameOf(el, units)?.s ?? 1) : 1);
 
@@ -208,18 +210,33 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
     writer.hatch(loops, writer.layer(pens.name, pens.layer), pens.own);
   };
 
-  // A colour scheme's hatch over its rooms (#493): the rooms as one HATCH of the pattern, over the solid one of their colour.
+  // A colour scheme's hatch over its rooms (#493): the rooms as one HATCH of the pattern, over the solid one of their colour. A cut face's
+  // pattern (`data-dxf-pattern-axes`, `Pen.patterns`): each face one HATCH, the pattern laid where the sheet's strokes lay it.
   const patterns = parsePat(useProjectStore.getState().hatchPatterns ?? '').patterns;
   const patternHatch = (el: SVGPathElement) => {
     const pattern = findPattern(el.getAttribute('data-dxf-pattern') ?? '', patterns);
     const unit = Number(el.getAttribute('data-dxf-pattern-unit'));
-    if (!pattern || !(unit > 0)) return;
+    const axes = (el.getAttribute('data-dxf-pattern-axes') ?? '').split(' ').map(Number);
+    const framed = axes.length === 6 && axes.every(Number.isFinite);
+    if (!pattern || !(framed || unit > 0)) return;
     const d = el.getAttribute('d') ?? '';
     const map = mapper(el);
     const clip = clipOf(el);
-    const subpaths = (STRAIGHT.test(d) ? straightSubpaths(d) : sampledSubpaths(el, d)).filter((s) => s.pts.length > 2);
-    const pens = layerAndPens(cad, (n) => tag(el, n), layerOf(el), el.getAttribute('data-dxf-color') ?? '#000000');
-    writer.patternHatch(subpaths.map((s) => (clip ? clipLoop(s.pts.map(map), clip) : s.pts.map(map))), pattern, unit * unitOf(el), writer.layer(pens.name, pens.layer), pens.own);
+    const all = STRAIGHT.test(d) ? straightSubpaths(d) : sampledSubpaths(el, d);
+    const loopsOf = (subpaths: readonly { pts: P[] }[]) => subpaths.filter((s) => s.pts.length > 2).map((s) => (clip ? clipLoop(s.pts.map(map), clip) : s.pts.map(map)));
+    const pens = layerAndPens(cad, (n) => tag(el, n), layerOf(el), tag(el, 'color') ?? '#000000');
+    const layer = writer.layer(pens.name, pens.layer);
+    if (!framed) {
+      writer.patternHatch(loopsOf(all), pattern, unit * unitOf(el), layer, pens.own);
+      return;
+    }
+    const at = { o: map({ x: axes[0], y: axes[1] }), x: map({ x: axes[2], y: axes[3] }), y: map({ x: axes[4], y: axes[5] }) };
+    const regions = (el.getAttribute('data-dxf-pattern-regions') ?? String(all.length)).split(' ').map(Number);
+    let from = 0;
+    for (const n of regions) {
+      writer.patternHatch(loopsOf(all.slice(from, from + n)), pattern, at, layer, pens.own);
+      from += n;
+    }
   };
 
   // The line types are defined at the first viewport's scale; a viewport at another scale draws its dashes at its own (group code 48).
@@ -228,7 +245,7 @@ export function svgToDxf(svg: SVGSVGElement, h: number, comment: string, pattern
   const draw = (el: SVGGraphicsElement): void => {
     if (firstScale) writer.setEntityLineTypeScale(firstScale / (frameOf(el, units)?.s ?? firstScale));
     if (el instanceof SVGPathElement && el.hasAttribute('data-dxf-pattern')) {
-      patternHatch(el);
+      if (!(strokes && el.hasAttribute('data-dxf-pattern-axes'))) patternHatch(el);
       return;
     }
     if (el.getAttribute('data-dxf-fill') === 'solid') {
