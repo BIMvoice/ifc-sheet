@@ -20,7 +20,11 @@ import { hostedInCutWall } from './opening-hosts.js';
 import { hostWallMeshes } from './opening-in-wall.js';
 import { openingSymbols } from './opening-symbols.js';
 
-const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
+// Each number to the micrometre: `Math.sin` and `Math.cos` (a turned plan, a curved face) may differ in their last bit from one
+// platform to another (V8 on Linux x86-64 and on macOS arm64), and a pin taken on one must hold on the other. A real change of a
+// line or a symbol moves far more than a micrometre, or changes which lines there are.
+const micro = (_key: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value, micro)).digest('hex').slice(0, 16);
 
 /** A fixed sequence, the same every run (a linear congruential one), not `Math.random`. */
 function sequence(seed: number): () => number {
@@ -134,23 +138,23 @@ describe('the door and window symbols of a building with many openings a wall', 
 
   it('are the same on every storey\'s plan, drawn from every mesh of the model as the app draws them', () => {
     // Taken with the code that projected a host wall for each of its openings (before this change), on this building.
-    expect(hash([0, 1, 2, 3].map((level) => symbols(b, b.meshes, b.meshes, planOf(level), level)))).toBe('36773da4c37eaf07');
+    expect(hash([0, 1, 2, 3].map((level) => symbols(b, b.meshes, b.meshes, planOf(level), level)))).toBe('89a768151d84a967');
   });
 
   it('are the same drawn from the doors\' and windows\' meshes alone, as the engine\'s sheets draw them', () => {
     const joinery = b.meshes.filter((m) => m.ifcType === 'IfcDoor' || m.ifcType === 'IfcWindow');
-    expect(hash([1, 3].map((level) => symbols(b, b.meshes, joinery, planOf(level), level)))).toBe('f36fa7b325314e22');
+    expect(hash([1, 3].map((level) => symbols(b, b.meshes, joinery, planOf(level), level)))).toBe('c93266ad8011344e');
   });
 
   it('are the same on a plan seen from below and on one turned to the building', () => {
-    expect(hash(symbols(b, b.meshes, b.meshes, planOf(2, { flipped: true }), 2))).toBe('156fc319cd9d84c4');
-    expect(hash(symbols(b, b.meshes, b.meshes, planOf(1, { turn: 0.3 }), 1))).toBe('0603c6ee623fc62d');
+    expect(hash(symbols(b, b.meshes, b.meshes, planOf(2, { flipped: true }), 2))).toBe('e7bd61a801e6cf64');
+    expect(hash(symbols(b, b.meshes, b.meshes, planOf(1, { turn: 0.3 }), 1))).toBe('53f35a2ad46d75ed');
   });
 
   it('are the same for a view that hides elements: a new list of meshes each time, the same meshes', () => {
     const kept = () => b.meshes.filter((m) => m.expressId % 7 !== 0);
     const first = symbols(b, kept(), kept(), planOf(1), 1);
-    expect(hash(first)).toBe('9e2b081ffc06a71d');
+    expect(hash(first)).toBe('d63c45a59b17c9b0');
     expect(symbols(b, kept(), kept(), planOf(1), 1)).toEqual(first);
   });
 
@@ -159,6 +163,6 @@ describe('the door and window symbols of a building with many openings a wall', 
     const first = symbols(fresh, fresh.meshes, fresh.meshes, planOf(0), 0);
     expect(first.length).toBeGreaterThan(40);
     expect(symbols(fresh, fresh.meshes, fresh.meshes, planOf(0), 0)).toEqual(first);
-    expect(hash(first)).toBe('ac503be15056493d');
+    expect(hash(first)).toBe('440f3dde442f29f8');
   });
 });
