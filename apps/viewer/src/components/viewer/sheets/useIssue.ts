@@ -10,12 +10,13 @@ import { scheduleWorkbooks } from '@/issue/handover-collect';
 import { useScheduleExportLabels } from '../wall/ScheduleExportButtons';
 import { takeStarReminder } from '@/lib/star';
 import { deliver, runIssue, type IssueFormat, type IssueProgress } from '@/issue/run';
+import { isAbort } from '@/issue/turns';
 
 export interface IssueState {
   busy: boolean;
   /** Where the running issue is; null when none runs. */
   progress: IssueProgress | null;
-  /** Stops the running issue before its files are built. */
+  /** Stops the running issue, while its sheets are drawn or its PDF is written: nothing is saved and nothing is recorded. */
   cancel: () => void;
   /** What was said, in words. */
   lines: string[];
@@ -47,7 +48,8 @@ export function useIssue(): IssueState {
         setStar(takeStarReminder());
       }
     } catch (err) {
-      setLines([err instanceof Error ? err.message : String(err)]);
+      // A Cancel is said as one, not as something that went wrong.
+      setLines([isAbort(err) ? t('issue.msg.cancelled') : err instanceof Error ? err.message : String(err)]);
     } finally {
       running.current = null;
       setProgress(null);
