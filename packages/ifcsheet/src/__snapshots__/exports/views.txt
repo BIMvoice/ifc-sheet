@@ -116,6 +116,7 @@ assignDefaultTemplates: value
 atBelowGround: value
 atDetailLevel: value
 categoryIdOf: value
+centredTextDrop: value
 classKey: value
 classificationOf: value
 classificationRuleOf: value

@@ -4,6 +4,7 @@
 
 /** A plan's overlays (`project/plan-overlays.ts`) as SVG: one tagged path per pen, labels as text. */
 
+import { centredTextDrop } from '@bimvoice/ifcsheet';
 import type { PlanOverlay } from '@/project/plan-overlays';
 import { drawingToScreen, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
 import { shapePath } from '../drafting/DraftOverlay';
@@ -48,7 +49,9 @@ export function OverlayPaths({ overlays, transform, axis, textScale = 1, ink = '
           ))}
           {o.texts?.map((l, k) => {
             const p = drawingToScreen(l.at, transform, axis);
-            return <text key={k} x={p.x} y={p.y} fontSize={LABEL_MM * textScale} textAnchor="middle" dominantBaseline="middle" fill={ink} stroke="none" fontFamily="sans-serif" transform={l.angle ? `rotate(${l.angle} ${p.x} ${p.y})` : undefined}>{l.text}</text>;
+            const size = LABEL_MM * textScale;
+            // Centred by its baseline, not `dominant-baseline`: the PDF and DXF writers read only `y`.
+            return <text key={k} x={p.x} y={p.y + centredTextDrop(size)} fontSize={size} textAnchor="middle" fill={ink} stroke="none" fontFamily="sans-serif" transform={l.angle ? `rotate(${l.angle} ${p.x} ${p.y})` : undefined}>{l.text}</text>;
           })}
         </g>
         );

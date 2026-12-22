@@ -24,6 +24,12 @@ const GLYPH_WIDTH = 0.6;
 /** Clear paper around a label's text where the contour is broken, mm. */
 const PAD_MM = 0.8;
 
+/**
+ * How far under its centre a `size`-high label's baseline stands, in the text's own frame. The sheet writers place text by its
+ * baseline (svg2pdf reads no `dominant-baseline`), so a label centred on a point is lowered by this, in the app and here.
+ */
+export const centredTextDrop = (size: number): number => size / 3;
+
 /** A place for a label: on a major contour, the contour's direction there (degrees, the drawing's x towards y), its height in metres. */
 export interface ContourLabel { at: Point2D; angle: number; height: number }
 

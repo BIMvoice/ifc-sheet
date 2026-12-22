@@ -23,7 +23,7 @@ import { withoutOverheadInCutFaces, type Drawing2D, type Point2D } from '@ifc-li
 import { sheetScaleLine } from './sheet-scale.js';
 import { resolvedTextDrafts } from './draft-text-params.js';
 import { sheetLookup } from './title-block-print.js';
-import { layoutContourLabels, type ContourText } from './contour-labels.js';
+import { centredTextDrop, layoutContourLabels, type ContourText } from './contour-labels.js';
 import { clipPolygon, clipPolyline } from './clip.js';
 import { activeColourScheme, shownRooms, type SchemeResult } from './colour-fills.js';
 import { parsePat } from './hatch.js';
@@ -175,7 +175,7 @@ const rect = (r: { x: number; y: number; w: number; h: number }): Polyline => [{
 
 /** A contour label as sheet text: centred on `at` (the baseline moved down by a third of the height, along the text's own down), turned to follow the contour (the sheet's angle runs counter-clockwise). */
 function contourSheetText(label: ContourText, at: Point2D): SheetText {
-  const rad = (label.angle * Math.PI) / 180, drop = label.size / 3;
+  const rad = (label.angle * Math.PI) / 180, drop = centredTextDrop(label.size);
   return { at: { x: at.x - Math.sin(rad) * drop, y: at.y + Math.cos(rad) * drop }, text: label.text, size: label.size, align: 'center', ...(label.angle === 0 ? {} : { angle: -label.angle }) };
 }
 
