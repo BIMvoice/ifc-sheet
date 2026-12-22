@@ -27,6 +27,7 @@ import type { TypeVisibilityGate } from '@/store/typeVisibilityFilter';
 import { TYPE_VISIBILITY_SEMANTIC_DEFAULTS } from '@/store/constants';
 import { planLevelFloors } from '@bimvoice/ifcsheet';
 import { sectionPlaneForView, type ViewSectionPlane } from '@/project/view-plane';
+import { drawingRotationOf } from '@/project/building-rotation';
 import { viewDisplayOverrides } from '@/project/view-drawings';
 import { drawingShownBy } from '@/project/view-shown';
 import type { ProjectLevel, ProjectView } from '@/project/types';
@@ -73,7 +74,8 @@ export function boundsOf(geometry: GeometryResult) {
 /** The drawing `view` shows (before any sheet), made the way an open view makes it (`planeOverride`: a plane the view cannot say, a flipped plan); with the model's `spatialHierarchy` (or its whole `dataStore`, which also tells a terrain from a tree) a plan is scoped to its storey, as in the app. */
 export async function viewDrawing(view: Exclude<ProjectView, { kind: '3d' }>, geometry: GeometryResult, spatialHierarchy?: SpatialHierarchy, typeVisibility: TypeVisibilityGate = VIEWER_START, planeOverride: Partial<ViewSectionPlane> = {}, dataStore?: IfcDataStore, levels: readonly ProjectLevel[] = []): Promise<Drawing2D | null> {
   // The levels the host knows (`ViewDrawingHost`): a plan is cut on its level among them, and sees overhead up to the next one (`planLevelFloors`).
-  const resolved = sectionPlaneForView(view, boundsOf(geometry), levels, geometry.coordinateInfo?.buildingRotation);
+  // The rotation `ViewDrawingHost` turns a plan square to the building by: the walls', else the site's (`drawingRotationOf`), not the site's alone.
+  const resolved = sectionPlaneForView(view, boundsOf(geometry), levels, drawingRotationOf(geometry));
   assert.ok(resolved, `view ${view.name} has no plane`);
   const plane = { ...resolved, ...planeOverride };
   const { showConstructionProjection, constructionProjectionDepth, overheadHeight } = viewDisplayOverrides(view);

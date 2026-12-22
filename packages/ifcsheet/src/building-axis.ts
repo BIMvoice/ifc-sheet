@@ -4,10 +4,12 @@
 
 /**
  * The building's main axis: the rotation about the vertical its plans, elevations and sections are drawn square to
- * (`plan-orientation.ts`, `square-elevation.ts`). The IfcSite's placement rotation when the file states one
- * (`coordinateInfo.buildingRotation`, read by `rotation_angle_about_z`); otherwise the direction its walls run, for a
- * file that turns the building in its geometry and leaves the placements square (a sample model: every wall at about
- * 58.5 degrees, so -31.5 off the world's axes).
+ * (`plan-orientation.ts`, `square-elevation.ts`). The direction its walls run when they have one: a file that turns the
+ * building in its geometry and leaves the placements square (a sample model: every wall at about 58.5 degrees, so -31.5
+ * off the world's axes), and a file whose IfcSite is turned while its building is turned back against it, or whose
+ * elements carry world coordinates under a turned site, so the walls stand square to the world. The IfcSite's placement
+ * rotation (`coordinateInfo.buildingRotation`, read by `rotation_angle_about_z`, the site's placement alone) is the
+ * fallback when the walls give none, and the value kept, to its last digit, when the walls run its way.
  *
  * The walls' direction is a histogram of the vertical faces of the wall meshes, weighted by area (a wall's length times
  * its height) and folded to a quarter turn, since a wall and the wall square to it say the same. The heaviest half-degree
@@ -88,11 +90,17 @@ export function wallAxisRotation(meshes: readonly MeshData[]): number | null {
 }
 
 /**
- * The rotation the building is drawn square to: `stated` (the site's placement rotation) when it turns the building off
- * the world's axes (`squareTurn`), else the direction its walls run (`wallAxisRotation`) when they have one, else `stated`.
+ * The rotation the building is drawn square to: the direction its walls run (`wallAxisRotation`) when they have one,
+ * whatever the site states, else `stated` (the site's placement rotation; no meshes yet, no walls, or walls every way).
+ * A site's rotation the walls agree with, within `SQUARE_TOLERANCE_RAD` of a quarter turn (`squareTurn` of the
+ * difference), is returned as stated: a building whose walls turn with its site draws exactly as before, while one whose
+ * building is turned back against its site (site 30 degrees, building -30 relative to it) draws its walls square, not
+ * on the diagonal.
  */
 export function buildingRotationOf(stated: number | null | undefined, meshes: readonly MeshData[] | null | undefined): number | undefined {
   const given = typeof stated === 'number' && Number.isFinite(stated) ? stated : undefined;
-  if (squareTurn(given) !== 0 || !meshes?.length) return given;
-  return wallAxisRotation(meshes) ?? given;
+  const walls = meshes?.length ? wallAxisRotation(meshes) : null;
+  if (walls === null) return given;
+  if (given !== undefined && squareTurn(given) !== 0 && squareTurn(walls - given) === 0) return given;
+  return walls;
 }

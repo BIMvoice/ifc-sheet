@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The rotation the app draws a building square to (`buildingRotationOf` in the engine): the site's placement rotation
- * when the file states one, else the way the walls run. Every reader of a plan's turn takes it from here, so a plan, its
+ * The rotation the app draws a building square to (`buildingRotationOf` in the engine): the way the walls run when they
+ * have a direction, else the site's placement rotation. Every reader of a plan's turn takes it from here, so a plan, its
  * drafts, its 3D cut and the switch between building and true north agree; the engine's `openModel` reads the same.
  * Measured once per mesh list (the walls' histogram walks every wall triangle) and again when the list grows.
  */

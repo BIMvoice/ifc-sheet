@@ -55,7 +55,7 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
   // Resolve the view's plane against the live bounds; keyed so an identical
   // plane keeps its object identity and the generator sees no change.
   const bounds = mergedSectionBounds(models, legacyGeometry);
-  // A plan drawn square to the building turns by the site's rotation, else its walls' (`drawingRotationOf`), as the engine's does.
+  // A plan drawn square to the building turns by the way its walls run, else the site's rotation (`drawingRotationOf`), as the engine's does.
   const resolved = sectionPlaneForView(view, bounds, levels, drawingRotationOf(geometryResult));
   const key = planeKey(resolved);
   const planeRef = useRef<{ key: string; plane: typeof FALLBACK_PLANE | NonNullable<typeof resolved> }>({ key: '', plane: FALLBACK_PLANE });

@@ -283,7 +283,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
   const inBuilding = new Set(ids);
   // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
   const left = new Set(farElements.map((f) => f.expressId));
-  // Square to the site's rotation, else to the way the model's walls run (`buildingRotationOf`, which the app reads off the same meshes: a sample model turns its walls, not its site).
+  // Square to the way the model's walls run, else to the site's rotation (`buildingRotationOf`, which the app reads off the same meshes: a sample model turns its walls, not its site, and another turns its site and its building back against it).
   const framedMeshes = meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
   const squared = framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(frame?.buildingRotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;

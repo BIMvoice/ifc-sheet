@@ -14,7 +14,7 @@
  * the drafts on it never move. A site plan stays on true north. A rotation within half a degree of a quarter turn is
  * taken as none, so a building already square to the world (FZK, bloc-p4) draws exactly as before.
  *
- * The turn is the site's rotation, else the way the walls run (`building-axis.ts`). Elevations look square at the facades
+ * The turn is the way the walls run, else the site's rotation (`building-axis.ts`). Elevations look square at the facades
  * of a turned building (`square-elevation.ts`), and its proposed sections cut along its walls (`ProposalInput.turn`).
  */
 
