@@ -8,13 +8,18 @@
  * the work therefore lost the drawing set, the sheets and Issue at once: the engine's 3D viewer stood in their place
  * without a word, and the work looked gone. That window now says what happened and that the work is kept.
  *
- * A window that was narrow from the start (a phone) gets the engine's mobile viewer as before, with no notice: that
- * layout is the engine's own and its mobile specs drive it.
+ * A window that was narrow from the start (a phone) gets the engine's mobile viewer, with one line above its toolbar
+ * (`PhoneDrawingsLine`) saying that the drawings need a wider screen. The line stands in the page's flow, as the
+ * safe-mode notice does: it pushes the viewer down rather than lying over it, so it covers no control and takes no tap
+ * meant for the viewer. Put away, it stays away in this browser.
  */
 
 import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { isDocsEdition } from '@/edition';
 import { useTranslation } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
+import { safeStorage } from '@/project/project-saved';
 import { useViewerStore } from '@/store';
 import { coverViewport } from '../viewport-cover';
 import { IfcSheetShell } from './IfcSheetShell';
@@ -48,4 +53,45 @@ export function IfcSheetFace() {
   }, [narrow]);
   if (!narrow) return <IfcSheetShell />;
   return seenWide && !show3d ? <NarrowWindowNotice onShow3d={() => setShow3d(true)} /> : null;
+}
+
+/** Where the line's dismissal is kept for this browser. */
+export const PHONE_LINE_DISMISSED_KEY = 'ifcsheet:phone-drawings-line:dismissed';
+
+function dismissedBefore(): boolean {
+  try {
+    return safeStorage()?.getItem(PHONE_LINE_DISMISSED_KEY) === '1';
+  } catch (err) {
+    console.warn('[ifcsheet] could not read whether the phone line was put away', err);
+    return false;
+  }
+}
+
+function keepDismissed(): void {
+  try {
+    safeStorage()?.setItem(PHONE_LINE_DISMISSED_KEY, '1');
+  } catch (err) {
+    console.warn('[ifcsheet] could not keep the phone line put away; it shows again on the next visit', err);
+  }
+}
+
+/** The line on a phone, in IfcSheet's edition only; the engine's own edition has no drawings to point to. */
+export function PhoneDrawingsLine() {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState(() => !dismissedBefore());
+  if (!shown || !isDocsEdition()) return null;
+  return (
+    <div data-phone-drawings-line className="flex shrink-0 items-center gap-2 border-b border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs text-sky-900 dark:text-sky-100">
+      <output className="min-w-0 flex-1">{t('narrowWindow.phoneLine')}</output>
+      <button
+        type="button"
+        aria-label={t('narrowWindow.phoneLineDismiss')}
+        title={t('narrowWindow.phoneLineDismiss')}
+        className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-current"
+        onClick={() => { keepDismissed(); setShown(false); }}
+      >
+        <X className="h-3.5 w-3.5" aria-hidden />
+      </button>
+    </div>
+  );
 }

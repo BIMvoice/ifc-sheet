@@ -10,4 +10,6 @@ export const narrowWindowRo = {
   'narrowWindow.body': 'Setul de planșe, planșele și exporturile au nevoie de mai multă lățime decât are această fereastră. Lățiți fereastra sau întoarceți dispozitivul pe lățime, iar IfcSheet revine.',
   'narrowWindow.kept': 'Nimic nu s-a pierdut: planșele sunt așa cum le-ați lăsat.',
   'narrowWindow.show3d': 'Arată în schimb modelul 3D',
+  'narrowWindow.phoneLine': 'Desenele au nevoie de un ecran mai lat. Aici puteți vedea modelul în 3D.',
+  'narrowWindow.phoneLineDismiss': 'Ascunde acest rând',
 } as const satisfies Record<string, TranslationValue>;

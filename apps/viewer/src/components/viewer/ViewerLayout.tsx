@@ -8,7 +8,7 @@ import type { PanelImperativeHandle } from 'react-resizable-panels';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useTranslation } from '@/i18n';
 import { styleInterpolatedValues } from '@/i18n/richInterpolate';
-import { IfcSheetFace } from './ifcsheet/IfcSheetFace';
+import { IfcSheetFace, PhoneDrawingsLine } from './ifcsheet/IfcSheetFace';
 import { CoveredEngine } from './ifcsheet/CoveredEngine';
 import { MobileToolbar } from './MobileToolbar';
 import { RibbonToolbar } from './ribbon/RibbonToolbar';
@@ -279,7 +279,7 @@ export function ViewerLayout() {
         <CoveredEngine>
         {/* The compact mobile controls and the desktop ribbon share command homes. */}
         {isMobile
-          ? <MobileToolbar />
+          ? <><PhoneDrawingsLine /><MobileToolbar /></>
           : <RibbonToolbar onShowShortcuts={shortcutsDialog.toggle} />}
 
         {/* Main Content Area - Desktop Layout */}
