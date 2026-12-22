@@ -71,4 +71,12 @@ describe('a file with no IFC data is said in one line, with no stack trace', () 
     expect(holdsStepData(new TextEncoder().encode(commented))).toBe(true);
     expect(holdsStepData(new TextEncoder().encode('/* only a comment */\nhello'))).toBe(false);
   });
+
+  it('refuses a file of many comments and no STEP keyword at once, with no backtracking', () => {
+    // A lazy comment pattern doubled its time with every comment: 26 took 375 ms. Forty must stay instant.
+    const code = new TextEncoder().encode(`${'/* a */\n'.repeat(40)}body { color: red; }\n`);
+    const t0 = performance.now();
+    expect(holdsStepData(code)).toBe(false);
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
 });

@@ -9,7 +9,8 @@
 
 /** STEP opens with this, after an optional byte order mark and blank space. */
 // Whitespace and /* comments */ may come before the keyword (ISO 10303-21 allows a comment between any two tokens).
-const STEP_HEAD = /^\uFEFF?(?:\s|\/\*[\s\S]*?\*\/)*ISO-10303-21\s*;/;
+// The comment is matched unrolled (no lazy `[\s\S]*?`), so a file of many comments and no keyword fails at once instead of backtracking.
+const STEP_HEAD = /^\uFEFF?(?:\s|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*ISO-10303-21\s*;/;
 const DATA_SECTION = /\bDATA\s*[;(]/;
 const ENTITY = /#\d+\s*=/;
 const CHUNK = 64 * 1024;
