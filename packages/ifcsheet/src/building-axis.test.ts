@@ -85,10 +85,9 @@ describe('wallAxisRotation', () => {
     }
   });
 
-  it('the walls win over a site rotation they do not run along; a square or absent one falls to the walls', () => {
+  it('a stated site rotation wins; a square or absent one falls to the walls', () => {
     const walls = [wallMesh([[30, 10], [120, 6]])];
-    // A site turned 48 degrees whose walls run at 30: drawn square to the walls, not with every wall 18 degrees off the sheet's axes.
-    expect(buildingRotationOf(48 * DEG, walls)! / DEG).toBeCloseTo(30, 4);
+    expect(buildingRotationOf(48 * DEG, walls)).toBeCloseTo(48 * DEG, 12);
     expect(buildingRotationOf(0, walls)! / DEG).toBeCloseTo(30, 4);
     expect(buildingRotationOf(undefined, walls)! / DEG).toBeCloseTo(30, 4);
     expect(buildingRotationOf(undefined, [])).toBeUndefined();

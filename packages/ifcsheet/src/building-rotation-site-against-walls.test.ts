@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
-import { buildingRotationOf, wallAxisRotation } from './building-axis.js';
+import { AXIS_OVERRULE_MIN_M2, buildingRotationOf, wallAxisRotation } from './building-axis.js';
 import { squareTurn } from './plan-orientation.js';
 import { generateDefaultSet } from './default-set.js';
 import type { ElevationProjectView, PlanProjectView } from './document.js';
@@ -72,6 +72,38 @@ describe('the rotation a building is drawn square to, when its site says one thi
   });
   it('a site turned 120 degrees (a quarter turn and 30) over walls square to the world: not turned', () => {
     expect(squareTurn(buildingRotationOf(THIRTY + Math.PI / 2, WALLS))).toBe(0);
+  });
+});
+
+describe('thin wall evidence does not overrule a turned site', () => {
+  /** The faces of a box wall `len` long, 3 m high, 0.2 m thick: both sides and both ends. */
+  const faces = (len: number) => 2 * len * 3 + 2 * 0.2 * 3;
+  // One askew wall of a few metres: a site turned 30 degrees whose facades are curtain walls (not counted) and whose one IfcWall stands at 10.
+  const askew = [turned(wallAlongX(1, 0, 0, 4), 10 * DEG)];
+
+  it('one 4 m wall at 10 degrees under a site turned 30: 30, the site\'s', () => {
+    expect(faces(4)).toBeLessThan(AXIS_OVERRULE_MIN_M2);
+    // The wall has a direction of its own, all of the walls' area on it; there is only too little of it.
+    expect(wallAxisRotation(askew)! / DEG).toBeCloseTo(10, 3);
+    expect(buildingRotationOf(THIRTY, askew)).toBe(THIRTY);
+  });
+
+  it('a site that states no rotation follows the one wall, as before', () => {
+    expect(squareTurn(buildingRotationOf(undefined, askew)) / DEG).toBeCloseTo(10, 3);
+    expect(squareTurn(buildingRotationOf(0, askew)) / DEG).toBeCloseTo(10, 3);
+  });
+
+  it('a room\'s worth of walls at 10 degrees overrules a site turned 30', () => {
+    const room = [turned(wallAlongX(1, 0, 0, 6), 10 * DEG), turned(wallAlongX(2, 0, 4, 6), 10 * DEG)];
+    expect(2 * faces(6)).toBeGreaterThanOrEqual(AXIS_OVERRULE_MIN_M2);
+    expect(squareTurn(buildingRotationOf(THIRTY, room)) / DEG).toBeCloseTo(10, 3);
+  });
+
+  it('the fixture\'s walls, square to the world, hold enough to overrule its site: drawn square', () => {
+    // WALLS: two 8 m walls; site-against-walls.ifc below: 4 x 2 m round, 72 m² of faces.
+    expect(2 * faces(8)).toBeGreaterThanOrEqual(AXIS_OVERRULE_MIN_M2);
+    expect(2 * faces(4) + 2 * faces(1.6)).toBeGreaterThanOrEqual(AXIS_OVERRULE_MIN_M2);
+    expect(squareTurn(buildingRotationOf(THIRTY, WALLS))).toBe(0);
   });
 });
 
