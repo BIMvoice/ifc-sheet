@@ -6,8 +6,9 @@
  * ZIP compression off the main thread, in the real issue: a project of three sheets with the committed FZK model open is
  * issued as a handover package, its sheets drawn and its PDF written as for anyone, and the package is written by the
  * worker (`issue-zip-client.ts`). The worker's package is the page's, byte for byte; with a worker the issue never writes a
- * ZIP on the page, for the package or for the zipped SVG and DXF sets; and a Cancel while the worker writes ends the issue
- * at once, with nothing handed over and nothing recorded.
+ * ZIP on the page, for the package or for the zipped SVG and DXF sets; a large model, held compressed in blocks, goes to
+ * the worker as its blocks and is never read whole on the page; and a Cancel while the worker writes ends the issue at
+ * once, with nothing handed over and nothing recorded.
  */
 import '@/test/setup-dom.js';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
@@ -16,12 +17,13 @@ import { readFileSync } from 'node:fs';
 import * as jspdf from 'jspdf';
 import { unzipSync } from 'fflate';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { compressSource, compressSourceInPlace, contiguousSourceBytes, type IfcSourceBytes } from '@ifc-lite/parser';
 import { useViewerStore } from '@/store';
 import { addProjectView, resetProject, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
 import { inProcessZipWorker, newZipLog, type ZipLog, type ZipWorkerOptions } from '@/test/issue-zip-worker-fixture.js';
-import { zipIssueFiles, type IssueZipRequest } from './issue-zip.js';
+import { inflatedFiles, zipIssueFiles, type IssueZip, type ZipFile } from './issue-zip.js';
 import { setIssueZipForTests } from './issue-zip-client.js';
 import { runIssue, type IssueFormat } from './run.js';
 
@@ -43,13 +45,17 @@ const DRAWING = {
   stats: { cutLineCount: 4, projectionLineCount: 0, hiddenLineCount: 0, silhouetteLineCount: 0, polygonCount: 1, totalTriangles: 0, processingTimeMs: 0 },
 } as unknown as Drawing2D;
 
+/** The FZK model open with this source. */
+const openModel = (source: IfcSourceBytes) =>
+  useViewerStore.setState({ models: new Map([['m1', { name: 'AC20-FZK-Haus.ifc', visible: true, ifcDataStore: { source } }]]) } as never);
+
 /** Three sheets of one drawn plan, and the FZK model open as it was loaded. */
 function project(): void {
   resetProject();
   const view = addProjectView({ kind: 'plan', name: 'Plan', level: { name: 'L0', elevation: 0 }, cutHeight: 1.2, scale: 100 } as never);
   useViewDrawings.setState({ byView: { [view]: { ...EMPTY_VIEW_DRAWING, drawing: DRAWING, status: 'ready' } } });
   useProjectStore.setState({ name: 'Haus', sheets: [sheet('s1', 'A-101', 'Ground floor', view), sheet('s2', 'A-102', 'Upper floor', view), sheet('s3', 'A-201', 'Elevations', view)] });
-  useViewerStore.setState({ models: new Map([['m1', { name: 'AC20-FZK-Haus.ifc', visible: true, ifcDataStore: { source: { materialize: () => FZK, length: FZK.length } } }]]) } as never);
+  openModel(contiguousSourceBytes(FZK));
 }
 
 const loadFont = (url: string) => Promise.resolve(new Uint8Array(readFileSync(new URL(`../../public${url}`, import.meta.url))));
@@ -78,7 +84,7 @@ const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from
 function withWorker(options: ZipWorkerOptions = {}, timeoutMs?: number): { log: ZipLog; pageZips: () => number } {
   const log = newZipLog();
   let pageZips = 0;
-  restore = setIssueZipForTests({ worker: () => inProcessZipWorker(log, options), onPage: (r: IssueZipRequest) => { pageZips++; return zipIssueFiles(r); }, timeoutMs });
+  restore = setIssueZipForTests({ worker: () => inProcessZipWorker(log, options), onPage: (r: IssueZip) => { pageZips++; return zipIssueFiles(r); }, timeoutMs });
   return { log, pageZips: () => pageZips };
 }
 
@@ -91,7 +97,7 @@ describe('ZIP compression off the main thread: the handover with the FZK model i
     const [handed] = log.requests;
     assert.deepEqual(handed.files.map(([name]) => name), result.files, 'the worker was handed the package\'s files, in order');
     assert.equal(handed.date, '2026-10-25', 'dated to the issue');
-    assert.ok(same(zipIssueFiles(handed), result.zip), 'the page\'s ZIP of the same files is the worker\'s, byte for byte');
+    assert.ok(same(zipIssueFiles(inflatedFiles(handed)), result.zip), 'the page\'s ZIP of the same files is the worker\'s, byte for byte');
     const entries = unzipSync(result.zip);
     assert.ok(same(entries['AC20-FZK-Haus.ifc'], FZK), 'the model byte for byte');
     assert.equal(FZK.byteLength, readFileSync(new URL('../test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)).byteLength, 'the open model keeps its bytes: a copy was handed over');
@@ -105,7 +111,50 @@ describe('ZIP compression off the main thread: the handover with the FZK model i
     assert.ok(result.zip);
     const said = warned.mock.calls.filter((c) => String(c.arguments[0]).startsWith('[issue] the ZIP worker')).length;
     assert.deepEqual([log.requests.length, log.ended, pageZips(), said], [1, 1, 1, 1], 'handed over, ended, written on the page, said once');
-    assert.ok(same(zipIssueFiles(log.requests[0]), result.zip), 'the same bytes');
+    assert.ok(same(zipIssueFiles(inflatedFiles(log.requests[0])), result.zip), 'the same bytes');
+    assert.ok(same(unzipSync(result.zip)['AC20-FZK-Haus.ifc'], FZK));
+  });
+});
+
+describe('ZIP compression off the main thread: a large model, held compressed in blocks', () => {
+  /** The FZK model as the viewer holds a large one: compressed in blocks by the parser's own codec, in small blocks so there are many. */
+  function heldInBlocks(): IfcSourceBytes {
+    const source = contiguousSourceBytes(FZK.slice());
+    assert.ok(compressSourceInPlace(source, compressSource(FZK, 64 * 1024)), 'compressed in place');
+    assert.equal(source.isResident, false, 'held in blocks');
+    return source;
+  }
+
+  it('goes to the worker as its blocks: the page never reads it whole, and the package is the one of its plain bytes', async () => {
+    const blocked = heldInBlocks();
+    const readWhole = mock.method(blocked, 'materialize');
+    openModel(blocked);
+    const { log, pageZips } = withWorker();
+    const result = await issue('handover');
+    assert.ok(result.zip, result.lines.map((l) => l.key).join());
+    assert.equal(readWhole.mock.callCount(), 0, 'the page never read the model whole');
+    assert.deepEqual([log.requests.length, pageZips()], [1, 0], 'written by the worker');
+    const [handed] = log.requests;
+    const model = handed.files.find(([name]) => name === 'AC20-FZK-Haus.ifc')?.[1];
+    assert.ok(model && !(model instanceof Uint8Array) && model.kind === 'blocked', 'the model was handed over as its blocks');
+    // The same files with the model as its plain bytes, as a model held whole goes: the same package, byte for byte.
+    const plain = handed.files.map(([name, content]): ZipFile => [name, content instanceof Uint8Array ? content : FZK]);
+    assert.ok(same(zipIssueFiles({ date: handed.date, files: plain }), result.zip), 'the package of a plain source of the same bytes');
+    assert.ok(same(unzipSync(result.zip)['AC20-FZK-Haus.ifc'], FZK), 'the model byte for byte');
+    readWhole.mock.restore();
+    assert.ok(same(blocked.materialize(), FZK), 'the open model still holds its blocks, whole');
+  });
+
+  it('written on the page when the worker fails: the model is read whole there, once, and the package is the same', async () => {
+    mock.method(console, 'warn', () => {});
+    const blocked = heldInBlocks();
+    const readWhole = mock.method(blocked, 'materialize');
+    openModel(blocked);
+    const { log, pageZips } = withWorker({ fail: 'reply' });
+    const result = await issue('handover');
+    assert.ok(result.zip);
+    assert.deepEqual([pageZips(), readWhole.mock.callCount()], [1, 1], 'written on the page, the model read whole once');
+    assert.ok(same(zipIssueFiles(inflatedFiles(log.requests[0])), result.zip), 'the bytes the worker would have written');
     assert.ok(same(unzipSync(result.zip)['AC20-FZK-Haus.ifc'], FZK));
   });
 });

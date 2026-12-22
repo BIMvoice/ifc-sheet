@@ -12,7 +12,7 @@
 import { answerZipRequest, type IssueZipReply, type IssueZipRequest, type IssueZipWorker } from '@/issue/issue-zip';
 
 export interface ZipLog {
-  /** Each request as the worker received it. */
+  /** Each request as the worker received it: a model held in blocks is there as its blocks, not inflated. */
   requests: IssueZipRequest[];
   /** For each request, whether every one of its buffers was handed over (transferred, so the sender holds it no more) and not cloned. */
   transferred: boolean[];
@@ -50,8 +50,8 @@ export function inProcessZipWorker(log: ZipLog, options: ZipWorkerOptions = {}):
     postMessage(message: IssueZipRequest, transfer: Transferable[]) {
       const request = structuredClone(message, { transfer });
       log.requests.push(request);
-      // A transferred buffer is left empty on the sender's side; a cloned one keeps its bytes.
-      log.transferred.push(message.files.every(([, bytes]) => bytes.byteLength === 0));
+      // A transferred buffer is left empty on the sender's side; a cloned one keeps its bytes. A model held in blocks goes as its blocks and their layout.
+      log.transferred.push(message.files.every(([, content]) => ('kind' in content ? [content.blocks, content.index, content.storedMask] : [content]).every((a) => a.byteLength === 0)));
       options.onPost?.();
       if (options.silent === 'before-start') return;
       later(() => {

@@ -21,7 +21,7 @@ import { loadedModels, registerWorkbook } from './handover-collect';
 import { projectPacOpis } from './pac-opis';
 import { buildIssuePdf, type PdfLabels } from './pdf-build';
 import { isAbort, phase } from './turns';
-import { zipOffThread } from './issue-zip-client';
+import { zipOffThread, type PageZip } from './issue-zip-client';
 import type { ZipFile } from './issue-zip';
 import { titleBlockOf } from '@/project/title-block';
 import { effectiveTitleBlock } from '@/project/title-block-model';
@@ -151,7 +151,7 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   let zip: Uint8Array | null = null;
   let files: string[] | undefined;
   /** The ZIP of `inZip`, dated to the issue and written off the page (`issue-zip-client.ts`); null when a Cancel stopped it. */
-  const zipped = async (inZip: ZipFile[]): Promise<Uint8Array | null> => {
+  const zipped = async (inZip: PageZip['files']): Promise<Uint8Array | null> => {
     const end = phase('zip');
     try {
       return await zipOffThread({ files: inZip, date: plan.date }, options.signal);
@@ -178,7 +178,7 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
       // The workbooks took turns of their own; a Cancel that came in one of them is read before the package is written.
       if (options.signal?.aborted) return cancelled();
       const named = handoverFiles({ pattern: project.handoverPattern, project: projectName, plan, pdf, dxfs, dxfViews, models: loadedModels(), schedules, register });
-      zip = await zipped(named.map((f): ZipFile => [f.name, f.data]));
+      zip = await zipped(named.map((f): PageZip['files'][number] => [f.name, f.data]));
       if (!zip) return cancelled();
       files = named.map((f) => f.name);
       pdf = null;

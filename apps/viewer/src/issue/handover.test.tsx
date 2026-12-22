@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import * as jspdf from 'jspdf';
 import { unzipSync } from 'fflate';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import { contiguousSourceBytes } from '@ifc-lite/parser';
 import { useViewerStore } from '@/store';
 import { addProjectView, loadProjectDocument, projectDocument, resetProject, setHandoverPattern, useProjectStore } from '@/project/project-store';
 import { parseProjectFile, serializeProject } from '@/project/project-file';
@@ -53,7 +54,7 @@ function project(): void {
     sheets: [sheet('s1', 'A-101', 'Ground floor', view), sheet('s2', 'A-102', 'Second floor', view), sheet('s3', 'A-201', 'Elevations', view)],
     schedules: [{ id: 'r1', name: 'Drawing register', kind: 'register', createdAt: 0 }, { id: 'r2', name: 'Register, for the authority', kind: 'register', createdAt: 0 }],
   });
-  useViewerStore.setState({ models: new Map([['m1', { name: 'Haus.ifc', visible: true, ifcDataStore: { source: { materialize: () => IFC_BYTES, length: IFC_BYTES.length } } }]]) } as never);
+  useViewerStore.setState({ models: new Map([['m1', { name: 'Haus.ifc', visible: true, ifcDataStore: { source: contiguousSourceBytes(IFC_BYTES) } }]]) } as never);
 }
 
 const loadFont = (url: string) => Promise.resolve(new Uint8Array(readFileSync(new URL(`../../public${url}`, import.meta.url))));

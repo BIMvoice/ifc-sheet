@@ -16,11 +16,17 @@ import { drawingListRows, type ListLabels } from './output';
 import type { IssuePlan } from './plan';
 import type { HandoverModel, HandoverWorkbook } from './handover';
 
-/** The IFC models that are open, byte for byte as they were loaded (not the edited export). A model that is not IFC has no data store and is left out. */
+/**
+ * The IFC models that are open, byte for byte as they were loaded (not the edited export). A model that is not IFC has
+ * no data store and is left out. A model held whole goes as its bytes, which cost nothing to read; one held compressed
+ * in blocks (a large model) goes as its source, unread: reading it whole takes seconds on the page, so the ZIP's worker
+ * inflates its blocks instead (`issue-zip-client.ts`).
+ */
 export function loadedModels(): HandoverModel[] {
   const out: HandoverModel[] = [];
   for (const model of useViewerStore.getState().models.values()) {
-    if (model.ifcDataStore) out.push({ name: model.name, bytes: model.ifcDataStore.source.materialize() });
+    const source = model.ifcDataStore?.source;
+    if (source) out.push({ name: model.name, content: source.isResident ? source.materialize() : source });
   }
   return out;
 }

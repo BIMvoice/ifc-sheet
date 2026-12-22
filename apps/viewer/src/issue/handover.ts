@@ -14,14 +14,23 @@
  */
 
 import { nameHandoverFiles, type HandoverFile, type HandoverPart, type HandoverTokens } from '@bimvoice/ifcsheet/handover';
+import type { ZipContent } from './issue-zip';
 import type { IssuePlan } from './plan';
 
 export interface HandoverModel {
   /** The file as it was opened (`Haus.ifc`); its name without the extension is `{sheet}`. */
   name: string;
-  /** The bytes as loaded, unchanged. */
-  bytes: Uint8Array;
+  /**
+   * The bytes as loaded, unchanged: the bytes themselves, or the model's source as the model holds it (compressed in
+   * blocks, for a large model), which only the ZIP's writer reads whole (`issue-zip-client.ts`).
+   */
+  content: ZipContent;
 }
+
+/** A file of the package before it is named: a model's IFC may still be its source, unread. */
+type HandoverPartOf = Omit<HandoverPart, 'data'> & { data: ZipContent };
+/** A file of the package, named: a model's IFC may still be its source, unread. */
+type HandoverEntry = Omit<HandoverFile, 'data'> & { data: ZipContent };
 
 export interface HandoverWorkbook {
   /** The schedule's name (`{sheet}`). */
@@ -49,22 +58,28 @@ export interface HandoverSource {
 const stemOf = (fileName: string): string => fileName.replace(/\.(ifc|ifcx|ifczip)$/i, '');
 
 /** The files of the package, in the order they are listed in: the PDF, a DXF per sheet, the IFC, the schedules, the register. */
-export function handoverParts(src: HandoverSource): HandoverPart[] {
+export function handoverParts(src: HandoverSource): HandoverPartOf[] {
   const { plan } = src;
   const set: HandoverTokens = { project: src.project, date: plan.date, issue: plan.name };
-  const parts: HandoverPart[] = [{ kind: 'pdf', extension: 'pdf', tokens: { ...set, sheet: plan.name }, data: src.pdf }];
+  const parts: HandoverPartOf[] = [{ kind: 'pdf', extension: 'pdf', tokens: { ...set, sheet: plan.name }, data: src.pdf }];
   for (const { sheet, row } of plan.sheets) {
     for (const v of src.dxfViews?.get(sheet.id) ?? []) parts.push({ kind: 'dxf', extension: 'dxf', tokens: { ...set, number: row.number, sheet: `${row.title} ${v.view}`, revision: row.revision }, data: v.data });
     const data = src.dxfs.get(sheet.id);
     if (data) parts.push({ kind: 'dxf', extension: 'dxf', tokens: { ...set, number: row.number, sheet: row.title, revision: row.revision }, data });
   }
-  for (const m of src.models) parts.push({ kind: 'ifc', extension: /\.ifcx$/i.test(m.name) ? 'ifcx' : 'ifc', tokens: { ...set, sheet: stemOf(m.name) }, data: m.bytes });
+  for (const m of src.models) parts.push({ kind: 'ifc', extension: /\.ifcx$/i.test(m.name) ? 'ifcx' : 'ifc', tokens: { ...set, sheet: stemOf(m.name) }, data: m.content });
   for (const s of src.schedules) parts.push({ kind: 'schedule', extension: 'xlsx', tokens: { ...set, sheet: s.name }, data: s.xlsx });
   parts.push({ kind: 'register', extension: 'xlsx', tokens: { ...set, sheet: src.register.name }, data: src.register.xlsx });
   return parts;
 }
 
-/** The files of the package, named by the pattern, in the order the ZIP lists them. */
-export function handoverFiles(src: HandoverSource): HandoverFile[] {
-  return nameHandoverFiles(src.pattern, handoverParts(src));
+const NO_BYTES = new Uint8Array(0);
+
+/**
+ * The files of the package, named by the pattern, in the order the ZIP lists them. The engine names a file by its kind,
+ * extension and tokens alone, so it is given none of the bytes: a model's IFC is not read to be named.
+ */
+export function handoverFiles(src: HandoverSource): HandoverEntry[] {
+  const parts = handoverParts(src);
+  return nameHandoverFiles(src.pattern, parts.map((p): HandoverPart => ({ ...p, data: NO_BYTES }))).map((f, i): HandoverEntry => ({ ...f, data: parts[i].data }));
 }

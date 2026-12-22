@@ -10,17 +10,33 @@
  * deflated at fflate's default level, every one dated to the issue's date. fflate otherwise stamps each file with the
  * moment it was written, so two ZIPs of the same files differed; dated to the issue, the same files make the same
  * bytes, whichever side wrote them and whenever.
+ *
+ * A model's IFC may be held compressed in blocks (`@ifc-lite/parser`'s block store, for a large model). Read whole it
+ * is inflated in one go, seconds on the page for the largest; so the page hands the worker the blocks as they are held,
+ * and the worker inflates them with the parser's own reader (`sourceBytesFromTransferable`), the same bytes.
  */
 
+import { sourceBytesFromTransferable, type IfcSourceBytes, type IfcSourceTransfer } from '@ifc-lite/parser';
 import { zipSync, type Zippable } from 'fflate';
 
-/** One file of the ZIP: its name in the archive and its bytes. */
+/** One file of the ZIP as it is written: its name in the archive and its bytes. */
 export type ZipFile = [name: string, bytes: Uint8Array];
 
-export interface IssueZipRequest {
-  /** The files, in the order the archive lists them. */
+/** The ZIP to write: the files, in the order the archive lists them, and the issue's date (`YYYY-MM-DD`), which every file carries ({@link zipTime}). */
+export interface IssueZip {
   files: ZipFile[];
-  /** The issue's date (`YYYY-MM-DD`): every file in the archive is dated to it ({@link zipTime}). */
+  date: string;
+}
+
+/** What a file holds on the page: its bytes, or a model's IFC as the model holds it, resident or in blocks, read whole only where the ZIP is written. */
+export type ZipContent = Uint8Array | IfcSourceBytes;
+
+/** A model's IFC held compressed in blocks, as the parser describes it to a worker (`IfcSourceBytes.toTransferable`). */
+export type BlockedSource = Extract<IfcSourceTransfer, { kind: 'blocked' }>;
+
+/** What the worker is handed: each file's bytes, or a model's IFC as its compressed blocks, for the worker to inflate. */
+export interface IssueZipRequest {
+  files: [name: string, content: Uint8Array | BlockedSource][];
   date: string;
 }
 
@@ -38,17 +54,25 @@ export function zipTime(date: string): Date {
   return m && year >= 1980 && year <= 2099 ? new Date(year, Number(m[2]) - 1, Number(m[3]), 12) : new Date(1980, 0, 1, 12);
 }
 
-/** The ZIP of the request's files, the same bytes wherever it is made. */
-export function zipIssueFiles({ files, date }: IssueZipRequest): Uint8Array {
+/** The ZIP of these files, the same bytes wherever it is made. */
+export function zipIssueFiles({ files, date }: IssueZip): Uint8Array {
   const entries: Zippable = {};
   for (const [name, bytes] of files) entries[name] = bytes;
   return zipSync(entries, { mtime: zipTime(date) });
 }
 
+/** The files of a request as bytes: a model's blocks inflated by the parser's own reader, every other file as it came. */
+export function inflatedFiles(request: IssueZipRequest): IssueZip {
+  return {
+    date: request.date,
+    files: request.files.map(([name, content]): ZipFile => [name, 'kind' in content ? sourceBytesFromTransferable(content).materialize() : content]),
+  };
+}
+
 /** What the worker answers once it is at work: the ZIP, or what stopped it, said to the page. */
 export function answerZipRequest(request: IssueZipRequest): IssueZipReply {
   try {
-    return { zip: zipIssueFiles(request) };
+    return { zip: zipIssueFiles(inflatedFiles(request)) };
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
