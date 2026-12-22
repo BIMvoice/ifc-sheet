@@ -8,10 +8,14 @@
  * is a slab of ground reaching 3 m past the building.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { dxfLayers } from './__fixtures__/dxf-text.js';
+import { EXIT, run } from './cli.js';
 import { generateDefaultSet, storeyFloorsOf, type DefaultSet } from './index.js';
 import { openModel, sheetGraphics, type OpenedModel, type SheetGraphic } from './headless.js';
 import { drawnBoundsOf } from './plan-slots.js';
@@ -54,9 +58,16 @@ describe.skipIf(missing !== null)("the site on the command line's plans of AC20-
     const floors = storeyFloorsOf(model.buildingMeshes, model.dataStore.spatialHierarchy);
     const drawings = await generateViewDrawings([ground], model.buildingMeshes, set.levels, model.extent!, undefined, undefined, floors, [], model.dataStore, undefined, site);
     expect(drawings.get(ground.id)!.lines.some((l) => l.ifcType === 'IfcSite')).toBe(true);
-    // And on its sheet, inside the plan's box: the lines of A-101 are more than without the site.
-    const lines = (sheets: SheetGraphic[]) => sheets.find((s) => s.number === 'A-101')!.pens.flatMap((p) => p.runs).length;
-    expect(lines(withSite)).toBeGreaterThan(lines(without));
+    // And `build` writes it: A-101 has the site's layer. Not a count of all lines, which the ground hides some of.
+    const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-site-'));
+    try {
+      const code = await run(['build', FZK, '--out', join(dir, 'set.pdf'), '--dxf', join(dir, 'dxf'), '--dxf-layers', 'element'], { stdout: () => undefined, stderr: () => undefined });
+      expect(code).toBe(EXIT.ok);
+      const file = readdirSync(join(dir, 'dxf')).find((name) => name.startsWith('A-101'));
+      expect(dxfLayers(readFileSync(join(dir, 'dxf', file!), 'latin1'))).toContain('C-TOPO');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 300_000);
 
   it('keeps every sheet its paper and every viewport its box, so its extent and scale', () => {
