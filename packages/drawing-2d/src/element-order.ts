@@ -15,7 +15,7 @@
  * tie falls to the element with the lower model index and express id, whatever order the meshes came in.
  *
  * A mesh carries no number of its own within its element, so the meshes of one element are told apart by their
- * geometry: where they stand (`origin`), how large they are, their colour, then their numbers one by one. Two issues of
+ * geometry: where they stand (`origin`), how large they are, their colour, their numbers one by one, then their material. Two issues of
  * one build still differed where an element's meshes had come in another order (its lines merged from another first
  * line, a dashed line split another way). Only two items that are the same in all of that keep the order they came in,
  * and those draw the same whichever is first.
@@ -54,16 +54,33 @@ const numbersOf = (item: object, field: string): Numbers | undefined => {
   return Array.isArray(value) || ArrayBuffer.isView(value) ? (value as unknown as Numbers) : undefined;
 };
 
-/** By length, then number by number; a list an item lacks comes first. A NaN is the same as any number. */
+/** Two numbers in order; a NaN has a place of its own, before every number, so the order is total (broken geometry does carry NaN vertices). */
+function compareNumber(x: number, y: number): number {
+  if (x === y) return 0;
+  const xNaN = x !== x, yNaN = y !== y;
+  if (xNaN || yNaN) return xNaN && yNaN ? 0 : xNaN ? -1 : 1;
+  return x < y ? -1 : 1;
+}
+
+/** By length, then number by number; a list an item lacks comes first. Two items that share one list are not walked. */
 function compareNumbers(a: Numbers | undefined, b: Numbers | undefined): number {
+  if (a === b) return 0;
   if (!a || !b) return (a ? 1 : 0) - (b ? 1 : 0);
   if (a.length !== b.length) return a.length - b.length;
   for (let i = 0; i < a.length; i++) {
-    if (a[i] < b[i]) return -1;
-    if (a[i] > b[i]) return 1;
+    const by = compareNumber(a[i], b[i]);
+    if (by) return by;
   }
   return 0;
 }
+
+/** The single numbers that still tell two items apart: a profile's depth, and a mesh's material and geometry item (the material decides a cut hatch). */
+const SCALARS = ['extrusionDepth', 'materialId', 'geometryItemId'] as const;
+
+const numberOf = (item: object, field: string): number => {
+  const value = (item as Record<string, unknown>)[field];
+  return typeof value === 'number' ? value : 0;
+};
 
 function before(a: ElementItem, b: ElementItem): number {
   const byElement = (a.modelIndex ?? 0) - (b.modelIndex ?? 0) || a.expressId - b.expressId;
@@ -77,6 +94,10 @@ function before(a: ElementItem, b: ElementItem): number {
     const by = compareNumbers(numbersOf(a, field), numbersOf(b, field));
     if (by) return by;
   }
-  const depth = ((a as { extrusionDepth?: number }).extrusionDepth ?? 0) - ((b as { extrusionDepth?: number }).extrusionDepth ?? 0);
-  return depth < 0 ? -1 : depth > 0 ? 1 : 0;
+  // Compared, not subtracted: the difference of two infinities is a NaN, which would tie with everything.
+  for (const field of SCALARS) {
+    const by = compareNumber(numberOf(a, field), numberOf(b, field));
+    if (by) return by;
+  }
+  return 0;
 }

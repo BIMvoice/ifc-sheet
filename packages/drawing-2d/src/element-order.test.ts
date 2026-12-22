@@ -81,6 +81,25 @@ describe('inElementOrder', () => {
     expect(inElementOrder(expected)).toBe(expected);
   });
 
+  it('gives a NaN a place, so three meshes that differ at a NaN vertex come out in one order', () => {
+    // Before, a NaN tied with every number: A = B and A = C but B < C, so [C, A, B] and [B, C, A] both read as "in order" and came back as given.
+    const at = (x: number): MeshData => { const mesh = box(4, [0, 0, 0], [1, 1, 1]); mesh.positions[0] = x; return mesh; };
+    const meshes = [at(Number.NaN), at(1), at(2)];
+    for (const order of orders(meshes)) expect(inElementOrder(order).map((m) => meshes.indexOf(m))).toEqual([0, 1, 2]);
+    const [a, b, c] = meshes;
+    expect(inElementOrder([c, a, b])).toEqual(inElementOrder([b, c, a]));
+  });
+
+  it('orders two profiles by depth when one is infinitely deep, and two meshes by their material', () => {
+    const profile = (extrusionDepth: number) => ({ expressId: 8, outerPoints: new Float32Array([0, 0, 1, 0, 1, 1]), extrusionDepth });
+    const profiles = [profile(Number.POSITIVE_INFINITY), profile(Number.NaN), profile(2), profile(Number.POSITIVE_INFINITY)];
+    for (const order of orders(profiles)) expect(inElementOrder(order).map((p) => p.extrusionDepth)).toEqual([Number.NaN, 2, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY]);
+    const shared = box(4, [0, 0, 0], [1, 1, 1]);
+    const brick = { ...shared, materialId: 7 }, plaster = { ...shared, materialId: 3 };
+    expect(inElementOrder([brick, plaster])).toEqual([plaster, brick]);
+    expect(inElementOrder([plaster, brick])).toEqual([plaster, brick]);
+  });
+
   it('orders the profiles of one element by their own numbers', () => {
     const profile = (depth: number, x: number) => ({
       expressId: 8, ifcType: 'IfcWall', modelIndex: 0, outerPoints: new Float32Array([0, 0, x, 0, x, 1]), holeCounts: new Uint32Array(0),
