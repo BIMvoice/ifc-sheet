@@ -17,6 +17,7 @@ import type { DisciplineId, PlanProjectView } from './document.js';
 import { joinModels, type JoinedModels } from './joined-models.js';
 import { openModel, type OpenedModel } from './model.js';
 import { sheetGraphics } from './set-sheets.js';
+import { relaySheet } from './sheet-relayout.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
@@ -67,7 +68,11 @@ describe.skipIf(missing !== null || !existsSync(BLOC))('a discipline plan on the
     const set = generateDefaultSet(model, { now: 0 }) as DefaultSet;
     const ground = set.document.views.find((v): v is PlanProjectView => v.kind === 'plan' && v.level.elevation === 0)!;
     const home = set.document.sheets.find((s) => s.viewports?.some((vp) => vp.viewId === ground.id))!;
-    const sheetOf = async (view: PlanProjectView) => (await sheetGraphics({ ...set, document: { ...set.document, views: [view], sheets: [home] } }, model))[0];
+    // The plan alone on its sheet, where the layout rule puts it: only a sheet that stands as laid has its slot sized (`withPlanSlots`).
+    const vp = home.viewports!.find((v) => v.viewId === ground.id)!;
+    const alone = { ...home, viewports: [vp] };
+    const sheet = { ...alone, viewports: relaySheet(alone, [ground], model.extent!, vp.scale)!.viewports };
+    const sheetOf = async (view: PlanProjectView) => (await sheetGraphics({ ...set, document: { ...set.document, views: [view], sheets: [sheet] } }, model))[0];
     const floor = await sheetOf(ground);
     const structural = await sheetOf({ ...ground, discipline: 'structural' });
     expect(structural.cut.length + structural.lines.length, 'the plan leaves elements out').toBeLessThan((floor.cut.length + floor.lines.length) / 2);
