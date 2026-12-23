@@ -167,6 +167,7 @@ export function projectSchema(): Schema {
       sheetNumbering: numbering,
       includeFarElements: bool,
       handoverPattern: str,
+      sheetStatus: { type: 'string', description: 'What the set is issued for ("Preliminary", "For tender"), printed beside the title block of every sheet: one line of at most 40 characters, a longer one is cut.' },
       unitsAndNumbers: obj,
       hatchPatterns: { type: 'string', description: "The project's own hatch patterns as .pat text (the built-in ones are not stored); a colour scheme's hatches may name them." },
       underlays: { type: 'array', description: 'Raster underlays (a scanned PDF page or an image) placed under views to trace: view, picture (PNG/JPEG data URL), centre, metres per pixel, rotation, opacity, lock, and the sheets they print on.', items: obj },
