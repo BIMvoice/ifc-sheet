@@ -9,9 +9,10 @@
  * Pure over the SVG text, so a test runs it without drawing a sheet.
  */
 
-import { strToU8, zipSync } from 'fflate';
+import { strToU8 } from 'fflate';
 import type { AnnotatedSheet, AnnotatedView } from '@bimvoice/ifcsheet/annotated-ifc';
 import type { ProjectSheet } from '@/project/types';
+import { exportZip } from './export-zip';
 
 export type SheetFrame = Pick<ProjectSheet, 'id' | 'viewports'>;
 export interface NamedBytes { name: string; bytes: Uint8Array }
@@ -52,9 +53,9 @@ export function withSvgs(
   return { views, sheets: drawn };
 }
 
-/** The ZIP the copy is handed over in: the IFC files at its root and the SVGs at the paths their references name. */
-export function annotatedZip(files: readonly NamedBytes[], support: readonly NamedBytes[]): Uint8Array {
-  return zipSync(Object.fromEntries([...files, ...support].map((f) => [f.name, f.bytes])));
+/** The ZIP the copy is handed over in: the IFC files at its root and the SVGs at the paths their references name. `name` is the ZIP's own. */
+export function annotatedZip(files: readonly NamedBytes[], support: readonly NamedBytes[], name: string): Promise<Uint8Array> {
+  return exportZip(name, [...files, ...support].map((f) => [f.name, f.bytes]));
 }
 
 export const svgBytes = (text: string): Uint8Array => strToU8(text);

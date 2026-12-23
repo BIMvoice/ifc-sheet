@@ -86,6 +86,7 @@ export interface IfcDataStore extends IfcStoreBase {
      * is what means "the census did not run".
      */
     dropCensus?: DropCensus;
+    malformedRecordCount?: number; // `EntityScanResult.malformedRecordCount`: 1 when the scan dropped a record it could not read
 
     strings: StringTable;
     entities: ReturnType<EntityTableBuilder['build']>;

@@ -16,6 +16,8 @@ export { readDimStyles, readGraphicStandard, readLayerGroups, readStandards, rea
 export { readDraft, readDraftLayer, readShape } from '../draft-read.js';
 export { holdsSet, projectSetOf, readProjectSet, type ProjectSet, type ProjectSetFacts } from '../project-set.js';
 export { PHASES, type PhaseMapping, type PhaseSource } from '../view-graphics-types.js';
+// Whether a model's file is cut off or damaged, and the sentence that says so
+export { fileDamageNote, fileDamageOf, type FileDamage } from '../file-damage.js';
 // The drafted shapes and how one looks
 export {
   TEXT_ALIGNS, TEXT_FRAMES, asTextAlign, asTextFrame, isGeometry,

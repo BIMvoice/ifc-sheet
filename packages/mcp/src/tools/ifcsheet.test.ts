@@ -79,6 +79,21 @@ describe.skipIf(missing !== null)('ifcsheet_* tools over stdio on AC20-FZK-Haus'
     expect(tools.find((t) => t.name === 'ifcsheet_export_pdf').inputSchema.required).toEqual(['document_id']);
   });
 
+  it('says that a cut-off file is one, when it is opened and when its set is laid out', async () => {
+    const whole = await readFile(fileURLToPath(new URL('../../../../apps/viewer/src/project/__fixtures__/two-storeys.ifc', import.meta.url)), 'utf8');
+    const cut = Buffer.from(whole.slice(0, whole.indexOf('#110=') + 40)).toString('base64');
+    const warning = "'cut.ifc' looks cut off, so the drawings may be incomplete; export it again.";
+    const opened = await tool('ifcsheet_open_model', { ifc_base64: cut, name: 'cut.ifc' });
+    expect(opened.isError).toBeFalsy();
+    expect(opened.structuredContent.warning).toBe(warning);
+    expect(opened.content![0].text).toContain(warning);
+    const generated = await tool('ifcsheet_generate_set', { model_id: opened.structuredContent.model_id });
+    expect(generated.isError).toBeFalsy();
+    expect(generated.structuredContent.warning).toBe(warning);
+    const fine = await tool('ifcsheet_open_model', { ifc_base64: Buffer.from(whole).toString('base64') });
+    expect(fine.structuredContent).not.toHaveProperty('warning');
+  });
+
   it('opens the model, lays out the four-sheet set and writes a four-page PDF', async () => {
     const opened = await tool('ifcsheet_open_model', { file_path: FZK });
     expect(opened.isError, JSON.stringify(opened.content)).toBeFalsy();

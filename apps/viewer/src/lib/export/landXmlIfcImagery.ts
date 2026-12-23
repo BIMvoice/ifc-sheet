@@ -24,7 +24,7 @@
  * texture that is not in the file.
  */
 
-import { strToU8, zipSync } from 'fflate';
+import { strToU8 } from 'fflate';
 import { landXmlToIfc, type LandXmlIfcImagery, type LandXmlIfcOptions, type LandXmlIfcSource } from '@ifc-lite/create';
 import { serializeEntityArgs } from '@ifc-lite/export';
 import type { AppearanceMapping, AppearancePlan, AppearanceRequest } from '@/lib/appearance/planner-types.js';
@@ -33,6 +33,7 @@ import type { TerrainImageryDrape } from '@/lib/terrain-imagery/drape-state.js';
 import { encodePng } from '@/lib/terrain-imagery/png-encode.js';
 import type { LandXmlTinDocument } from '@/hooks/ingest/landXmlSemantics.js';
 import { computeFullSourceHash } from '@/utils/sourceContentHash.js';
+import { exportZip } from '@/issue/export-zip.js';
 
 /** The planner, as the browser (a worker) or a test (the wasm directly) runs it. */
 export type AppearancePlanRunner = (source: Uint8Array, request: AppearanceRequest) => Promise<AppearancePlan>;
@@ -220,11 +221,11 @@ export async function landXmlToIfcArchive(
     return plain({ status: 'refused', reason: reasons || 'The appearance planner would have rewritten existing entities.' });
   }
   const content = appendPlannedEntities(result.content, planned);
-  const archive = zipSync({
-    [modelEntry]: [strToU8(content), { level: 6 }],
+  const archive = await exportZip(modelEntry.replace(/\.ifc$/i, '.ifczip'), [
+    [modelEntry, strToU8(content), 6],
     // Already-compressed image bytes are stored, not deflated again.
-    [entryName]: [shipped.bytes, { level: 0 }],
-  });
+    [entryName, shipped.bytes, 0],
+  ]);
   return {
     status: 'exported', content: archive, extension: landXmlExportExtension(document, drape), imagery: { status: 'exported', entryName },
     surfaces: result.coverage.surfaces, surveyPoints: result.coverage.surveyPoints, alignments: result.coverage.alignments ?? 0,

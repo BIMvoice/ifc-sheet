@@ -16,6 +16,7 @@ import { getGeomWorkerOverride, resolveLoadTessellationTier, isMeshOnlyCacheEnab
 import { installModelLoadCanceller } from './modelLoadCanceller.js';
 import type { ModelLoadOptions } from './modelLoadOptions.js';
 import { assertWorkflowOwner } from '@/lib/flow/run-session';
+import { noticeDamagedFile } from './damagedFileNotice.js';
 import { buildModelLoadedGeometryProps, geometryProcessingStallPhase, reportSkippedHungElements, warnGeometryDiagnostics } from './modelLoadedGeometryProps.js';
 import { planCacheWrite, decideCacheHit, decideCacheLoadOutcome } from './cacheTier.js';
 import { buildModelLoadReportPatch, type ModelLoadReportFields } from '../lib/loadReport';
@@ -551,6 +552,7 @@ export function useIfcLoader() {
         // A complete model carries its identity (#7022); the pass ran beside the load.
         const sourceContentHash = await placementIdentity;
         if (isStale()) return;
+        noticeDamagedFile(file.name, dataStore);
         // Ordering notice (issue #1804): alignment is baked into a scan at
         // ITS load time (an f64 decode-time offset — it cannot be applied
         // retroactively to already-quantised f32 GPU positions). If this
@@ -1985,6 +1987,7 @@ export function useIfcLoader() {
                   // A recovered load is missing elements (#4884); a cache hit would
                   // serve it silently, without the notice, so re-process instead.
                   !skippedHungElements &&
+                  !dataStore.malformedRecordCount && // the cache does not keep the count: same rule
                   allMeshes.length > 0 &&
                   finalCoordinateInfo
                 ) {
