@@ -10,7 +10,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { commandLanguage } from './cli-language.js';
-import { EXIT, type CliIo } from './cli-command.js';
+import { EXIT, sayDamage, type CliIo } from './cli-command.js';
 import { buildStandard, unknownStandardMessage } from './cli-standard.js';
 import { drawForCheck, readCheckProject, type CheckProject, type DrawnForCheck } from './drawing-check-run.js';
 import { readAnnotateSpec, type AnnotateSpec } from './annotate/spec.js';
@@ -60,6 +60,7 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
     return EXIT.usage;
   }
   const model = await openModel(bytes, { includeFarElements: args.includeFarElements, fileName: basename(args.model) });
+  sayDamage(args.model, model, io);
   const drawn = await drawForCheck({
     model, modelName: basename(args.model), ...(project ? { project } : {}), ...(read ? { tagAllTypes: read.tagAllTypes } : {}), ...(annotate ? { annotate } : {}), language, standard,
     onLeftOut: (left) => io.stderr(`ifcsheet: ${left.sheet}: ${left.what} not printed yet.\n`),

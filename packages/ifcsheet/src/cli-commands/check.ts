@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { byggesaksbimReadiness, ModelRefusal, openModel, readProjectFile, readinessWithProject, type ProjectFacts } from '../headless.js';
 import { describeReadiness, WARNING_KINDS } from '../readiness.js';
 import { type CliIo } from '../cli-command.js';
-import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
+import { EXIT, type CliCommand, failedOn, sayDamage } from '../cli-command.js';
 import { commandLanguage, localeProblem } from '../cli-language.js';
 import { cliSayFor } from '../cli-words.js';
 
@@ -49,6 +49,7 @@ async function check(file: string, json: boolean, projectFile: string | undefine
     io.stderr(`ifcsheet: the geometry could not be read (${(error as Error).message}); the far-away elements are not checked\n`);
     opened = await openModel(bytes, { geometry: false });
   }
+  sayDamage(file, opened, io);
   // The requirement set, when the flag asks for it or the project opted in: run over the model, its failures said after the model's own.
   let norway: Awaited<ReturnType<typeof byggesaksbimReadiness>> = [];
   if (ids === 'byggesaksbim' || project?.byggesaksbim === true) {

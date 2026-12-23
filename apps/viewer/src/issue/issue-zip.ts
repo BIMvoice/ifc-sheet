@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The ZIP an issue hands over (the handover package, the zipped SVG or DXF set), kept free of the page and of the rest
- * of the issue so a worker can load it alone (`issue-zip.worker.ts`; the page's side is `issue-zip-client.ts`).
+ * The ZIP an issue hands over (the handover package, the zipped SVG or DXF set) and the ZIP of an export beside it (the
+ * annotated IFC, a terrain with its imagery), kept free of the page and of the rest of the issue so a worker can load it alone (`issue-zip.worker.ts`; the page's side is `issue-zip-client.ts`).
  *
  * There is one way of writing it, here, and the page and the worker both use it: the files in the order given, each
- * deflated at fflate's default level, every one dated to the issue's date. fflate otherwise stamps each file with the
+ * deflated at fflate's default level unless it says otherwise, every one dated to the issue's date (or an export's moment). fflate otherwise stamps each file with the
  * moment it was written, so two ZIPs of the same files differed; dated to the issue, the same files make the same
  * bytes, whichever side wrote them and whenever.
  *
@@ -19,13 +19,22 @@
 import { sourceBytesFromTransferable, type IfcSourceBytes, type IfcSourceTransfer } from '@ifc-lite/parser';
 import { zipSync, type Zippable } from 'fflate';
 
-/** One file of the ZIP as it is written: its name in the archive and its bytes. */
-export type ZipFile = [name: string, bytes: Uint8Array];
+/** How hard a file is deflated: fflate's default when absent, 0 to store one that is compressed already (a picture). */
+export type ZipLevel = 0 | 6;
 
-/** The ZIP to write: the files, in the order the archive lists them, and the issue's date (`YYYY-MM-DD`), which every file carries ({@link zipTime}). */
+/** One file of the ZIP as it is written: its name in the archive, its bytes and how hard they are deflated. */
+export type ZipFile = [name: string, bytes: Uint8Array, level?: ZipLevel];
+
+/**
+ * When the files of a ZIP are dated: an issue's date (`YYYY-MM-DD`, {@link zipTime}), or for an export that is no issue
+ * the moment it was asked for, as fflate dates a file by itself. The page says the moment, so whoever writes it writes the same.
+ */
+export type ZipDate = string | Date;
+
+/** The ZIP to write: the files, in the order the archive lists them, and the date every one of them carries. */
 export interface IssueZip {
   files: ZipFile[];
-  date: string;
+  date: ZipDate;
 }
 
 /** What a file holds on the page: its bytes, or a model's IFC as the model holds it, resident or in blocks, read whole only where the ZIP is written. */
@@ -36,8 +45,8 @@ export type BlockedSource = Extract<IfcSourceTransfer, { kind: 'blocked' }>;
 
 /** What the worker is handed: each file's bytes, or a model's IFC as its compressed blocks, for the worker to inflate. */
 export interface IssueZipRequest {
-  files: [name: string, content: Uint8Array | BlockedSource][];
-  date: string;
+  files: [name: string, content: Uint8Array | BlockedSource, level?: ZipLevel][];
+  date: ZipDate;
 }
 
 /** What the worker says: that it has the files and is at work, then the ZIP or what went wrong. */
@@ -57,15 +66,15 @@ export function zipTime(date: string): Date {
 /** The ZIP of these files, the same bytes wherever it is made. */
 export function zipIssueFiles({ files, date }: IssueZip): Uint8Array {
   const entries: Zippable = {};
-  for (const [name, bytes] of files) entries[name] = bytes;
-  return zipSync(entries, { mtime: zipTime(date) });
+  for (const [name, bytes, level] of files) entries[name] = level === undefined ? bytes : [bytes, { level }];
+  return zipSync(entries, { mtime: date instanceof Date ? date : zipTime(date) });
 }
 
 /** The files of a request as bytes: a model's blocks inflated by the parser's own reader, every other file as it came. */
 export function inflatedFiles(request: IssueZipRequest): IssueZip {
   return {
     date: request.date,
-    files: request.files.map(([name, content]): ZipFile => [name, 'kind' in content ? sourceBytesFromTransferable(content).materialize() : content]),
+    files: request.files.map(([name, content, level]): ZipFile => [name, 'kind' in content ? sourceBytesFromTransferable(content).materialize() : content, level]),
   };
 }
 

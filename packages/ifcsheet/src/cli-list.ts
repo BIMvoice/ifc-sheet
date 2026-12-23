@@ -19,6 +19,7 @@ import { sheetFormat } from './units-and-numbers.js';
 import type { ListScheduleTable } from './list-schedule.js';
 import type { ProjectSchedule } from './sub-reports.js';
 import type { CliIo } from './cli.js';
+import { sayDamage } from './cli-command.js';
 import { commandLanguage } from './cli-language.js';
 
 export { listTableText };
@@ -95,6 +96,7 @@ export async function list(args: ListArgs, io: CliIo): Promise<number> {
   }
   // The values come from the entity tables: no geometry is needed or measured.
   const model = await openModel(bytes, { geometry: false });
+  sayDamage(args.model, model, io);
   const out = listOutput(args.model, args.project, model, project, chosen.found, language);
   if (out.empty) {
     io.stderr(`ifcsheet: nothing to list: the elements of "${chosen.found.name}" are not in ${args.model}.\n`);

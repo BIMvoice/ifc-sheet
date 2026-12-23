@@ -25,6 +25,8 @@ To **issue** a set means to send out a numbered version of it. IfcSheet writes t
 
 Your browser saves one PDF. Each sheet is one page.
 
+In the PDF, click a row of the drawing list, or the sheet reference on a section, elevation or detail mark (for example `1 / A-301`), to go to that sheet. A sheet that is not in the issue has no link.
+
 ## Say what the set is for
 
 **Status on every sheet** prints a few words in a box beside the title block of every sheet: **Preliminary**, **For information**, **For approval**, **For tender**, **Not for construction**, **For construction** or **As built**. Select **Other…** to type your own, at most 40 characters.

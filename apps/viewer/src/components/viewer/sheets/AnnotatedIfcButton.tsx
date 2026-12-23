@@ -19,7 +19,7 @@ export function AnnotatedIfcButton({ skin }: { skin: SetSkin }) {
     try {
       const result = await runAnnotatedIfc();
       const said = result.lines.map((l) => t(l.key, l.params));
-      const delivered = deliverAnnotatedIfc(result);
+      const delivered = await deliverAnnotatedIfc(result);
       setLines(delivered && delivered.endsWith('.zip') ? [...said, t('annotatedIfc.msg.files', { count: result.files.length + result.support.length, name: delivered })] : said);
     } catch (error) {
       setLines([error instanceof Error ? error.message : String(error)]);

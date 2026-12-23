@@ -10,7 +10,8 @@
  */
 
 import { basename } from 'node:path';
-import { NoIfcData } from './model.js';
+import { fileDamageNote } from './file-damage.js';
+import { NoIfcData, type OpenedModel } from './model.js';
 
 /** Where a command writes its messages; defaults to the process streams. */
 export interface CliIo {
@@ -30,6 +31,11 @@ export function failedOn(command: string, file: string, error: unknown, io: CliI
     ? `ifcsheet: ${new NoIfcData(file).message}\n`
     : `ifcsheet: ${command} of ${basename(file)} failed: ${(error as Error).message}\n`);
   return EXIT.failed;
+}
+
+/** Says on stderr that `file` (the path as typed) lost part of what it held. Every command that opens a model calls it, before anything else it says of the model. */
+export function sayDamage(file: string, model: Pick<OpenedModel, 'damage'>, io: CliIo): void {
+  if (model.damage) io.stderr(`ifcsheet: ${fileDamageNote(file, model.damage)}\n`);
 }
 
 /** The options `run` parses, as the command receives them. */

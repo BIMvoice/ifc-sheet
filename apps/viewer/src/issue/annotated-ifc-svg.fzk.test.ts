@@ -65,7 +65,7 @@ async function exported(svgs: Map<string, string>) {
   const set = withSvgs(c, [sheet], svgs);
   const r = await buildAnnotatedIfc({ source, views: set.views, sheets: set.sheets, marks: c.marks, leftOut: [], fileName: 'Haus annotated.ifc' });
   const support = r.files.map((f) => ({ name: f.path, bytes: svgBytes(f.text) }));
-  const entries = unzipSync(annotatedZip([{ name: 'Haus annotated.ifc', bytes: r.bytes }], support));
+  const entries = unzipSync(await annotatedZip([{ name: 'Haus annotated.ifc', bytes: r.bytes }], support, 'annotated.zip'));
   return { source, r, entries };
 }
 

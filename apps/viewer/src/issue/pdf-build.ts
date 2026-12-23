@@ -20,12 +20,14 @@
 import type { jsPDF } from 'jspdf';
 import { pacOpisTexts, PAC_OPIS_PAPER, type PacOpis } from '@bimvoice/ifcsheet';
 import { paperOf } from '@/project/sheets';
+import type { ProjectSheet } from '@/project/types';
 import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
 import { centreInEmbeddedFont, embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
 import { pdfFileId, pdfPageFormat, pdfText, trueSizePage } from '@bimvoice/ifcsheet/pdf-paths';
 import { lineWork, type LineWork } from './pdf-direct';
+import { pageLinks, referenceLinks, type PageLinks, type SheetLink } from './pdf-links';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
 import { optionalContent, type LayerName, type OptionalContent } from './pdf-ocg';
 import { pageStreams, type StreamFilters } from './pdf-streams';
@@ -98,7 +100,7 @@ function opisPage(doc: jsPDF, opis: PacOpis, family: string): void {
   }
 }
 
-function listPage(doc: jsPDF, plan: IssuePlan, projectName: string, labels: PdfLabels, family: string): void {
+function listPage(doc: jsPDF, plan: IssuePlan, projectName: string, labels: PdfLabels, family: string, links: PageLinks, issued: ReadonlySet<string>): void {
   const change = listsChanges(plan, labels) ? labels.change : undefined;
   const head = [labels.sheet, labels.sheetTitle, labels.scale, labels.paper, labels.revision, ...(change ? [change.change] : [])];
   const cols = change ? [18, 50, 22, 30, 20, 30] : [20, 60, 25, 35, 30];
@@ -123,13 +125,16 @@ function listPage(doc: jsPDF, plan: IssuePlan, projectName: string, labels: PdfL
   };
   let y = 62;
   draw(head, y, true);
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
     y += LIST_ROW_MM;
     if (y > 280) {
       doc.addPage('a4', 'portrait');
       y = 28;
     }
     draw(r, y, false);
+    // The rows after the sheets are those of removed ones.
+    const sheetId = plan.sheets[i]?.sheet.id;
+    if (sheetId && issued.has(sheetId)) links.add([{ sheetId, box: { x: 20, y: y + 2 - LIST_ROW_MM, w: 170, h: LIST_ROW_MM } }], { w: 210, h: 297 });
   }
 }
 
@@ -172,7 +177,7 @@ export async function drawSheet(doc: jsPDF, oc: OptionalContent, root: SVGSVGEle
 }
 
 /** Draw one sheet; returns its text and whether serif or monospace text had to be set in the embedded font. */
-async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: number, h: number, labels: PdfLabels, embedded: boolean, turn: Turn): Promise<{ text: string; replaced: boolean }> {
+async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: number, h: number, labels: PdfLabels, embedded: boolean, turn: Turn, issued: readonly ProjectSheet[]): Promise<{ text: string; replaced: boolean; links: SheetLink[] }> {
   const read = phase('pdf-parse');
   const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   if (parsed.querySelector('parsererror')) throw new Error('The sheet drawing did not parse as SVG.');
@@ -180,9 +185,10 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
   const replaced = useEmbeddedFont(root, embedded);
   if (embedded) centreInEmbeddedFont(doc, root.querySelectorAll('[data-sheet-status] text'));
   const text = root.textContent ?? '';
+  const links = referenceLinks(root, issued);
   read();
   await drawSheet(doc, oc, root, w, h, labels, undefined, turn);
-  return { text, replaced };
+  return { text, replaced, links };
 }
 
 /**
@@ -219,6 +225,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   if (options.fileId !== undefined) doc.setFileId(pdfFileId(options.fileId));
   doc.setDisplayMode('fullwidth', 'continuous', 'UseOutlines');
   const oc = optionalContent(doc);
+  const links = pageLinks(doc), issued = sheets.map(({ sheet }) => sheet);
   // The signal too: once a page is handed to the worker the page only waits for it, and takes no turn a Cancel is read in.
   const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn, signal);
   // A set stopped on the way (a Cancel, a sheet that does not parse) ends the worker that compresses its pages.
@@ -240,7 +247,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
     };
     if (plan.listFirst) {
       nextPage(210, 297);
-      listPage(doc, plan, projectName, labels, embedded ? FONT_FAMILY : FALLBACK_FAMILY);
+      listPage(doc, plan, projectName, labels, embedded ? FONT_FAMILY : FALLBACK_FAMILY, links, new Set(issued.map((s) => s.id)));
       written.push(projectName, plan.name, plan.status ?? '', ...plan.sheets.map(({ row }) => `${row.number} ${row.title} ${row.revision}`));
       doc.outline.add(null, labels.title, { pageNumber: doc.getNumberOfPages() });
       await finishPages();
@@ -261,10 +268,12 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
       nextPage(w, h);
       const finishPage = trueSizePage(doc, w, h);
       doc.outline.add(null, `${row.number} ${row.title}`, { pageNumber: doc.getNumberOfPages() });
-      const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded, turn);
+      const page = await sheetPage(doc, oc, svgs.get(sheet.id) ?? '', w, h, labels, embedded, turn, issued);
       written.push(page.text);
       replaced ||= page.replaced;
       finishPage();
+      links.opens(sheet.id);
+      links.add(page.links, { w, h });
       await finishPages();
       whole();
     }

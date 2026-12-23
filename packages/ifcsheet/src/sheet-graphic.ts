@@ -218,7 +218,7 @@ export function sheetGraphic(
   const numbers = drawingNumbers(sheet, new Set(doc.views.map((v) => v.id)));
   const strokes: SheetStroke[] = [];
   // A note names the project's text values, `{Name}` (#832): the sheet's own lookup fills them, as the title block's.
-  const noted = project?.annotations ? { ...project.annotations, drafts: resolvedTextDrafts(project.annotations.drafts, sheetLookup(sheet, doc, statedScale(sheet, doc.views, project?.schedules), projectFields, language)) } : undefined;
+  const noted = project?.annotations ? { ...project.annotations, drafts: resolvedTextDrafts(project.annotations.drafts, sheetLookup(sheet, doc, statedScale(sheet, doc.views, project?.schedules, language), projectFields, language)) } : undefined;
   // The project's own hatch patterns (`.pat` text) beside the built-in ones, for a colour scheme's hatches (#493).
   const patterns = parsePat(doc.hatchPatterns ?? '').patterns;
   const drawingArea = drawingAreaIn(paper, frameOf(sheet));
@@ -389,7 +389,7 @@ export function sheetGraphic(
     out.texts.push(...legend.texts);
   }
   out.pens.sort((a, b) => penOrder(a, pens.pens.cut) - penOrder(b, pens.pens.cut));
-  const block = titleBlock(sheet, doc, paper, statedScale(sheet, doc.views, project?.schedules), projectFields, language);
+  const block = titleBlock(sheet, doc, paper, statedScale(sheet, doc.views, project?.schedules, language), projectFields, language);
   out.frame.push(...block.frame);
   out.texts.push(...onLayer(block.texts, 'TITLEBLOCK'));
   const own = sheetOwnMarks(sheet, doc.sheetStatus); out.texts.push(...own.texts); strokes.push(...own.strokes); // Its notes, and the set's status beside the title block.
