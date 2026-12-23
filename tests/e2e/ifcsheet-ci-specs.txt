@@ -18,6 +18,7 @@ issue-panel-scroll.e2e.spec.ts
 mobile-page-zoom.e2e.spec.ts
 privacy-notice-clear.e2e.spec.ts
 sheet-fit-card.e2e.spec.ts
+sheet-status.e2e.spec.ts
 start-kept-work-reach.e2e.spec.ts
 toast-prompt.e2e.spec.ts
 wall-card-scroll.e2e.spec.ts
