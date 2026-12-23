@@ -19,6 +19,9 @@ import { ViewportLoadingCard } from '@/components/viewer/ViewportLoadingCard';
 import { ViewportWelcomeCard } from '@/components/viewer/ViewportWelcomeCard';
 import { setEditionForTests } from '@/edition';
 import { loadPhaseLabel } from '@/lib/load-phase-label';
+import { SceneOverlayRoot } from '@/components/viewport-ui/scene';
+import { ViewportHud } from '@/components/viewport-ui/hud/ViewportHud';
+import { ToolOverlays } from '@/components/viewer/ToolOverlays';
 import { BimReactContext } from '@/sdk/BimProvider';
 import { useViewerStore } from '@/store';
 import { advance, cleanup, click, press, render } from '@/test/render';
@@ -90,6 +93,15 @@ describe('a phone in Romanian', () => {
         <ViewportWelcomeCard webgpu={{ supported, checking: false }} onOpenClick={() => undefined} onStartBlank={() => undefined} recentFiles={[]} loadFile={() => Promise.resolve()} />,
       );
       assert.ok(said(ui).includes('Încarcă proiectul demonstrativ'));
+      assert.deepEqual(englishIn(ui), []);
+    });
+  }
+
+  for (const [tool, word] of [['section', 'Secționează'], ['measure', 'Polilinie']] as const) {
+    it(`the bar and the hint of the ${tool} tool`, () => {
+      act(() => useViewerStore.setState({ ...fixtureModels(fixtureModel('model', { idOffset: 0 })), activeTool: tool }));
+      const ui = render(<><ViewportHud /><SceneOverlayRoot><ToolOverlays /></SceneOverlayRoot></>);
+      assert.ok(said(ui).includes(word), said(ui).join(' | '));
       assert.deepEqual(englishIn(ui), []);
     });
   }

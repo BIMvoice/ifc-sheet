@@ -9,6 +9,6 @@
 export const prefixes: readonly string[] = [
   'shellChrome.layout.', 'shellChrome.mobileToolbar.', 'viewportLighting.container.', 'viewportLighting.overlays.', 'visibilityChips.', 'visibilityEmpty.',
   'geometryModeBanner.', 'mergeLayersBanner.', 'landXml.unitsPrompt.', 'loadPhase.', 'panelNoModel.', 'entityContextMenu.', 'tours.tourInvite.',
-  'webgpuTroubleshooting.', 'sectionTool.', 'measure.hint.', 'measure.mode.', 'measure.angleKind.', 'measure.bar.', 'measure.chip.',
+  'webgpuTroubleshooting.', 'sectionTool.', 'alignmentSection.', 'measure.hint.', 'measure.mode.', 'measure.angleKind.', 'measure.bar.', 'measure.chip.',
 ];
 export const keys: readonly string[] = ['shellChrome.statusBar.hiddenCount', 'shellChrome.statusBar.ghostedCount', 'measure.snap.label', 'measure.geo.label', 'measure.section.list.label', 'measure.clearAll', 'measure.close', 'measure.cancelEsc'];

@@ -65,6 +65,17 @@ export const phoneToolsRo = {
   'sectionTool.storeys.title': 'Secționează la un nivel',
   'sectionTool.unflipLabel': 'Revino la direcția de secționare inițială',
 
+  'alignmentSection.approximate': 'Curbă aproximată · distanța de la început',
+  'alignmentSection.axis': 'Alegeți un IfcAlignment',
+  'alignmentSection.axisFallback': 'IfcAlignment #{id}',
+  'alignmentSection.distance': 'Distanța orizontală de la început',
+  'alignmentSection.error': 'Traseul nu poate fi secționat: {detail}',
+  'alignmentSection.help': 'Distanța se măsoară în metri, pe orizontală, de la începutul fizic al traseului; nu este kilometrajul scris în model. Planul urmează tangenta calculată. Dacă trageți de plan, el se desprinde de traseu; alegeți din nou traseul pentru a-l urma.',
+  'alignmentSection.loading': 'Se calculează traseul…',
+  'alignmentSection.mode': 'Traseu',
+  'alignmentSection.model': 'Modelul cu traseul',
+  'alignmentSection.noAxes': 'Niciun IfcAlignment',
+
   'measure.angle.apexSetSuffix': ' · vârf ales',
   'measure.angle.firstEdgeSetSuffix': ' · prima muchie aleasă',
   'measure.angle.inProgress': 'Unghi în lucru · {picks} din {required} puncte',
