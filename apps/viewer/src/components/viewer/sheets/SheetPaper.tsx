@@ -31,6 +31,7 @@ import { cadKindOf, layerTags, lineTags, penTags } from './dxf-tags';
 import { entityPen, layerShows, lookOf, overrideKey } from '@/drafting/styles';
 import { useProjectStore } from '@/project/project-store';
 import { resolvedDraft } from '@/project/parametric-text';
+import { SheetStatusGraphic } from './SheetStatusGraphic';
 import { TitleBlockGraphic } from './TitleBlockGraphic';
 import { useSheetParamLookup } from './useSheetParams';
 import { currentRevisionOf, printsAtCurrentRevision, sheetRevisions } from '@/project/revisions';
@@ -375,6 +376,7 @@ export const SheetPaper = forwardRef<SVGSVGElement, SheetPaperProps>(function Sh
       <g data-sheet-notes="" {...penTags('VIEWPORT-LABELS', 0.25)}>
         {sheetNoteLines(sheet).map((n, i) => <text key={i} x={n.at.x} y={n.at.y} fontSize={n.size} fontFamily="ui-sans-serif, system-ui, sans-serif" fill="#000">{n.text}</text>)}
       </g>
+      <SheetStatusGraphic sheet={sheet} />
       <TitleBlockGraphic sheet={sheet} projectName={projectName} w={w} h={h} issueDate={issueDate} />
       <SheetDrafts sheet={sheet} projectName={projectName} issueDate={issueDate} entities={shows ? sheetDrafts.filter(shows) : sheetDrafts} layers={layers} extraPatterns={extraPatterns} />
     </svg>

@@ -42,6 +42,8 @@ export interface SheetParamContext {
   /** The project's views: what kind of drawing a sheet holds (the ISO 7200 layout's document type). Absent: none. */
   views?: readonly ProjectView[];
   issueDate?: string;
+  /** The status every sheet prints (`sheetStatus`): the ISO 7200 layout's status cell says the same. */
+  status?: string;
   /** The interface language: the title block's dates are written as it writes them (`formatTitleBlockDate`, the engine's one formatter). */
   language?: string;
   /** While a book is printed (`useBookPrint`): its sheets in its order; the page is read among them and counted out of them. */
@@ -57,7 +59,7 @@ export function sheetParamLookup(sheet: ProjectSheet, c: SheetParamContext): (na
   return paramLookup(sheet, c.params, {
     ...fieldBuiltins(fields, c.language), // the title block fields, by the engine's one table (`FIELD_PARAMS`), so the PDF names them alike
     // The ISO 7200 layout's computed fields (`iso7200Values`, the engine's): an issued sheet is "Released".
-    ...iso7200Values({ sheet, fields, sheetCount: (book ?? c.sheets).length, views: c.views ?? [], language: c.language, issued: Boolean(c.issueDate) }),
+    ...iso7200Values({ sheet, fields, sheetCount: (book ?? c.sheets).length, views: c.views ?? [], language: c.language, issued: Boolean(c.issueDate), status: c.status }),
     SheetNumber: sheet.number, SheetName: sheet.name, Scale: c.scale, Page: `${page}/${(book ?? c.sheets).length}`,
     // The revision is never typed: it is the latest the sheet has (`revisions.ts`).
     Revision: currentRevisionOf(sheet, { revisions: c.revisions, drafts: c.drafts })?.code ?? '',
@@ -72,11 +74,12 @@ export function useSheetParamLookup(sheet: ProjectSheet, projectName: string, is
   const revisions = useProjectStore((s) => s.revisions);
   const drafts = useProjectStore((s) => s.drafts);
   const views = useProjectStore((s) => s.views);
+  const status = useProjectStore((s) => s.sheetStatus);
   const scale = useSheetScaleText(sheet);
   const { locale } = useTranslation();
   const bookSheetIds = useBookPrint((s) => s.sheetIds);
   return useMemo(
-    () => sheetParamLookup(sheet, { projectFields, projectName, params, sheets, schedules, revisions, drafts, views, scale, issueDate, language: locale, bookSheetIds }),
-    [sheet, projectFields, projectName, params, sheets, schedules, scale, revisions, drafts, views, issueDate, locale, bookSheetIds],
+    () => sheetParamLookup(sheet, { projectFields, projectName, params, sheets, schedules, revisions, drafts, views, scale, issueDate, status, language: locale, bookSheetIds }),
+    [sheet, projectFields, projectName, params, sheets, schedules, scale, revisions, drafts, views, issueDate, status, locale, bookSheetIds],
   );
 }

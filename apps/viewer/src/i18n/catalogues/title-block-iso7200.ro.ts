@@ -13,5 +13,5 @@ export const titleBlockIso7200Ro = {
   'tblayout.iso7200Language': 'Denumirile în',
   'wall.tb.documentNumberHint': 'Gol: numărul proiectului și numărul planșei',
   'wall.tb.documentTypeHint': 'Gol: felul desenului de pe planșă (plan, fațadă, secțiune)',
-  'wall.tb.documentStatusHint': 'Gol: Emis pe o planșă emisă, altfel În pregătire',
+  'wall.tb.documentStatusHint': 'Gol: stadiul pe fiecare planșă; fără el, Emis după emitere, altfel În pregătire',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

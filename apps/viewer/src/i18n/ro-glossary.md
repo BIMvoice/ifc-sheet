@@ -47,6 +47,7 @@ Command names typed by the user (CHECKSET, ISSUE, WHATCHANGED, DRAFTSET, LINE, T
 | Volume | Volum | |
 | Cut height | Înălțimea de secționare | |
 | Window head / sill | buiandrug / parapet | |
+| Status on every sheet (Preliminary, For tender, For construction) | Stadiul pe fiecare planșă (Preliminar, Pentru licitație, Pentru execuție) | `sheetStatus.*`; "stadiu", what the set may be used for |
 | Issue the set | Emite setul | "Emitere" for the act; the issue record is "Emitere" in the drawing list |
 | Revision | Revizie | |
 | Revision cloud | Nor de revizie | |
