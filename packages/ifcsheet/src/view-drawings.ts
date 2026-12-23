@@ -31,8 +31,9 @@ import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
-import { disciplineOmits, drawingWithout, storeFactsReader } from './discipline-plan.js';
+import { disciplineOmits, drawingWithout } from './discipline-plan.js';
 import type { ElementFacts } from './discipline-rule.js';
+import { storeFactsReader } from './discipline-store-facts.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */

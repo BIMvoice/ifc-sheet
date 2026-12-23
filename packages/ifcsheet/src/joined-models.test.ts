@@ -93,6 +93,15 @@ describe('two models joined, the host not at the lowest offset (#994)', () => {
     expect(reads.globalIdOf(STR_OFFSET - 1)).toBeUndefined();
     expect(reads.dxf.nameOf(STR_OFFSET - 1)).toBeUndefined();
   });
+
+  it('reads what a discipline plan asks of an element in the element\'s own model', () => {
+    const reads = joinedReads(joinModels(arch, [str]), undefined);
+    expect(reads.factsOf(STR_OFFSET + STR.column)?.className).toBe('IFCCOLUMN');
+    expect(reads.factsOf(STR_OFFSET + STR.slab)?.className).toBe('IFCSLAB');
+    expect(reads.factsOf(ARCH_OFFSET + ARCH.wallA)?.className).toBe('IFCWALL');
+    expect(reads.factsOf(ARCH_OFFSET + ARCH.wallA)?.storeyElevation).toBe(arch.model.storeys[0].elevation);
+    expect(reads.factsOf(STR_OFFSET - 1)).toBeNull();
+  });
 });
 
 describe('the sites of models joined: all of them, as the app cuts them, and the same ground twice only once (#1186)', () => {

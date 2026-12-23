@@ -5,16 +5,14 @@
 /**
  * What a discipline plan leaves out of its drawing: the facts of each drawn element read off its model, asked of the rule
  * (`discipline-rule.ts`). The walk that reads them is one (`readElementFacts`); where it reads is the caller's: the app hands it its
- * session, edits included (`discipline-facts.ts` there), the engine a parsed store (`storeFactsReader`).
+ * session, edits included (`discipline-facts.ts` there), the engine a parsed store (`discipline-store-facts.ts`).
  */
 
 import { RelationshipType } from '@ifc-lite/data';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import type { IfcDataStore } from '@ifc-lite/parser';
 import { disciplineKeeps, type DisciplineModel, type ElementFacts } from './discipline-rule.js';
 import type { PlanProjectView, ProjectLevel, ProjectView } from './document.js';
 import type { LabelElement } from './labels/label-resolve.js';
-import { createHeadlessListProvider } from './list-provider.js';
 import { resolvePlanLevel } from './view-defaults.js';
 
 /** What the facts are read from of an element: a `LabelElement`, or as much of one. */
@@ -99,25 +97,6 @@ export function rememberedFacts(read: (id: number) => ElementFacts | null): (id:
     if (facts === undefined) known.set(id, (facts = read(id)));
     return facts;
   };
-}
-
-/** The facts of the elements of a model the engine read, by express id. */
-export function storeFactsReader(store: IfcDataStore): (id: number) => ElementFacts | null {
-  const provider = createHeadlessListProvider(store);
-  const hierarchy = store.spatialHierarchy;
-  return rememberedFacts((id) => readElementFacts({
-    element: (at) => (at < 0 ? null : {
-      className: () => provider.getEntityTypeName(at),
-      attribute: () => provider.getEntityPredefinedType?.(at) ?? '',
-      propertySets: () => provider.getPropertySets(at),
-      typePropertySets: () => provider.getTypePropertySets?.(at) ?? [],
-    }),
-    relatingOf: (at, type) => store.relationships?.getRelated(at, type, 'inverse')[0],
-    storeyElevationOf: (at) => {
-      const storey = hierarchy?.elementToStorey.get(at);
-      return storey === undefined || !hierarchy?.byStorey.has(storey) ? null : hierarchy.storeyElevations.get(storey) ?? 0;
-    },
-  }, id));
 }
 
 /**
