@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import * as jspdf from 'jspdf';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { pacOpisOf } from '@bimvoice/ifcsheet';
+import { pacOpisOf, sheetStatusLayout } from '@bimvoice/ifcsheet';
 import { addProjectView, resetProject, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
@@ -130,6 +130,18 @@ describe('the issued PDF', () => {
     for (const n of [2, 3]) assert.match(await pageText(bytes, n), /For tender/, `page ${n}`);
     resetProject();
     assert.doesNotMatch(await pageText(await issued(), 1), /Status/);
+  });
+
+  it('centres the status in its box by the width of the font it is drawn in', async () => {
+    const text = 'Nu se folosește la execuție';
+    const { pdf, close } = await openPdf(await issued({ status: text }));
+    try {
+      const items = (await (await pdf.getPage(2)).getTextContent()).items.flatMap((i) => ('str' in i && i.str === text ? [i] : []));
+      assert.equal(items.length, 1);
+      const middle = ((items[0].transform[4] + items[0].width / 2) / 72) * 25.4;
+      const { x, w } = sheetStatusLayout(useProjectStore.getState().sheets[0], text)!.box!;
+      assert.ok(Math.abs(middle - (x + w / 2)) < 0.2, `${middle} against ${x + w / 2}`);
+    } finally { await close(); }
   });
 
   it('keeps Romanian diacritics in the drawing list, the sheet text and the bookmarks', async () => {

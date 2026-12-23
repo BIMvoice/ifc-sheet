@@ -23,7 +23,7 @@ import { paperOf } from '@/project/sheets';
 import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
-import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
+import { centreInEmbeddedFont, embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
 import { pdfFileId, pdfPageFormat, pdfText, trueSizePage } from '@bimvoice/ifcsheet/pdf-paths';
 import { lineWork, type LineWork } from './pdf-direct';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
@@ -178,6 +178,7 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
   if (parsed.querySelector('parsererror')) throw new Error('The sheet drawing did not parse as SVG.');
   const root = parsed.documentElement as unknown as SVGSVGElement;
   const replaced = useEmbeddedFont(root, embedded);
+  if (embedded) centreInEmbeddedFont(doc, root.querySelectorAll('[data-sheet-status] text'));
   const text = root.textContent ?? '';
   read();
   await drawSheet(doc, oc, root, w, h, labels, undefined, turn);
