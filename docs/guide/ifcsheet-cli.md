@@ -142,6 +142,8 @@ AC20-FZK-Haus.ifc: 1 thing the model lacks
 
 `check` says what the IFC lacks and which drawings get weaker for it: storeys, rooms, materials, quantities, unique GlobalIds. Run it before you build.
 
+A model with no storeys still gets a set: one plan cut at mid-height, the elevations and the sections. `build` says so on stderr, names any element so far from the rest that it was left out of the frame (`--include-far-elements` frames it too), and exits 0. A model with nothing to draw is refused with exit code 1.
+
 - `--json` prints the same as data: `{ file, ready, findings }`.
 - `--project file` also checks the schedules saved in the project. It names an element listed in two parts, or in none.
 

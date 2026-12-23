@@ -15,13 +15,14 @@
  * synced its levels) still frames on the building and not on the site around it.
  */
 
-import { IfcTypeEnum, type SpatialNode } from '@ifc-lite/data';
+import { IfcTypeEnum, isSpatialStructureType, type SpatialNode } from '@ifc-lite/data';
+import type { MeshData } from '@ifc-lite/geometry';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { openingFillingsOf } from './opening-hosts.js';
 import { isOriginMarker } from './origin-marker.js';
 import { siteElementsInBuilding, type BuildingGeometry } from './site-in-building.js';
 import { storeyElementIds } from './storey-elements.js';
-import { predefinedTypeReader } from './terrain.js';
+import { isTerrainPredefinedType, predefinedTypeReader } from './terrain.js';
 
 function storeysIn(node: SpatialNode, wanted: (id: number) => boolean, out: number[] = []): number[] {
   if (node.type === IfcTypeEnum.IfcBuildingStorey && wanted(node.expressId)) out.push(node.expressId);
@@ -44,4 +45,25 @@ export function buildingElementIds(store: IfcDataStore, only?: ReadonlySet<strin
   const all = geometry ? [...ids, ...siteElementsInBuilding(hierarchy, ids, geometry, typeOf, predefined)] : ids;
   // An origin marker is a modelling aid, not the building: it is neither framed nor drawn (`isOriginMarker`).
   return all.filter((id) => !isOriginMarker(store.entities.getTypeName(id), store.entities.getName(id)));
+}
+
+/**
+ * Every element `meshes` draw, once each: what the drawings are cut from when no storey holds any of them (the set is then framed on
+ * the main body, `mainBodyFrame`). Not a spatial element (a site's ground, a room), an opening (a void), terrain or an origin
+ * marker, as on the storeys.
+ */
+export function drawnElementIds(store: IfcDataStore, meshes: readonly MeshData[]): number[] {
+  const predefined = predefinedTypeReader(store);
+  const seen = new Set<number>();
+  const ids: number[] = [];
+  for (const { expressId: id } of meshes) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const type = store.entities.getTypeEnum(id);
+    if (isSpatialStructureType(type) || type === IfcTypeEnum.IfcOpeningElement) continue;
+    if (type === IfcTypeEnum.IfcGeographicElement && isTerrainPredefinedType(predefined(id))) continue;
+    if (isOriginMarker(store.entities.getTypeName(id), store.entities.getName(id))) continue;
+    ids.push(id);
+  }
+  return ids;
 }

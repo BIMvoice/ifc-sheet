@@ -13,11 +13,12 @@
 import { IfcTypeEnum, iterateEffectiveEntities, type SpatialNode } from '@ifc-lite/data';
 import { GeometryProcessor, convertIfcxMeshes, type GeometryResult, type MeshData } from '@ifc-lite/geometry';
 import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, parseIfcx, type IfcDataStore } from '@ifc-lite/parser';
+import { totalYupOffset } from '@ifc-lite/geometry/world-frame';
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
 import { farElementLabel } from './framing.js';
-import { buildingElementIds } from './building-ids.js';
+import { buildingElementIds, drawnElementIds } from './building-ids.js';
 import { holdsStepData } from './ifc-data.js';
 import { fileDamageOf, type FileDamage } from './file-damage.js';
 import { isTerrainMesh } from './contours.js';
@@ -28,6 +29,8 @@ import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootp
 import type { StoreyInput } from './view-defaults.js';
 import { turnedFootprintLookup } from './plan-orientation.js';
 import { buildingFrameOf } from './model-framing.js';
+import { boxOfMeshes, mainBodyFrame, type MainBody } from './main-body.js';
+import { buildingRotationOf } from './building-axis.js';
 import { isPlaceholder, projectNameFromFile } from './title-block-sources.js';
 
 export interface OpenModelOptions {
@@ -68,10 +71,12 @@ export interface OpenedModel {
   storeys: StoreyInput[];
   /** The meshes, in the viewer frame (metres, Y up); empty without geometry. */
   meshes: MeshData[];
-  /** The meshes of the building (`storeyElementIds`: what the storeys contain and the parts aggregated under it, without the site around it, plus what the site or building contains on its footprint, `siteElementsInBuilding`): what the sheets' drawings are cut from. */
+  /** The meshes of the building (`storeyElementIds`: what the storeys contain and the parts aggregated under it, without the site around it, plus what the site or building contains on its footprint, `siteElementsInBuilding`; every element drawn when the storeys hold none, `drawnElementIds`): what the sheets' drawings are cut from. */
   buildingMeshes: MeshData[];
-  /** The box of the building (the elements of `buildingMeshes`, without the small elements far from it, `farElements`) the set is measured on; `null` without geometry or when no storey holds any. */
+  /** The box of the building (the elements of `buildingMeshes`, without the small elements far from it, `farElements`) the set is measured on, or the model's main body (`mainBodyFrame`) when no storey holds any (`outsideStoreys`); `null` when there is nothing to draw. */
   extent: ModelExtent | null;
+  /** No storey holds anything drawn (or there is none), so `buildingMeshes` are every element drawn and `extent` is the main body. Absent otherwise. */
+  outsideStoreys?: true;
   /** Whether the geometry was read (`geometry` was not `false`): without it `extent` is `null` because nothing was measured, which says nothing about whether the model can be drawn. */
   geometryRead: boolean;
   /** The elements the extent leaves out, farthest first; they are still in `meshes`, `buildingMeshes` and the schedules. Empty with `includeFarElements`. */
@@ -141,9 +146,18 @@ function storeysOf(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['
   });
 }
 
-/** The building's elements on `storeys` and on their footprint (`buildingElementIds`, the one reading the app's `buildingFraming` shares). */
-function buildingIds(ds: IfcDataStore, storeys: readonly StoreyInput[], meshes: MeshData[]): number[] {
-  return buildingElementIds(ds, new Set(storeys.flatMap((s) => (s.globalId ? [s.globalId] : []))), { meshes });
+/**
+ * The building's elements on `storeys` and on their footprint (`buildingElementIds`, the one reading the app's `buildingFraming`
+ * shares). When none of them is drawn, every element the model draws (`drawnElementIds`), framed on the model's main body, as the
+ * app's `setExtent` frames it: such a model had no extent and was refused as having no geometry, though it had some.
+ */
+function buildingOf(ds: IfcDataStore, storeys: readonly StoreyInput[], meshes: MeshData[], isTerrain: (m: MeshData) => boolean, bodyOf: () => MainBody): { ids: number[]; body?: MainBody } {
+  const ids = buildingElementIds(ds, new Set(storeys.flatMap((s) => (s.globalId ? [s.globalId] : []))), { meshes });
+  const onStoreys = new Set(ids);
+  if (meshes.some((m) => onStoreys.has(m.expressId))) return { ids };
+  const drawn = drawnElementIds(ds, meshes);
+  // A terrain alone is drawn as contours on the one plan of a model with no storeys (`contourIntervalOf`); a storey's plan takes none.
+  return drawn.length > 0 || (storeys.length === 0 && meshes.some(isTerrain)) ? { ids: drawn, body: bodyOf() } : { ids: [] };
 }
 
 /** The rooms and stairs of `level` and the building's footprint (`project/model-rooms.ts` reads the same from the app's stores). */
@@ -275,11 +289,14 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
  */
 export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['coordinateInfo'] | undefined, options: OpenModelOptions = {}): OpenedModel {
   const storeys = storeysOf(ds, meshes, frame, options.fileName ?? '');
-  const ids = buildingIds(ds, storeys, meshes);
   const includeFarElements = options.includeFarElements === true;
   const typeOf = predefinedTypeReader(ds);
+  const isTerrain = (m: MeshData) => isTerrainMesh(m, typeOf);
+  const { ids, body } = buildingOf(ds, storeys, meshes, isTerrain, () => mainBodyFrame(meshes, {
+    whole: frame?.shiftedBounds ?? boxOfMeshes(meshes), offset: totalYupOffset(frame), rotation: buildingRotationOf(frame?.buildingRotation, meshes), includeFar: includeFarElements,
+  }));
   // The extent, the building's meshes and the foundations' depth by the one rule several models joined are framed by too (`model-framing.ts`).
-  const { extent, far, buildingMeshes, foundationBottom } = buildingFrameOf(meshes, ids, { includeFar: includeFarElements, rotation: frame?.buildingRotation, isTerrain: (m) => isTerrainMesh(m, typeOf) });
+  const { extent, far, buildingMeshes, foundationBottom } = buildingFrameOf(meshes, ids, { includeFar: includeFarElements, rotation: frame?.buildingRotation, isTerrain, ...(body ? { body } : {}) });
   const farElements = far.map((f): FarElementInfo => ({
     expressId: f.key,
     label: farElementLabel({ name: ds.entities.getName(f.key), type: ds.entities.getTypeName(f.key), globalId: ds.entities.getGlobalId(f.key) }),
@@ -293,6 +310,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
     meshes,
     buildingMeshes,
     extent,
+    ...(body ? { outsideStoreys: true as const } : {}),
     geometryRead: options.geometry !== false,
     farElements,
     includeFarElements,
