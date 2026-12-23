@@ -36,7 +36,12 @@ describe.skipIf(missing !== null)('the discipline plans of FZK-Haus on their she
     const source = from === 'joined' ? joined.whole : model;
     const set = generateDefaultSet(source, { now: 0 }) as DefaultSet;
     const top = set.document.views.filter((v): v is PlanProjectView => v.kind === 'plan').sort((a, b) => b.level.elevation - a.level.elevation)[0];
-    const view: PlanProjectView = { ...top, ...(discipline ? { discipline } : {}), ...(discipline === 'roof' ? { cutHeight: 100, viewDepth: 100 } : {}) };
+    // As the app's starters set them up: doors and windows, which draw from their symbols, are off, and a roof plan is cut above the model.
+    const view: PlanProjectView = {
+      ...top,
+      ...(discipline ? { discipline, graphics: { categories: { doors: { visible: false }, windows: { visible: false } } } } : {}),
+      ...(discipline === 'roof' ? { cutHeight: 100, viewDepth: 100 } : {}),
+    };
     const home = set.document.sheets.find((s) => s.viewports?.some((vp) => vp.viewId === top.id))!;
     const sheet = { ...home, viewports: home.viewports!.filter((vp) => vp.viewId === top.id) };
     const document = { ...set.document, views: [view], sheets: [sheet] };
