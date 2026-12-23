@@ -368,7 +368,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
           </CardHost>
           {focusView || tool ? null : <ScheduleFitOffer sheet={sheet} read={scheduleRows} />}
           {adding ? (
-            <div className="absolute inset-x-3 bottom-3 flex justify-center">
+            <div className="pointer-events-none absolute inset-3 flex items-end justify-center [&>*]:pointer-events-auto">
               <AddDrawing
                 onClose={() => setAdding(false)}
                 onSection={() => startTool('sectionline')}

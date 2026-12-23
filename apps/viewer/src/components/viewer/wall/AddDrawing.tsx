@@ -53,8 +53,17 @@ function Choice({ icon, title, hint, disabled, onClick }: { icon: ToolIconName; 
   );
 }
 
+/** What the panel offers. A list longer than the window (the rooms of a block of flats) scrolls here, beside the heading and Close, which stay in view. */
+function Choices({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <div data-add-choices className="-m-1 flex min-w-0 self-stretch overflow-y-auto p-1">
+      <div className={`m-auto flex flex-wrap ${className}`}>{children}</div>
+    </div>
+  );
+}
+
 function Picks({ children }: { children: ReactNode }) {
-  return <div className="flex max-w-[640px] flex-wrap gap-2">{children}</div>;
+  return <Choices className="max-w-[640px] gap-2">{children}</Choices>;
 }
 
 const pick = 'rounded-full border border-sky-300/40 px-4 py-2 text-sky-50 hover:border-sky-300 hover:bg-sky-500/10';
@@ -111,14 +120,14 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
   };
 
   return (
-    <section aria-label={t('wall.add.title')} className="flex items-center gap-8 rounded-2xl border border-sky-300/20 bg-[#0b2348]/95 p-6 shadow-2xl backdrop-blur">
+    <section aria-label={t('wall.add.title')} className="flex max-h-full items-center gap-8 rounded-2xl border border-sky-300/20 bg-[#0b2348]/95 p-6 shadow-2xl backdrop-blur">
       <div className="w-44 shrink-0">
         <h2 className="m-0 text-xl font-light leading-snug text-white">{t('wall.add.title')}</h2>
         <p className="mb-4 mt-3 text-2xs uppercase leading-relaxed tracking-widest text-cyan-400">{t('wall.add.kinds')}</p>
         <button type="button" onClick={step === 'kinds' ? onClose : () => { setStep('kinds'); setDiscipline(null); setCeiling(false); }} className="text-sm text-sky-300 underline-offset-4 hover:underline">{t('wall.add.close')}</button>
       </div>
       {step === 'kinds' ? (
-        <div className="flex max-w-[1000px] flex-wrap gap-4">
+        <Choices className="max-w-[1000px] gap-4">
           <Choice icon="level" title={t('wall.add.plan')} hint={t('wall.add.planHint')} onClick={() => setStep('storey')} disabled={levels.length === 0} />
           <Choice icon="level" title={t('addDrawingKinds.ceiling')} hint={t('addDrawingKinds.ceilingHint')} onClick={() => { setCeiling(true); setStep('storey'); }} disabled={levels.length === 0} />
           <Choice icon="section" title={t('wall.add.section')} hint={t('wall.add.sectionHint')} onClick={onSection} />
@@ -129,7 +138,7 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
           <Choice icon="symbol" title={t('wall.add.drafting')} hint={t('wall.add.draftingHint')} onClick={() => setStep('drafting')} />
           <Choice icon="cube" title={t('cutawayAxo.add')} hint={t('cutawayAxo.addHint')} disabled={levels.length === 0} onClick={() => setStep('cutaway')} />
           <Choice icon="cube" title={t('site.add')} hint={t('site.addHint')} disabled={levels.length === 0} onClick={() => inOneStep(() => { const id = ensureSitePlan(t('site.viewName')); if (id) onView(id); })} />
-        </div>
+        </Choices>
       ) : step === 'discipline' ? (
         <Picks>{DISCIPLINE_IDS.map((id) => <button key={id} type="button" className={pick} onClick={() => pickDiscipline(id)}>{t(`wall.add.discipline.${id}`)}</button>)}</Picks>
       ) : step === 'storey' ? (
