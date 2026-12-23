@@ -12,7 +12,7 @@
  * draw through this, so a sheet looks the same wherever it hangs.
  */
 
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { awaitsPlanSlots, drawnBoundsOf, withPlanSlots, atBelowGround, atDetailLevel, boundsAbout, closedOutlines, resolveBelowGround, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf, withoutHiddenOnShapes } from '@bimvoice/ifcsheet';
@@ -260,10 +260,20 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     ...(holding ? { held: vp.id === sheet.viewports?.[0]?.id ? 'label' as const : 'quiet' as const } : {}),
   }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf, holding, sheet.viewports]);
 
+  // Each auto-fit viewport's box as last drawn. While the sheet's plans are redrawn (`holding`, a cut height changed) none has a drawing in
+  // hand, and the stand-in box (120 × 80 mm) shrank a plan about its centre: a click or an Alt + wheel turn on its edge went past it, and two
+  // of four quick turns were lost (plan-cut-height-drag-451). It keeps the box it had until it is drawn again.
+  const drawnBoxes = useRef(new Map<string, { width: number; height: number }>());
+  useLayoutEffect(() => {
+    for (const vp of sheet.viewports ?? []) {
+      const drawing = drawingOf.get(vp.viewId);
+      if (drawing && autoFits(vp)) drawnBoxes.current.set(vp.id, viewportBox(vp, fittedBounds(vp, drawing.bounds)));
+    }
+  }, [sheet.viewports, drawingOf, fittedBounds]);
   const boxOf = useCallback((v: SheetViewport) => {
     const placed = placedSchedules.get(v.viewId) ?? placedCivil.get(v.viewId) ?? placedLegends.get(v.viewId);
     const drawing = drawingOf.get(v.viewId);
-    return placed ? ('fit' in placed && placed.fit ? { width: placed.fit.box.w, height: placed.fit.box.h } : { width: placed.width, height: placed.height }) : viewportBox(v, drawing ? fittedBounds(v, drawing.bounds) : null);
+    return placed ? ('fit' in placed && placed.fit ? { width: placed.fit.box.w, height: placed.fit.box.h } : { width: placed.width, height: placed.height }) : drawing ? viewportBox(v, fittedBounds(v, drawing.bounds)) : (autoFits(v) && drawnBoxes.current.get(v.id)) || viewportBox(v, null);
   }, [placedSchedules, placedCivil, placedLegends, drawingOf, fittedBounds]);
   // Code outside React (the legend placement) measures the sheet's viewports with this same box (#267).
   useEffect(() => registerViewportBoxes(sheet.id, boxOf), [sheet.id, boxOf]);
