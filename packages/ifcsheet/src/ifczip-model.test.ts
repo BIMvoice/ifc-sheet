@@ -4,7 +4,7 @@
 
 /**
  * An .ifczip is read as the model it holds, as the app opens one. `ifcsheet build` refused it ("could not be read: it holds no IFC
- * data"), and the annotated copy could not be written from one.
+ * data"), and the annotated copy could not be written from one. A zip with no single whole model in it is refused in one sentence.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -12,13 +12,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { strToU8, zipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { strToU8, unzipSync, zipSync } from 'fflate';
+import { afterAll, describe, expect, it } from 'vitest';
 import { buildAnnotatedIfc } from './annotated-ifc.js';
+import { run } from './cli.js';
 import { openModel } from './headless.js';
 
 const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url));
-const BUILDING = new Uint8Array(readFileSync(fileURLToPath(new URL('./__fixtures__/one-building.ifc', import.meta.url))));
+const BUILDING = new Uint8Array(readFileSync(fileURLToPath(new URL('./__fixtures__/wall-joins.ifc', import.meta.url))));
 const ANNOTATED = new Uint8Array(readFileSync(fileURLToPath(new URL('./__fixtures__/annotated-2x3.ifc', import.meta.url))));
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const missing = !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch` (or `bash scripts/build-wasm.sh`)' : null;
@@ -41,7 +42,9 @@ describe.skipIf(missing !== null)('an .ifczip is read as the model it holds', ()
     const view = { viewId: 'v1', name: 'Level 1', scale: 50, storeyGlobalIds: ['0storey000000000000000'], curves: [{ type: 'polyline' as const, points: [{ x: 2, y: 3 }, { x: 2, y: 4 }] }], texts: [] };
     const plain = await buildAnnotatedIfc({ source: ANNOTATED, views: [view] });
     const fromZip = await buildAnnotatedIfc({ source: zipped(ANNOTATED, 'annotated.ifc'), views: [view] });
-    expect(new TextDecoder().decode(fromZip.bytes)).toBe(new TextDecoder().decode(plain.bytes));
+    // The new entities get new GlobalIds in each run.
+    const text = (b: Uint8Array) => new TextDecoder().decode(b).replace(/(=IFC\w+\()'[0-9A-Za-z_$]{22}'/g, "$1'id'");
+    expect(text(fromZip.bytes)).toBe(text(plain.bytes));
   });
 
   describe.skipIf(!existsSync(BIN))('ifcsheet build', () => {
@@ -65,11 +68,57 @@ describe.skipIf(missing !== null)('an .ifczip is read as the model it holds', ()
       expect(r.pdf).toBe(true);
     }, 180_000);
 
-    it('says in one line that a zip with no model in it has nothing to read, with no stack trace', () => {
-      const r = build(zipSync({ 'readme.txt': strToU8('no model here') }));
-      expect(r.code).toBe(1);
-      expect(r.err).toContain('contains no .ifc/.ifcxml entry');
-      expect(r.err).not.toMatch(/^\s+at /m);
-    }, 60_000);
+    it('puts the zip in the handover package as an .ifczip', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-ifczip-'));
+      try {
+        writeFileSync(join(dir, 'model.ifczip'), zipped(BUILDING));
+        const r = spawnSync(process.execPath, [BIN, 'build', join(dir, 'model.ifczip'), '--handover', join(dir, 'h.zip')], { encoding: 'utf8', maxBuffer: 1 << 26 });
+        expect(r.status).toBe(0);
+        const names = Object.keys(unzipSync(new Uint8Array(readFileSync(join(dir, 'h.zip')))));
+        expect(names.filter((n) => /\.ifc/i.test(n))).toEqual([expect.stringMatching(/model\.ifczip$/)]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 180_000);
+  });
+});
+
+/** The model's text with one byte changed inside the compressed data. */
+function flipped(zip: Uint8Array): Uint8Array {
+  const copy = zip.slice();
+  copy[Math.floor(copy.length / 3)] ^= 0x10;
+  return copy;
+}
+
+const DAMAGED = 'This .ifcZIP archive is damaged or cut off, so the model in it could not be read.';
+const REFUSED: [string, () => Uint8Array, string][] = [
+  ['no model in it', () => zipSync({ 'readme.txt': strToU8('no model here') }), 'This .ifcZIP archive contains no .ifc/.ifcxml entry — nothing to parse.'],
+  ['two models in it', () => zipSync({ 'a.ifc': BUILDING, 'b.ifc': BUILDING }), 'This .ifcZIP archive contains 2 model files (a.ifc, b.ifc) — expected exactly one.'],
+  ['its end cut off', () => zipped(BUILDING).slice(0, -40), DAMAGED],
+  ['only its first ten bytes', () => zipped(BUILDING).slice(0, 10), DAMAGED],
+  ['one byte changed', () => flipped(zipSync({ 'model.ifc': BUILDING })), DAMAGED],
+];
+
+describe('an .ifczip that cannot be read is refused in one plain sentence', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-badzip-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  for (const [what, make, sentence] of REFUSED) {
+    for (const command of ['build', 'check', 'rooms', 'check-drawings']) {
+      it(`${command}: ${what}`, async () => {
+        const file = join(dir, 'model.ifczip');
+        writeFileSync(file, make());
+        let err = '';
+        const code = await run([command, file, ...(command === 'build' ? ['--out', join(dir, 'o.pdf')] : [])], { stdout: () => undefined, stderr: (text) => void (err += text) });
+        expect(err).toBe(`ifcsheet: ${command} of model.ifczip failed: ${sentence}\n`);
+        expect(code).toBe(1);
+      });
+    }
+  }
+
+  it('a small zip that unpacks past the limit is refused before the model is read', async () => {
+    const bomb = zipSync({ 'model.ifc': new Uint8Array(20 * 1024 * 1024) });
+    expect(bomb.byteLength).toBeLessThan(100 * 1024);
+    await expect(openModel(bomb, { maxModelBytes: 5 * 1024 * 1024 })).rejects.toThrow('declares an uncompressed size of 20.0 MiB, over the 5.0 MiB limit');
   });
 });

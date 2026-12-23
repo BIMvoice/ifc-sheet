@@ -142,6 +142,8 @@ AC20-FZK-Haus.ifc: 1 thing the model lacks
 
 `check` says what the IFC lacks and which drawings get weaker for it: storeys, rooms, materials, quantities, unique GlobalIds. Run it before you build.
 
+Every command also takes an `.ifczip`: it reads the one model inside. A zip with no model, with more than one, damaged, or unpacking to more than 4 GiB is refused with one sentence and exit code 1.
+
 - `--json` prints the same as data: `{ file, ready, findings }`.
 - `--project file` also checks the schedules saved in the project. It names an element listed in two parts, or in none.
 

@@ -17,6 +17,27 @@
 
 import JSZip from 'jszip';
 
+/** What a person reads when the archive cannot be unpacked, in place of JSZip's own words. */
+const DAMAGED = 'This .ifcZIP archive is damaged or cut off, so the model in it could not be read.';
+const damaged = (cause: unknown): Error => new Error(DAMAGED, { cause });
+
+/** A byte limit as a person reads it: GiB from 1 GiB up, else MiB. */
+const sizeText = (bytes: number): string =>
+  bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GiB` : `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+
+let crcTable: Uint32Array | undefined;
+/** The zip format's CRC-32 of `bytes`. */
+function crc32(bytes: Uint8Array): number {
+  crcTable ??= Uint32Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c;
+  });
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
 /** Little-endian `PK\x03\x04` — the local-file-header signature every
  *  standard zip archive starts with (including .ifcZIP/.bcfzip/.docx/...). */
 const ZIP_MAGIC = 0x04034b50;
@@ -110,7 +131,7 @@ export async function unwrapIfcZipWithLimit(
 ): Promise<ArrayBuffer> {
   if (!isZipBuffer(buffer)) return buffer;
   const { entry } = await openZipModelEntry(buffer, maxUncompressedBytes);
-  const bytes = await extractEntryWithLimit(entry, maxUncompressedBytes);
+  const bytes = await extractModel(entry, maxUncompressedBytes);
   return bytes.buffer as ArrayBuffer;
 }
 
@@ -166,7 +187,7 @@ export async function unwrapIfcZipWithResources(
 ): Promise<IfcZipContents> {
   if (!isZipBuffer(buffer)) return { model: buffer, resources: new Map(), originalResources: new Map(), resourcesIncomplete: false };
   const { zip, entry } = await openZipModelEntry(buffer, maxModelBytes);
-  const modelBytes = await extractEntryWithLimit(entry, maxModelBytes);
+  const modelBytes = await extractModel(entry, maxModelBytes);
   const model = modelBytes.buffer as ArrayBuffer;
 
   const resources = new Map<string, Uint8Array>();
@@ -213,6 +234,22 @@ interface ZipUint8Stream {
   resume(): ZipUint8Stream;
 }
 
+/**
+ * The model entry's bytes, held to the checksum the archive states: a flipped byte mostly inflates to other text of the same length,
+ * which would load as a model with wrong figures in it.
+ */
+async function extractModel(entry: JSZip.JSZipObject, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = await extractEntryWithLimit(entry, limit);
+  } catch (error) {
+    throw error instanceof ZipEntryLimitError ? error : damaged(error);
+  }
+  const stated = (entry as unknown as { _data?: { crc32?: number } })._data?.crc32;
+  if (typeof stated === 'number' && stated >>> 0 !== crc32(bytes)) throw damaged(new Error('checksum mismatch'));
+  return bytes;
+}
+
 /** Inflate incrementally so falsified ZIP metadata cannot bypass the limit. */
 function extractEntryWithLimit(entry: JSZip.JSZipObject, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
@@ -231,7 +268,7 @@ function extractEntryWithLimit(entry: JSZip.JSZipObject, limit: number): Promise
         settled = true;
         stream.pause();
         reject(new ZipEntryLimitError(
-          `This .ifcZIP archive's extracted entry "${entry.name}" exceeds the ${(limit / (1024 * 1024)).toFixed(0)} MiB limit.`,
+          `This .ifcZIP archive's extracted entry "${entry.name}" exceeds the ${sizeText(limit)} limit.`,
         ));
         return;
       }
@@ -267,7 +304,7 @@ async function openZipModelEntry(
   // (the browser streaming path) hand us a SharedArrayBuffer-backed view for
   // large files, which JSZip doesn't declare support for but a Uint8Array
   // over it reads identically to one over a plain ArrayBuffer.
-  const zip = await JSZip.loadAsync(new Uint8Array(buffer));
+  const zip = await JSZip.loadAsync(new Uint8Array(buffer)).catch((error: unknown) => { throw damaged(error); });
   const candidates = Object.values(zip.files).filter(
     (entry) => !entry.dir && isModelEntry(entry.name),
   );
@@ -290,8 +327,8 @@ async function openZipModelEntry(
   if (typeof uncompressedSize === 'number' && uncompressedSize > maxUncompressedBytes) {
     throw new Error(
       `This .ifcZIP archive's model entry "${entry.name}" declares an uncompressed ` +
-      `size of ${(uncompressedSize / (1024 * 1024 * 1024)).toFixed(1)} GiB, over the ` +
-      `${(maxUncompressedBytes / (1024 * 1024 * 1024)).toFixed(1)} GiB limit — refusing to decompress.`,
+      `size of ${sizeText(uncompressedSize)}, over the ` +
+      `${sizeText(maxUncompressedBytes)} limit — refusing to decompress.`,
     );
   }
 
@@ -302,8 +339,9 @@ async function openZipModelEntry(
  * `unwrapIfcZip` for a Node `Buffer`/`Uint8Array` view (CLI/MCP loaders):
  * handles the ArrayBuffer-slice dance for a view that may not span its whole
  * backing buffer, so callers just wrap the result in `Buffer.from(...)`.
+ * `maxUncompressedBytes` lowers the ceiling on the unpacked model, for a server that limits the size of what it opens.
  */
-export async function unwrapIfcZipView(view: Uint8Array): Promise<ArrayBuffer> {
+export async function unwrapIfcZipView(view: Uint8Array, maxUncompressedBytes: number = MAX_UNCOMPRESSED_BYTES): Promise<ArrayBuffer> {
   // Cheap magic-byte check on the view FIRST — the common case is an ordinary
   // non-zip IFC/IFCX/GLB file, and copying the whole (possibly multi-GB)
   // backing buffer just to hand it back unchanged is a wasted full-file
@@ -328,5 +366,5 @@ export async function unwrapIfcZipView(view: Uint8Array): Promise<ArrayBuffer> {
     view.byteOffset,
     view.byteOffset + view.byteLength,
   ) as ArrayBuffer;
-  return unwrapIfcZip(arrayBuffer);
+  return unwrapIfcZipWithLimit(arrayBuffer, maxUncompressedBytes);
 }

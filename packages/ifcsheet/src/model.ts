@@ -40,6 +40,8 @@ export interface OpenModelOptions {
   includeFarElements?: boolean;
   /** The model's file name: the project's name when the IfcProject has no usable Name or LongName (`projectNameOf`). */
   fileName?: string;
+  /** The most bytes a model in an .ifczip may unpack to (default: the parser's 4 GiB). A server that limits what it opens sets it. */
+  maxModelBytes?: number;
 }
 
 /** A small element the views are framed without, because it lies far from the building (`framing.ts`). */
@@ -239,8 +241,10 @@ async function readIfcx(buffer: ArrayBuffer): Promise<{ ds: IfcDataStore; meshes
  */
 export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {}): Promise<OpenedModel> {
   // An .ifczip is read as the model it holds, as the app opens one (`useIfcLoader`); it was refused as holding no IFC data.
-  const plain = new Uint8Array(await unwrapIfcZipView(bytes));
-  const buffer = plain.buffer.slice(plain.byteOffset, plain.byteOffset + plain.byteLength) as ArrayBuffer;
+  const model = await unwrapIfcZipView(bytes, options.maxModelBytes).catch((error: unknown) => { throw new ModelRefusal((error as Error).message); });
+  // The parser keeps the buffer it is given; the caller's bytes stay the caller's.
+  const buffer = model === bytes.buffer ? model.slice(0) : model;
+  const plain = new Uint8Array(buffer);
   let ds: IfcDataStore;
   let meshes: MeshData[] = [];
   let frame: GeometryResult['coordinateInfo'] | undefined;
