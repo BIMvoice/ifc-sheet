@@ -7,7 +7,6 @@
  * data"), and the annotated copy could not be written from one. A zip with no single whole model in it is refused in one sentence.
  */
 
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,15 +14,24 @@ import { fileURLToPath } from 'node:url';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildAnnotatedIfc } from './annotated-ifc.js';
-import { run } from './cli.js';
+import { EXIT, run } from './cli.js';
 import { openModel } from './headless.js';
 
-const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url));
 const BUILDING = new Uint8Array(readFileSync(fileURLToPath(new URL('./__fixtures__/wall-joins.ifc', import.meta.url))));
 const ANNOTATED = new Uint8Array(readFileSync(fileURLToPath(new URL('./__fixtures__/annotated-2x3.ifc', import.meta.url))));
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const missing = !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch` (or `bash scripts/build-wasm.sh`)' : null;
 if (missing) console.warn(`[ifcsheet] skipping the .ifczip model tests: ${missing}`);
+
+const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-ifczip-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+async function ran(argv: string[]): Promise<{ code: number; out: string; err: string }> {
+  let out = '';
+  let err = '';
+  const code = await run(argv, { stdout: (text) => void (out += text), stderr: (text) => void (err += text) });
+  return { code, out, err };
+}
 
 /** The model in a zip, beside a note and a picture, as an exporter packs one. */
 const zipped = (ifc: Uint8Array, name = 'model.ifc') => zipSync({ [name]: ifc, 'readme.txt': strToU8('exported'), 'textures/wood.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]) });
@@ -47,40 +55,16 @@ describe.skipIf(missing !== null)('an .ifczip is read as the model it holds', ()
     expect(text(fromZip.bytes)).toBe(text(plain.bytes));
   });
 
-  describe.skipIf(!existsSync(BIN))('ifcsheet build', () => {
-    const build = (bytes: Uint8Array) => {
-      const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-ifczip-'));
-      try {
-        const file = join(dir, 'model.ifczip');
-        writeFileSync(file, bytes);
-        const r = spawnSync(process.execPath, [BIN, 'build', file, '--out', join(dir, 'a.pdf')], { encoding: 'utf8', maxBuffer: 1 << 26 });
-        return { code: r.status, out: r.stdout, err: r.stderr, pdf: existsSync(join(dir, 'a.pdf')) };
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    };
-
-    it('prints the set of the model inside, with exit 0, where it said the file held no IFC data', () => {
-      const r = build(zipped(BUILDING));
-      expect(r.err).not.toContain('holds no IFC data');
-      expect(r.code).toBe(0);
-      expect(r.out).toMatch(/a\.pdf: \d+ sheets? /);
-      expect(r.pdf).toBe(true);
-    }, 180_000);
-
-    it('puts the zip in the handover package as an .ifczip', () => {
-      const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-ifczip-'));
-      try {
-        writeFileSync(join(dir, 'model.ifczip'), zipped(BUILDING));
-        const r = spawnSync(process.execPath, [BIN, 'build', join(dir, 'model.ifczip'), '--handover', join(dir, 'h.zip')], { encoding: 'utf8', maxBuffer: 1 << 26 });
-        expect(r.status).toBe(0);
-        const names = Object.keys(unzipSync(new Uint8Array(readFileSync(join(dir, 'h.zip')))));
-        expect(names.filter((n) => /\.ifc/i.test(n))).toEqual([expect.stringMatching(/model\.ifczip$/)]);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    }, 180_000);
-  });
+  it('prints the set and the handover package, with the zip in it as an .ifczip, where it said the file held no IFC data', async () => {
+    const file = join(dir, 'model.ifczip');
+    writeFileSync(file, zipped(BUILDING));
+    const { code, out } = await ran(['build', file, '--out', join(dir, 'a.pdf'), '--handover', join(dir, 'h.zip')]);
+    expect(code).toBe(EXIT.ok);
+    expect(out).toMatch(/a\.pdf: \d+ sheets? /);
+    expect(existsSync(join(dir, 'a.pdf'))).toBe(true);
+    const names = Object.keys(unzipSync(new Uint8Array(readFileSync(join(dir, 'h.zip')))));
+    expect(names.filter((n) => /\.ifc/i.test(n))).toEqual([expect.stringMatching(/model\.ifczip$/)]);
+  }, 180_000);
 });
 
 /** The model's text with one byte changed inside the compressed data. */
@@ -100,18 +84,14 @@ const REFUSED: [string, () => Uint8Array, string][] = [
 ];
 
 describe('an .ifczip that cannot be read is refused in one plain sentence', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ifcsheet-badzip-'));
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
-
   for (const [what, make, sentence] of REFUSED) {
     for (const command of ['build', 'check', 'rooms', 'check-drawings']) {
       it(`${command}: ${what}`, async () => {
         const file = join(dir, 'model.ifczip');
         writeFileSync(file, make());
-        let err = '';
-        const code = await run([command, file, ...(command === 'build' ? ['--out', join(dir, 'o.pdf')] : [])], { stdout: () => undefined, stderr: (text) => void (err += text) });
+        const { code, err } = await ran([command, file, ...(command === 'build' ? ['--out', join(dir, 'o.pdf')] : [])]);
         expect(err).toBe(`ifcsheet: ${command} of model.ifczip failed: ${sentence}\n`);
-        expect(code).toBe(1);
+        expect(code).toBe(EXIT.failed);
       });
     }
   }
