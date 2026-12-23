@@ -116,10 +116,11 @@ describe.skipIf(missing !== null)('a model no storey of which holds anything is 
   }, 120_000);
 
   it('the same walls contained nowhere are framed alike', async () => {
-    expect(loose).not.toContain('IFCRELCONTAINEDINSPATIALSTRUCTURE');
-    const model = await openModel(bytes(loose));
+    const [model, contained] = [await openModel(bytes(loose)), await openModel(bytes(text))];
+    const holders = (m: typeof model) => m.dataStore.entityIndex.byType.get('IFCRELCONTAINEDINSPATIALSTRUCTURE') ?? [];
+    expect([[...holders(contained)], [...holders(model)]]).toEqual([[96], []]);
     expect(elementsDrawn(model)).toEqual([48, 57]);
-    expect(model.extent).toEqual((await openModel(bytes(text))).extent);
+    expect(model.extent).toEqual(contained.extent);
   }, 120_000);
 
   it('an element 500 m away does not stretch the frame, is named as left out, and is framed again when asked', async () => {
