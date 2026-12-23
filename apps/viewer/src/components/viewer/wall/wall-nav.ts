@@ -10,6 +10,7 @@
 
 import { create } from 'zustand';
 import { emitWallStepped } from '@/lib/tours/events';
+import { keepDrawn } from '@/wall/wall-view';
 
 export type WallPanel = 'drawer' | 'missing' | 'issue' | 'changed' | 'annotate' | 'schedules' | 'title-block';
 
@@ -33,7 +34,9 @@ export const useWallNav = create<WallNav>()(() => ({ stepped: null, focus: null,
 
 export function stepInto(sheetId: string | null, focus: string | null = null): void {
   useWallNav.setState((s) => ({ stepped: sheetId, focus, visit: s.visit + 1 }));
-  if (sheetId) emitWallStepped(sheetId);
+  if (!sheetId) return;
+  keepDrawn(sheetId);
+  emitWallStepped(sheetId);
 }
 
 /** The control that had focus when the panel in front opened (it replaces the one before's): Esc hands focus back to it. */

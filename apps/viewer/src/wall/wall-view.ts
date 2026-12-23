@@ -90,6 +90,11 @@ export function fillNext(unmeasured: readonly string[] = []): string | null {
   return id;
 }
 
+/** A sheet stepped into keeps its drawing once it is left, as the Wall's own sheets do: one added since the Wall was last up was drawn, then forgotten. */
+export function keepDrawn(sheetId: string): void {
+  useWallView.setState((s) => (s.queue.includes(sheetId) ? s : { queue: [...s.queue, sheetId] }));
+}
+
 /** The drawable views of queued sheets that have not finished generating (ready or failed). */
 export function pendingViews(
   queue: readonly string[],
