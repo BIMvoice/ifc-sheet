@@ -16,6 +16,7 @@ import { readBoqElements, storeSource } from './boq-read.js';
 import { openModel, type OpenedModel } from './model.js';
 import { readProjectFile } from './project-read.js';
 import type { CliIo } from './cli.js';
+import { sayDamage } from './cli-command.js';
 import type { NameLanguage } from './names.js';
 import { commandLanguage } from './cli-language.js';
 import { cliSayFor } from './cli-words.js';
@@ -89,6 +90,7 @@ export async function classify(args: ClassifyArgs, io: CliIo): Promise<number> {
   try { project = readProjectFile(projectText); } catch (error) { io.stderr(`ifcsheet: ${args.project} cannot be used as a project: ${(error as Error).message}\n`); return 1; }
   const language = commandLanguage({ project, ...(args.locale !== undefined ? { locale: args.locale } : {}) }, io);
   const model = await openModel(bytes, { geometry: false });
+  sayDamage(args.model, model, io);
   const out = classifyOutput(args.model, args.project, model, project.classificationMappings, args.system, language);
   if ('error' in out) {
     io.stderr(`ifcsheet: ${out.error}\n`);

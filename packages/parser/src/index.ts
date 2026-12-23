@@ -339,12 +339,11 @@ export class IfcParser {
     buffer: ArrayBuffer | SharedArrayBuffer,
     options: ParseOptions = {},
   ): Promise<IfcDataStore> {
-    const { entityRefs, entityColumns, processed, elapsedMs, scanPath } = await scanColumnarEntities(buffer, options);
+    const { entityRefs, entityColumns, processed, elapsedMs, scanPath, malformedRecordCount } = await scanColumnarEntities(buffer, options);
     parserLog.debug(`Fast scan: ${processed} entities in ${elapsedMs.toFixed(0)}ms (path=${scanPath})`);
 
     // Build columnar structures with on-demand property extraction
-    const dataStore = await parseColumnarInput(buffer, entityColumns ?? entityRefs, options);
-    return dataStore;
+    return Object.assign(await parseColumnarInput(buffer, entityColumns ?? entityRefs, options), { malformedRecordCount });
   }
 }
 
