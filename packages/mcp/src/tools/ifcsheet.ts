@@ -120,7 +120,7 @@ export const ifcsheetOpenModel: Tool = {
 export const ifcsheetGenerateSet: Tool = {
   name: 'ifcsheet_generate_set',
   description:
-    'Lay out the default drawing set of an opened model: a floor plan per storey (one at mid-height when the model has no storeys, said in the result), elevations, and proposed sections, hung on numbered sheets (A-101 plans, A-201/A-202 elevations, A-301 sections). Returns document_id (pass it to ifcsheet_export_pdf), the sheets (number, name, paper, the views on each), the views (kind, level), and the full project document as JSON. Fails if the model has nothing to draw.',
+    'Lay out the default drawing set of an opened model: a floor plan per storey, elevations, and proposed sections, hung on numbered sheets (A-101 plans, A-201/A-202 elevations, A-301 sections). Returns document_id (pass it to ifcsheet_export_pdf), the sheets (number, name, paper, the views on each), the views (kind, level), and the full project document as JSON. Fails if the model has no geometry.',
   scope: 'read',
   inputSchema: {
     type: 'object',
