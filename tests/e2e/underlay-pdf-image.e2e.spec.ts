@@ -43,7 +43,8 @@ async function openPlan(page: Page): Promise<void> {
 async function addUnderlay(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, pdfPage?: number): Promise<void> {
   if (!(await panel(page).isVisible())) await page.getByRole('button', { name: 'Underlay', exact: true }).click();
   if (pdfPage !== undefined) await panel(page).getByRole('spinbutton', { name: 'PDF page' }).fill(String(pdfPage));
-  await panel(page).locator('input[type=file]').setInputFiles(file);
+  // By its name: the panel also holds the DXF underlays' file input (#718).
+  await panel(page).getByRole('button', { name: 'Add a PDF page or an image' }).setInputFiles(file);
 }
 
 /** The share of the picture's pixels that are opaque and dark, read back from what the underlay stored. */
