@@ -103,7 +103,7 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
       joined ? null : storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, joined ? null : model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })),
       // The site a plan is cut from beside the building (#1186): of several models, every model's, the same ground twice once (`joinModels`).
       options.joined ? options.joined.site : siteMeshesOf(model.meshes),
-      joined ? { containers: joined.containers, isRoof: joined.isRoof } : undefined);
+      joined ? { containers: joined.containers, isRoof: joined.isRoof, factsOf: joined.factsOf } : undefined);
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's. They
   // are cut and labelled at heights of the model: the meshes' frame's shift, the RTC offset's Z of a model far from the origin included.
   for (const view of terrain.length > 0 ? doc.views : []) {

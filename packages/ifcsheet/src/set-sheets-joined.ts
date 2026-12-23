@@ -19,6 +19,8 @@ import type { IfcDataStore } from '@ifc-lite/parser';
 import { propertyValueReader } from './colour-scheme-read.js';
 import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
 import { curtainPanelTest } from './curtain-panel.js';
+import { storeFactsReader } from './discipline-plan.js';
+import type { ElementFacts } from './discipline-rule.js';
 import type { DxfSheetOptions } from './dxf-export-options.js';
 import { elementLayerKeyReader } from './dxf-element-name.js';
 import type { ProjectView } from './document.js';
@@ -68,6 +70,8 @@ export interface JoinedReads {
   /** The containers of every model: an element's chain is read in its own model. */
   containers: ContainerIndex;
   isRoof: (mesh: MeshData) => boolean;
+  /** What a discipline plan's rule reads of an element, in its own model. */
+  factsOf(id: number): ElementFacts | null;
   /** Every model's plan symbols, keyed by joined id. */
   symbols(): Map<number, PlanSymbol>;
   /** The door and window symbols of `view`, of every model, by joined id; `buildingMeshes` are the joined building meshes the view is cut from. */
@@ -95,6 +99,7 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
   const indexes = stores.map((store) => containerIndexOf(store));
   const roofs: (ReadonlySet<number> | undefined)[] = [];
   const panels: ((id: number) => boolean)[] = [];
+  const facts = stores.map((store) => storeFactsReader(store));
   const properties = stores.map((store) => headlessPropertiesOf(store));
   const materials = stores.map((store) => headlessMaterialOf(store));
   const sources = stores.map((store) => headlessMaterialSource(store));
@@ -112,6 +117,7 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
     terrain: inElementOrder([...joined.terrain]),
     containers,
     isRoof: (mesh) => inPart(mesh.expressId, false, (part, index, home) => (roofs[index] ??= roofIdsOf(part.model.dataStore)).has(home)),
+    factsOf: (id) => inPart<ElementFacts | null>(id, null, (_part, index, home) => facts[index](home)),
     symbols() {
       const out = new Map<number, PlanSymbol>();
       for (const part of parts) {
