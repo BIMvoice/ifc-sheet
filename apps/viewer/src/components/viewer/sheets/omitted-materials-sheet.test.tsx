@@ -22,7 +22,7 @@ import type { DisciplineId, ProjectSheet, ProjectView, SheetViewport } from '@/p
 import { DraftingView } from '../drafting/DraftingView.js';
 import { useSheetContent, type SheetContent } from './useSheetContent.js';
 
-const BEARING = 20, PARTITION = 30, CONCRETE = 70, FOIL = 71, WOOL = 72;
+const BEARING = 20, PARTITION = 30, CONCRETE = 70, WOOL = 72;
 
 const IFC = `ISO-10303-21;
 HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('layers.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4'));ENDSEC;
