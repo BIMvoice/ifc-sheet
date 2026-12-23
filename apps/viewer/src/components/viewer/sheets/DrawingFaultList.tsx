@@ -95,8 +95,10 @@ export function DrawingFaultList({ nav, skin, onLeave }: Props) {
       </div>
       {busy ? (
         <div className={`${skin.note} flex flex-wrap items-center gap-2`}>
-          <output>{progress ? t(`drawingCheck.progress.${progress.phase}` as TranslationKey, { done: Math.min(progress.done + 1, progress.total), total: progress.total }) : t('drawingCheck.busy')}</output>
+          {/* Cancel leads the row. After the progress line it moved each time the line's width changed, several times a second,
+              and a click aimed at it could land beside it. */}
           <button type="button" className={skin.button} onClick={() => running.current?.abort()}>{t('drawingCheck.cancel')}</button>
+          <output>{progress ? t(`drawingCheck.progress.${progress.phase}` as TranslationKey, { done: Math.min(progress.done + 1, progress.total), total: progress.total }) : t('drawingCheck.busy')}</output>
         </div>
       ) : null}
       {shown.state === 'stopped' && !busy ? <output className={`${skin.note} block`}>{t('drawingCheck.stopped')}</output> : null}
