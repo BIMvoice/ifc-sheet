@@ -44,10 +44,12 @@ const CORNER: P[] = [[4, 0.3], [4, 0], [0, 0], [0, 3], [0.3, 3]];
 
 describe('the fill of a cut outline that is open', () => {
   it('fills across a gap within the tolerance', () => {
-    const { polygons, filled, unfilled } = build(along(wall(0.0005)));
-    expect(polygons).toHaveLength(1);
-    expect(filled).toBeCloseTo(1.2, 2);
-    expect(unfilled).toEqual([]);
+    for (const gap of [0.0005, 0.015]) {
+      const { polygons, filled, unfilled } = build(along(wall(gap)));
+      expect(polygons).toHaveLength(1);
+      expect(filled).toBeCloseTo(1.2, 9);
+      expect(unfilled).toEqual([]);
+    }
   });
 
   it('leaves the fill out across a real gap, and names the segments left to their lines', () => {
@@ -74,6 +76,10 @@ describe('the fill of a cut outline that is open', () => {
     expect(polygons).toHaveLength(1);
     expect(filled).toBeCloseTo(1.2, 2);
     expect(unfilled).toEqual([]);
+  });
+
+  it('does not join two pieces that miss each other by more', () => {
+    expect(build([...along([[0, 0], [4, 0], [4, 0.3]]), ...along([[0, 0.005], [0, 0.3], [3.995, 0.3]])])).toEqual({ polygons: [], filled: 0, unfilled: [0, 1, 2, 3] });
   });
 
   it('fills a closed outline with a loose line on it, wherever the chain starts', () => {

@@ -22,7 +22,7 @@ import {
   ensureCW,
 } from './math.js';
 import { SegmentEnds, segments2D, type ChainSegment as Segment2D } from './segment-ends.js';
-import { closeOutlines, encloses, type Chain } from './open-outlines.js';
+import { closeOutlines, encloses, isOpen, type Chain } from './open-outlines.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -263,7 +263,7 @@ export class PolygonBuilder {
     for (const chain of this.chainsOf(segments2D(segments))) {
       if (chain.points.length >= 3 && (chain.closed || (band && encloses(chain.points)))) add(chain.points);
       else if (band && stitchOpen) fragments.push(chain.points); // too short/degenerate to close alone — stitch it
-      else if (!chain.closed) open.push(chain);
+      else open.push(chain);
     }
 
     if (fragments.length > 0) loops.push(...this.closeOpenBands(fragments));
@@ -286,7 +286,7 @@ export class PolygonBuilder {
 
   /** Whether the section of a whole element, its layers together, closes (across a hairline gap too). */
   private sectionCloses(segments: CutSegment[]): boolean {
-    const opens = (some: CutSegment[]) => this.chainsOf(segments2D(some)).filter((chain) => !chain.closed), open = opens(segments);
+    const opens = (some: CutSegment[]) => this.chainsOf(segments2D(some)).filter(isOpen), open = opens(segments);
     if (!open.some((chain) => encloses(chain.points))) return true;
     const { left } = closeOutlines(open, this.tolerance, (s) => this.chainsOf(s), this.tick);
     return !opens(left.map((i) => segments[i])).some((chain) => encloses(chain.points));

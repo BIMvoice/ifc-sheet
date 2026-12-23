@@ -7,16 +7,20 @@
  *
  * A mesh with a face missing (a scan, a surface model) cuts into chains that do not come back to where they start. Closing
  * such a chain with a straight line fills whatever lies between its ends: for a wall round the corner of a room, the room.
- * So an outline is filled only where it closes: by itself, across a gap no wider than {@link CLOSE_GAP_M}, or without a line
- * that hangs loose from it or lies on it twice. The rest is left to its lines.
+ * So an outline is filled only where it closes: by itself, across a gap no wider than {@link CLOSE_GAP_M}, from pieces whose
+ * ends miss each other by no more than {@link JOIN_GAP_M}, or without a line that hangs loose from it or lies on it twice.
+ * The rest is left to its lines.
  */
 
 import type { Point2D } from './types.js';
 import { point2DDistance, polygonSignedArea } from './math.js';
 import { SegmentEnds, type ChainSegment } from './segment-ends.js';
 
-/** Ends this near, in metres, are one corner that was not modelled exactly: 0.02 mm on paper at 1:50. */
-export const CLOSE_GAP_M = 0.001;
+/** The widest gap, in metres, one outline is closed across: 0.4 mm on paper at 1:50, less than the pen of a cut line. */
+export const CLOSE_GAP_M = 0.02;
+
+/** Ends of two pieces this near, in metres, are one corner that was not modelled exactly. */
+export const JOIN_GAP_M = 0.001;
 
 /** Cut segments chained end to end. */
 export interface Chain {
@@ -25,6 +29,9 @@ export interface Chain {
   members: number[];
   closed: boolean;
 }
+
+/** Whether `chain` is no outline: it does not come back to its start, or only along the same line. */
+export const isOpen = (chain: Chain): boolean => !chain.closed || chain.points.length < 3;
 
 /** Whether `points`, closed with a straight line, enclose anything: a flat chain does not. */
 export const encloses = (points: Point2D[]): boolean => points.length >= 3 && Math.abs(polygonSignedArea(points)) > 1e-9;
@@ -40,7 +47,8 @@ export function closeOutlines(
   const lines = new Map<string, { segment: ChainSegment; members: number[] }>();
   // Two faces on one place cut the same line twice: it is one line. The cells are set off the round numbers corners lie on.
   const cell = (p: Point2D) => `${Math.floor(p.x / (2 * tolerance) + 0.382)},${Math.floor(p.y / (2 * tolerance) + 0.382)}`;
-  for (const chain of joinedAcrossGaps(open, Math.max(CLOSE_GAP_M, tolerance), tick)) {
+  const pieces = joinedAcrossGaps(open.filter((chain) => !chain.closed), Math.max(JOIN_GAP_M, tolerance), tick);
+  for (const chain of [...pieces, ...open.filter((c) => c.closed).map((c) => ({ ...c, points: [...c.points, c.points[0]] }))]) {
     if (chain.closed && encloses(chain.points)) { loops.push(chain.points); continue; }
     chain.members.forEach((member, k) => {
       if (member < 0) return;
@@ -85,7 +93,7 @@ function takeLoop(chain: Chain, tolerance: number): Pick<Chain, 'points' | 'memb
   return null;
 }
 
-/** `chains` joined where an end lies within `gap` of another's, or of the chain's own start (then it is closed). */
+/** `chains` joined where an end lies within `gap` of another's; closed where the ends of what that makes are near enough. */
 function joinedAcrossGaps(chains: readonly Chain[], gap: number, tick?: () => void): Chain[] {
   const spans = chains.map((c): ChainSegment => ({ start: c.points[0], end: c.points[c.points.length - 1], used: false }));
   const ends = new SegmentEnds(spans, gap);
@@ -93,7 +101,7 @@ function joinedAcrossGaps(chains: readonly Chain[], gap: number, tick?: () => vo
   for (let first = ends.firstUnused(); first !== -1; first = ends.firstUnused()) {
     spans[first].used = true;
     const points = [...chains[first].points], members = [...chains[first].members];
-    const closes = () => points.length >= 3 && point2DDistance(points[0], points[points.length - 1]) < gap;
+    const closes = (within = gap) => points.length >= 3 && point2DDistance(points[0], points[points.length - 1]) < within;
     // From the chain's end as far as it goes, then from its start.
     for (const turn of [false, true]) {
       if (closes()) break;
@@ -109,7 +117,7 @@ function joinedAcrossGaps(chains: readonly Chain[], gap: number, tick?: () => vo
         for (let k = 0; k < next.members.length; k++) members.push(next.members[forward ? k : next.members.length - 1 - k]);
       }
     }
-    out.push({ points, members, closed: closes() });
+    out.push({ points, members, closed: closes(Math.max(CLOSE_GAP_M, gap)) });
   }
   return out;
 }
