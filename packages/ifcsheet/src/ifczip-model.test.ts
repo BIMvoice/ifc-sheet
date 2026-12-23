@@ -65,6 +65,16 @@ describe.skipIf(missing !== null)('an .ifczip is read as the model it holds', ()
     const names = Object.keys(unzipSync(new Uint8Array(readFileSync(join(dir, 'h.zip')))));
     expect(names.filter((n) => /\.ifc/i.test(n))).toEqual([expect.stringMatching(/model\.ifczip$/)]);
   }, 180_000);
+
+  it('says of the model inside what it says of a plain file, each once: cut off, and no storeys', async () => {
+    const walls = readFileSync(fileURLToPath(new URL('./__fixtures__/walls-no-storey.ifc', import.meta.url)), 'utf8');
+    const file = join(dir, 'cut.ifczip');
+    writeFileSync(file, zipped(strToU8(walls.slice(0, walls.lastIndexOf('ENDSEC;')))));
+    const { code, err } = await ran(['build', file, '--out', join(dir, 'cut.pdf')]);
+    expect(err).toBe(`ifcsheet: ${file} looks cut off, so the drawings may be incomplete; export it again.\n`
+      + 'ifcsheet: The model has no storeys: one plan is cut at mid-height (1.5 m above its lowest point).\n');
+    expect(code).toBe(EXIT.ok);
+  }, 120_000);
 });
 
 /** The model's text with one byte changed inside the compressed data. */

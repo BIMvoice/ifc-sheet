@@ -1,3 +1,0 @@
-visibilityEmpty.reasons
-visibilityEmpty.reset
-visibilityEmpty.title

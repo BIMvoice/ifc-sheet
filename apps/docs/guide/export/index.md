@@ -24,6 +24,8 @@ To **issue** a set means to send out a numbered version of it. IfcSheet writes t
 
 Your browser saves one PDF. Each sheet is one page.
 
+In the PDF, click a row of the drawing list, or the sheet reference on a section, elevation or detail mark (for example `1 / A-301`), to go to that sheet. A sheet that is not in the issue has no link.
+
 ## Print one sheet
 
 Open a sheet. Select **PDF** or **DXF** in the top bar to save that sheet. You can also press `Ctrl+P` (`⌘P` on a Mac) to print.

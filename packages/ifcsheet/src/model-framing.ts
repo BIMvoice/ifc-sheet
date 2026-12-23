@@ -15,6 +15,7 @@ import type { ModelExtent } from './drawing-set.js';
 import { foundationBottomOf } from './foundation-plan.js';
 import { frameEntities } from './framing.js';
 import { groundReachOf } from './ground-frame.js';
+import { apartFromBody, type MainBody } from './main-body.js';
 import { withSquareFrame } from './plan-orientation.js';
 
 export interface BuildingFrame {
@@ -35,23 +36,26 @@ export interface BuildingFrameOptions {
   rotation?: number | null;
   /** Whether a mesh is terrain (`isTerrainMesh`): the ground the building stands on. */
   isTerrain: (mesh: MeshData) => boolean;
+  /** The main body the set is measured on when no storey holds anything drawn (`mainBodyFrame`), in place of the box of `ids`. */
+  body?: MainBody;
 }
 
 /** The frame of the building whose elements are `ids`, over `meshes` (ids as the meshes carry them). */
 export function buildingFrameOf(meshes: MeshData[], ids: readonly number[], options: BuildingFrameOptions): BuildingFrame {
-  const framing = ids.length && meshes.length ? frameEntities(meshes, ids, { includeFar: options.includeFar }) : null;
+  const { body } = options;
+  const framing = !body && ids.length && meshes.length ? frameEntities(meshes, ids, { includeFar: options.includeFar }) : null;
   // The terrain the building stands on is outside its extent but inside the frame of an elevation and a section, which draw it (#557).
-  const ground = framing ? groundReachOf(meshes.filter(options.isTerrain)) : undefined;
+  const ground = framing || body?.extent ? groundReachOf(meshes.filter(options.isTerrain)) : undefined;
   const framed = framing?.extent ?? null;
-  const far = (framing?.farElements ?? []).map((f) => ({ key: f.key, distance: f.distance }));
+  const far = body ? apartFromBody(meshes, ids, body) : (framing?.farElements ?? []).map((f) => ({ key: f.key, distance: f.distance }));
   const inBuilding = new Set(ids);
   // The building's footprint in a plan square to it: the framed elements, without the far ones the extent leaves out.
   const left = new Set(far.map((f) => f.key));
   // Square to the way the model's walls run, else to the site's rotation (`buildingRotationOf`, which the app reads off the same meshes: a sample model turns its walls, not its site, and another turns its site and its building back against it).
   const framedMeshes = meshes.filter((m) => inBuilding.has(m.expressId) && !left.has(m.expressId));
-  const squared = framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(options.rotation, meshes)) : null;
+  const squared = body ? body.extent : framed ? withSquareFrame(framed, framedMeshes, buildingRotationOf(options.rotation, meshes)) : null;
   const extent = squared && ground ? { ...squared, ground } : squared;
-  // Over the meshes the extent is framed on: a stray footing the framing left out as far away decides no plan's depth.
-  const foundationBottom = foundationBottomOf(framedMeshes);
+  // Over the meshes the extent is framed on: a stray footing the framing left out as far away decides no plan's depth. A main body has no lowest level whose plan would see down to them.
+  const foundationBottom = body ? undefined : foundationBottomOf(framedMeshes);
   return { extent, far, buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)), ...(foundationBottom !== undefined ? { foundationBottom } : {}) };
 }

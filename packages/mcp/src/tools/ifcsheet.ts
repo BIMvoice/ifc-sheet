@@ -145,12 +145,12 @@ export const ifcsheetGenerateSet: Tool = {
       throw new ToolExecutionError({ code: ToolErrorCode.INVALID_INPUT, message: 'Give exactly one of model_id (from ifcsheet_open_model) or ifc_base64 (the file\'s bytes, base64).' });
     }
     const entry = input.ifc_base64 !== undefined ? await openEntry(input, ctx) : getSheetModel(ctx, input.model_id as string);
-    const { generateDefaultSet } = await import('@bimvoice/ifcsheet');
+    const { generateDefaultSet, nothingToDraw, setStartNotes } = await import('@bimvoice/ifcsheet');
     const set = generateDefaultSet(entry.model, typeof input.name === 'string' ? { name: input.name } : {});
     if (!set) {
       throw new ToolExecutionError({
         code: ToolErrorCode.UNSUPPORTED_OPERATION,
-        message: `Model '${entry.id}' has no geometry inside its storeys, so there is nothing to lay a drawing set out on.`,
+        message: `Model '${entry.id}' ${nothingToDraw(entry.model)}.`,
       });
     }
     const stored = addSheetSet(ctx, entry.id, set);
@@ -174,7 +174,7 @@ export const ifcsheetGenerateSet: Tool = {
       ...damageOf(entry).field,
     };
     return okResult(
-      `Laid out ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) with ${views.length} views as ${stored.id}.${damageOf(entry).said} Next: ifcsheet_export_pdf.`,
+      `Laid out ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) with ${views.length} views as ${stored.id}.${damageOf(entry).said}${setStartNotes(entry.model, set.notes).map((n) => ` ${n}`).join('')} Next: ifcsheet_export_pdf.`,
       summary,
     );
   },

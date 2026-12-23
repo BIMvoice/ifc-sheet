@@ -17,8 +17,11 @@
 
 import { isSiteType } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
+import { totalYupOffset } from '@ifc-lite/geometry/world-frame';
+import { buildingRotationOf } from './building-axis.js';
 import { isTerrainMesh } from './contours.js';
 import { farElementLabel } from './framing.js';
+import { boxOfMeshes, mainBodyFrame } from './main-body.js';
 import type { FarElementInfo, OpenedModel } from './model.js';
 import { buildingFrameOf } from './model-framing.js';
 import { predefinedTypeReader } from './terrain.js';
@@ -120,6 +123,8 @@ export function joinModels(host: ModelPart, linked: readonly ModelPart[]): Joine
   const site: MeshData[] = [];
   const sites: MeshData[] = [];
   const buildingIds: number[] = [];
+  // Beside a model whose storeys hold the building, one whose storeys hold nothing adds nothing to it, as in the app (`buildingFraming`).
+  const outsideStoreys = parts.every((p) => p.model.outsideStoreys || !p.model.extent);
   parts.forEach((part, index) => {
     const typeOf = predefinedTypeReader(part.model.dataStore);
     for (const mesh of part.model.meshes) {
@@ -132,6 +137,7 @@ export function joinModels(host: ModelPart, linked: readonly ModelPart[]): Joine
         site.push(joined);
       }
     }
+    if (part.model.outsideStoreys && !outsideStoreys) return;
     // The building's elements of each model, as that model's own opening found them (`buildingElementIds`).
     const seen = new Set<number>();
     for (const mesh of part.model.buildingMeshes) {
@@ -141,10 +147,16 @@ export function joinModels(host: ModelPart, linked: readonly ModelPart[]): Joine
     }
   });
   const isTerrain = new Set(terrain);
+  const { includeFarElements: includeFar, coordinateInfo } = host.model;
+  // The models are meshed in the host's frame, so the host's offset places them all.
+  const body = outsideStoreys && parts.some((p) => p.model.extent) ? mainBodyFrame(meshes, {
+    whole: boxOfMeshes(meshes), offset: totalYupOffset(coordinateInfo), rotation: buildingRotationOf(coordinateInfo?.buildingRotation, meshes), includeFar,
+  }) : undefined;
   const frame = buildingFrameOf(meshes, buildingIds, {
-    includeFar: host.model.includeFarElements,
+    includeFar,
     rotation: host.model.coordinateInfo?.buildingRotation,
     isTerrain: (mesh) => isTerrain.has(mesh),
+    ...(body ? { body } : {}),
   });
   const farElements = frame.far.map((f): FarElementInfo => {
     const part = partOfId(parts, f.key);
@@ -158,6 +170,7 @@ export function joinModels(host: ModelPart, linked: readonly ModelPart[]): Joine
     meshes,
     buildingMeshes: frame.buildingMeshes,
     extent: frame.extent,
+    ...(body ? { outsideStoreys: true as const } : {}),
     geometryRead: parts.every((p) => p.model.geometryRead),
     farElements,
     includeFarElements: host.model.includeFarElements,

@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { useState, useRef, useCallback, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { VIEW_CUBE_SIZE_PX } from './viewcube-box';
 
@@ -27,16 +28,17 @@ const FACE_VIEWS: Record<string, { rx: number; ry: number }> = {
 };
 
 const FACES = [
-  { id: 'front', label: 'FRONT', transform: (h: number) => `translateZ(${h}px)` },
-  { id: 'back', label: 'BACK', transform: (h: number) => `translateZ(${-h}px) rotateY(180deg)` },
-  { id: 'top', label: 'TOP', transform: (h: number) => `translateY(${-h}px) rotateX(90deg)` },
-  { id: 'bottom', label: 'BTM', transform: (h: number) => `translateY(${h}px) rotateX(-90deg)` },
-  { id: 'right', label: 'RIGHT', transform: (h: number) => `translateX(${h}px) rotateY(90deg)` },
-  { id: 'left', label: 'LEFT', transform: (h: number) => `translateX(${-h}px) rotateY(-90deg)` },
-];
+  { id: 'front', labelKey: 'viewCube.front', transform: (h: number) => `translateZ(${h}px)` },
+  { id: 'back', labelKey: 'viewCube.back', transform: (h: number) => `translateZ(${-h}px) rotateY(180deg)` },
+  { id: 'top', labelKey: 'viewCube.top', transform: (h: number) => `translateY(${-h}px) rotateX(90deg)` },
+  { id: 'bottom', labelKey: 'viewCube.bottom', transform: (h: number) => `translateY(${h}px) rotateX(-90deg)` },
+  { id: 'right', labelKey: 'viewCube.right', transform: (h: number) => `translateX(${h}px) rotateY(90deg)` },
+  { id: 'left', labelKey: 'viewCube.left', transform: (h: number) => `translateX(${-h}px) rotateY(-90deg)` },
+] as const;
 
 export const ViewCube = forwardRef<ViewCubeRef, ViewCubeProps>(
   ({ onViewChange, onDrag, rotationX = -25, rotationY = 45 }, ref) => {
+    const { t } = useTranslation();
     const [hovered, setHovered] = useState<string | null>(null);
     const [isMouseDown, setIsMouseDown] = useState(false);
     const dragStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -168,7 +170,7 @@ export const ViewCube = forwardRef<ViewCubeRef, ViewCubeProps>(
             transform: `rotateX(${rotationX}deg) rotateY(${rotationY}deg)`,
           }}
         >
-          {FACES.map(({ id, label, transform }) => (
+          {FACES.map(({ id, labelKey, transform }) => (
             <button
               key={id}
               type="button"
@@ -185,7 +187,7 @@ export const ViewCube = forwardRef<ViewCubeRef, ViewCubeProps>(
               onMouseLeave={() => setHovered(null)}
               onClick={() => handleFaceClick(id)}
             >
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>

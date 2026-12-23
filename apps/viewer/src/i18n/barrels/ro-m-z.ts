@@ -16,6 +16,9 @@ import { miscReachableRo } from '../catalogues/misc-reachable.ro';
 import { mutationPermissionRo } from '../catalogues/mutation-permission.ro';
 import { namesRo } from '../catalogues/names.ro';
 import { planDepthRo } from '../catalogues/plan-depth.ro';
+import { phoneToolsRo } from '../catalogues/phone-tools.ro';
+import { phoneViewRo } from '../catalogues/phone-view.ro';
+import { phoneWebgpuRo } from '../catalogues/phone-webgpu.ro';
 import { placeAllRo } from '../catalogues/place-all.ro';
 import { placedElsewhereRo } from '../catalogues/placed-elsewhere.ro';
 import { planOverheadRo } from '../catalogues/plan-overhead.ro';
@@ -77,6 +80,7 @@ import { viewCoveringsRo } from '../catalogues/view-coverings.ro';
 import { viewFoundationRo } from '../catalogues/view-foundation.ro';
 import { viewTemplatesRo } from '../catalogues/view-templates.ro';
 import { windowPanesRo } from '../catalogues/window-panes.ro';
+import { viewCubeRo } from '../catalogues/view-cube.ro';
 import { viewerShellRo } from '../catalogues/viewer-shell.ro';
 import { visibilityReasonsRo } from '../catalogues/visibility-reasons.ro';
 import { wallArrangeRo } from '../catalogues/wall-arrange.ro';
@@ -134,6 +138,9 @@ export const roMZ = {
   ...officeTemplateRo,
   ...offlineRo,
   ...narrowWindowRo,
+  ...phoneToolsRo,
+  ...phoneViewRo,
+  ...phoneWebgpuRo,
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,
@@ -193,6 +200,7 @@ export const roMZ = {
   ...viewFoundationRo,
   ...viewTemplatesRo,
   ...windowPanesRo,
+  ...viewCubeRo,
   ...viewerShellRo,
   ...visibilityReasonsRo,
   ...wallArrangeRo,

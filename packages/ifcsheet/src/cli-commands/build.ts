@@ -18,6 +18,7 @@ import type { LabelPresetChoice } from '../annotate/views.js';
 import { projectTagAllTypes } from '../labels/label-spec-read.js';
 import { withTypedProjectName } from '../title-block-fields.js';
 import { projectSetOf } from '../project-set.js';
+import { nothingToDraw, setStartNotes } from '../set-start-notes.js';
 import { listSchedulesOn, listTableText } from '../cli-list.js';
 import { PAC_INTERVENTIONS, PAC_MODES, type PacIntervention, type PacMode } from '../pac-set.js';
 import { pacPages, pacTemplateFor } from '../cli-pac.js';
@@ -163,9 +164,10 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const generated = own ?? generateDefaultSet(model, { ...(now === undefined ? {} : { now }), ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(args.name ? { name: args.name } : {}), ...(setTemplate ? { setTemplate } : {}), language, ...(args.pac ? { locale: language } : {}) });
   const set = generated && withTitleBlock(generated, standard);
   if (!set) {
-    io.stderr(`ifcsheet: ${args.model} has no geometry to lay a drawing set out on.\n`);
+    io.stderr(`ifcsheet: ${args.model} ${nothingToDraw(model)}.\n`);
     return EXIT.failed;
   }
+  for (const note of setStartNotes(model, set.notes, language)) io.stderr(`ifcsheet: ${note}\n`);
   // The project's underlays (#457) are printed on the sheets they name. The set built here has its own ids, so one that names a view or sheet this set does not have cannot print: say so.
   const underlays = project?.underlays ?? [];
   // --name is the project's name in the title blocks too (#614): typed, so it wins over the model's.
