@@ -12,7 +12,7 @@
 
 import { IfcTypeEnum, iterateEffectiveEntities, type SpatialNode } from '@ifc-lite/data';
 import { GeometryProcessor, convertIfcxMeshes, type GeometryResult, type MeshData } from '@ifc-lite/geometry';
-import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, parseIfcx, type IfcDataStore } from '@ifc-lite/parser';
+import { IfcParser, buildIfcxDataStore, detectFormat, extractLengthUnitScale, parseIfcx, unwrapIfcZipView, type IfcDataStore } from '@ifc-lite/parser';
 import { totalYupOffset } from '@ifc-lite/geometry/world-frame';
 import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
@@ -44,6 +44,8 @@ export interface OpenModelOptions {
   includeFarElements?: boolean;
   /** The model's file name: the project's name when the IfcProject has no usable Name or LongName (`projectNameOf`). */
   fileName?: string;
+  /** The most bytes a model in an .ifczip may unpack to (default: the parser's 4 GiB). A server that limits what it opens sets it. */
+  maxModelBytes?: number;
 }
 
 /** A small element the views are framed without, because it lies far from the building (`framing.ts`). */
@@ -250,21 +252,25 @@ async function readIfcx(buffer: ArrayBuffer): Promise<{ ds: IfcDataStore; meshes
 }
 
 /**
- * Open an IFC or IFCX model from its bytes (the format is read from the content, `modelFormatOf`): parse it and,
+ * Open an IFC or IFCX model from its bytes, or from an .ifczip holding one (the format is read from the content, `modelFormatOf`): parse it and,
  * for IFC unless asked not to, mesh it with the wasm geometry engine. An IFCX model brings its meshes. In Node the
  * engine reads its `.wasm` from the `@ifc-lite/wasm` package on disk.
  */
 export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {}): Promise<OpenedModel> {
-  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  // An .ifczip is read as the model it holds, as the app opens one (`useIfcLoader`); it was refused as holding no IFC data.
+  const model = await unwrapIfcZipView(bytes, options.maxModelBytes).catch((error: unknown) => { throw new ModelRefusal((error as Error).message); });
+  // The parser keeps the buffer it is given; the caller's bytes stay the caller's.
+  const buffer = model === bytes.buffer ? model.slice(0) : model;
+  const plain = new Uint8Array(buffer);
   let ds: IfcDataStore;
   let meshes: MeshData[] = [];
   let frame: GeometryResult['coordinateInfo'] | undefined;
-  if (modelFormatOf(bytes) === 'ifcx') {
+  if (modelFormatOf(plain) === 'ifcx') {
     const ifcx = await readIfcx(buffer);
     ds = ifcx.ds;
     if (options.geometry !== false) meshes = ifcx.meshes;
   } else {
-    if (!holdsStepData(bytes)) throw new NoIfcData(options.fileName);
+    if (!holdsStepData(plain)) throw new NoIfcData(options.fileName);
     ds = await new IfcParser().parseColumnar(buffer);
     if (options.geometry !== false) {
       const processor = new GeometryProcessor();

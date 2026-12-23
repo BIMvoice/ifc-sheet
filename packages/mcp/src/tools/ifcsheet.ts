@@ -65,7 +65,9 @@ async function modelBytes(input: Record<string, unknown>, ctx: ToolContext): Pro
 /** Opens the model a call carries (file_path or ifc_base64) and enters it in the session. */
 async function openEntry(input: Record<string, unknown>, ctx: ToolContext) {
   const { name, bytes, path } = await modelBytes(input, ctx);
-  const { openModel } = await import('@bimvoice/ifcsheet/headless');
+  const headless = await import('@bimvoice/ifcsheet/headless');
+  // An .ifczip is small until it is unpacked: the server's limit holds for the model inside it too.
+  const openModel = (data: Uint8Array) => headless.openModel(data, { maxModelBytes: ctx.config.maxModelBytes });
   let model;
   let contentHash: string | undefined;
   try {
