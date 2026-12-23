@@ -14,7 +14,7 @@
  */
 
 import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
-import { createSectionConfig, Drawing2DGenerator, inElementOrder, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
+import { createSectionConfig, Drawing2DGenerator, inElementOrder, isSiteType, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
 import type { ElevationDirection, PlanProjectView, ProjectLevel, ProjectView, SectionProjectPlane } from './document.js';
@@ -135,6 +135,11 @@ export function terrainMeshesOf(meshes: readonly MeshData[] | undefined, dataSto
   return (meshes ?? []).filter((m) => isTerrainMesh(m, typeOf));
 }
 
+/** The site's own geometry among `meshes` (the ground an IfcSite is modelled with), which a plan is cut from beside the building. */
+export function siteMeshesOf(meshes: readonly MeshData[] | undefined): MeshData[] {
+  return (meshes ?? []).filter((m) => isSiteType(m.ifcType));
+}
+
 /**
  * The drawing of every view in `views` that has a plane, by view id. Views
  * whose drawing fails are left out and reported through `onError`. A plan
@@ -142,6 +147,7 @@ export function terrainMeshesOf(meshes: readonly MeshData[] | undefined, dataSto
  * hierarchy) scopes a plan's projection to its storey, as the app does.
  * `terrain` (`terrainMeshesOf`) is the ground the building stands on, which `meshes` leave out (#683): a section and a facade
  * elevation are cut from both and drawn with the ground as the app draws it (`drawingWithGround`: the earth cut, the ground line).
+ * `site` (`siteMeshesOf`) is what a plan draws beside the building, as the app's plans show IfcSite; the sheet clips it to the plan.
  */
 export async function generateViewDrawings(
   views: readonly ProjectView[], meshes: MeshData[], levels: readonly ProjectLevel[], extent: ModelExtent,
@@ -152,6 +158,7 @@ export async function generateViewDrawings(
   dataStore: IfcDataStore | null = null,
   /** Called before each view is drawn, with how many are done: the caller's turn (a page repaints, a Cancel is read). What it throws stops the drawing. */
   turn?: (done: number, total: number) => Promise<void> | void,
+  site: readonly MeshData[] = [],
   /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers and the roofs read in each model, in place of `dataStore`'s. */
   reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean },
 ): Promise<Map<string, Drawing2D>> {
@@ -191,7 +198,8 @@ export async function generateViewDrawings(
         const viewMeshes = [...meshesOfView(meshes, view.graphics, containers)];
         const viewTerrain = [...meshesOfView(terrain, view.graphics, containers)];
         const grounded = viewTerrain.length > 0 && (view.kind === 'section' || (view.kind === 'elevation' && !view.interior));
-        const cutFrom = grounded ? [...viewMeshes, ...viewTerrain] : viewMeshes;
+        const viewSite = view.kind === 'plan' ? meshesOfView(site, view.graphics, containers) : [];
+        const cutFrom = grounded ? [...viewMeshes, ...viewTerrain] : viewSite.length > 0 ? inElementOrder([...viewMeshes, ...viewSite]) : viewMeshes;
         const outlineProvider = cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined;
         const cutDrawing = await generator.generate(cutFrom, config, {
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,

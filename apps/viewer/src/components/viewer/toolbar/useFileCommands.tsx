@@ -3,12 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * File-command surface for the ribbon. Owns the Open / Add Model / Refresh
- * flows, hidden file inputs, and global `ifc-lite:*` load events. The ribbon
- * mounts it once, so the window listeners never double-fire.
+ * File-command surface for the ribbon and the IfcSheet face. Has the Open / Add Model / Refresh flows, hidden file
+ * inputs, dialogs and global `ifc-lite:*` events. Both hosts call it and both can be mounted at once, so the
+ * inputs, the window listeners and the dialogs belong to one caller only (`useFileCommandsOwner`); every caller's
+ * buttons reach them.
  */
 
-import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useViewerStore, isIfcxDataStore, type FederatedModel } from '@/store';
 import { useIfcLoader } from '@/hooks/useIfcLoader';
 import { useIfcFederation } from '@/hooks/useIfcFederation';
@@ -30,6 +31,7 @@ import { FederationSetupControls } from '../FederationSetupControls';
 import { FILE_ACCEPT, isModelSidecarFile, isSupportedModelFile } from '@/services/supported-model-files';
 import { captureModelTags, restoreModelTags } from '@/lib/model-tags/carry-over';
 import { offerReload, useReloadModel } from './useReloadModel';
+import { useFileCommandsOwner } from './useFileCommandsOwner';
 
 // FILE_ACCEPT offers `.dxf` while `isSupportedModelFile` rejects it: DXF
 // files are 2D reference underlays, not models, and split off to the DXF
@@ -45,11 +47,8 @@ function isIfcxModelFile(f: File): boolean {
 
 export interface FileCommands {
   /**
-   * Render once inside the toolbar: the two hidden `<input type="file">`
-   * fallbacks plus the Share dialog (when collab is enabled). The dialog
-   * lives here — not in a tab panel — so `ifc-lite:open-share-dialog`
-   * always has a mounted receiver regardless of the active ribbon tab or
-   * collapse state.
+   * Render inside the calling host. Empty unless this caller is the owner, which gets the two hidden
+   * `<input type="file">` fallbacks, the Share dialog (when collab is enabled) and the federation setup controls.
    */
   fileInputs: React.ReactNode;
   /** Open the Share dialog (same path the `ifc-lite:open-share-dialog` event takes). */
@@ -66,10 +65,9 @@ export interface FileCommands {
   hasModelsLoaded: boolean;
 }
 
-export function useFileCommands(): FileCommands {
+export function useFileCommands({ preferOwner = false }: { preferOwner?: boolean } = {}): FileCommands {
   const { t } = useTranslation();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const addModelInputRef = useRef<HTMLInputElement>(null);
+  const isOwner = useFileCommandsOwner(preferOwner);
   // Narrow selectors (#6232 perf): `useIfc()` subscribes to `models` and
   // `geometryResult`, re-rendering the toolbar on every geometry update.
   const { loadFile } = useIfcLoader();
@@ -78,23 +76,21 @@ export function useFileCommands(): FileCommands {
   const clearAllModels = useViewerStore((s) => s.clearAllModels);
   const resetViewerState = useViewerStore((state) => state.resetViewerState);
 
-  // Share dialog host. Owned here (not by a toolbar or tab panel) because
-  // this hook is mounted by RibbonToolbar for the whole session, while its
-  // tab panels unmount on tab switch/collapse — the
-  // `ifc-lite:open-share-dialog` event (RoomPanel's "Create a room") must
-  // always find a live listener.
+  // Share dialog host: the owner, not a tab panel (those unmount on tab switch/collapse), so RoomPanel's
+  // "Create a room" always finds a listener. Every caller opens it through the same event.
   const collabEnabled = useMemo(() => isCollabEnabled(), []);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const openShareDialog = useCallback(() => setShareDialogOpen(true), []);
+  const openShareDialog = useCallback(() => { window.dispatchEvent(new CustomEvent('ifc-lite:open-share-dialog')); }, []);
   useEffect(() => {
-    if (!collabEnabled) return;
+    if (!isOwner || !collabEnabled) return;
     const shareHandler = () => setShareDialogOpen(true);
     window.addEventListener('ifc-lite:open-share-dialog', shareHandler);
     return () => window.removeEventListener('ifc-lite:open-share-dialog', shareHandler);
-  }, [collabEnabled]);
+  }, [isOwner, collabEnabled]);
 
   // Listen for programmatic file-load requests (from command palette recent files)
   useEffect(() => {
+    if (!isOwner) return;
     const handler = (e: Event) => {
       const file = (e as CustomEvent<File>).detail;
       if (file) {
@@ -133,7 +129,7 @@ export function useFileCommands(): FileCommands {
       window.removeEventListener('ifc-lite:add-model', addHandler);
       window.removeEventListener('ifc-lite:load-layer-stack', stackHandler);
     };
-  }, [loadFile, addModel, loadFederatedIfcx]);
+  }, [isOwner, loadFile, addModel, loadFederatedIfcx]);
 
   const hasModelsLoaded = useViewerStore(selectHasModelsLoaded);
 
@@ -219,7 +215,7 @@ export function useFileCommands(): FileCommands {
   // resulting federation can be refreshed. Falls back to the hidden <input>.
   const handleAddModelClick = useCallback(async () => {
     if (!supportsFileSystemAccess()) {
-      addModelInputRef.current?.click();
+      document.getElementById('file-input-add')?.click();
       return;
     }
     const opened = await openIfcFilesWithHandles();
@@ -237,7 +233,7 @@ export function useFileCommands(): FileCommands {
   // without the API fall back to the hidden <input type="file">.
   const handleOpenClick = useCallback(async () => {
     if (!supportsFileSystemAccess()) {
-      fileInputRef.current?.click();
+      document.getElementById('file-input-open')?.click();
       return;
     }
     const picked = await openIfcFilesWithHandles();
@@ -323,16 +319,16 @@ export function useFileCommands(): FileCommands {
   // toolbar's handle-capturing open path runs while user activation is still
   // live — required for the file dialog to actually open on Chrome.
   useEffect(() => {
+    if (!isOwner) return;
     const handler = () => { void handleOpenClick(); };
     window.addEventListener('ifc-lite:open-files', handler);
     return () => window.removeEventListener('ifc-lite:open-files', handler);
-  }, [handleOpenClick]);
+  }, [isOwner, handleOpenClick]);
 
-  const fileInputs = (
+  const fileInputs = isOwner ? (
     <>
       <input
         id="file-input-open"
-        ref={fileInputRef}
         type="file"
         accept={FILE_ACCEPT}
         multiple
@@ -341,7 +337,6 @@ export function useFileCommands(): FileCommands {
       />
       <input
         id="file-input-add"
-        ref={addModelInputRef}
         type="file"
         accept={FILE_ACCEPT}
         multiple
@@ -351,7 +346,7 @@ export function useFileCommands(): FileCommands {
       {collabEnabled && <ShareDialog open={shareDialogOpen} onOpenChange={setShareDialogOpen} />}
       <FederationSetupControls />
     </>
-  );
+  ) : null;
 
   return {
     fileInputs,

@@ -111,7 +111,7 @@ export const shellChromeEn = {
   'shellChrome.layout.openPropertiesAriaLabel': 'Open Properties',
   'shellChrome.layout.closePanelsAriaLabel': 'Close panels',
   'shellChrome.layout.panelsLabel': 'Panels',
-  'shellChrome.layout.openPanelsAriaLabel': 'Open the panel list',
+  'shellChrome.layout.openPanelsAriaLabel': 'Panels: open the panel list',
   'shellChrome.layout.closePanelListAriaLabel': 'Close the panel list',
   'shellChrome.layout.analysisFallback': 'Analysis',
   'shellChrome.layout.dragToResizeAriaLabel': 'Drag to resize or dismiss',

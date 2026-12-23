@@ -16,7 +16,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from '@/i18n';
-import { DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, elevationName, planViewFor, resolvePlanLevel } from '@/project/view-defaults';
+import { DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, elevationName, isPlanOf, planViewFor } from '@/project/view-defaults';
 import { defaultDisciplineLevel, disciplineViewFor, DISCIPLINE_IDS, type DisciplineId } from '@/project/discipline-views';
 import { addProjectView, useProjectStore } from '@/project/project-store';
 import { bodyElevationDefaults } from '@/draft-set/body';
@@ -72,7 +72,7 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
 
   const disciplinePlanOf = (id: DisciplineId, level: ProjectLevel): void => {
     const { views } = useProjectStore.getState();
-    const existing = views.find((v): v is PlanProjectView => v.kind === 'plan' && v.discipline === id && resolvePlanLevel(v, [level]) !== undefined);
+    const existing = views.find((v): v is PlanProjectView => v.kind === 'plan' && v.discipline === id && isPlanOf(v, level, levels));
     inOneStep(() => onView(existing?.id ?? addProjectView(disciplineViewFor(id, level, views))));
   };
   const pickDiscipline = (id: DisciplineId): void => {
@@ -84,7 +84,7 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
     const { views } = useProjectStore.getState();
     const level = levels[index];
     if (discipline) return disciplinePlanOf(discipline, level);
-    const existing = views.find((v): v is PlanProjectView => v.kind === 'plan' && !v.site && !v.discipline && (v.reflected === true) === ceiling && resolvePlanLevel(v, [level]) !== undefined);
+    const existing = views.find((v): v is PlanProjectView => v.kind === 'plan' && !v.site && !v.discipline && (v.reflected === true) === ceiling && isPlanOf(v, level, levels));
     if (existing) {
       onView(existing.id);
       return;

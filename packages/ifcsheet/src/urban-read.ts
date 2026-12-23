@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The models read into `urbanIndicators`' input (#581): one storey per project level (a level spans the models that have it), its
- * footprint from the meshes of what stands on it (`urban-measure.ts`), every room's floor area, and the site area the model states.
+ * The models read into `urbanIndicators`' input (#581): one storey per stated elevation of the plot (`plotLevels`: the levels of
+ * every building at it, a level spanning the models that have it), its footprint from the meshes of what stands on it
+ * (`urban-measure.ts`), every room's floor area, and the site area the model states.
  * Reads only `ScheduleModel`, so the app (its loaded models, edit overlay and GPU-instanced pieces) and `ifcsheet build --project`
  * (one opened model) take the same areas from it. The wasm module must be initialised.
  *
@@ -36,6 +37,7 @@ import { estimatedAreas, type EstimatedAreas } from './room-estimates.js';
 import type { RoomRecord } from './room-schedule.js';
 import type { PlanMesh } from './urban-footprint.js';
 import { measureStoreys, URBAN_FOOTPRINT_CLASSES, type UrbanModelRead } from './urban-measure.js';
+import { plotLevelOf, plotLevels } from './plot-levels.js';
 import type { SpaceInput, StoreyInput } from './urban-indicators.js';
 
 export interface UrbanAreas {
@@ -181,19 +183,21 @@ export function collectUrbanAreas(
   levels: readonly ProjectLevel[], models: readonly ScheduleModel[], storeyOf: StoreyOf = storeyOnLoad(models), read = collectRoomRecords(levels, models, storeyOf),
 ): UrbanAreas {
   // The rule that outlines a level (what stands on it, what counts as unmeasured) is `measureStoreys`; this reads the models for it.
+  // The indicators are per plot: every building's level of one stated elevation is one storey (`plotLevels`).
+  const plot = plotLevels(levels);
   const reads: UrbanModelRead[] = [];
   for (const { modelId, dataStore: store, view, meshesOf } of models) {
     if (!store.spatialHierarchy) continue;
     const levelOf = levelResolver(modelId, store, levels, storeyOf);
     reads.push({
       ids: iterateEffectiveEntityIds(store, view, [...URBAN_FOOTPRINT_CLASSES]),
-      levelOf,
+      levelOf: (id) => plotLevelOf(plot, levelOf(id)),
       isRoofSlab: (id) => enumAttr(store, view ?? undefined, id, 'PredefinedType') === 'ROOF',
       meshesOf: (id) => meshesOf?.(id),
     });
   }
-  const { storeys, assumedInterior } = measureStoreys(levels, reads);
+  const { storeys, assumedInterior } = measureStoreys(plot.levels, reads);
   const { rooms, leftOut } = read;
-  const spaces: SpaceInput[] = rooms.map((r) => ({ storey: r.level, category: r.category, area: r.area }));
+  const spaces: SpaceInput[] = rooms.map((r) => ({ storey: plotLevelOf(plot, r.level), category: r.category, area: r.area }));
   return { storeys, spaces, spacesLeftOut: leftOut, estimated: estimatedAreas(rooms), modelSiteArea: modelSiteArea(models), buildingRefElevation: buildingRefElevation(models), assumedInterior };
 }
