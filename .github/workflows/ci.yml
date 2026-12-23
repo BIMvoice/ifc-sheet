@@ -663,7 +663,8 @@ jobs:
         with:
           name: e2e-test-results-${{ matrix.shard }}
           path: test-results/
-          if-no-files-found: ignore
+          # Only after a failure: with no results (the job failed before the specs ran) this step fails too, as every upload here must.
+          if-no-files-found: error
           retention-days: 7
 
   gates:
