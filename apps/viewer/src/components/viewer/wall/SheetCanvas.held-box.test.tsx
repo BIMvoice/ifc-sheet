@@ -68,7 +68,7 @@ const altWheel = (p: { clientX: number; clientY: number }): WheelEvent => {
     clientX: { value: p.clientX, configurable: true },
     clientY: { value: p.clientY, configurable: true },
   });
-  return e as unknown as WheelEvent;
+  return e;
 };
 const second = (): SheetViewport => {
   const found = useProjectStore.getState().sheets[0]?.viewports?.find((v) => v.id === 'b');
