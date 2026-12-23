@@ -1,1 +1,11 @@
-{ "argv": ["check", "m.ifc", "--status", "For tender"] }
+{
+ "argv": [
+  "check",
+  "m.ifc",
+  "--status",
+  "For tender"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet check has no --status; it is an option of build.\n"
+}
