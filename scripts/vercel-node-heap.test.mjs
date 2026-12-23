@@ -15,6 +15,8 @@ const root = new URL('..', import.meta.url);
 // real file is only consulted when this override is absent.
 const eightGb = 'MemTotal:        8104856 kB\nMemFree:          123456 kB\n';
 const fourGb = 'MemTotal:        4028240 kB\nMemFree:          123456 kB\n';
+// The GitHub runner the deploy workflow builds on.
+const sixteenGb = 'MemTotal:       16374748 kB\nMemFree:          123456 kB\n';
 
 function configuredNodeOptions(overrides = {}, { meminfo = eightGb } = {}) {
   const meminfoPath = join(tmpdir(), `ifc-lite-meminfo-${process.pid}-${Math.random().toString(36).slice(2)}`);
@@ -77,6 +79,13 @@ test('Vercel Node heap budget follows a smaller machine (#5132)', () => {
   assert.equal(configuredNodeOptions({ NODE_OPTIONS: '--max-old-space-size=2000' }, { meminfo: fourGb }), '--max-old-space-size=2000');
   // An unreadable meminfo falls back to the 5 GB default rather than failing.
   assert.equal(configuredNodeOptions({ VERCEL_NODE_HEAP_MEMINFO: '/nonexistent/meminfo' }), '--max-old-space-size=5120');
+});
+
+test('the build command keeps its own 5 GB budget under the 8 GB cap the deploy step gives `vercel build`', () => {
+  // .github/workflows/vercel-deploy.yml gives `vercel build` 8 GB: on Node's default heap it ran out at about 4 GB
+  // compiling the api functions (18, 21 and 22 December). The build command inherits that cap and must not keep it:
+  // vite stays on the 5 GB budget, and has finished before `vercel build` compiles.
+  assert.equal(configuredNodeOptions({ NODE_OPTIONS: '--max-old-space-size=8192' }, { meminfo: sixteenGb }), '--max-old-space-size=5120');
 });
 
 test('Vercel Node heap ignores heap-like text inside another option value (#4990)', () => {

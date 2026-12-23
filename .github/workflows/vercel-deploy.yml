@@ -121,11 +121,17 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel pull --yes --environment=${{ steps.target.outputs.env }} --token="$VERCEL_TOKEN"
 
+      # `vercel build` itself runs on Node's default heap, about 4 GB here. Once the build command is done it compiles the api
+      # functions with TypeScript, and that ran out of heap at about 4,050 MB (exit 134) on 18, 21 and 22 December, so nothing
+      # was published. The runner has 16 GB. The build command (scripts/vercel-build.sh) replaces this cap with its own
+      # 5120 MB budget (scripts/lib/vercel-node-heap.sh), and vite has finished before the TypeScript starts, so the two
+      # heaps are never full at once.
       - name: Build
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NODE_OPTIONS: --max-old-space-size=8192
         run: vercel build ${{ steps.target.outputs.flag }} --token="$VERCEL_TOKEN"
 
       # One archive instead of thousands of files: the free plan allows 5000
