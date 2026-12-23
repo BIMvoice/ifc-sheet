@@ -15,6 +15,7 @@
 
 import { useCallback, useMemo } from 'react';
 import { useViewerStore } from '@/store';
+import { useProjectStore } from '@/project/project-store';
 import { useIfc } from './useIfc';
 import {
   collectStoreys,
@@ -34,10 +35,12 @@ export function useFloorplanView() {
   const openPanelInHome = useViewerStore((s) => s.openPanelInHome);
 
   // Every storey, deduplicated and sorted top-down — the same list the
-  // Section bar's storey menu offers (#5499), from the one collector.
+  // Section bar's storey menu offers (#5499), from the one collector, cut
+  // where the sheet plans of the project's levels cut them.
+  const levels = useProjectStore((s) => s.levels);
   const availableStoreys = useMemo(
-    (): SectionStorey[] => collectStoreys(models, ifcDataStore),
-    [models, ifcDataStore],
+    (): SectionStorey[] => collectStoreys(models, ifcDataStore, levels),
+    [models, ifcDataStore, levels],
   );
 
   // Activate a floorplan view at the given storey elevation

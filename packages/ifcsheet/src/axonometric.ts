@@ -33,7 +33,7 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { ProjectLevel, ProjectView } from './document.js';
 import { generateCameraDrawing } from './camera-drawing.js';
 import { generateCutawayDrawing, type CutawayClip } from './axonometric-cutaway.js';
-import { levelFloorY, sameElevation } from './view-defaults.js';
+import { levelFloorY, resolveLevel } from './view-defaults.js';
 import type { AxonometricPreset, ThreeDProjection, ThreeDProjectView } from './view-3d-types.js';
 
 export { generateCameraDrawing, type CameraDrawing, type CameraDrawingInput } from './camera-drawing.js';
@@ -131,8 +131,8 @@ function scaledDrawing(drawing: Drawing2D, k: number): Drawing2D {
 
 /**
  * What `view` cuts away, in the drawing frame: its storey cut over the level's
- * floor (the loaded level of the same elevation, whose `floorY` is current,
- * else the stored one) and its section box; `null` for an axonometric that
+ * floor (the loaded level it stands for, `resolveLevel`, whose `floorY` is
+ * current, else the stored one) and its section box; `null` for an axonometric that
  * cuts nothing.
  */
 export function cutawayClipOf(view: ThreeDProjectView, levels: readonly ProjectLevel[]): CutawayClip | null {
@@ -141,7 +141,7 @@ export function cutawayClipOf(view: ThreeDProjectView, levels: readonly ProjectL
   const clip: CutawayClip = {};
   if (cutaway.storey) {
     const stored = cutaway.storey.level;
-    const level = levels.find((l) => sameElevation(l.elevation, stored.elevation)) ?? stored;
+    const level = resolveLevel(stored, levels) ?? stored;
     clip.cutY = levelFloorY(level) + cutaway.storey.cutHeight;
   }
   if (cutaway.box) clip.box = cutaway.box;

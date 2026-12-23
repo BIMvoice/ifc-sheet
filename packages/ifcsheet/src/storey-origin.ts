@@ -11,8 +11,9 @@
  */
 
 import { firstProjAxis } from '@ifc-lite/data';
-import { ifcToViewerAxes } from '@ifc-lite/geometry/world-frame';
+import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
 import type { IfcDataStore } from '@ifc-lite/parser';
+import { renderHeightDatum } from './model-height.js';
 
 export interface Point3 {
   x: number;
@@ -116,17 +117,23 @@ export function resolveStoreyOriginMeters(store: IfcDataStore, storeyId: number,
 }
 
 /**
- * A storey's floor in the frame its model's meshes are in (`ProjectLevel.floorY`):
- * the Z of its placement less the origin shift and RTC offset that frame
- * subtracts (`renderY = ifcZ - originShift.y - rtc.z`). `null` when the
- * placement chain does not resolve, so the level keeps its `Elevation`.
+ * A storey's floor: its model height (`floorZ`, the Z of its placement, metres) and where that is in the frame its model's meshes are
+ * in (`floorY`, `ProjectLevel.floorY`): the placement's Z less the origin shift and RTC offset that frame subtracts
+ * (`renderY = ifcZ - originShift.y - rtc.z`, `renderHeightDatum`). `null` without a frame or when the placement chain does not
+ * resolve, so the level keeps its `Elevation`.
  */
-export function storeyFloorY(
-  store: IfcDataStore, storeyId: number, lengthUnitScale: number,
-  frame: { originShift?: { y: number }; wasmRtcOffset?: { x: number; y: number; z: number } } | undefined,
-): number | null {
+export function storeyFloor(
+  store: IfcDataStore, storeyId: number, lengthUnitScale: number, frame: RenderFrameInfo | null | undefined,
+): { floorY: number; floorZ: number } | null {
   if (!frame) return null;
   const origin = resolveStoreyOriginMeters(store, storeyId, lengthUnitScale);
   if (!origin || !Number.isFinite(origin.z)) return null;
-  return origin.z - (frame.originShift?.y ?? 0) - ifcToViewerAxes(frame.wasmRtcOffset ?? { x: 0, y: 0, z: 0 }).y;
+  return { floorY: origin.z - renderHeightDatum(frame), floorZ: origin.z };
+}
+
+/** A storey's floor in the frame its model's meshes are in (`ProjectLevel.floorY`, {@link storeyFloor}); `null` when it has none. */
+export function storeyFloorY(
+  store: IfcDataStore, storeyId: number, lengthUnitScale: number, frame: RenderFrameInfo | null | undefined,
+): number | null {
+  return storeyFloor(store, storeyId, lengthUnitScale, frame)?.floorY ?? null;
 }

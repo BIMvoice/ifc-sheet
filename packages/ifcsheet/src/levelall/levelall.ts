@@ -24,7 +24,7 @@ export interface LevelAllInputs {
   kind: 'plan' | 'section' | 'elevation' | null;
   /** The model elements the view shows, by outline. */
   elements: readonly { ring: readonly Pt[] }[];
-  levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY'>[];
+  levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'>[];
   /** The drafts already on the view. */
   existing: readonly DraftEntity[];
   /** The boxes the annotations among the drafts fill (the app's `rectsOf`). */

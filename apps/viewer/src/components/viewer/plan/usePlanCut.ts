@@ -33,7 +33,7 @@ import type { Workplane } from '@/lib/commands/modeling/types';
 import { displayedTranslation, placementFor, type PlacementState } from '@/lib/model-placement/state';
 import { modelPointToWorkspacePoint, workspacePointToModelFrame, type PointPlacement } from '@/lib/model-placement/rotation';
 import { effectiveStoreyElevation, effectiveStoreyIds } from '@/lib/commands/modeling/effective-storeys';
-import { defaultPlanCutHeight, DEFAULT_PLAN_CUT_HEIGHT_M } from '@bimvoice/ifcsheet';
+import { defaultPlanCutHeight, DEFAULT_PLAN_CUT_HEIGHT_M, storeyBuildingKeys } from '@bimvoice/ifcsheet';
 import { fromRenderTranslation, toRenderTranslation } from '@/lib/model-placement/translation';
 
 export const PLAN_CUT_DEBOUNCE_MS = 150;
@@ -207,17 +207,25 @@ export function modelPlacementOf(placements: PlacementState, modelId: string): P
 /**
  * The cut height above `storeyId`'s floor, metres: the sheet plans' rule
  * (`defaultPlanCutHeight`, 1.2 m, lower when the next storey is close, #256)
- * over the storeys the model's live session holds. A storey the model cannot
- * place keeps the plain default.
+ * over the storeys the model's live session holds. Only the next storey of
+ * the same IfcBuilding counts, as on the sheets: each storey carries the key
+ * of its building (`storeyBuildingKeys`), and a storey created in this session,
+ * under no building of the parsed file, goes with any. A storey the model
+ * cannot place keeps the plain default.
  */
 export function storeyPlanCutHeight(store: IfcDataStore, view: MutablePropertyView | null | undefined, storeyId: number): number {
   const elevation = (id: number): number | null => {
     try { return effectiveStoreyElevation(store, view, id) ?? null; } catch { return null; }
   };
+  const buildings = storeyBuildingKeys(store);
+  const levelOf = (id: number, e: number) => {
+    const key = buildings.get(id);
+    return { elevation: e, ...(key !== undefined ? { buildingKey: key } : {}) };
+  };
   const own = elevation(storeyId);
   if (own === null || !Number.isFinite(own)) return DEFAULT_PLAN_CUT_HEIGHT_M;
-  const levels = effectiveStoreyIds(store, view).flatMap((id) => { const e = elevation(id); return e !== null && Number.isFinite(e) ? [{ elevation: e }] : []; });
-  return defaultPlanCutHeight({ elevation: own }, levels);
+  const levels = effectiveStoreyIds(store, view).flatMap((id) => { const e = elevation(id); return e !== null && Number.isFinite(e) ? [levelOf(id, e)] : []; });
+  return defaultPlanCutHeight(levelOf(storeyId, own), levels);
 }
 
 /**

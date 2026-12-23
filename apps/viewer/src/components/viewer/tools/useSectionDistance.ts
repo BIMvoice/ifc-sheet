@@ -20,6 +20,7 @@
 import { useCallback, useMemo } from 'react';
 import type { CoordinateInfo } from '@ifc-lite/geometry';
 import { useViewerStore } from '@/store';
+import { useProjectStore } from '@/project/project-store';
 import { usePlacementCoordinateInfo } from '@/hooks/usePlacementCoordinateInfo';
 import { setAlignmentDistance } from '@/lib/section/alignment-controller';
 import {
@@ -87,7 +88,9 @@ export function useSectionDistance(): SectionDistance {
     () => sectionAxisRange(placed?.shiftedBounds ?? null, sectionPlane.axis),
     [placed, sectionPlane.axis],
   );
-  const storeys = useMemo(() => collectStoreys(models, ifcDataStore), [models, ifcDataStore]);
+  // The project's levels say which storeys are one building's and where the sheet plans cut them.
+  const levels = useProjectStore((s) => s.levels);
+  const storeys = useMemo(() => collectStoreys(models, ifcDataStore, levels), [models, ifcDataStore, levels]);
 
   const cutAtStorey = useCallback((storey: SectionStorey) => {
     const state = useViewerStore.getState();

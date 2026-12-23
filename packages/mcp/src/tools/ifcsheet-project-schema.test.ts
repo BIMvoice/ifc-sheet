@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION } from '@bimvoice/ifcsheet';
 import { projectSchema } from './ifcsheet-project-schema.js';
@@ -51,6 +52,20 @@ describe('the project schema against the engine\'s types', () => {
     ['NumberingScheme', () => schema.properties!.sheetNumbering],
   ])('has the properties of %s', (name, node) => {
     expect(keysOf(node())).toEqual(interfaceKeys(name).sort());
+  });
+  // #1188 gave a level floorZ, buildingKey and storeyName, derived like floorY and never saved: a level written without them still
+  // validates, one with them validates, and each says what it is, so a model writing a project does not put a height of the model
+  // into floorY or a drawing-frame Y into floorZ.
+  it('takes a level saved without its derived floorY, floorZ, buildingKey and storeyName, and says what each is', () => {
+    const level = schema.properties!.views.items!.properties!.level as Node & { required?: string[] };
+    const validate = new Ajv2020({ strict: false }).compile(level);
+    const saved = { name: 'EG', elevation: 0, storeyGlobalIds: ['2O2Fr$t4X7Zf8NOew3FLOH'] };
+    expect(validate(saved), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...saved, floorY: -0.15, floorZ: 102.35, buildingKey: 'a.ifc#41', storeyName: 'EG' }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...saved, floorZ: '102.35' })).toBe(false);
+    const derived = ['floorY', 'floorZ', 'buildingKey', 'storeyName'];
+    expect(derived.filter((k) => level.required?.includes(k))).toEqual([]);
+    for (const k of derived) expect((level.properties![k] as { description?: string }).description, k).toMatch(/^Derived: /);
   });
   it('has the properties of every view kind', () => {
     expect(keysOf(schema.properties!.views.items)).toEqual(viewKeys);

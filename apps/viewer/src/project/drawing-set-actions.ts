@@ -32,9 +32,9 @@ import { seedProjectTitleBlock } from './sheets';
 import { ensureViewTemplates } from './view-template-start';
 import { getLocale, resolve, resolveName } from '@/i18n/registry';
 import { nameLanguageOf } from '@bimvoice/ifcsheet/names';
-import { ELEVATION_DIRECTIONS, defaultPlanCutHeight, defaultViews, elevationName, freshProjectId, sameElevation } from './view-defaults';
+import { ELEVATION_DIRECTIONS, defaultPlanCutHeight, defaultViews, elevationName, freshProjectId, levelsWithoutPlan } from './view-defaults';
 import { proposeSections, type SectionProposal } from './section-proposals';
-import type { PlanProjectView, ProjectLevel, ProjectSchedule, ProjectSheet, SectionProjectView, SheetTemplate, TemplateSeries } from './types';
+import type { PlanProjectView, ProjectSchedule, ProjectSheet, SectionProjectView, SheetTemplate, TemplateSeries } from './types';
 
 // The ground plan lives with the set's pure layout (`drawing-set.ts`), so the drafting marks can read it without this module's store.
 export { groundPlan } from './drawing-set';
@@ -157,12 +157,12 @@ export interface EnsureOptions {
   setTemplate?: SetTemplate;
 }
 
-/** One plan per storey that has none yet; a model with no storeys gets one cut at mid-height. */
+/**
+ * One plan per level no plan is of yet (`levelsWithoutPlan`, as the engine's `Planner.plans`: two buildings' storeys of one
+ * stated elevation at different heights are two levels, each with its plan); a model with no storeys gets one cut at mid-height.
+ */
 function ensurePlans(extent: AxisBounds, report: EnsureReport): void {
-  const levels: ProjectLevel[] = [];
-  for (const level of [...state().levels].sort((a, b) => a.elevation - b.elevation)) {
-    if (!levels.some((l) => sameElevation(l.elevation, level.elevation))) levels.push(level);
-  }
+  const { levels } = state();
   if (levels.length === 0) {
     if (state().views.some((v) => v.kind === 'plan')) return;
     const height = Math.round(((extent.max.y - extent.min.y) / 2) * 10) / 10;
@@ -171,12 +171,11 @@ function ensurePlans(extent: AxisBounds, report: EnsureReport): void {
     report.viewsAdded++;
     return;
   }
-  for (const level of levels) {
-    if (state().views.some((v) => v.kind === 'plan' && sameElevation(v.level.elevation, level.elevation))) {
-      report.viewsExisting++;
-      continue;
-    }
-    addProjectView({ kind: 'plan', name: level.name, cutHeight: defaultPlanCutHeight(level, state().levels), level: { name: level.name, elevation: level.elevation, storeyGlobalIds: [...level.storeyGlobalIds] }, orientation: 'building' });
+  const plans = state().views.filter((v): v is PlanProjectView => v.kind === 'plan');
+  const missing = levelsWithoutPlan(plans, [...levels].sort((a, b) => a.elevation - b.elevation));
+  report.viewsExisting += levels.length - missing.length;
+  for (const level of missing) {
+    addProjectView({ kind: 'plan', name: level.name, cutHeight: defaultPlanCutHeight(level, levels), level: { name: level.name, elevation: level.elevation, storeyGlobalIds: [...level.storeyGlobalIds] }, orientation: 'building' });
     report.viewsAdded++;
   }
 }

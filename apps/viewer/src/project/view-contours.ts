@@ -11,7 +11,7 @@
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { GeometryResult, MeshData } from '@ifc-lite/geometry';
-import { layoutContourLabels, withContours } from '@bimvoice/ifcsheet';
+import { layoutContourLabels, withModelContours } from '@bimvoice/ifcsheet';
 import { geometryOfView } from './view-element-filter';
 import { terrainTester } from './terrain-elements';
 import { inModelOrder } from '@/lib/drawing/generation/model-order';
@@ -40,7 +40,8 @@ export function withViewContours<T extends Drawing2D>(
   shown?: { scale: number; locale: SheetLocale },
 ): T {
   if (view?.kind !== 'plan') return drawing;
-  // An IFC terrain follows the view's containers; a LandXML surface has none and is always drawn.
-  const out = withContours(drawing, view, terrainMeshes(models, geometryOfView(geometry, view?.graphics)?.meshes), geometry?.coordinateInfo?.originShift?.y ?? 0);
+  // An IFC terrain follows the view's containers; a LandXML surface has none and is always drawn. The contours are at heights of the
+  // model, the meshes' frame's shift added back, by the function the headless sheets call (`withModelContours`, `set-sheets.ts`).
+  const out = withModelContours(drawing, view, terrainMeshes(models, geometryOfView(geometry, view?.graphics)?.meshes), geometry?.coordinateInfo);
   return shown && out !== drawing ? layoutContourLabels(out, shown.scale, shown.locale).drawing : out;
 }

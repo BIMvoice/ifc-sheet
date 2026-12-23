@@ -21,7 +21,8 @@ import { buildingElementIds } from './building-ids.js';
 import { holdsStepData } from './ifc-data.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
-import { storeyFloorY } from './storey-origin.js';
+import { storeyFloor } from './storey-origin.js';
+import { storeyBuildings } from './storey-buildings.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
 import type { StoreyInput } from './view-defaults.js';
 import { turnedFootprintLookup } from './plan-orientation.js';
@@ -113,22 +114,26 @@ function lengthUnitScaleOf(ds: IfcDataStore): number {
 /**
  * The model's storeys as the app's level list reads them: every storey of the
  * spatial hierarchy, unsorted, each with its floor in the meshes' frame
- * (`floorY`) when its placement resolves. `Elevation` alone is not that
+ * (`floorY`) when its placement resolves, and the building it stands in, with
+ * its footprint on the meshes (`storeyBuildings`, the file named `model`). `Elevation` alone is not the floor's
  * height: a model that keeps its real height in the site's placement (the
  * a second large model (6 sheets): RefElevation 131.2 m) is meshed at it, and a plan cut at
  * `elevation + 1.2` would pass below the whole building.
  */
-function storeysOf(ds: IfcDataStore, frame: GeometryResult['coordinateInfo'] | undefined): StoreyInput[] {
+function storeysOf(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['coordinateInfo'] | undefined, model: string): StoreyInput[] {
   const hierarchy = ds.spatialHierarchy;
   if (!hierarchy) return [];
   const unit = lengthUnitScaleOf(ds);
+  const buildings = storeyBuildings(ds, model, { meshes });
   return [...hierarchy.byStorey.keys()].map((id) => {
-    const floorY = storeyFloorY(ds, id, unit, frame);
+    const floor = storeyFloor(ds, id, unit, frame);
+    const building = buildings.get(id);
     return {
       name: ds.entities.getName(id) || `Storey #${id}`,
       elevation: hierarchy.storeyElevations.get(id) ?? 0,
       globalId: ds.entities.getGlobalId(id) || undefined,
-      ...(floorY !== null ? { floorY } : {}),
+      ...(floor ?? {}),
+      ...(building !== undefined ? { building } : {}),
     };
   });
 }
@@ -265,7 +270,7 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
  * its own stores (#994), so the two lay a set out on the same extent. `meshes` are in the frame `frame` says (absent for IFCX).
  */
 export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['coordinateInfo'] | undefined, options: OpenModelOptions = {}): OpenedModel {
-  const storeys = storeysOf(ds, frame);
+  const storeys = storeysOf(ds, meshes, frame, options.fileName ?? '');
   const ids = buildingIds(ds, storeys, meshes);
   const includeFarElements = options.includeFarElements === true;
   const typeOf = predefinedTypeReader(ds);

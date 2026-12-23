@@ -199,6 +199,7 @@ viewStyler: value
 viewportHiddenLayers: value
 withContours: value
 withCoveringsMark: value
+withModelContours: value
 withRule: value
 withoutElements: value
 withoutHiddenOnShapes: value

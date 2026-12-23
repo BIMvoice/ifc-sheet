@@ -17,7 +17,7 @@ import { toast } from '@/components/ui/toast';
 import { useViewerStore } from '@/store';
 import { modelLevels, removeModelLevel, renameModelLevel, type ModelLevel } from '@/project/model-levels';
 import { addProjectView, useProjectStore } from '@/project/project-store';
-import { defaultPlanCutHeight, resolvePlanLevel, sameElevation } from '@/project/view-defaults';
+import { defaultPlanCutHeight, isPlanOf, sameLevel } from '@/project/view-defaults';
 import { openProjectView } from '@/project/open-view';
 import type { PlanProjectView } from '@/project/types';
 import { ProjectFolderRow, ProjectItemRow } from './ProjectTreeRow';
@@ -29,8 +29,9 @@ interface Row extends ModelLevel {
 
 function openLevelPlan(level: Row): void {
   const { views, levels } = useProjectStore.getState();
-  const projectLevel = levels.find((l) => (level.globalId && l.storeyGlobalIds.includes(level.globalId)) || sameElevation(l.elevation, level.elevation));
-  const plan = views.find((v): v is PlanProjectView => v.kind === 'plan' && !v.discipline && !!projectLevel && resolvePlanLevel(v, [projectLevel]) === projectLevel);
+  // The level that holds the storey, else the one it is (`sameLevel`): of two buildings' storeys at one stated elevation, its own.
+  const projectLevel = levels.find((l) => !!level.globalId && l.storeyGlobalIds.includes(level.globalId)) ?? levels.find((l) => sameLevel(l, level));
+  const plan = views.find((v): v is PlanProjectView => v.kind === 'plan' && !v.discipline && !!projectLevel && isPlanOf(v, projectLevel, levels));
   if (plan) {
     openProjectView(plan.id);
     return;

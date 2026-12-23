@@ -19,13 +19,13 @@ import type { ProjectLevel } from '../document.js';
 import { levelLabel, storeyNameOf } from '../level-names.js';
 import { tableWidthEm } from '../text-advance.js';
 import type { SheetLocale } from '../units-and-numbers.js';
-import { levelFloorY } from '../view-defaults.js';
+import { floorAboveDatum, projectDatum } from '../level-datum.js';
 
 export type LevelShape = Extract<AnnotationShape, { type: 'level' }>;
 
 export interface LevelsInput {
-  /** The storeys of the project: name and elevation (metres). */
-  levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY'>[];
+  /** The storeys of the project: name, elevation and floor (metres). */
+  levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'>[];
   /** The width of a line of text in ems (the app measures with the browser's font); absent: the engine's width table. */
   widthOf?: (line: string) => number;
   /** +1 when drawing x grows rightward on the paper, -1 when the view is mirrored (a side cut): the symbol's long side and the label run toward paper right. Absent: +1. */
@@ -41,8 +41,9 @@ export interface LevelsInput {
   textHeight: number;
   /**
    * The height a drawing point stands for (metres): the view's own reading (`levelAt`), the one a mark reads once it is dragged. A
-   * section's drawing y is measured from its plane's origin, not from the model's zero, so a level's height is not its drawing y (#675).
-   * Absent: the drawing's y is the height.
+   * section's drawing y is measured from its plane's origin, not from the model's zero, so a level's height is not its drawing y (#675);
+   * and it is a height above the project's ±0.00 (`levelMarkAt`: the meshes' frame's shift added back, the datum taken off), the
+   * frame each level's floor is placed in (`floorAboveDatum`). Absent: the drawing's y is the height.
    */
   heightAt?: (p: Pt) => number;
   /** Drawing units per paper millimetre. */
@@ -81,6 +82,24 @@ function room(side: 'left' | 'right', input: LevelsInput): number {
   return side === 'left' ? b.x0 - Math.max(...beside.map((r) => r.x1)) : Math.min(...beside.map((r) => r.x0)) - b.x1;
 }
 
+/**
+ * Each level's key, saved with its mark (`levelAll`): `level:` and its stated Elevation in centimetres, the key LEVELALL has always
+ * given it. Two buildings' storeys of one Elevation stand at two floors and are two marks: the lowest keeps the key and each higher
+ * one takes `:2`, `:3` after it, so no mark made before loses its key.
+ */
+function levelKeys(levels: LevelsInput['levels'], datum: number | null): string[] {
+  const order = levels.map((l, i) => ({ i, at: floorAboveDatum(l, datum) })).sort((p, q) => p.at - q.at || p.i - q.i);
+  const taken = new Map<string, number>();
+  const keys: string[] = [];
+  for (const { i } of order) {
+    const key = `level:${Math.round(levels[i].elevation * 100)}`;
+    const n = (taken.get(key) ?? 0) + 1;
+    taken.set(key, n);
+    keys[i] = n === 1 ? key : `${key}:${n}`;
+  }
+  return keys;
+}
+
 export function planLevels(input: LevelsInput): LevelsPlan {
   const { bounds: b, textHeight: h } = input;
   const side = room('left', input) > room('right', input) ? 'left' : 'right';
@@ -91,8 +110,10 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const h0 = heightAt({ x: edge, y: 0 });
   const slope = heightAt({ x: edge, y: 1 }) - h0;
   const yOf = (height: number): number => (Math.abs(slope) < 1e-9 ? height : (height - h0) / slope);
+  const datum = projectDatum(input.levels);
+  const keys = levelKeys(input.levels, datum);
   const heights: { key: string; y: number }[] = [
-    ...input.levels.map((l) => ({ key: `level:${Math.round(l.elevation * 100)}`, y: yOf(levelFloorY(l)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
+    ...input.levels.map((l, i) => ({ key: keys[i], y: yOf(floorAboveDatum(l, datum)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
     { key: 'top', y: b.y1 },
   ].sort((p, q) => p.y - q.y);
   const widthOf = input.widthOf ?? tableWidthEm;
@@ -120,15 +141,16 @@ export function planLevels(input: LevelsInput): LevelsPlan {
     for (let column = 0; ; column++) if (!placed.some((t) => t.column === column && Math.abs(t.y - y) < BAND * h)) return column;
   };
   const higherFirst = (p: { y: number }, q: { y: number }): number => (slope >= 0 ? q.y - p.y : p.y - q.y);
-  const column = new Map<string, number>();
+  // By the mark itself: two marks never share a column through a shared key.
+  const column = new Map<{ key: string; y: number }, number>();
   for (const level of [...kept].sort(higherFirst)) {
     const c = columnOf(level.y);
     placed.push({ column: c, y: level.y });
-    column.set(level.key, c);
+    column.set(level, c);
   }
   const marks = kept.map((level): PlannedLevel => {
     const at: Pt = { x: edge, y: level.y };
-    return { key: level.key, shape: { type: 'level', p: { x: x + column.get(level.key)! * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true } };
+    return { key: level.key, shape: { type: 'level', p: { x: x + (column.get(level) ?? 0) * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true } };
   });
   return { marks, side, already };
 }

@@ -21,7 +21,7 @@
 import type { ProjectView } from './document.js';
 import { SET_PAPER } from './drawing-set.js';
 import { allPlans, type SetTemplate } from './set-template.js';
-import { sameElevation } from './view-defaults.js';
+import { plansOfOneLevel } from './view-defaults.js';
 
 /**
  * What the works are, which decides which items of Anexa 2 apply. The Code distinguishes the cases itself:
@@ -168,7 +168,7 @@ export function pacCoverage(sheets: readonly PacCoverageSheet[], context: PacCov
   const intervention = context.intervention ?? PAC_DEFAULT_INTERVENTION;
   const placed = new Set(sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const storeys = allPlans(context.views);
-  const missingStoreys = storeys.filter((plan) => !context.views.some((v) => v.kind === 'plan' && !v.site && !v.detail && !v.discipline && !v.reflected && sameElevation(v.level.elevation, plan.level.elevation) && placed.has(v.id))).map((plan) => plan.level.name);
+  const missingStoreys = storeys.filter((plan) => !context.views.some((v) => v.kind === 'plan' && !v.site && !v.detail && !v.discipline && !v.reflected && plansOfOneLevel(v, plan) && placed.has(v.id))).map((plan) => plan.level.name);
   return items.map((item): PacCoverageRow => {
     if (!pacApplies(item, intervention)) return { item, state: 'na', drawn: false, missingStoreys: [] };
     if (item.drawnBy === 'plans') {

@@ -18,11 +18,14 @@
  * Storeys are collected here too (shared with the floor-plan command,
  * `useFloorplanView`), because a storey is the bar's snap target: a plan cut
  * sits `defaultPlanCutHeight` above its floor, the one rule the sheet plans
- * use too (#256), so the live cut and the sheet cannot disagree.
+ * use too (#256), over the project's levels the sheet plans are made of (which
+ * storeys are one building's is what those levels say, `buildingKey`), so the
+ * live cut and the sheet cannot disagree.
  */
 
 import type { GeometryResult } from '@ifc-lite/geometry';
 import { defaultPlanCutHeight } from '@bimvoice/ifcsheet';
+import type { ProjectLevel } from '@/project/types';
 import type { SectionPlaneAxis } from '@/store/types';
 
 interface Vec3Like { x: number; y: number; z: number }
@@ -42,7 +45,8 @@ interface StoreyModel {
       byStorey: ReadonlyMap<number, unknown>;
       storeyElevations: ReadonlyMap<number, number>;
     } | null;
-    entities: { getName(id: number): string | null };
+    /** `getGlobalId` finds a storey's level among the project's (`storeyGlobalIds`). */
+    entities: { getName(id: number): string | null; getGlobalId?(id: number): string | null | undefined };
   } | null;
 }
 
@@ -52,6 +56,10 @@ export interface SectionStorey {
   name: string;
   /** Floor elevation, metres, in the model's (Z-up) frame. */
   elevation: number;
+  /** The building of the project's level that holds the storey (`ProjectLevel.buildingKey`): storeys are listed once per height and building. */
+  buildingKey?: string;
+  /** The sheet plan's default cut above the floor of that level (`defaultPlanCutHeight` over the project's levels), metres. */
+  cutHeight?: number;
 }
 
 /** Viewer is Y-up: `down` cuts along viewer Y (IFC Z), `front` along viewer Z (IFC Y), `side` along X. */
@@ -140,13 +148,19 @@ export function sliderWorldRange(range: AxisRange, current: number): AxisRange {
 }
 
 /**
- * Every storey across the loaded models, deduplicated at 0.5 m (federated
- * models repeat the same levels; the shortest name wins a tie) and sorted
- * top-down, the order a storey list reads in.
+ * Every storey across the loaded models, deduplicated at 0.5 m within a
+ * building (federated models repeat the same levels; the highest storey wins,
+ * as a level stands at its highest floor, so its cut is the sheet plan's, and
+ * of two as high the shortest name; two buildings' storeys at one height are
+ * both listed) and sorted
+ * top-down, the order a storey list reads in. A storey that one of the
+ * project's `levels` holds carries that level's building and the sheet plan's
+ * cut of it, so the live cut is the sheet's.
  */
 export function collectStoreys(
   models: ReadonlyMap<string, StoreyModel>,
   legacy: StoreyModel['ifcDataStore'],
+  levels: readonly ProjectLevel[] = [],
 ): SectionStorey[] {
   const storeys: SectionStorey[] = [];
   const collect = (modelId: string, ds: StoreyModel['ifcDataStore']) => {
@@ -155,7 +169,13 @@ export function collectStoreys(
     for (const storeyId of byStorey.keys()) {
       const elevation = storeyElevations.get(storeyId) ?? 0;
       const name = ds.entities.getName(storeyId) || `Storey #${storeyId}`;
-      storeys.push({ expressId: storeyId, modelId, name, elevation });
+      const globalId = ds.entities.getGlobalId?.(storeyId);
+      const level = globalId ? levels.find((l) => l.storeyGlobalIds.includes(globalId)) : undefined;
+      storeys.push({
+        expressId: storeyId, modelId, name, elevation,
+        ...(level?.buildingKey !== undefined ? { buildingKey: level.buildingKey } : {}),
+        ...(level ? { cutHeight: defaultPlanCutHeight(level, levels) } : {}),
+      });
     }
   };
   if (models.size > 0) {
@@ -165,9 +185,9 @@ export function collectStoreys(
   }
   const seen = new Map<string, SectionStorey>();
   for (const s of storeys) {
-    const key = (Math.round(s.elevation * 2) / 2).toFixed(2);
+    const key = `${s.buildingKey ?? ''}:${(Math.round(s.elevation * 2) / 2).toFixed(2)}`;
     const prior = seen.get(key);
-    if (!prior || s.name.length < prior.name.length) seen.set(key, s);
+    if (!prior || s.elevation > prior.elevation || (s.elevation === prior.elevation && s.name.length < prior.name.length)) seen.set(key, s);
   }
   return Array.from(seen.values()).sort((a, b) => b.elevation - a.elevation);
 }
@@ -175,10 +195,12 @@ export function collectStoreys(
 /**
  * Where a plan cut through `storey` sits: its floor plus
  * {@link defaultPlanCutHeight}, the sheet plans' rule (1.2 m, kept below the
- * next storey's floor build-up when that is closer). `storeys` is every storey
- * of the model(s), the list the rule looks the next storey up in; it is
+ * next storey's floor build-up when that is closer): the sheet plan's cut of
+ * the storey's level (`cutHeight`, over the project's levels, where another
+ * building's floor is not the next), else the rule over `storeys`, every
+ * storey of the model(s), the list the rule looks the next storey up in; it is
  * required so a caller cannot fall back to a plain floor + 1.2 m (#256).
  */
-export function storeyCutElevation(storey: Pick<SectionStorey, 'elevation'>, storeys: readonly Pick<SectionStorey, 'elevation'>[]): number {
-  return storey.elevation + defaultPlanCutHeight(storey, storeys);
+export function storeyCutElevation(storey: Pick<SectionStorey, 'elevation' | 'cutHeight'>, storeys: readonly Pick<SectionStorey, 'elevation'>[]): number {
+  return storey.elevation + (storey.cutHeight ?? defaultPlanCutHeight(storey, storeys));
 }

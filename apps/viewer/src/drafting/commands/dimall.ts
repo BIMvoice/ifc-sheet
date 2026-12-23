@@ -46,7 +46,7 @@ export function dimAllInputs(ctx: DraftContext, newId: () => string, placed?: re
     reader,
     rectsOf,
     // A detail at a detail scale is dimensioned through what its cut passes through: the crop, and on a section or elevation the floors (`planDetailDimAll`).
-    ...(view?.detail && kind ? { detail: detailInputsOf(view.detail, kind, kind === 'plan' ? undefined : (p) => ctx.levelAt(p), useProjectStore.getState().levels.map((l) => l.elevation), reader.measure.frame) } : {}),
+    ...(view?.detail && kind ? { detail: detailInputsOf(view.detail, kind, kind === 'plan' ? undefined : (p) => ctx.levelAt(p), useProjectStore.getState().levels, reader.measure.frame) } : {}),
   };
 }
 
