@@ -16,6 +16,9 @@ import { miscReachableRo } from '../catalogues/misc-reachable.ro';
 import { mutationPermissionRo } from '../catalogues/mutation-permission.ro';
 import { namesRo } from '../catalogues/names.ro';
 import { planDepthRo } from '../catalogues/plan-depth.ro';
+import { phoneToolsRo } from '../catalogues/phone-tools.ro';
+import { phoneViewRo } from '../catalogues/phone-view.ro';
+import { phoneWebgpuRo } from '../catalogues/phone-webgpu.ro';
 import { placeAllRo } from '../catalogues/place-all.ro';
 import { placedElsewhereRo } from '../catalogues/placed-elsewhere.ro';
 import { planOverheadRo } from '../catalogues/plan-overhead.ro';
@@ -134,6 +137,9 @@ export const roMZ = {
   ...officeTemplateRo,
   ...offlineRo,
   ...narrowWindowRo,
+  ...phoneToolsRo,
+  ...phoneViewRo,
+  ...phoneWebgpuRo,
   ...onboardingRo,
   ...pacRo,
   ...planDepthRo,

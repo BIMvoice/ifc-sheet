@@ -32,6 +32,7 @@ import { issueProgressEn } from '../catalogues/issue-progress.en';
 import { joineryEn } from '../catalogues/joinery.en';
 import { keyboardShortcutsEn } from '../catalogues/keyboard-shortcuts.en';
 import { landXmlEn } from '../catalogues/landxml.en';
+import { loadPhaseEn } from '../catalogues/load-phase.en';
 import { lineStyleEn } from '../catalogues/line-style.en';
 import { lineStylePlainEn } from '../catalogues/line-style-plain.en';
 import { lengthUnitsFootEn } from '../catalogues/length-units-foot.en';
@@ -83,6 +84,7 @@ export const enFL = {
   ...joineryEn,
   ...keyboardShortcutsEn,
   ...landXmlEn,
+  ...loadPhaseEn,
   ...lineStyleEn,
   ...lineStylePlainEn,
   ...layerDuplicateEn,
