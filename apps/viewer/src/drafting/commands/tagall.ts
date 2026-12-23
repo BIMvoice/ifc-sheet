@@ -14,13 +14,11 @@
 import { labelTargets } from '@/labels/label-all';
 import type { ElementReader } from '@/labels/label-all';
 import { labelElementByGlobalId } from '@/labels/label-element';
-import { viewOmits } from '@/project/discipline-facts';
 import { paperUnitOf } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
 import { tagAllInputsOf } from '@/tagall/plan';
 import { getLocale } from '@/i18n';
-import { renderIdGlobalId } from '@/project/element-guid';
-import { MARK_TYPE_ID, ROOM_TYPE_ID, TAGALL_TYPES, elementShown, planTagAll, type TagAllInputs, type TagParts } from '@bimvoice/ifcsheet';
+import { MARK_TYPE_ID, ROOM_TYPE_ID, TAGALL_TYPES, planTagAll, type TagAllInputs, type TagParts } from '@bimvoice/ifcsheet';
 import { placeAllStep, placePlanned, type PlannedPlacement } from './place-all';
 import type { DraftCommandDef, DraftContext } from './types';
 import { currentSheetLocale } from '@/project/units-and-numbers';
@@ -34,18 +32,6 @@ function tagAllTypes() {
   return { mark: all.find((t) => t.id === MARK_TYPE_ID), room: all.find((t) => t.id === ROOM_TYPE_ID) };
 }
 
-/**
- * Whether a discipline plan draws an element: the drawing it stores holds every element its plane cuts, and its discipline's
- * filter and hidden categories are applied when it is painted. Undefined on any other view, whose doors and windows are drawn
- * by their symbols and tagged from the cut.
- */
-function drawnOnDiscipline(ctx: DraftContext): ((renderId: number, className: string | undefined) => boolean) | undefined {
-  const view = ctx.view();
-  if (view?.kind !== 'plan' || !view.discipline) return undefined;
-  const omits = viewOmits(view);
-  return (renderId, className) => !omits?.(renderId, className) && elementShown(view.graphics, renderIdGlobalId(renderId), className);
-}
-
 /** TAGALL's inputs on the view `ctx` is on, labels read through `read`; null when the label types are missing. */
 export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: TagParts): TagAllInputs | null {
   // A section or an elevation tags the rooms its plane cuts (#677) and the doors and windows it shows (#1028): the engine picks them from every element of the drawing.
@@ -53,15 +39,12 @@ export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: Tag
   const types = tagAllTypes();
   if (!types.mark?.label || !types.room?.label) return null;
   const drawn = ctx.viewElements();
-  const shows = drawnOnDiscipline(ctx);
-  const targets = labelTargets(drawn);
-  const rooms = ctx.rooms();
   return tagAllInputsOf({
     onPlan,
     elements: onPlan ? drawn : [],
     ...(onPlan ? {} : { cutElements: drawn.filter((e) => e.cut) }),
-    targets: shows ? targets.filter((t) => shows(t.renderId, t.className)) : targets,
-    rooms: shows ? rooms.filter((r) => shows(r.renderId, 'IfcSpace')) : rooms,
+    targets: labelTargets(drawn),
+    rooms: ctx.rooms(),
     existing: ctx.entities(),
     // A door or window with no mark reads on an elevation the number its plan gave it (#1028).
     ...(onPlan ? {} : { setDrafts: useProjectStore.getState().drafts }),

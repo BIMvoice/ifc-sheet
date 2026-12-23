@@ -79,6 +79,21 @@ function classAndType(at: Resolved): { className: string; predefinedType: string
   return el ? { className: el.className(), predefinedType: el.attribute('PredefinedType') } : null;
 }
 
+/** The element whose opening `at` fills: a door's or window's wall, a skylight's roof. */
+function hostIdOf(at: Resolved): number | undefined {
+  const openingId = relatedOf(at.modelId, at.expressId, RelationshipType.FillsElement);
+  return openingId === undefined ? undefined : relatedOf(at.modelId, openingId, RelationshipType.VoidsElement);
+}
+
+/** The element whose opening the drawn element `renderId` fills, by renderer id, with its class; null when the model names none. */
+export function hostOfFilling(renderId: number): { renderId: number; className: string } | null {
+  const at = useViewerStore.getState().resolveGlobalIdFromModels(renderId);
+  const hostId = at ? hostIdOf(at) : undefined;
+  if (!at || hostId === undefined) return null;
+  // A model's renderer ids are its express ids moved by one offset.
+  return { renderId: renderId - at.expressId + hostId, className: labelElementOf(at.modelId, hostId)?.className() ?? '' };
+}
+
 /** Elevations of a model's storeys by express id, metres. */
 function storeyElevations(modelId: string): Map<number, number> {
   return new Map(modelLevels(modelId).map((l) => [l.expressId, l.elevation]));
@@ -129,8 +144,7 @@ function readFacts(renderId: number, elevations: Map<string, Map<number, number>
     storeyElevation = elevations.get(at.modelId)?.get(storeyId) ?? null;
   }
   // The element an opening cuts, for what fills one (a window in a roof).
-  const openingId = relatedOf(at.modelId, at.expressId, RelationshipType.FillsElement);
-  const hostId = openingId === undefined ? undefined : relatedOf(at.modelId, openingId, RelationshipType.VoidsElement);
+  const hostId = hostIdOf(at);
   const host = hostId === undefined ? null : classAndType({ modelId: at.modelId, expressId: hostId });
   const aggregateEl = aggregate ? labelElementOf(aggregate.modelId, aggregate.expressId) : null;
   return factsOf(el, storeyElevation, aggregateEl?.className() ?? '', host);
