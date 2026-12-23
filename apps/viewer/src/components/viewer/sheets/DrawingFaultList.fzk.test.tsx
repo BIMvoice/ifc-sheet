@@ -112,13 +112,20 @@ describe('the drafting faults of the sheets, in the app (#994)', { skip }, () =>
     drawTextOverText();
     const drawn = useProjectStore.getState().drafts;
     const ui = render(<DrawingFaultList nav={{ open: () => false }} skin={PANEL_SKIN} />);
-    // Cancel is pressed as soon as the list says which view it draws.
-    const cancelled = whenShown(ui, /Checking… drawing view \d+ of \d+/, () => click(button(ui, /^Cancel$/)));
+    // Cancel is pressed as soon as the list says which view it draws. It leads its row there: placed after the progress line,
+    // it moved each time the line's width changed, and the e2e spec's click on it missed (drawing-check-994, 2026-12-23).
+    let cancelLeads = false;
+    const cancelled = whenShown(ui, /Checking… drawing view \d+ of \d+/, () => {
+      const cancel = button(ui, /^Cancel$/);
+      cancelLeads = cancel.parentElement?.firstElementChild === cancel;
+      click(cancel);
+    });
     click(button(ui, /^Check the drawings$/));
     const status = () => ui.querySelector('output'); // an <output> is the page's status role
     assert.match(status()?.textContent ?? '', /^Checking…/, 'it says so before the first view is drawn');
     assert.equal(button(ui, /^Check the drawings$/).disabled, true);
     await cancelled;
+    assert.ok(cancelLeads, 'Cancel comes first in the progress row, so the line\'s changing width never moves it');
     await waitFor(() => /The check was stopped/.test(ui.textContent ?? ''), 'the check stops', DRAWN_MS);
     assert.equal(ui.querySelectorAll('[data-fault-kind]').length, 0);
     assert.equal(ui.querySelector('[role="alert"]'), null, 'stopping is not a failure');
