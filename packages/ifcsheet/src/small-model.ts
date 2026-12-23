@@ -12,10 +12,12 @@ import type { ModelExtent } from './drawing-set.js';
 
 /** A model no side of which is longer than this, metres, is one element or a few, not a building. */
 export const SMALL_MODEL_M = 2;
+/** A millimetre for the rounding of a coordinate, so a piece exactly 2 m long is small wherever it stands. */
+const ROUNDING_M = 0.001;
 /** The scales a small model's drawings are tried at before the set's own, most detailed first. */
 export const SMALL_MODEL_SCALES = [5, 10, 20] as const;
 
-/** Whether every side of the model is at most `SMALL_MODEL_M`. */
+/** Whether every side of the model is at most `SMALL_MODEL_M`, to the millimetre. */
 export function isSmallModel(extent: Pick<ModelExtent, 'min' | 'max'>): boolean {
-  return (['x', 'y', 'z'] as const).every((k) => extent.max[k] - extent.min[k] <= SMALL_MODEL_M);
+  return (['x', 'y', 'z'] as const).every((k) => extent.max[k] - extent.min[k] <= SMALL_MODEL_M + ROUNDING_M);
 }

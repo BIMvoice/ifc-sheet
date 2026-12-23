@@ -35,6 +35,10 @@ describe('the scales of a small model', () => {
     expect(scalesOf(buildDrawingSet({ views, extent: box(2, 0.3, 0.3) }))).toEqual([[10], [20], [20]]);
   });
 
+  it('a piece exactly 2 m long is small far from the origin too, where its length is 2.0000001', () => {
+    expect(isSmallModel({ min: { x: 1234.5678, y: 0, z: 0 }, max: { x: 1236.5678001, y: 1, z: 1 } })).toBe(true);
+  });
+
   it('a model with one side over 2 m keeps the scales it had, a column, a narrow booth and a house alike', () => {
     for (const extent of [box(0.3, 3, 0.3), box(1.5, 2.5, 1.5), box(2.01, 1, 1), box(10, 6, 12)]) {
       expect(isSmallModel(extent)).toBe(false);
