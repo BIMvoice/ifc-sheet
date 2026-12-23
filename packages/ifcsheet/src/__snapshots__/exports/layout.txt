@@ -131,6 +131,8 @@ isValidCoord: value
 levelFloorY: value
 levelsFromStoreys: value
 levelsWithoutPlan: value
+mainBodyFrame: value
+midHeight: value
 mmPerMetre: value
 nextNumber: value
 numberAt: value
