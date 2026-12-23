@@ -41,7 +41,7 @@ export interface CanvasStyler {
 
 const NO_DASH: readonly number[] = [];
 
-/** A project view's canvas style: the view's styler, unchanged. A cut line is the cut face's outline, which the face draws. */
+/** A project view's canvas style: the view's styler, unchanged. A cut line is the cut face's outline, which the face draws, where there is one. */
 export function viewCanvasStyler(styler: ViewStyler): CanvasStyler {
   return {
     face: (p) => {
@@ -50,7 +50,7 @@ export function viewCanvasStyler(styler: ViewStyler): CanvasStyler {
     },
     line: (l) => {
       const s = styler.line(l);
-      return s.visible && s.kind !== 'cut' ? { stroke: s.stroke, weight: s.weight, dash: s.dash } : null;
+      return s.visible && (s.kind !== 'cut' || l.unfilled) ? { stroke: s.stroke, weight: s.weight, dash: s.dash } : null;
     },
   };
 }
@@ -68,7 +68,7 @@ export interface LegacyCanvasInputs {
 
 const hex = (c: readonly number[]) => `#${c.slice(0, 3).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
 /** The Drawing panel's line pens by line kind, paper mm. */
-const LEGACY_PEN: Partial<Record<string, number>> = { projection: 0.25, hidden: 0.18, silhouette: 0.5, crease: 0.18, boundary: 0.25, annotation: 0.13 };
+const LEGACY_PEN: Partial<Record<string, number>> = { cut: 0.5, projection: 0.25, hidden: 0.18, silhouette: 0.5, crease: 0.18, boundary: 0.25, annotation: 0.13 };
 
 /** The legacy Drawing panel's look, as the canvas drew it before #34. Its dashes are screen pixels in sheet mode. */
 export function legacyCanvasStyler(o: LegacyCanvasInputs): CanvasStyler {
