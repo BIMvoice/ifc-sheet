@@ -16,6 +16,7 @@ import type { MeshData, CoordinateInfo, PointCloudAsset } from '@ifc-lite/geomet
 import { useViewerStore, resolveEntityRef, type CameraViewpoint } from '@/store';
 import { LIGHTING_PRESETS } from '@/lib/lighting-presets';
 import { presetViewRotation } from '@/lib/preset-view-orientation';
+import { sceneRotation } from '@/project/building-rotation';
 import { isGeometryLoadStreaming } from '@/lib/pick-gating';
 import { isTextEntryElement } from '@/lib/keyboard-event';
 import { effectiveIsolatedIds } from '@/lib/effective-isolation';
@@ -897,12 +898,9 @@ export function Viewport({
           // (north up) instead of the building's IfcSite axes; elsewhere they stay
           // building-aligned (#1532). cesiumAvailable gates out a stale
           // cesiumEnabled after georef disappears (no basemap = no north-up).
+          // Building-aligned is the drawings' rotation (`sceneRotation`): the walls' where they overrule the site.
           const { cesiumEnabled, cesiumAvailable } = useViewerStore.getState();
-          const rotation = presetViewRotation(
-            view,
-            coordinateInfoRef.current?.buildingRotation,
-            cesiumEnabled && cesiumAvailable,
-          );
+          const rotation = presetViewRotation(view, sceneRotation(coordinateInfoRef.current?.buildingRotation), cesiumEnabled && cesiumAvailable);
           camera.setPresetView(view, geometryBoundsRef.current, rotation);
           // Initial render - animation loop will continue rendering during animation
           renderCurrent();

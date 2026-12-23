@@ -20,7 +20,6 @@
  */
 
 import { withoutOverheadInCutFaces, type Drawing2D, type Point2D } from '@ifc-lite/drawing-2d';
-import { sheetScaleLine } from './sheet-scale.js';
 import { resolvedTextDrafts } from './draft-text-params.js';
 import { sheetLookup } from './title-block-print.js';
 import { layoutContourLabels, type ContourText } from './contour-labels.js';
@@ -46,7 +45,7 @@ import { crossRefAnnotations } from './sheet-cross-refs.js';
 import type { DxfTags } from './dxf-pen-tags.js';
 import { viewportAnnotations, type SheetAnnotations, type SheetStroke } from './sheet-annotations.js';
 import type { SheetRef } from './sheet-stroke.js';
-import { placedListSchedule, scheduleGraphics, type SheetSchedules } from './sheet-schedules.js';
+import { placedListSchedule, scheduleGraphics, statedScale, type SheetSchedules } from './sheet-schedules.js';
 import { panesOnSheet } from './pane-sheet.js';
 import { panePaintOf } from './pane-paint.js';
 import { withoutHiddenOnShapes } from './line-overlap.js';
@@ -219,7 +218,7 @@ export function sheetGraphic(
   const numbers = drawingNumbers(sheet, new Set(doc.views.map((v) => v.id)));
   const strokes: SheetStroke[] = [];
   // A note names the project's text values, `{Name}` (#832): the sheet's own lookup fills them, as the title block's.
-  const noted = project?.annotations ? { ...project.annotations, drafts: resolvedTextDrafts(project.annotations.drafts, sheetLookup(sheet, doc, sheetScaleLine(sheet, doc.views), projectFields, language)) } : undefined;
+  const noted = project?.annotations ? { ...project.annotations, drafts: resolvedTextDrafts(project.annotations.drafts, sheetLookup(sheet, doc, statedScale(sheet, doc.views, project?.schedules), projectFields, language)) } : undefined;
   // The project's own hatch patterns (`.pat` text) beside the built-in ones, for a colour scheme's hatches (#493).
   const patterns = parsePat(doc.hatchPatterns ?? '').patterns;
   const drawingArea = drawingAreaIn(paper, frameOf(sheet));
@@ -390,7 +389,7 @@ export function sheetGraphic(
     out.texts.push(...legend.texts);
   }
   out.pens.sort((a, b) => penOrder(a, pens.pens.cut) - penOrder(b, pens.pens.cut));
-  const block = titleBlock(sheet, doc, paper, sheetScaleLine(sheet, doc.views), projectFields, language);
+  const block = titleBlock(sheet, doc, paper, statedScale(sheet, doc.views, project?.schedules), projectFields, language);
   out.frame.push(...block.frame);
   out.texts.push(...onLayer(block.texts, 'TITLEBLOCK'));
   out.texts.push(...sheetNoteLines(sheet).map(({ at, text, size }): SheetText => ({ at, text, size, layer: 'VIEWPORT-LABELS' })));

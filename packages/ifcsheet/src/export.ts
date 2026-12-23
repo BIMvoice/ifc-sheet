@@ -25,7 +25,7 @@
 
 import type { Polyline, SheetGraphic, SheetText } from './sheet-graphic.js';
 import { FILL_HATCH } from './sheet-colours.js';
-import { paintRegions, pdfDateUtc, pdfFileId, strokeRuns } from './pdf-paths.js';
+import { paintRegions, pdfDateUtc, pdfFileId, pdfPageFormat, pdfText, strokeRuns, trueSizePage } from './pdf-paths.js';
 
 /** jsPDF line widths, mm, of the sheet's own marks (the drawings take their pens from `sheet.pens`). */
 const PEN = { frame: 0.5, mark: 0.18, symbol: 0.25 } as const;
@@ -67,6 +67,22 @@ const binary = (bytes: Uint8Array): string => {
   return out;
 };
 
+/**
+ * Writes `bytes` over the last `marker` in the file, the same length, so no offset in the file moves. jsPDF writes the
+ * document information's strings itself and takes no hex string for one, so the title goes in this way.
+ */
+function overwrite(file: Uint8Array, marker: string, bytes: string): void {
+  let at = file.length - marker.length;
+  while (at >= 0) {
+    let i = 0;
+    while (i < marker.length && file[at + i] === marker.charCodeAt(i)) i++;
+    if (i === marker.length) break;
+    at--;
+  }
+  if (at < 0 || bytes.length !== marker.length) throw new Error('The PDF title could not be written.');
+  for (let i = 0; i < bytes.length; i++) file[at + i] = bytes.charCodeAt(i);
+}
+
 /** Draws what follows at `value` opacity, fills and lines alike (jsPDF builds its graphics state with `new`, which its typings leave out). */
 function opacity(doc: import('jspdf').jsPDF, value: number): void {
   const State = doc.GState as unknown as new (parameters: Record<string, number>) => Parameters<import('jspdf').jsPDF['setGState']>[0];
@@ -92,14 +108,20 @@ export interface PdfOptions {
   fileId?: string;
 }
 
-/** The set as one PDF, a page per sheet in the order given. Empty input makes no PDF. */
+/** The set as one PDF, a page per sheet in the order given, each the sheet's paper size (`trueSizePage` for one over 5080 mm). Empty input makes no PDF. */
 export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOptions = {}): Promise<Uint8Array> {
   if (sheets.length === 0) throw new Error('A PDF needs at least one sheet.');
   const { jsPDF } = await import('jspdf');
   const font = options.font ?? await packagedFont();
-  const page = (s: SheetGraphic): { format: number[]; orientation: 'landscape' | 'portrait' } => ({ format: [s.paper.w, s.paper.h], orientation: s.paper.w > s.paper.h ? 'landscape' : 'portrait' });
+  const page = (s: SheetGraphic): { format: number[]; orientation: 'landscape' | 'portrait' } => ({ format: pdfPageFormat(s.paper.w, s.paper.h), orientation: s.paper.w > s.paper.h ? 'landscape' : 'portrait' });
   const doc = new jsPDF({ unit: 'mm', ...page(sheets[0]), compress: true });
-  doc.setProperties({ title: options.title ?? '', creator: 'IfcSheet' });
+  // A title that is not plain ASCII is written as a hex string (`pdfText`) over a stand-in of the same length, once the file is made.
+  const title = options.title ?? '';
+  const hexTitle = /^[\x20-\x7e]*$/.test(title) ? undefined : pdfText(title);
+  const standIn = hexTitle === undefined ? title : '~'.repeat(hexTitle.length - 2);
+  doc.setProperties({ title: standIn, creator: 'IfcSheet' });
+  // The bookmarks' titles too: jsPDF's own literal garbles them.
+  (doc.outline as unknown as { makeString(v: string): string }).makeString = pdfText;
   // jsPDF stamps the time it was made and a random identifier on every document: the two fields that differ between two PDFs of the same sheets.
   // The date is written in UTC, so the same moment is the same text on a machine in any time zone (jsPDF writes a `Date` in local time).
   if (options.created) doc.setCreationDate(pdfDateUtc(options.created) ?? options.created);
@@ -114,6 +136,7 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
   doc.setFont('Inter', 'normal');
   sheets.forEach((sheet, i) => {
     if (i > 0) doc.addPage(page(sheet).format, page(sheet).orientation);
+    const finishPage = trueSizePage(doc, sheet.paper.w, sheet.paper.h);
     // A pen's paths go into the page as one string, not a jsPDF call a point (`pdf-paths.ts`): the same operators, far fewer strings held.
     const stroke = (polylines: readonly Polyline[], width: number) => {
       doc.setLineWidth(width);
@@ -228,8 +251,11 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     doc.setFont('Inter', 'normal');
     doc.setTextColor('#000000');
     doc.outline.add(null, `${sheet.number} ${sheet.name}`.trim(), { pageNumber: i + 1 });
+    finishPage();
   });
-  return new Uint8Array(doc.output('arraybuffer'));
+  const file = new Uint8Array(doc.output('arraybuffer'));
+  if (hexTitle !== undefined) overwrite(file, `/Title (${standIn})`, `/Title ${hexTitle}`);
+  return file;
 }
 
 /**

@@ -23,7 +23,7 @@ import type { ProjectSheet } from '@/project/types';
 import { useBookPrint } from '@/project/books';
 import { penTags } from './dxf-tags';
 import { useSheetParamLookup } from './useSheetParams';
-import { titleBlockField } from '@bimvoice/ifcsheet';
+import { titleBlockField, TITLE_BLOCK_MUTED_INK } from '@bimvoice/ifcsheet';
 
 const FONT = 'ui-sans-serif, system-ui, sans-serif';
 
@@ -40,7 +40,7 @@ function Item({ item, ox, oy, lookup, logo }: { item: TemplateItem; ox: number; 
       const { size, lines } = fitCell(item, resolveParamText(item.text, lookup));
       // A field's value is tagged with the field (`titleBlockField`): the DXF makes it an editable attribute, as the engine's does.
       const field = titleBlockField(item.text, item.muted === true);
-      return <>{lines.map((line, i) => <text key={i} x={ox + item.x} y={oy + item.y + line.dy} fontSize={size} fontWeight={item.bold ? 700 : undefined} fontFamily={FONT} fill={item.muted ? '#52525b' : '#000'} data-dxf-field={field}>{line.text}</text>)}</>;
+      return <>{lines.map((line, i) => <text key={i} x={ox + item.x} y={oy + item.y + line.dy} fontSize={size} fontWeight={item.bold ? 700 : undefined} fontFamily={FONT} fill={item.muted ? TITLE_BLOCK_MUTED_INK : '#000'} data-dxf-field={field}>{line.text}</text>)}</>;
     }
   }
 }

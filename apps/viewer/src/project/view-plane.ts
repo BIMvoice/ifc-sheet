@@ -63,7 +63,7 @@ export function sectionPlaneForView(
   view: ProjectView,
   bounds: AxisBounds | null,
   levels: readonly ProjectLevel[],
-  /** The rotation the building is drawn square to (`drawingRotationOf`: the site's, else the walls'): a plan drawn square to it turns by it (`planTurn`). */
+  /** The rotation the building is drawn square to (`drawingRotationOf`: the walls', else the site's): a plan drawn square to it turns by it (`planTurn`). */
   buildingRotation?: number,
 ): ViewSectionPlane | null {
   switch (view.kind) {

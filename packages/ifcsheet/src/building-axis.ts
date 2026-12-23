@@ -4,10 +4,13 @@
 
 /**
  * The building's main axis: the rotation about the vertical its plans, elevations and sections are drawn square to
- * (`plan-orientation.ts`, `square-elevation.ts`). The IfcSite's placement rotation when the file states one
- * (`coordinateInfo.buildingRotation`, read by `rotation_angle_about_z`); otherwise the direction its walls run, for a
- * file that turns the building in its geometry and leaves the placements square (a sample model: every wall at about
- * 58.5 degrees, so -31.5 off the world's axes).
+ * (`plan-orientation.ts`, `square-elevation.ts`). The direction its walls run when they have one: a file that turns the
+ * building in its geometry and leaves the placements square (a sample model: every wall at about 58.5 degrees, so -31.5
+ * off the world's axes), and a file whose IfcSite is turned while its building is turned back against it, or whose
+ * elements carry world coordinates under a turned site, so the walls stand square to the world. The IfcSite's placement
+ * rotation (`coordinateInfo.buildingRotation`, read by `rotation_angle_about_z`, the site's placement alone) is the
+ * fallback when the walls give none or too few of them say otherwise (`AXIS_OVERRULE_MIN_M2`), and the value kept, to its
+ * last digit, when the walls run its way.
  *
  * The walls' direction is a histogram of the vertical faces of the wall meshes, weighted by area (a wall's length times
  * its height) and folded to a quarter turn, since a wall and the wall square to it say the same. The heaviest half-degree
@@ -25,6 +28,14 @@ export const AXIS_WALL_TYPES: ReadonlySet<string> = new Set(['IfcWall', 'IfcWall
 export const AXIS_SHARE_MIN = 0.5;
 /** Half the width of the window the winning direction is counted and averaged in, degrees. */
 export const AXIS_WINDOW_DEG = 1.5;
+/**
+ * The least vertical face area, m², the walls must hold on their winning direction to overrule a site that states a
+ * rotation off the world's axes (`buildingRotationOf`). It is what the walls round one small room put there: 3 x 3 m,
+ * 2.5 m high, each wall counted on both its faces (2 x 12 m x 2.5 m = 60). A lone wall of a few metres holds far less
+ * (4 m long and 3 m high: about 25), so a turned site whose facades are curtain walls, not counted, and whose one
+ * IfcWall stands askew keeps its rotation; the building of a real file holds many times more.
+ */
+export const AXIS_OVERRULE_MIN_M2 = 60;
 /** A face whose normal is steeper than this (|sin| of its tilt from horizontal) is not a wall's side. */
 const VERTICAL_TOLERANCE = 0.1;
 const BIN_DEG = 0.5;
@@ -37,6 +48,11 @@ const DEG = Math.PI / 180;
  * `null` when there are no wall faces or no direction holds `AXIS_SHARE_MIN` of them.
  */
 export function wallAxisRotation(meshes: readonly MeshData[]): number | null {
+  return wallAxis(meshes)?.rotation ?? null;
+}
+
+/** The walls' direction (`wallAxisRotation`) and the face area, m², held within `AXIS_WINDOW_DEG` of it: how much wall says so. */
+function wallAxis(meshes: readonly MeshData[]): { rotation: number; held: number } | null {
   const angles: number[] = [];
   const weights: number[] = [];
   const bins = new Float64Array(BINS);
@@ -84,15 +100,25 @@ export function wallAxisRotation(meshes: readonly MeshData[]): number | null {
   }
   if (held / total < AXIS_SHARE_MIN || !(Math.hypot(sx, sy) > 0)) return null;
   const mean = Math.atan2(sy, sx) / 4;
-  return ((mean % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
+  return { rotation: ((mean % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2), held };
 }
 
 /**
- * The rotation the building is drawn square to: `stated` (the site's placement rotation) when it turns the building off
- * the world's axes (`squareTurn`), else the direction its walls run (`wallAxisRotation`) when they have one, else `stated`.
+ * The rotation the building is drawn square to, and the 3D view turns its cardinal cuts and preset views by:
+ * - `stated` (the site's placement rotation) when the walls give no direction (no meshes yet, no walls, walls every way),
+ *   or run its way within `SQUARE_TOLERANCE_RAD` of a quarter turn (`squareTurn` of the difference): a building whose
+ *   walls turn with its site draws, and turns in 3D, exactly as before;
+ * - `stated` too when it turns the building off the world's axes and the walls that say otherwise hold less than
+ *   `AXIS_OVERRULE_MIN_M2` (thin evidence does not overrule a site);
+ * - else the walls' direction as the quarter turn nearest the world's axes (`squareTurn`, 0 for walls square to the
+ *   world): a site turned 30 degrees over a building turned back -30 draws its walls square, not on the diagonal, and a
+ *   site that states no rotation follows any direction its walls have.
  */
 export function buildingRotationOf(stated: number | null | undefined, meshes: readonly MeshData[] | null | undefined): number | undefined {
   const given = typeof stated === 'number' && Number.isFinite(stated) ? stated : undefined;
-  if (squareTurn(given) !== 0 || !meshes?.length) return given;
-  return wallAxisRotation(meshes) ?? given;
+  const walls = meshes?.length ? wallAxis(meshes) : null;
+  if (walls === null) return given;
+  if (given !== undefined && squareTurn(walls.rotation - given) === 0) return given;
+  if (given !== undefined && squareTurn(given) !== 0 && walls.held < AXIS_OVERRULE_MIN_M2) return given;
+  return squareTurn(walls.rotation);
 }
