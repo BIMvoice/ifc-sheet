@@ -12,7 +12,7 @@
  * lives in `open-view.ts` / `project-sync.ts`.
  */
 
-import { resolve, setProjectNameLanguageSource } from '@/i18n/registry';
+import { resolve, resolveName, setProjectNameLanguageSource } from '@/i18n/registry';
 import { setSymbolLibrary } from '@bimvoice/ifcsheet';
 import { knownGraphicStandard } from '@/drafting/graphic-standard';
 import { relabelSectionSymbol } from '@/drafting/section-symbol';
@@ -249,7 +249,7 @@ function asStep<T>(edit: () => T): T {
 export const renameProjectItem = (id: string, name: string): void => asStep(() => renameProjectItemNow(id, name));
 export const updateProjectView = (id: string, patch: ProjectViewPatch): void => asStep(() => updateProjectViewNow(id, patch));
 export const removeProjectItem = (id: string): void => asStep(() => removeProjectItemNow(id));
-export const addProjectSheet = (name = 'Unnamed', group?: NumberGroup, templateId?: string): string => asStep(() => addProjectSheetNow(name, group, templateId));
+export const addProjectSheet = (name = resolveName('names.sheet.unnamed'), group?: NumberGroup, templateId?: string): string => asStep(() => addProjectSheetNow(name, group, templateId));
 export const duplicateProjectSheet = (id: string): string | null => asStep(() => duplicateProjectSheetNow(id));
 export const addProjectView = (view: NewProjectView): string => asStep(() => addProjectViewNow(view));
 export const duplicateProjectView = (id: string): string | null => asStep(() => duplicateProjectViewNow(id));
@@ -313,7 +313,7 @@ function duplicateProjectViewNow(id: string): string | null {
   // A detail number names one detail: a copied drafting view takes one when a mark is made for it, a copied area detail the next free one.
   if (clone.kind === 'drafting') delete clone.number;
   if (clone.detail) clone.detail = { ...clone.detail, number: nextDetailNumber(state.views) };
-  const copy = { ...clone, id: freshProjectId('view'), name: uniqueViewName(`${source.name} Copy`, state.views), auto: false, createdAt: Date.now() };
+  const copy = { ...clone, id: freshProjectId('view'), name: uniqueViewName(resolveName('names.copy', { name: source.name }), state.views), auto: false, createdAt: Date.now() };
   const at = state.views.indexOf(source) + 1;
   useProjectStore.setState({ views: withDefaultTemplates(state.views, [...state.views.slice(0, at), copy, ...state.views.slice(at)], state.viewTemplates), dirty: true });
   return copy.id;
@@ -363,7 +363,7 @@ function duplicateProjectSheetNow(id: string): string | null {
   const series = sheetGroupOfView(held);
   const { numberOverride: _typed, ...own } = withoutAutoNumber(source);
   // The copy has a new id, so clouds drawn on the source sheet do not name its revisions: it chooses them itself.
-  const copy: ProjectSheet = { ...own, id: freshProjectId('sheet'), number: nextNumber(state.sheets, series, numberingScheme(state)), series, name: `${source.name} Copy`, createdAt: Date.now(), revisionIds: sheetRevisions(source, state).map((r) => r.id) };
+  const copy: ProjectSheet = { ...own, id: freshProjectId('sheet'), number: nextNumber(state.sheets, series, numberingScheme(state)), series, name: resolveName('names.copy', { name: source.name }), createdAt: Date.now(), revisionIds: sheetRevisions(source, state).map((r) => r.id) };
   const at = state.sheets.indexOf(source) + 1;
   useProjectStore.setState({ sheets: [...state.sheets.slice(0, at), copy, ...state.sheets.slice(at)], dirty: true });
   return copy.id;

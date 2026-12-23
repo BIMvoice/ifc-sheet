@@ -27,6 +27,8 @@ import { facadeLength } from './square-elevation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
 import { GAP_MM, PLAN_MARK_ROOM_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
+import { SMALL_MODEL_SCALES, isSmallModel } from './small-model.js';
+import { titleRowWidth } from './view-title.js';
 import { DEFAULT_SCHEME, nextNumber, numberGroupOf, numberSheets } from './numbering.js';
 import type { ElevationDirection, NumberingScheme, Paper, PaperSize, ProjectSheet, ProjectView, SheetTemplate, SheetViewport, TemplateSeries } from './document.js';
 
@@ -185,13 +187,18 @@ export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | Projec
   // A plan keeps room for its marks either side when the row has it (`PLAN_MARK_ROOM_MM`), so two plans' facing marks do not meet.
   const roomy = widths.map((w, i) => { const v = views[i]; return w + ('kind' in v && v.kind === 'plan' ? 2 * PLAN_MARK_ROOM_MM : 0); });
   const slots = roomy.reduce((a, b) => a + b, 0) + gap * (views.length + 1) <= area.w ? roomy : widths;
-  const total = slots.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
-  let x = area.x + (area.w - total) / 2;
+  // From one drawing's left edge to the next: its slot and the gap, or its title where that is longer (a small drawing), when the row has the room.
+  const last = views.length - 1;
+  const plain = slots.map((w, i) => (i < last ? w + gap : w));
+  const titled = plain.map((step, i) => { const v = views[i]; return i < last && 'kind' in v ? Math.max(step, titleRowWidth(v.name, scale)) : step; });
+  const sum = (steps: readonly number[]): number => steps.reduce((a, b) => a + b, 0);
+  const steps = sum(titled) <= area.w ? titled : plain;
+  let x = area.x + (area.w - sum(steps)) / 2;
   // The block is the drawings and their titles: centred as that, so the titles are as far from the title block as the drawings are from the top.
   const y = area.y + (area.h - Math.max(TITLE_ROOM_MM, ...sizes.map(titleRoomOf))) / 2;
   return views.map((view, i) => {
     const vp = make(view, x + slots[i] / 2, y);
-    x += slots[i] + gap;
+    x += steps[i];
     return vp;
   });
 }
@@ -200,11 +207,13 @@ export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | Projec
  * The scale `sizes` are drawn at on `layout`: `preferred` (the scale a detail
  * was made for) when it fits, else the most detailed set scale that does.
  * The one answer to "what scale fits these on this paper", for the starting
- * set, a view hung later and a sheet whose paper changed.
+ * set, a view hung later and a sheet whose paper changed. With the `extent` of
+ * a small model (`isSmallModel`), 1:5, 1:10 and 1:20 are tried before 1:50.
  */
-export function scaleOn(sizes: readonly { w: number; h: number }[], layout: SheetLayout, preferred?: number): number {
+export function scaleOn(sizes: readonly { w: number; h: number }[], layout: SheetLayout, preferred?: number, extent?: ModelExtent): number {
   const area = drawingArea(layout);
-  return preferred && fitsScale(sizes, area, preferred) ? preferred : fittingScale(sizes, area);
+  const first = [...(preferred ? [preferred] : []), ...(extent && isSmallModel(extent) ? SMALL_MODEL_SCALES : [])];
+  return first.find((scale) => fitsScale(sizes, area, scale)) ?? fittingScale(sizes, area);
 }
 
 const ELEVATION_PAIRS: { directions: ElevationDirection[]; name: EngineNameKey }[] = [
@@ -271,14 +280,14 @@ export function buildDrawingSet({ views, extent, now = Date.now(), templates = {
   const laid = rows.map((row) => {
     const start = startOf(templates[row.group], papers.get(row.group)?.paper ?? SET_PAPER);
     const sizes = row.members.map((v) => viewExtent(v, extent));
-    return { ...row, start, sizes, own: scaleOn(sizes, start) };
+    return { ...row, start, sizes, own: scaleOn(sizes, start, undefined, extent) };
   });
   // Scales count up as they get coarser, so the largest number is the worst case.
   const shared = new Map<SetGroup, number>();
   for (const { group, own } of laid) shared.set(group, Math.max(shared.get(group) ?? 0, own));
   const sheets = laid.map(({ group, name, members, start, sizes }) => ({
     id: freshProjectId('sheet'), number: '', series: group, name, createdAt: now, ...start,
-    viewports: placeViewports(members, sizes, shared.get(group) ?? scaleOn(sizes, start), start, extent),
+    viewports: placeViewports(members, sizes, shared.get(group) ?? scaleOn(sizes, start, undefined, extent), start, extent),
   }));
   const numbers = numberSheets(sheets, scheme);
   return sheets.map((s) => ({ ...s, number: numbers.get(s.id) ?? s.number }));
@@ -330,7 +339,7 @@ export function withViewHung(
   if (!group) return null;
   const layOut = (sheet: ProjectSheet, members: ProjectView[]): ProjectSheet => {
     const sizes = members.map((v) => viewExtent(v, extent));
-    return { ...sheet, viewports: placeViewports(members, sizes, scaleOn(sizes, sheet), sheet, extent) };
+    return { ...sheet, viewports: placeViewports(members, sizes, scaleOn(sizes, sheet, undefined, extent), sheet, extent) };
   };
   const inGroup = sheets.filter((s) => sheetGroup(s) === group);
   const last = inGroup.at(-1);

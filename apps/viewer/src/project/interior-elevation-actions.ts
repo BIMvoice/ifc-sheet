@@ -8,6 +8,7 @@
  */
 
 import { IfcTypeEnum, type SpatialNode } from '@ifc-lite/data';
+import { nameOf } from '@bimvoice/ifcsheet/names';
 import { useViewerStore } from '@/store';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { runAsOneUndoStep } from '@/drafting/draft-store';
@@ -35,7 +36,7 @@ function labelOf(renderId: number): string {
   const ref = s.resolveGlobalIdFromModels(renderId);
   const store = ref ? s.models.get(ref.modelId)?.ifcDataStore : undefined;
   const node = ref && store?.spatialHierarchy ? spaceNode(store.spatialHierarchy.project, ref.expressId) : null;
-  return roomLabel(node?.name ?? (ref ? store?.entities.getName(ref.expressId) : undefined), node?.longName, `Room ${ref?.expressId ?? renderId}`);
+  return roomLabel(node?.name ?? (ref ? store?.entities.getName(ref.expressId) : undefined), node?.longName, nameOf('names.room.unnamed', { id: String(ref?.expressId ?? renderId) }));
 }
 
 /** The rooms (IfcSpace) the drawings can be made from now, each with its render id and its name, in the order the model lists them. */

@@ -34,6 +34,7 @@ const text = readFileSync(WALLS, 'utf8');
 const added = (lines: string) => text.replace(/ENDSEC;\nEND-ISO/, `${lines}ENDSEC;\nEND-ISO`);
 const MODELS: Record<string, string> = {
   'two walls and no storey': text,
+  'the same as a piece 0.6 m long, drawn at 1:5 and 1:10': text.replace('.LENGTHUNIT.,$,', '.LENGTHUNIT.,.DECI.,'),
   'the same and a small wall 500 m away': added(`#100=IFCCARTESIANPOINT((500.,0.,0.));
 #101=IFCAXIS2PLACEMENT3D(#100,#11,#12);
 #102=IFCLOCALPLACEMENT(#23,#101);

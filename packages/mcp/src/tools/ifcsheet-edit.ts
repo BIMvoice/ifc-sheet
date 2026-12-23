@@ -112,7 +112,7 @@ export const ifcsheetPlaceView: Tool = {
       if (slot !== undefined && slot > members.length) throw invalid(`slot ${slot} is past the end: sheet ${current.number} has ${members.length} view${members.length === 1 ? '' : 's'} (slots 0 to ${members.length}).`);
       members.splice(slot ?? members.length, 0, view);
       const sizes = members.map((v) => viewExtent(v, extent));
-      const use = scale ?? scaleOn(sizes, current);
+      const use = scale ?? scaleOn(sizes, current, undefined, extent);
       if (!fitsScale(sizes, drawingArea(current), use)) {
         throw invalid(`${members.map((v) => v.name).join(', ')} do not fit sheet ${current.number} at 1:${use}. ${fitAdvice(current, members, extent)}`, { sheet: current.number, scale: use });
       }
