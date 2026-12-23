@@ -71,6 +71,8 @@ writeFileSync('house.drawing-set.json', JSON.stringify(set.document, null, 2));
 
 The set is the one the app makes when the model opens: a plan per level, the four elevations and the two proposed sections, on sheets numbered A-101, A-201 and so on. It is what `ifcsheet build house.ifc` writes; a test builds AC20-FZK-Haus both ways and compares the DXFs.
 
+A building's drawings start at 1:50 and get coarser until they fit the paper. A model no side of which is over 2 m, such as a washbasin, is drawn at 1:5, 1:10 or 1:20 instead.
+
 | Option | What it does | Default |
 |---|---|---|
 | `annotate` | `true` drafts dimension strings and tags on the plans, and level marks, door and window tags and the tags of the rooms cut on the elevations and sections; or a list of `dimension`, `tag`, `level` | none |

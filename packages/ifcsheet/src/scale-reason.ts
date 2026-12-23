@@ -5,7 +5,7 @@
 /** Why a sheet is at its scale: one line the Wall and the DRAFTSET command both say (#20). */
 
 import { paperLabel } from './paper.js';
-import { SET_PAPER, SET_SCALES, drawingArea, fittingScale, fitsScale, sheetGroup, viewExtent, type ModelExtent } from './drawing-set.js';
+import { SET_PAPER, SET_SCALES, drawingArea, fitsScale, scaleOn, sheetGroup, viewExtent, type ModelExtent } from './drawing-set.js';
 import { SHEET_SCALES } from './viewport-fit.js';
 import type { ProjectSheet, ProjectView } from './document.js';
 
@@ -36,7 +36,7 @@ export function sheetScaleReason(sheet: ProjectSheet, views: readonly ProjectVie
   const paper = paperLabel(sheet.paper ?? SET_PAPER);
   const sizes = members.map((v) => viewExtent(v, extent));
   const area = drawingArea(sheet);
-  const fits = fittingScale(sizes, area) === scale;
+  const fits = scaleOn(sizes, sheet, undefined, extent) === scale;
   const setScale = SET_SCALES[SET_SCALES.length - 1];
   const reason: Reason = !fitsScale(sizes, area, scale) && scale === SHEET_SCALES[SHEET_SCALES.length - 1]
     ? { key: 'wall.reason.noFit', params: { scale, paper } }
