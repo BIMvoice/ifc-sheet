@@ -82,6 +82,9 @@ function panelName(id: string): string {
 test('mobile empty and authored-model screens stay within their axe baselines (#5865)', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible();
+  // Once the WebGPU check is done, the start buttons fade from their disabled grey (`transition-all`). Read mid-way they
+  // measured 1.47:1 and 4.43:1, so the count changed from run to run. The page is measured once the fade is over.
+  await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition)));
   const empty = await checkAxeBaseline(page, 'mobile-empty');
   expect(empty.counts['button-name']).toBeUndefined();
   expect(empty.counts['meta-viewport']).toBeUndefined();
