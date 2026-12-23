@@ -67,6 +67,7 @@ import { viewGraphicsEn } from '../catalogues/view-graphics.en';
 import { viewTemplatesEn } from '../catalogues/view-templates.en';
 import { windowPanesEn } from '../catalogues/window-panes.en';
 import { viewerShellEn } from '../catalogues/viewer-shell.en';
+import { viewCubeEn } from '../catalogues/view-cube.en';
 import { viewportLightingEn } from '../catalogues/viewport-lighting.en';
 import { visibilityReasonsEn } from '../catalogues/visibility-reasons.en';
 import { wallArrangeEn } from '../catalogues/wall-arrange.en';
@@ -170,6 +171,7 @@ export const enSZ = {
   ...viewGraphicsEn,
   ...viewTemplatesEn,
   ...viewerShellEn,
+  ...viewCubeEn,
   ...viewportLightingEn,
   ...visibilityReasonsEn,
   ...wallArrangeEn,
