@@ -18,7 +18,8 @@ import { useViewerStore } from '@/store';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { useViewDrawings } from '@/project/view-drawings';
 import type { StyledDrawing } from '@/project/view-graphics';
-import type { DisciplineId, ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
+import type { DisciplineId } from '@/project/discipline-views';
+import type { PlanProjectView, ProjectSheet, SheetViewport } from '@/project/types';
 import { DraftingView } from '../drafting/DraftingView.js';
 import { useSheetContent, type SheetContent } from './useSheetContent.js';
 
@@ -72,7 +73,7 @@ const drawing = {
 
 const LEVEL = { name: 'Level 1', elevation: 0, storeyGlobalIds: ['0Stor00000000000000001'] };
 const planOf = (discipline?: DisciplineId) =>
-  ({ id: 'p', kind: 'plan', name: 'Plan', createdAt: 0, scale: 20, level: LEVEL, cutHeight: 1.2, graphics: { detailLevel: 'fine' }, ...(discipline ? { discipline } : {}) }) as ProjectView;
+  ({ id: 'p', kind: 'plan', name: 'Plan', createdAt: 0, scale: 20, level: LEVEL, cutHeight: 1.2, graphics: { detailLevel: 'fine' }, ...(discipline ? { discipline } : {}) }) as PlanProjectView;
 const vp: SheetViewport = { id: 'vp', viewId: 'p', x: 150, y: 150, scale: 20, width: 0, height: 0, center: null };
 const sheet: ProjectSheet = { id: 's', number: 'A-101', name: 'Plans', createdAt: 0, paper: 'A2', orientation: 'landscape', viewports: [vp] };
 
