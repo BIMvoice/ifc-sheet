@@ -55,7 +55,7 @@ export interface SheetGraphicsOptions {
   locale?: string;
   /** The project's "Units and numbers" setting; default: the set document's. */
   units?: UnitsAndNumbers;
-  /** The language the title blocks' dates are written in (`formatTitleBlockDate`); absent: as stored (ISO). */
+  /** The language of the title blocks: their dates (`formatTitleBlockDate`; absent: as stored, ISO), the standard layout's captions and the scale of a sheet of several scales (absent: English). */
   language?: string;
   /** A saved project's drafts, drawn on the viewports of the views they are on (#479, `projectSheetOptions`). */
   annotations?: SheetAnnotations;

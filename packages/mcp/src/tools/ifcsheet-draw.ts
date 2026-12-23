@@ -130,7 +130,7 @@ export async function drawSet(entry: SheetSetEntry, model: SheetModelEntry, dxf?
   const language = drawLanguage(entry.set.document);
   const notes: string[] = [];
   const extras = project ? await projectSheetOptionsWithViews(project, model.model, language, sheetFormat(language, entry.set.document.unitsAndNumbers), model.name, (left) => notes.push(`${left.sheet}: ${left.what} not printed yet.`)) : {};
-  const sheets = await sheetGraphics(entry.set, model.model, { ...extras, materials: readMaterials((entry.set.document as unknown as Record<string, unknown>).materials), ...(dxf ? { dxf } : {}) });
+  const sheets = await sheetGraphics(entry.set, model.model, { locale: language, language, ...extras, materials: readMaterials((entry.set.document as unknown as Record<string, unknown>).materials), ...(dxf ? { dxf } : {}) });
   const schedules: DrawnSet['schedules'] = [];
   for (const schedule of entry.schedules) {
     const sheet = entry.set.document.sheets.find((s) => s.id === schedule.sheetId);
