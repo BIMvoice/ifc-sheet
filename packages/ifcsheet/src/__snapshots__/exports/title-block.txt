@@ -52,6 +52,7 @@ StandardCaption: type (type-only)
 TEXT_FIT_MIN: value
 TITLE_BLOCK_CAPTIONS_RO: value
 TITLE_BLOCK_FIELDS: value
+TITLE_BLOCK_MUTED_INK: value
 TOKEN: value
 TemplateItem: type (type-only)
 TemplateLine: type (type-only)

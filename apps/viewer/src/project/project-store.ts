@@ -33,6 +33,7 @@ import { warnUnknownGraphicStandard } from './graphic-standard-notice';
 import { readHandoverPattern } from '@bimvoice/ifcsheet/handover';
 import { assignDefaultTemplates, type GermanyLand, type PacIntervention, type PacMode, type ProjectViewTemplate } from '@bimvoice/ifcsheet';
 import { defaultViews, freshProjectId, levelsFromStoreys, syncDefaultViews, uniqueViewName, type StoreyInput } from './view-defaults';
+import { sameLevels } from './same-levels';
 import type { NewProjectView, ProjectViewPatch, ProjectDocument, ProjectLevel, ProjectModelRef, ProjectSheet, ProjectView, NumberGroup, NumberingScheme } from './types';
 import type { UrbanSettings } from '@/urban/indicators';
 import { readUnitsAndNumbers, type UnitsAndNumbers } from '@bimvoice/ifcsheet/names';
@@ -384,10 +385,6 @@ function mergeModels(known: readonly ProjectModelRef[], loaded: readonly Project
   const merged = [...known];
   for (const model of loaded) if (!merged.some((m) => m.key === model.key)) merged.push(model);
   return merged;
-}
-
-function sameLevels(a: readonly ProjectLevel[], b: readonly ProjectLevel[]): boolean {
-  return a.length === b.length && a.every((l, i) => l.name === b[i].name && l.elevation === b[i].elevation && l.floorY === b[i].floorY);
 }
 
 // A detail mark's label is the detail's drawing number on its sheet and that sheet's number: derived, so it follows

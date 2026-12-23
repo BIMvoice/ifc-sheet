@@ -16,7 +16,7 @@ import type { BoqArticle } from './boq.js';
 import { boqResult } from './boq-result.js';
 import { boqSayFor } from './boq-words.js';
 import { layoutBoq } from './boq-layout.js';
-import { drawingRegisterRows, registerFitOn, registerPaper } from './drawing-register.js';
+import { notDrawingIds, drawingRegisterRows, registerFitOn, registerPaper } from './drawing-register.js';
 import { siteFrameOf } from './site-frame.js';
 import { listScheduleTableOn } from './list-headless.js';
 import type { OpenedModel } from './model.js';
@@ -208,7 +208,7 @@ export function projectSheetOptions(
     annotations: {
       drafts: set.drafts, layers: set.draftLayers, groups: set.layerGroups, lineTypes: set.lineTypes, book: { textStyles: set.textStyles, dimStyles: set.dimStyles }, patterns: set.hatchPatterns, symbols: set.symbols, site: siteFrameOf(model), locale: format,
     },
-    schedules: { tables, pages, locale: format, ...(tableFace.styled ? { face: { font: tableFace.font, italic: tableFace.italic } } : {}), ...(SCHEDULE_CONTINUED[language] ? { continued: SCHEDULE_CONTINUED[language] } : {}) },
+    schedules: { tables, pages, ids: notDrawingIds(project.schedules), locale: format, ...(tableFace.styled ? { face: { font: tableFace.font, italic: tableFace.italic } } : {}), ...(SCHEDULE_CONTINUED[language] ? { continued: SCHEDULE_CONTINUED[language] } : {}) },
   };
 }
 

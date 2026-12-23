@@ -7,20 +7,27 @@
  * or elevation where the finished floors stand in the drawing's y. One function, so they read a detail alike.
  */
 
+import type { ProjectLevel } from '../document.js';
 import type { Pt } from '../draft-types.js';
+import { floorAboveDatum, projectDatum } from '../level-datum.js';
 import type { DetailKind } from './detail-geom.js';
 import type { DetailInputs } from './detail-plan.js';
 
 /**
- * The detail's inputs. `elevations` are the finished floors' heights (world y, metres); `heightAt` gives the height (world y) at a point of the drawing (the
- * app's `levelAt`, the engine's `drawingToWorld`). A plan reads no floors.
+ * The detail's inputs. `heightAt` gives what a level mark reads at a point of the drawing, a height above the project's ±0.00 (the
+ * app's `levelAt`, the engine's `levelMarkAt`); the finished floors are the `levels`' floors in that same frame (`floorAboveDatum`),
+ * not their stated Elevations: an Elevation is relative to its building, and two buildings' floors of one Elevation stand at two
+ * heights. A plan reads no floors.
  */
-export function detailInputsOf(crop: { min: Pt; max: Pt }, kind: DetailKind, heightAt: ((p: Pt) => number) | undefined, elevations: readonly number[], frame?: { up: 1 | -1; right: 1 | -1 }): DetailInputs {
+export function detailInputsOf(
+  crop: { min: Pt; max: Pt }, kind: DetailKind, heightAt: ((p: Pt) => number) | undefined, levels: readonly Pick<ProjectLevel, 'elevation' | 'floorY' | 'floorZ'>[], frame?: { up: 1 | -1; right: 1 | -1 },
+): DetailInputs {
   const inputs: DetailInputs = { crop: { min: { ...crop.min }, max: { ...crop.max } }, kind, ...(frame ? { frame } : {}) };
   if (kind === 'plan' || !heightAt) return inputs;
   const [at0, at1] = [heightAt({ x: 0, y: 0 }), heightAt({ x: 0, y: 1 })];
   const slope = at1 - at0;
   // A drawing whose y does not run with the height (a plane turned about its normal) has no floors a sill can be measured from.
   if (Math.abs(Math.abs(slope) - 1) > 1e-6) return inputs;
-  return { ...inputs, up: slope > 0 ? 1 : -1, floors: elevations.map((e) => (e - at0) / slope) };
+  const datum = projectDatum(levels);
+  return { ...inputs, up: slope > 0 ? 1 : -1, floors: levels.map((l) => (floorAboveDatum(l, datum) - at0) / slope) };
 }

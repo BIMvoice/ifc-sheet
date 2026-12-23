@@ -101,6 +101,13 @@ export function barHalfMetres(scale: number, maxMm: number): number | null {
   return best > 0 && (2 * best * 1000) / scale >= BAR_MIN_MM ? Number(best.toPrecision(12)) : null;
 }
 
+/** A scale bar's figure, with the decimals its half needs: two, or three for the 0.025 m of a detail scale, never a rounded distance. */
+function barFigure(locale: SheetLocale, m: number, halfM: number): string {
+  let digits = 2;
+  while (digits < 6 && Number(halfM.toFixed(digits)) !== halfM) digits++;
+  return sheetNumber(locale, m, digits, { trim: true });
+}
+
 const ring = (pts: { x: number; y: number }[]): Polyline => [...pts, pts[0]];
 
 /** What the arrow needs of its box and what the bar needs of its. */
@@ -137,7 +144,7 @@ function bar(x0: number, bottom: number, halfM: number, scale: number, locale: S
   const xs = [x0, x0 + half, x0 + 2 * half];
   out.solids.push(ring([{ x: xs[0], y: top }, { x: xs[1], y: top }, { x: xs[1], y: bottom }, { x: xs[0], y: bottom }]));
   out.strokes.push(ring([{ x: xs[0], y: top }, { x: xs[2], y: top }, { x: xs[2], y: bottom }, { x: xs[0], y: bottom }]), [{ x: xs[1], y: top }, { x: xs[1], y: bottom }]);
-  const figure = (m: number) => sheetNumber(locale, m, 2, { trim: true });
+  const figure = (m: number) => barFigure(locale, m, halfM);
   const labels = [figure(0), figure(halfM), `${figure(2 * halfM)} m`];
   xs.forEach((x, i) => {
     out.strokes.push([{ x, y: top }, { x, y: top - TICK_MM }]);
@@ -178,7 +185,7 @@ export function viewportMarks(input: ViewportMarkInput): ViewportMarkShapes {
 export function barSize(scale: number, locale: SheetLocale, maxMm = BAR_TARGET_MM): { w: number; h: number; halfM: number } | null {
   const halfM = barHalfMetres(scale, maxMm);
   if (halfM === null) return null;
-  const last = `${sheetNumber(locale, 2 * halfM, 2, { trim: true })} m`;
+  const last = `${barFigure(locale, 2 * halfM, halfM)} m`;
   const { w, h } = barBox(0, 0, (2 * halfM * 1000) / scale, last);
   return { w, h, halfM };
 }

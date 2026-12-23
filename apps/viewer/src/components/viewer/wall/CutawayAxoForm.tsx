@@ -14,8 +14,7 @@ import { useTranslation } from '@/i18n';
 import { useDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { AXONOMETRIC_PRESETS, DEFAULT_AXONOMETRIC_PRESET } from '@/project/axonometric';
 import { updateProjectView, useProjectStore } from '@/project/project-store';
-import { sameElevation } from '@/project/view-defaults';
-import { defaultPlanCutHeight } from '@/project/view-defaults';
+import { defaultPlanCutHeight, resolveLevel } from '@/project/view-defaults';
 import type { AxonometricPreset, NewProjectView, ProjectLevel, ThreeDProjectView } from '@/project/types';
 import { WALL_FIELD } from './wall-type';
 import { SectionBoxFields } from './SectionBoxFields';
@@ -50,7 +49,7 @@ export function CutawayAxoForm({ onAdd }: { onAdd: (view: NewProjectView) => voi
       <label className="block">
         {t('cutawayAxo.storey')}
         <select className={WALL_FIELD} value={index} onChange={(e) => pickLevel(Number(e.target.value))}>
-          {levels.map((l, i) => <option key={l.name + l.elevation} value={i}>{l.name}</option>)}
+          {levels.map((l, i) => <option key={`${l.name}:${l.elevation}:${l.floorY ?? ''}`} value={i}>{l.name}</option>)}
         </select>
       </label>
       <label className="block">
@@ -78,7 +77,8 @@ export function CutawayCard({ view }: { view: ThreeDProjectView }) {
   if (!view.cutaway) return null;
   const box = <SectionBoxFields view={view} meshes={meshes} />;
   if (!storey) return box;
-  const index = levels.findIndex((l) => sameElevation(l.elevation, storey.level.elevation));
+  const loaded = resolveLevel(storey.level, levels);
+  const index = loaded ? levels.indexOf(loaded) : -1;
   const set = (patch: { level?: ProjectLevel; cutHeight?: number }): void => {
     updateProjectView(view.id, { cutaway: { ...view.cutaway, storey: { ...storey, ...patch } } });
   };
@@ -90,7 +90,7 @@ export function CutawayCard({ view }: { view: ThreeDProjectView }) {
         {t('cutawayAxo.storey')}
         <select className={WALL_FIELD} value={index} onChange={(e) => { const level = levels[Number(e.target.value)]; if (level) set({ level, cutHeight: defaultPlanCutHeight(level, levels) }); }}>
           {index < 0 ? <option value={-1}>{storey.level.name}</option> : null}
-          {levels.map((l, i) => <option key={l.name + l.elevation} value={i}>{l.name}</option>)}
+          {levels.map((l, i) => <option key={`${l.name}:${l.elevation}:${l.floorY ?? ''}`} value={i}>{l.name}</option>)}
         </select>
       </label>
       <label className="block">

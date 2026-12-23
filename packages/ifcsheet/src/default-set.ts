@@ -31,7 +31,7 @@ import { applySetTemplate } from './set-template-apply.js';
 import type { TemplateNote, TemplateNoteKey } from './set-template-notes.js';
 import { elevationDepth, proposalDepth } from './set-defaults.js';
 import { elevationDefaults } from './square-elevation.js';
-import { ELEVATION_DIRECTIONS, defaultPlanCutHeight, defaultViews, elevationName, levelFloorY, levelsFromStoreys, resolvePlanLevel, sameElevation, uniqueViewName, type StoreyInput } from './view-defaults.js';
+import { ELEVATION_DIRECTIONS, defaultPlanCutHeight, defaultViews, elevationName, levelFloorY, levelsFromStoreys, levelsWithoutPlan, resolvePlanLevel, uniqueViewName, type StoreyInput } from './view-defaults.js';
 
 /** How many proposed sections the starting set draws (`SET_SECTIONS` in the app). */
 export const SET_SECTIONS = 2;
@@ -116,21 +116,21 @@ class Planner {
     if (i >= 0) this.views[i] = { ...this.views[i], ...patch } as ProjectView;
   }
 
-  /** One plan per level that has none; a model with no storeys gets one cut at mid-height. A new plan is drawn square to the building (`plan-orientation.ts`). */
+  /**
+   * One plan per level no plan is of (`levelsWithoutPlan`: two buildings' storeys of one stated elevation at different heights are
+   * two levels, each with its plan); a model with no storeys gets one cut at mid-height. A new plan is drawn square to the building
+   * (`plan-orientation.ts`).
+   */
   plans(): void {
-    const levels: ProjectLevel[] = [];
-    for (const level of [...this.levels].sort((a, b) => a.elevation - b.elevation)) {
-      if (!levels.some((l) => sameElevation(l.elevation, level.elevation))) levels.push(level);
-    }
-    if (levels.length === 0) {
+    if (this.levels.length === 0) {
       if (this.views.some((v) => v.kind === 'plan')) return;
       const height = Math.round(((this.extent.max.y - this.extent.min.y) / 2) * 10) / 10;
       this.notes.push({ key: 'draftSet.note.noStoreys', params: { height } });
       this.add<PlanProjectView>({ kind: 'plan', name: nameOf('names.view.plan'), cutHeight: height, level: { name: nameOf('names.view.plan'), elevation: this.extent.min.y, storeyGlobalIds: [] }, orientation: 'building' });
       return;
     }
-    for (const level of levels) {
-      if (this.views.some((v) => v.kind === 'plan' && sameElevation(v.level.elevation, level.elevation))) continue;
+    const plans = this.views.filter((v): v is PlanProjectView => v.kind === 'plan');
+    for (const level of levelsWithoutPlan(plans, [...this.levels].sort((a, b) => a.elevation - b.elevation))) {
       this.add<PlanProjectView>({ kind: 'plan', name: level.name, cutHeight: defaultPlanCutHeight(level, this.levels), level: { name: level.name, elevation: level.elevation, storeyGlobalIds: [...level.storeyGlobalIds] }, orientation: 'building' });
     }
   }

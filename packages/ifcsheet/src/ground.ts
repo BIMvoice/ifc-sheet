@@ -20,6 +20,7 @@
 
 import type { ProjectLevel } from './document.js';
 import { levelFloorY } from './view-defaults.js';
+import { groundLevelOf } from './level-datum.js';
 import type { Bounds2D, Drawing2D, DrawingLine, DrawingPolygon, Point2D } from '@ifc-lite/drawing-2d';
 
 /** RGBA, 0..1: a pale earth tone for the cut ground. */
@@ -272,18 +273,14 @@ function earthBelowBuilding(drawing: Drawing2D, ground: Set<string>): Drawing2D 
 export interface GroundLine { groundY?: number | null }
 
 /**
- * The height of the ground in the drawing, from the project's levels: the storey a draughtsman calls ground, the one whose
- * elevation is nearest 0 (the lowest of two as near), drawn at its floor (`levelFloorY`). A basement is deeper and stays below the
- * line. Null when there are no levels.
+ * The height of the ground in the drawing, from the project's levels: the storey a draughtsman calls ground (`groundLevelOf`: the
+ * one whose elevation is nearest 0, the lowest of two as near, then the lower floor), drawn at its floor (`levelFloorY`), the
+ * project's ±0.00 its level marks read from (`projectDatum`). A basement is deeper and stays below the line. Null when there are no
+ * levels.
  */
 export function groundLevelY(levels: readonly Pick<ProjectLevel, 'elevation' | 'floorY'>[]): number | null {
-  let best: Pick<ProjectLevel, 'elevation' | 'floorY'> | null = null;
-  for (const l of levels) {
-    const d = Math.abs(l.elevation);
-    const b = best ? Math.abs(best.elevation) : Infinity;
-    if (d < b - 1e-9 || (Math.abs(d - b) <= 1e-9 && best && l.elevation < best.elevation)) best = l;
-  }
-  return best ? levelFloorY(best) : null;
+  const ground = groundLevelOf(levels);
+  return ground ? levelFloorY(ground) : null;
 }
 
 /**

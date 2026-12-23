@@ -12,7 +12,7 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { AxonometricCutaway, SectionBox } from '@bimvoice/ifcsheet/axonometric';
 import { buildingExtent } from './model-rooms';
 import { updateProjectView, useProjectStore } from './project-store';
-import { sameElevation } from './view-defaults';
+import { resolveLevel } from './view-defaults';
 import type { ProjectLevel, ThreeDProjectView } from './types';
 
 export const BOX_AXES = ['x', 'y', 'z'] as const;
@@ -26,7 +26,7 @@ const viewOf = (id: string): ThreeDProjectView | undefined => {
 
 /** The box of `level`'s extent (the whole building when the view has no storey), or `null` when there is no geometry to measure yet. */
 export function storeyBox(level: ProjectLevel | undefined, levels: readonly ProjectLevel[], meshes: MeshData[] | null): SectionBox | null {
-  const loaded = level ? levels.find((l) => sameElevation(l.elevation, level.elevation)) ?? level : undefined;
+  const loaded = level ? resolveLevel(level, levels) ?? level : undefined;
   const extent = buildingExtent(loaded ? [loaded] : levels, meshes);
   return extent ? { min: { ...extent.min }, max: { ...extent.max } } : null;
 }

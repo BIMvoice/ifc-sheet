@@ -11,13 +11,14 @@
  */
 
 import type { Point2D } from '@ifc-lite/drawing-2d';
-import type { ProjectSheet, SheetViewport } from './document.js';
+import type { ProjectSheet, ProjectView, SheetViewport } from './document.js';
 import { clipPolyline, pointInBox } from './clip.js';
 import { layoutListSchedule } from './list-schedule-layout.js';
 import type { ListScheduleTable } from './list-schedule.js';
 import { layoutTableOnSheet } from './schedule-place.js';
 import type { ScheduleLayout } from './schedule-prim.js';
 import type { SheetStroke } from './sheet-annotations.js';
+import { sheetScaleLine } from './sheet-scale.js';
 import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
 import type { SheetLocale } from './units-and-numbers.js';
@@ -42,6 +43,8 @@ export type SchedulePager = (place: SchedulePlace) => ScheduleLayout;
 /** What the sheets' schedules are drawn with: each list schedule's table by schedule id, the other kinds' pagers by schedule id, and the language of their figures. */
 export interface SheetSchedules {
   tables: ReadonlyMap<string, PlacedTable>;
+  /** Every schedule of the project by id (`notDrawingIds`, as the app has it), one the sheets leave out included. */
+  ids?: ReadonlySet<string>;
   /** The rooms schedule, the finishes schedule, the material takeoff, the quantities by type, the urban indicators, the joinery schedules, the bill of quantities and the register, by schedule id. */
   pages?: ReadonlyMap<string, SchedulePager>;
   locale: SheetLocale;
@@ -53,6 +56,11 @@ export interface SheetSchedules {
 
 /** The word for "continued" in a schedule's title, by language (the app's `schedule.continued`). */
 export const SCHEDULE_CONTINUED: Readonly<Record<string, string>> = { en: 'continued', ro: 'continuare' };
+
+/** The scale `sheet` states, as the app's does: a schedule's viewport (stored at scale 1) is no drawing. */
+export function statedScale(sheet: ProjectSheet, views: readonly ProjectView[], schedules?: SheetSchedules): string {
+  return sheetScaleLine(sheet, views, new Set([...(schedules?.ids ?? []), ...(schedules?.pages?.keys() ?? []), ...(schedules?.tables.keys() ?? [])]));
+}
 
 /** The page of the schedule `vp` shows, laid out and placed as the app's sheet does; null when `vp` shows no schedule of `schedules`. */
 export function placedListSchedule(sheet: ProjectSheet, sheets: readonly ProjectSheet[], vp: SheetViewport, schedules: SheetSchedules): ScheduleLayout | null {
