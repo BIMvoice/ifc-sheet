@@ -9,7 +9,7 @@ import type { TranslationValue } from '../types';
 export const addDrawingKindsRo = {
   'addDrawingKinds.ceiling': 'Plan de plafoane (reflectat)',
   'addDrawingKinds.ceilingHint': 'Un nivel văzut privind în sus, spre plafon',
-  'addDrawingKinds.interior': 'Fațade interioare',
+  'addDrawingKinds.interior': 'Desfășurate interioare',
   'addDrawingKinds.interiorHint': 'Pereții unei camere, văzuți dinăuntru',
   'addDrawingKinds.ceilingName': 'Plafon {level}',
   'addDrawingKinds.noRooms': 'Modelul nu are camere de desenat',

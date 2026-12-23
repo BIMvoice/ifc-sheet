@@ -28,6 +28,7 @@
  * share one basis, bitangent up.
  */
 
+import { nameOf } from '@bimvoice/ifcsheet/names';
 import { planeBasis } from '@ifc-lite/renderer';
 import type { Pt } from '@/drafting/types';
 import { choosePaper, drawingArea, fitsScale, fittingScale, placeViewports, SET_PAPERS } from './drawing-set';
@@ -196,8 +197,6 @@ export function onInteriorPlane(plane: SectionProjectPlane, p: Pt, y: number): P
   return { x: d[0] * c.tangent[0] + d[1] * c.tangent[1] + d[2] * c.tangent[2], y: d[0] * c.bitangent[0] + d[1] * c.bitangent[1] + d[2] * c.bitangent[2] };
 }
 
-const SIDE_NAMES: Record<ElevationDirection, string> = { north: 'North', east: 'East', south: 'South', west: 'West' };
-
 /** One elevation of `room`'s face, before it is named. */
 export function interiorElevation(room: InteriorRoom, face: WallFace, options: InteriorElevationOptions = INTERIOR_ELEVATION_DEFAULTS): { interior: InteriorElevation; viewDepth: number; direction: ElevationDirection } {
   const ahead = clearDepth(room.ring, face);
@@ -211,7 +210,8 @@ export function interiorElevation(room: InteriorRoom, face: WallFace, options: I
 /**
  * The interior elevations of `room`, one per wall face, clockwise from the
  * one facing nearest north. Named "<room> – <side>"; a side with several
- * faces numbers them ("North 1", "North 2"), clockwise.
+ * faces numbers them ("North 1", "North 2"), clockwise. The side is in the
+ * language the names are made in, and stored as text.
  */
 export function interiorElevationViews(room: InteriorRoom, options: InteriorElevationOptions = INTERIOR_ELEVATION_DEFAULTS): InteriorElevationView[] {
   // Clockwise bearing of the face, starting where the north quadrant starts.
@@ -224,8 +224,8 @@ export function interiorElevationViews(room: InteriorRoom, options: InteriorElev
   return made.map(({ interior, viewDepth, direction }) => {
     const n = (seen.get(direction) ?? 0) + 1;
     seen.set(direction, n);
-    const side = (count.get(direction) ?? 0) > 1 ? `${SIDE_NAMES[direction]} ${n}` : SIDE_NAMES[direction];
-    return { id: freshProjectId('view'), kind: 'elevation', name: `${room.label} – ${side}`, direction, viewDepth, interior };
+    const side = nameOf(`names.interior.${direction}` as const);
+    return { id: freshProjectId('view'), kind: 'elevation', name: `${room.label} – ${(count.get(direction) ?? 0) > 1 ? `${side} ${n}` : side}`, direction, viewDepth, interior };
   });
 }
 
@@ -245,7 +245,7 @@ export function interiorElevationSheet(label: string, views: readonly InteriorEl
   const area = drawingArea(paper);
   const scale = fitsScale(sizes, area, INTERIOR_SCALE) ? INTERIOR_SCALE : fittingScale(sizes, area);
   return {
-    id: freshProjectId('sheet'), number: nextNumber(sheets, 'interiors', scheme), series: 'interiors', name: `${label} – Interior elevations`, createdAt: now, paper, orientation: 'landscape',
+    id: freshProjectId('sheet'), number: nextNumber(sheets, 'interiors', scheme), series: 'interiors', name: `${label} – ${nameOf('names.interior.sheet')}`, createdAt: now, paper, orientation: 'landscape',
     viewports: placeViewports(views, sizes, scale, paper),
   };
 }

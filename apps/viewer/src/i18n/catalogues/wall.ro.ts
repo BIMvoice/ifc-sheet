@@ -176,7 +176,7 @@ export const wallRo = {
   'wall.recovery.notKept': 'Nerestaurat: proiectul din față nu a putut fi păstrat mai întâi ({detail}). Salvați-l într-un fișier, apoi restaurați.',
   'wall.recovery.restore': 'Restaurează',
   'wall.recovery.discard': 'Renunță',
-  'wall.group.interiors': 'Fațade interioare',
+  'wall.group.interiors': 'Desfășurate interioare',
   'wall.add.discipline': 'Structură, fundații, acoperiș',
   'wall.add.disciplineHint': 'Un plan al unei singure discipline',
   'wall.add.discipline.structural': 'Plan de structură',
