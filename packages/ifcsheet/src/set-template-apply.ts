@@ -102,7 +102,7 @@ function sheetOf(rule: SheetRule, views: readonly ProjectView[], claimed: Set<st
   const sizes = members.map((v, i) => (marks[i].scaleBar ? { ...viewExtent(v, input.extent), titleRoom: barTitleRoom(DEFAULT_SHEET_TYPE.viewTitle) } : viewExtent(v, input.extent)));
   const wanted = wantedScale(scales);
   const start = paperFor(rule.layout, sizes, wanted);
-  const scale = scaleOn(sizes, start, wanted);
+  const scale = scaleOn(sizes, start, wanted, input.extent);
   if (wanted !== undefined && scale !== wanted) notes.push({ key: 'setTemplate.note.rescaled', params: { sheet: rule.name, wanted, used: scale } });
   const viewports: SheetViewport[] = placeViewports(members, sizes, scale, start, input.extent).map((vp, i) => ({ ...vp, ...marks[i] }));
   // Said on the sheet itself as well: a person holding the paper cannot see the report.
@@ -146,7 +146,7 @@ export function applySetTemplate(template: SetTemplate, input: TemplateSetInput)
       const sizes = members.map((v) => viewExtent(v, input.extent));
       return {
         id: freshProjectId('sheet'), number: '', series, name, createdAt: input.now ?? Date.now(), ...start,
-        viewports: placeViewports(members, sizes, scaleOn(sizes, start, wanted), start, input.extent),
+        viewports: placeViewports(members, sizes, scaleOn(sizes, start, wanted, input.extent), start, input.extent),
       };
     });
     // After the series' last sheet; at the end when every one of its sheets found nothing.

@@ -62,7 +62,7 @@ import type { SheetLocale } from './units-and-numbers.js';
 import { printedUnderlays, underlayMatrix, type UnderlayMatrix } from './underlay.js';
 import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { paperSigns, placer, viewportRoom } from './viewport-room.js';
-import { stripHeight, viewTitleSheet } from './view-title.js';
+import { stripHeight, viewTitleSheet, viewTitleText } from './view-title.js';
 import { drawnPaperBox } from './view-drawn-box.js';
 import { atBelowGround, resolveBelowGround } from './below-ground.js';
 import { windowFrames, withoutHiddenInWindows } from './window-hidden.js';
@@ -352,7 +352,7 @@ export function sheetGraphic(
       }
     }
     if (view) {
-      const text = `${view.name}  1:${vp.scale}`;
+      const text = viewTitleText(view.name, vp.scale);
       // The title under the drawing's box (and under the marks that stand there) with the drawing's number in a ring at its start, as the app's sheet places it (`viewTitleLayout`).
       // It stands under what is drawn, left with it, not at the corner of the room the layout made for the drawing (`drawnPaperBox`).
       const drawn = drawing && at && box ? drawnPaperBox(drawing, at, box, symbolRuns) : null;
