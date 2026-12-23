@@ -67,6 +67,7 @@ You need `--out`, `--handover`, or both. The options:
 | `--dxf-hatches strokes` | Write a cut face's material pattern as the lines the sheet draws it with, instead of one HATCH of the pattern. See below. |
 | `--handover pack.zip` | Also write the handover ZIP. The app's package adds the schedules as XLSX. |
 | `--pattern "{number} {sheet}"` | How the files in the ZIP are named. Fields: `{project}` `{number}` `{sheet}` `{revision}` `{date}` `{issue}`. |
+| `--status "For tender"` | Print this status, at most 40 characters, in a box beside the title block of every sheet. Without it, the status saved in the `--project` is printed, if there is one. `--status ""` prints none. |
 | `--name "Casa FZK"` | The project name in the title blocks. Default: the name in the model. |
 | `--project file` | A saved project, `.ifclite-project.json`. Uses its pens and title block layout. |
 | `--standard ro` | The Romanian pack: its pens and its title block with Romanian captions. |

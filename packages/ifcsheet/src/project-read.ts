@@ -41,6 +41,7 @@ import type { TitleBlockTemplate } from './title-block-template.js';
 import { readTitleBlock, readTitleBlockParams } from './title-block-file-read.js';
 import { readTitleSources, type TitleSources } from './title-block-sources.js';
 import type { TitleBlockParam } from './title-block-params.js';
+import { readSheetStatus } from './sheet-status.js';
 import { projectTitleBlockMisfits, readProjectSheets, type ProjectSheets } from './project-title-block-fit.js';
 import { PAC_MODES, type PacMode } from './pac-set.js';
 import { readUrbanSettings } from './urban-settings-read.js';
@@ -66,6 +67,8 @@ export interface ProjectFacts extends JoineryProject, Partial<ProjectSheets> {
   joineryMapping: JoineryMapping;
   /** The project's setting "include far-away elements in framing" (`framing.ts`); false when the file does not say so. */
   includeFarElements: boolean;
+  /** The status every sheet prints beside its title block (`sheet-status.ts`); absent when the file sets none. */
+  sheetStatus?: string;
   /** The cells of the joinery schedules typed over the model's (#446), by type and row; absent when the file has none. `scheduleOf` prints them. */
   joineryOverrides?: JoineryCellOverride[];
   /** The project opts in to the ByggesaksBIM (Norway) readiness check (#372); false when the file does not say so. */
@@ -150,6 +153,7 @@ export function readProjectFile(text: string): ProjectFacts {
     joineryTypes: readJoineryList(parsed.joineryTypes),
     joineryMapping: parsed.joineryMapping !== undefined ? readJoineryMapping(parsed.joineryMapping) : { ...DEFAULT_JOINERY_MAPPING },
     includeFarElements: parsed.includeFarElements === true,
+    ...(readSheetStatus(parsed.sheetStatus) ? { sheetStatus: readSheetStatus(parsed.sheetStatus) } : {}),
     ...(readJoineryOverrides(parsed.joineryOverrides) ? { joineryOverrides: readJoineryOverrides(parsed.joineryOverrides) } : {}),
     byggesaksbim: parsed.byggesaksbim === true,
     boqArticles: readBoqArticles(parsed.boqArticles),

@@ -17,6 +17,7 @@ export {
 export { PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, declaredVersion } from '../project-version.js';
 export { SHEET_SCALES, boundsAbout, fitViewportBox, mmPerMetre, paperOf } from '../viewport-fit.js';
 export { paperSigns, placer } from '../viewport-room.js';
+export { readSheetStatus, SHEET_STATUS_LINE_MM, SHEET_STATUS_MAX, sheetStatusLayout, type SheetStatusLayout } from '../sheet-status.js';
 export { SHEET_NOTE_SIZE, sheetNoteLines, steppedUpNote, rescaledNote, isRescaledNote, type SheetNoteLine } from '../sheet-notes.js';
 export {
   DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, LEVEL_MATCH_TOLERANCE_M, NEXT_FLOOR_CLEARANCE_M, defaultPlanCutHeight, defaultViews, elevationName, isPlanOf, levelFloorY, levelsFromStoreys, levelsWithoutPlan,

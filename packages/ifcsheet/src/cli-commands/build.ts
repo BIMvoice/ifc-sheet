@@ -28,6 +28,7 @@ import { underlayNotes } from '../cli-underlays.js';
 import { cutToBook, withBookPages } from '../sheet-books.js';
 import { emptyPlanNote, sheetNumbersOf } from '../empty-plan-note.js';
 import { type CliIo } from '../cli-command.js';
+import { readSheetStatus, SHEET_STATUS_MAX } from '../sheet-status.js';
 import { pdfStampsOf, sourceDateEpoch } from '../cli-pdf-stamps.js';
 import { EXIT, type CliCommand, failedOn } from '../cli-command.js';
 
@@ -59,6 +60,8 @@ interface BuildArgs {
   book?: string;
   /** A label preset of the --project, run on every plan (#1076). */
   labelPreset?: string;
+  /** The status every sheet prints beside its title block (`sheet-status.ts`); empty: none. Absent: the --project's. */
+  status?: string;
 }
 
 async function build(args: BuildArgs, io: CliIo): Promise<number> {
@@ -169,7 +172,10 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const underlays = project?.underlays ?? [];
   // --name is the project's name in the title blocks too (#614): typed, so it wins over the model's.
   const typedTitleBlock = withTypedProjectName(set.document.titleBlock, args.name);
-  const named = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;
+  // --status wins over the project's; a set laid out fresh for a project prints the project's too.
+  const status = args.status !== undefined ? readSheetStatus(args.status) : project?.sheetStatus;
+  const { sheetStatus: _projects, ...unmarked } = set.document;
+  const named = { ...unmarked, ...(typedTitleBlock ? { titleBlock: typedTitleBlock } : {}), ...(status ? { sheetStatus: status } : {}) };
   // A book's sheets carry their page of the book ("Page 2/5") in the built-in title block; a layout of the project's own is left as it is.
   const booked = args.book !== undefined ? withBookPages(named, language) : named;
   const document = underlays.length > 0 ? { ...booked, underlays } : booked;
@@ -246,7 +252,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
 export const buildCommand: CliCommand = {
   name: 'build',
   usageRank: 100,
-  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model|model-mm>] [--dxf-hatches <pattern|strokes>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--label-preset <name>] [--book <name>]`,
+  usage: `  ifcsheet build <model.ifc> [--out <set.pdf>] [--dxf <dir> [--dxf-layers <pen|element>] [--dxf-units <paper|model|model-mm>] [--dxf-hatches <pattern|strokes>]] [--handover <package.zip>] [--pattern <file names>] [--name <project name>] [--template <office.bvset> | --pac [--pac-mode <full|rural>]] [--project <file>] [--standard <id>] [--locale <ro|en>] [--include-far-elements] [--annotate[=<all|dimension,tag,level|preset>]] [--label-preset <name>] [--book <name>] [--status <text>]`,
   helpRank: 100,
   help: `  build   Lay out the starting drawing set of the model (a plan per level, the
           elevations, the proposed sections) and write it as one PDF, a page per
@@ -321,12 +327,16 @@ export const buildCommand: CliCommand = {
       io.stderr('ifcsheet build --label-preset runs a label preset of the --project; it needs --project.\n');
       return EXIT.usage;
     }
+    if (values.status !== undefined && [...values.status.trim()].length > SHEET_STATUS_MAX) {
+      io.stderr(`ifcsheet build --status is at most ${SHEET_STATUS_MAX} characters: a few words such as "For tender".\n`);
+      return EXIT.usage;
+    }
     if (rest.length !== 1 || (!values.out && !values.handover)) {
       io.stderr(`ifcsheet build needs one model and --out or --handover: ifcsheet build <model.ifc> --out <set.pdf>\n`);
       return EXIT.usage;
     }
     try {
-      return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.book !== undefined ? { book: values.book } : {}), ...(values['label-preset'] !== undefined ? { labelPreset: values['label-preset'] } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
+      return await build({ ...(dxfOptions ? { dxfOptions } : {}), model: rest[0], out: values.out, handover: values.handover, pattern: values.pattern, dxf: values.dxf, name: values.name, template: values.template, project: values.project, ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.book !== undefined ? { book: values.book } : {}), ...(values['label-preset'] !== undefined ? { labelPreset: values['label-preset'] } : {}), ...(values.status !== undefined ? { status: values.status } : {}), includeFarElements: values['include-far-elements'] === true, pac: values.pac === true, locale: values.locale, ...(intervention ? { intervention } : {}), ...(pacMode ? { pacMode } : {}), ...(values.standard !== undefined ? { standard: values.standard } : {}) }, io);
     } catch (error) {
       return failedOn('build', rest[0], error, io);
     }

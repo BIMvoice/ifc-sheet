@@ -59,6 +59,7 @@ export interface CliValues {
   'fail-on'?: string;
   fix?: boolean;
   book?: string;
+  status?: string;
   intervention?: string;
   'pac-mode'?: string;
   help?: boolean;
