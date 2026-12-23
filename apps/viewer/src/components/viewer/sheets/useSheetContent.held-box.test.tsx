@@ -10,6 +10,8 @@
  * an auto-fit viewport's box fell back to 120 × 80 mm about its centre, so a
  * click or an Alt + wheel turn on the plan's edge went past it: of four quick
  * turns, two were lost (the e2e spec plan-cut-height-drag-451, 2026-12-23).
+ * A plan not drawn yet (the sheet just opened) takes the box the model's extent
+ * takes at its scale, and a new scale or a new cut leaves no box of the old one.
  */
 
 import '@/test/setup-dom.js';
@@ -24,6 +26,7 @@ import { publishSetExtent } from '@/project/set-extent';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import type { ProjectView, SheetViewport } from '@/project/types';
 import { SheetPaper } from './SheetPaper';
+import { estimatedBox } from '@/project/sheet-refit';
 import { useSheetContent, type SheetContent } from './useSheetContent';
 
 const extent: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 40, y: 6, z: 20 } };
@@ -78,10 +81,35 @@ describe('a plan on a sheet while the sheet\'s plans are redrawn', () => {
     assert.deepEqual(boxes(), drawn, 'and drawn again, the same box');
   });
 
-  it('a plan never drawn yet still has the stand-in box: there is no box of its own to keep', () => {
+  it('a plan never drawn takes the box the model takes at its scale, so the first click after opening the sheet finds it', () => {
     patchViewDrawing('p0', { status: 'ready', drawing: floor(2, 0, 20, 20) });
     patchViewDrawing('p1', { status: 'generating', drawing: null });
     render(<Sheet />);
-    assert.deepEqual(boxes(), [STAND_IN, STAND_IN]);
+    const estimated = viewports().map((vp) => estimatedBox(vp, views, extent));
+    assert.deepEqual(boxes(), estimated);
+    assert.ok(estimated.every((b) => b.width > STAND_IN.width && b.height > STAND_IN.height), `larger than the stand-in: ${JSON.stringify(estimated)}`);
+  });
+
+  it('leaves no stale box once drawn again: a new cut takes its new drawing\'s box, a new scale its own estimate until drawn', () => {
+    patchViewDrawing('p0', { status: 'ready', drawing: floor(2, 0, 20, 20) });
+    patchViewDrawing('p1', { status: 'ready', drawing: floor(4, 2, 18, 18) });
+    render(<Sheet />);
+    const before = boxes();
+
+    // A new cut draws the second floor wider: once drawn, its box is the new drawing's, not the one kept meanwhile.
+    act(() => patchViewDrawing('p1', { status: 'generating', drawing: null }));
+    act(() => patchViewDrawing('p1', { status: 'ready', drawing: floor(4, 2, 38, 18) }));
+    const recut = boxes();
+    assert.ok(recut[1].width > before[1].width, `the wider drawing's box: ${before[1].width} -> ${recut[1].width}`);
+
+    // A new scale: the box kept at 1:100 is not the plan's box at 1:200.
+    const halved = (vps: SheetViewport[]) => vps.map((vp) => ({ ...vp, scale: vp.scale * 2 }));
+    act(() => {
+      patchViewDrawing('p1', { status: 'generating', drawing: null });
+      useProjectStore.setState((st) => ({ sheets: [{ ...st.sheets[0], viewports: halved(st.sheets[0].viewports ?? []) }] }));
+    });
+    assert.deepEqual(boxOf(viewports()[1]), estimatedBox(viewports()[1], views, extent), 'held at a new scale: the estimate at that scale');
+    act(() => patchViewDrawing('p1', { status: 'ready', drawing: floor(4, 2, 38, 18) }));
+    assert.ok(Math.abs(boxOf(viewports()[1]).width - recut[1].width) > 1, 'drawn at the new scale: a box of its own, not the one kept at the old scale');
   });
 });

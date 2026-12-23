@@ -22,6 +22,7 @@ import { useViewerStore } from '@/store';
 import { registerViewportBoxes } from '@/project/sheet-viewport-boxes';
 import { useSetExtent } from '@/project/set-extent';
 import { autoFits, setPlanSlots, viewportBox } from '@/project/sheets';
+import { estimatedBox } from '@/project/sheet-refit';
 import { useViewDrawings } from '@/project/view-drawings';
 import { heldInModelOrder } from '@/lib/drawing/generation/model-order';
 import { draftsOfView } from '@/drafting/draft-store';
@@ -260,21 +261,27 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     ...(holding ? { held: vp.id === sheet.viewports?.[0]?.id ? 'label' as const : 'quiet' as const } : {}),
   }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf, holding, sheet.viewports]);
 
-  // Each auto-fit viewport's box as last drawn. While the sheet's plans are redrawn (`holding`, a cut height changed) none has a drawing in
-  // hand, and the stand-in box (120 × 80 mm) shrank a plan about its centre: a click or an Alt + wheel turn on its edge went past it, and two
-  // of four quick turns were lost (plan-cut-height-drag-451). It keeps the box it had until it is drawn again.
-  const drawnBoxes = useRef(new Map<string, { width: number; height: number }>());
+  // Each auto-fit viewport's box as last drawn, at the scale it was drawn at. While the sheet's plans are drawn (`holding`, on
+  // opening the sheet or after a cut height changed) no plan has a drawing in hand, and the stand-in box (120 × 80 mm) shrank
+  // a plan about its centre: a click, a double-click or an Alt + wheel turn on its edge went past it, and two of four quick
+  // turns were lost (plan-cut-height-drag-451). It keeps the box it was drawn in, or, never drawn at this scale, the box the
+  // model's extent takes at its scale (`estimatedBox`); once drawn, the drawing's own box again.
+  const drawnBoxes = useRef(new Map<string, { scale: number; width: number; height: number }>());
   useLayoutEffect(() => {
     for (const vp of sheet.viewports ?? []) {
       const drawing = drawingOf.get(vp.viewId);
-      if (drawing && autoFits(vp)) drawnBoxes.current.set(vp.id, viewportBox(vp, fittedBounds(vp, drawing.bounds)));
+      if (drawing && autoFits(vp)) drawnBoxes.current.set(vp.id, { scale: vp.scale, ...viewportBox(vp, fittedBounds(vp, drawing.bounds)) });
     }
   }, [sheet.viewports, drawingOf, fittedBounds]);
+  const undrawnBox = useCallback((v: SheetViewport) => {
+    const kept = autoFits(v) ? drawnBoxes.current.get(v.id) : undefined;
+    return kept && kept.scale === v.scale ? { width: kept.width, height: kept.height } : estimatedBox(v, views, slotExtent);
+  }, [views, slotExtent]);
   const boxOf = useCallback((v: SheetViewport) => {
     const placed = placedSchedules.get(v.viewId) ?? placedCivil.get(v.viewId) ?? placedLegends.get(v.viewId);
     const drawing = drawingOf.get(v.viewId);
-    return placed ? ('fit' in placed && placed.fit ? { width: placed.fit.box.w, height: placed.fit.box.h } : { width: placed.width, height: placed.height }) : drawing ? viewportBox(v, fittedBounds(v, drawing.bounds)) : (autoFits(v) && drawnBoxes.current.get(v.id)) || viewportBox(v, null);
-  }, [placedSchedules, placedCivil, placedLegends, drawingOf, fittedBounds]);
+    return placed ? ('fit' in placed && placed.fit ? { width: placed.fit.box.w, height: placed.fit.box.h } : { width: placed.width, height: placed.height }) : drawing ? viewportBox(v, fittedBounds(v, drawing.bounds)) : undrawnBox(v);
+  }, [placedSchedules, placedCivil, placedLegends, drawingOf, fittedBounds, undrawnBox]);
   // Code outside React (the legend placement) measures the sheet's viewports with this same box (#267).
   useEffect(() => registerViewportBoxes(sheet.id, boxOf), [sheet.id, boxOf]);
   return { content, boxOf };
