@@ -12,8 +12,8 @@ import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup, render } from '@/test/render.js';
 import { registerLocale, setLocale } from '@/i18n';
-import { checkCatalogue } from '@/i18n/check-catalogue';
-import { ro } from '@/i18n/locales/ro';
+import { checkCatalogue } from '@/i18n/catalogue-problems';
+import ro from '@/i18n/locales/ro';
 import { MobilePanelLauncher } from './MobilePanelLauncher.js';
 
 afterEach(() => {
