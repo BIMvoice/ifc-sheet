@@ -31,8 +31,6 @@ async function openSheet(page: Page): Promise<void> {
   await sheet.waitFor();
   await sheet.dblclick();
   await page.getByRole('button', { name: 'All sheets', exact: true }).waitFor();
-  // The sheet's plans drawn: until then a plan is a stand-in box at the middle of its place, and a click on its edge falls past it.
-  await page.locator('g[data-viewport-id] g[clip-path] path').first().waitFor({ timeout: 120000 });
 }
 
 async function openDrawing(page: Page): Promise<void> {
