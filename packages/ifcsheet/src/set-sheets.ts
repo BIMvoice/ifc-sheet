@@ -20,7 +20,7 @@ import { projectTitleFields } from './title-block-sources.js';
 import { northOfStore } from './true-north.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
 import { containerIndexOf, meshesOfView } from './container-index.js';
-import { drawnBoundsOf, withPlanSlots } from './plan-slots.js';
+import { drawnBoundsOf, withPlanSlots, type DrawnBounds } from './plan-slots.js';
 import { inElementOrder } from '@ifc-lite/drawing-2d';
 import { generateViewDrawings, siteMeshesOf, terrainMeshesOf } from './view-drawings.js';
 import { withModelContours } from './contour-drawing.js';
@@ -97,13 +97,14 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   // A view limited to spatial containers (#933) reads symbols, contours, rooms and surfaces from what they keep, as the drawing is.
   const containers = joined ? joined.containers : model.dataStore ? containerIndexOf(model.dataStore) : undefined;
   const hung = new Set(doc.sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
+  const wholes = new Map<string, DrawnBounds | null>();
   const drawings = options.drawings === false || !model.extent ? new Map()
     : await generateViewDrawings(doc.views.filter((v) => hung.has(v.id)), model.buildingMeshes, levels, model.extent, options.onDrawingError, options.onEmptyView,
       // A plan of several models is not scoped to one model's storey floors (as the app, which scopes a single model only).
       joined ? null : storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrain, joined ? null : model.dataStore, turn && ((done, total) => turn({ phase: 'views', done, total })),
       // The site a plan is cut from beside the building (#1186): of several models, every model's, the same ground twice once (`joinModels`).
       options.joined ? options.joined.site : siteMeshesOf(model.meshes),
-      joined ? { containers: joined.containers, isRoof: joined.isRoof, factsOf: joined.factsOf } : undefined);
+      joined ? { containers: joined.containers, isRoof: joined.isRoof, factsOf: joined.factsOf } : undefined, wholes);
   // A site plan draws its terrain as contours (#182), as the app's do: the terrain is among all the meshes, not the building's. They
   // are cut and labelled at heights of the model: the meshes' frame's shift, the RTC offset's Z of a model far from the origin included.
   for (const view of terrain.length > 0 ? doc.views : []) {
@@ -162,7 +163,7 @@ export async function sheetGraphics(set: DefaultSet, given: Pick<OpenedModel, 'b
   const project = annotations || options.schedules ? { annotations, schedules: options.schedules } : undefined;
   // A sheet of plans keeps room for what its plans draw, not the whole building (`plan-slots.ts`): measured now they are drawn.
   const extent = model.extent;
-  const sized = extent ? { ...doc, sheets: doc.sheets.map((s) => withPlanSlots(s, doc.views, extent, (id) => drawnBoundsOf(drawings.get(id)))) } : doc;
+  const sized = extent ? { ...doc, sheets: doc.sheets.map((s) => withPlanSlots(s, doc.views, extent, (id) => wholes.get(id) ?? drawnBoundsOf(drawings.get(id)))) } : doc;
   // A view's drawing, colours, surfaces and door and window symbols are let go once the last sheet that draws it is made:
   // a large set no longer holds every view's drawing until its last sheet is done.
   const last = lastSheetOfViews(sized.sheets);

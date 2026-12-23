@@ -34,6 +34,7 @@ import { roofTest } from './roof-overhead.js';
 import { disciplineOmits, drawingWithout } from './discipline-plan.js';
 import type { DisciplineFacts } from './discipline-rule.js';
 import { storeFactsReader } from './discipline-store-facts.js';
+import { drawnBoundsOf, type DrawnBounds } from './plan-slots.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
@@ -165,6 +166,8 @@ export async function generateViewDrawings(
   site: readonly MeshData[] = [],
   /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers, the roofs and a discipline plan's facts read in each model, in place of `dataStore`'s. */
   reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null },
+  /** Filled with what each discipline plan drew before its elements were left out: a sheet's slot is sized to that, as the app's is. */
+  wholes?: Map<string, DrawnBounds | null>,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
@@ -224,6 +227,7 @@ export async function generateViewDrawings(
         const whole = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
         // A discipline plan draws only what its discipline keeps, taken from the finished plan as the app takes it (`viewOmits`).
         const omits = disciplineOmits(view, levels, factsOf);
+        if (omits) wholes?.set(view.id, drawnBoundsOf(whole));
         const drawing = omits ? drawingWithout(whole, omits) : whole;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);

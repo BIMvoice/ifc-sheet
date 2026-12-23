@@ -5,7 +5,8 @@
 /**
  * A discipline plan on a sheet, as `ifcsheet build` and the MCP server print it (`sheetGraphics`), on AC20-FZK-Haus: the classes the
  * sheet has faces and lines of. Read from one model, and from the same model handed over as models joined at an offset, where no one
- * store knows the ids the drawing carries.
+ * store knows the ids the drawing carries. And its place there: the slot is the one the app's sheet gives it, sized to the plan before
+ * its elements are left out, shown on the demo project, whose structural ground floor is two small slabs.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -56,4 +57,20 @@ describe.skipIf(missing !== null)('the discipline plans of FZK-Haus on their she
       expect(await classesOn('roof', from)).toEqual(['IfcSlab']);
     }, 120_000);
   }
+});
+
+const BLOC = fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url));
+
+describe.skipIf(missing !== null || !existsSync(BLOC))('a discipline plan on the demo project\'s sheet', () => {
+  it('has the slot of the floor plan it is taken from', async () => {
+    const model = await openModel(new Uint8Array(readFileSync(BLOC)));
+    const set = generateDefaultSet(model, { now: 0 }) as DefaultSet;
+    const ground = set.document.views.find((v): v is PlanProjectView => v.kind === 'plan' && v.level.elevation === 0)!;
+    const home = set.document.sheets.find((s) => s.viewports?.some((vp) => vp.viewId === ground.id))!;
+    const sheetOf = async (view: PlanProjectView) => (await sheetGraphics({ ...set, document: { ...set.document, views: [view], sheets: [home] } }, model))[0];
+    const floor = await sheetOf(ground);
+    const structural = await sheetOf({ ...ground, discipline: 'structural' });
+    expect(structural.cut.length + structural.lines.length, 'the plan leaves elements out').toBeLessThan((floor.cut.length + floor.lines.length) / 2);
+    expect(structural.viewports).toEqual(floor.viewports);
+  }, 120_000);
 });
