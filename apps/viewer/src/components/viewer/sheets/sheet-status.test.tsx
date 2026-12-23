@@ -17,6 +17,8 @@ import ro from '@/i18n/locales/ro';
 import { redoDrafts, undoDrafts } from '@/drafting/draft-store';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import type { ProjectSheet } from '@/project/types';
+import { buildWallCommands } from '../commandPaletteCommandsWall';
+import { setPanel, useWallNav } from '../wall/wall-nav';
 import { IssueForm } from './IssueForm';
 import { WALL_SKIN } from './set-skin';
 import { sheetDxf } from './sheet-dxf';
@@ -101,5 +103,14 @@ describe('the status on every sheet', () => {
     change(ui.select, 'tender');
     assert.equal(status(), 'Pentru licitație');
     assert.deepEqual(ui.printed(), ['Pentru licitație', 'Pentru licitație']);
+  });
+
+  it('has a palette row, found by the words of a status, that opens the issue panel', () => {
+    const row = buildWallCommands(SHEETS).find((c) => c.label === 'Status on every sheet');
+    assert.ok(row);
+    assert.match(row.keywords, /tender/);
+    act(() => row.action());
+    assert.equal(useWallNav.getState().panel, 'issue');
+    act(() => setPanel(null));
   });
 });
