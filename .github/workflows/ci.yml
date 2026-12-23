@@ -35,8 +35,15 @@
 # Skipped jobs make the per-job checks unusable as required checks (a skipped
 # matrix job reports the unexpanded name "Viewer tests (shard
 # ${{ matrix.shard }})"), so the last job, "CI passed", needs every other job
-# and fails if any of them failed or was cancelled. Skipped counts as passed.
-# The `main` ruleset (repository setting, not code) requires "CI passed" only.
+# except the two e2e jobs (see below) and fails if any of them failed or was
+# cancelled. Skipped counts as passed. The `main` ruleset (repository setting,
+# not code) requires "CI passed" only.
+#
+# IfcSheet's own Playwright specs (tests/e2e/ifcsheet-ci-specs.txt) run in the
+# `e2e-build` and `e2e` jobs, on three shards, when the viewer, a package or a
+# file outside the apps changed. They are not required yet: they report on the
+# pull request and block nothing. Make them required (add both to the `needs`
+# of "CI passed") after about a week of green runs.
 #
 # Caches, besides cargo's (Swatinem/rust-cache, written from main only):
 #   - the wasm build (packages/wasm/pkg), keyed on a hash of everything the
@@ -528,6 +535,138 @@ jobs:
       - name: Build the viewer and check its top-level-await chunks
         run: pnpm --filter @ifc-lite/viewer build
 
+  # The two e2e jobs are NOT in the `needs` of "CI passed", on purpose: they are
+  # not required yet, so they report and block nothing. Add `e2e-build` and
+  # `e2e` there after about a week of green runs.
+  #
+  # `packages` covers packages/, Rust, tests/e2e, playwright.config.ts and the
+  # spec list (everything outside apps/ that is not docs); `viewer_build` covers
+  # apps/viewer; a change under .github/ sets both.
+  e2e-build:
+    name: E2E viewer build
+    needs: [changes, wasm]
+    if: needs.changes.outputs.viewer_build == 'true' || needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The bundle step needs more than Node's default heap; the runner has 16 GB.
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/download-wasm-pkg
+
+      - name: Restore the turbo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-
+
+      - run: pnpm turbo run build --filter='./packages/*'
+      - name: Build the viewer
+        working-directory: apps/viewer
+        run: pnpm exec vite build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-viewer-dist
+          path: apps/viewer/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  e2e:
+    name: E2E (shard ${{ matrix.shard }})
+    needs: [changes, wasm, e2e-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      # The runner's WebGPU is SwiftShader, which can lose its device; the specs
+      # that watch for that skip instead of failing (tests/e2e/gpu-device-loss.ts).
+      E2E_GPU_STRICT: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/download-wasm-pkg
+
+      - name: Restore the turbo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-
+
+      # The specs import app sources, which import the packages' dist/.
+      - run: pnpm turbo run build --filter='./packages/*'
+
+      # The viewer is not built here: the config's webServer is `vite preview`
+      # only, and serves what e2e-build made.
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-viewer-dist
+          path: apps/viewer/dist
+
+      # The viewer-e2e-ci project runs real Chrome (`channel: 'chrome'`). The runner image has a Chrome already, which
+      # Playwright refuses to install over without --force; this puts the stable channel Playwright expects in its place.
+      - name: Install Chrome and its system libraries
+        run: pnpm exec playwright install --with-deps --force chrome
+
+      - name: Run the listed specs
+        # Shorter than the job's limit, so a hung shard still uploads its traces.
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mapfile -t names < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' tests/e2e/ifcsheet-ci-specs.txt | grep -v '^$')
+          # With no file argument Playwright would run the whole lane.
+          [ "${#names[@]}" -gt 0 ] || { echo "::error::tests/e2e/ifcsheet-ci-specs.txt lists no spec"; exit 1; }
+          specs=("${names[@]/#/tests/e2e/}")
+          # Playwright silently ignores a file argument that matches nothing (a
+          # deleted spec, or one outside the lane), so check each one is found.
+          listed=$(pnpm exec playwright test --project=viewer-e2e-ci --list "${specs[@]}")
+          for name in "${names[@]}"; do
+            grep -qE "(^|[[:space:]/])${name//./\\.}:" <<< "$listed" \
+              || { echo "::error::$name is listed but is not a spec of viewer-e2e-ci"; exit 1; }
+          done
+          pnpm exec playwright test --project=viewer-e2e-ci --shard=${{ matrix.shard }}/3 \
+            --workers=2 --trace=retain-on-failure "${specs[@]}"
+
+      - name: Upload traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results-${{ matrix.shard }}
+          path: test-results/
+          # Only after a failure: with no results (the job failed before the specs ran) this step fails too, as every upload here must.
+          if-no-files-found: error
+          retention-days: 7
+
   gates:
     name: Gates vs base
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -962,7 +1101,8 @@ jobs:
         run: cargo test --workspace
 
   # The one check the `main` ruleset requires. Skipped jobs pass; a failed or
-  # cancelled one fails this job.
+  # cancelled one fails this job. `e2e-build` and `e2e` are left out on purpose
+  # until they are made required (see them above).
   ci-passed:
     name: CI passed
     if: always()

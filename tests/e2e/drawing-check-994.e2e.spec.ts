@@ -21,7 +21,11 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 const MODEL = join(process.cwd(), 'apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc');
 const LONG = 10 * 60_000;
 
-test.use({ viewport: { width: 1400, height: 900 } });
+// No offline worker: it would hand the page the check's engine from its cache, where the route that holds it back (below) cannot.
+test.use({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' });
+
+/** The check's engine, a chunk of its own the page loads when the check is first asked for. */
+const ENGINE = /\/drawing-check-run[^/]*\.js$/;
 
 /** One text typed at a point of the drawing in front. */
 async function typeText(page: Page, at: { x: number; y: number }, words: string): Promise<void> {
@@ -93,11 +97,22 @@ test('the drawing check lists the faults of the annotated set, fixes the safe on
   const list = page.getByRole('region', { name: 'Drafting faults' });
   await expect(list).toBeVisible();
 
-  // While it draws, the list says so and offers Cancel.
+  // While it draws, the list says so and offers Cancel. The engine it draws with is held back until Cancel is pressed: on CI's
+  // runners this first check could end before the click landed, and Cancel went with it (the click found the page under it).
+  let asked = false;
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(ENGINE, async (route) => {
+    asked = true;
+    await held;
+    await route.continue();
+  });
   await list.getByRole('button', { name: 'Check the drawings', exact: true }).click();
   await expect(list.getByRole('status')).toContainText('Checking…');
+  await expect.poll(() => asked, { message: 'the check asks for its engine' }).toBe(true);
   await expect(list.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Cancel', exact: true }).click();
+  release();
   await expect(list.getByText('The check was stopped.')).toBeVisible({ timeout: 60_000 });
   await expect(list.locator('[data-fault-kind]')).toHaveCount(0);
 

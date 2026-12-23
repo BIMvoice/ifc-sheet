@@ -1,0 +1,25 @@
+# The specs the e2e jobs of .github/workflows/ci.yml run, one file name per line
+# (the file lives in tests/e2e/). `#` starts a comment.
+#
+# Our own specs (added since the fork) plus the phone specs, each listed only
+# once it passed 3 runs of 3 in Chromium (the first list: main d9f3a0cea,
+# 2026-12-23). A spec leaves the list when it is deleted. The list grows by
+# pull request.
+#
+# A listed spec must also be in the viewer-e2e lane of playwright.config.ts
+# (the line `// e2e-lane: viewer-e2e`); the job fails for one that is not.
+
+card-corner-clear.e2e.spec.ts
+drawing-check-994.e2e.spec.ts
+feedback-short-window.e2e.spec.ts
+header-reach.e2e.spec.ts
+info-dialog-fit-342.e2e.spec.ts
+issue-panel-scroll.e2e.spec.ts
+mobile-page-zoom.e2e.spec.ts
+privacy-notice-clear.e2e.spec.ts
+sheet-fit-card.e2e.spec.ts
+start-kept-work-reach.e2e.spec.ts
+toast-prompt.e2e.spec.ts
+wall-card-scroll.e2e.spec.ts
+wall-escape-453.e2e.spec.ts
+wall-tab-focus-295.e2e.spec.ts
