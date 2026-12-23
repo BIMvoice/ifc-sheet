@@ -30,7 +30,9 @@ test('a chosen hatch takes the pattern, scale and angle typed in its card', asyn
   await openDemoSheet(page);
   await drawHatch(page);
   await page.mouse.click(480, 640);
-  const pattern = page.getByLabel('Pattern');
+  // The pattern list by its role: the change-scope radio "Same pattern (n)" in the same card (#1017) matches the label too, and
+  // the list's own name runs on into its options (its label wraps it), so no exact name finds it.
+  const pattern = page.getByRole('combobox', { name: /^Pattern/ });
   await expect(pattern).toHaveValue('LINES45');
 
   await pattern.selectOption('STEEL');
@@ -52,7 +54,7 @@ test('the hatch tool card scale takes a typed value, whatever the pattern', asyn
   await openDemoSheet(page);
   await page.getByRole('button', { name: /Hatched zone/ }).click();
   for (const name of ['LINES45', 'STEEL']) {
-    await page.getByLabel('Pattern').selectOption(name);
+    await page.getByRole('combobox', { name: /^Pattern/ }).selectOption(name);
     const scale = page.getByRole('spinbutton', { name: 'Scale' });
     await scale.fill('');
     await scale.pressSequentially('2.5');
