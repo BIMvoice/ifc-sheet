@@ -32,6 +32,8 @@ const OPTIONS = `Options:
                    over another text moves to the nearest free place), prove on the redrawn sheets that none leaves a new fault, and write the project file.
   --book <name>    For build with a --project: print only that book of the project (a named selection of sheets, in its order; the id works too) as one PDF,
                    the project's drawing register first when it has one, listing only the book's sheets; page numbers follow the book, sheet numbers stay.
+  --status <text>  For build, print this status ("For tender", at most 40 characters) in a box beside the title block of every sheet. Wins over the
+                   --project's; --status "" prints none.
   --name <name>    The project name for the title blocks (default: the model's).
   --project <file> A saved project (.ifclite-project.json): for check, its schedules, joinery catalogue and symbol mapping; for build, its list
                    schedules are printed after the build (the PDF has no schedule sheet; the app draws those); for rooms, its number format.

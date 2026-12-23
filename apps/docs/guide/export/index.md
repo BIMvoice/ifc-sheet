@@ -1,7 +1,7 @@
 ---
 title: "Export: PDF, DXF and handover"
 description: Issue the drawing set as one PDF, as zipped SVG or DXF, or as a handover ZIP with the IFC and the schedules.
-keywords: export, issue, pdf, print, dxf, svg, zip, handover, drawing list, csv, xlsx, save as pdf, file name, imprimare, issue name, date
+keywords: export, issue, pdf, print, dxf, svg, zip, handover, drawing list, csv, xlsx, save as pdf, file name, imprimare, issue name, date, status, stamp, preliminary, for tender, for construction
 ---
 
 # Export: PDF, DXF and handover
@@ -19,12 +19,19 @@ To **issue** a set means to send out a numbered version of it. IfcSheet writes t
 
 3. Type an **Issue name** (optional).
 4. Check the **Issue date**. It is printed in the title block of every sheet. If you leave it empty, it is today.
-5. Tick **Drawing list as first page** if you want a list of all sheets on page 1.
-6. Select **Issue as PDF**.
+5. Choose the **Status on every sheet** (optional), for example **For tender**. See below.
+6. Tick **Drawing list as first page** if you want a list of all sheets on page 1.
+7. Select **Issue as PDF**.
 
 Your browser saves one PDF. Each sheet is one page.
 
 In the PDF, click a row of the drawing list, or the sheet reference on a section, elevation or detail mark (for example `1 / A-301`), to go to that sheet. A sheet that is not in the issue has no link.
+
+## Say what the set is for
+
+**Status on every sheet** prints a few words in a box beside the title block of every sheet: **Preliminary**, **For information**, **For approval**, **For tender**, **Not for construction**, **For construction** or **As built**. Select **Other…** to type your own, at most 40 characters.
+
+You see it on the sheets at once. It is in the PDF, the SVG and the DXF, on the drawing list page of the PDF, and it is saved with the project. It stays until you change it, so check it before each issue. Select **None** to take it off, or undo with `Ctrl+Z` (`⌘Z` on a Mac).
 
 ## Print one sheet
 

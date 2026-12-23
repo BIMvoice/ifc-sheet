@@ -23,6 +23,7 @@ import { semanticEn } from '../catalogues/semantic.en';
 import { setCoarseScaleEn } from '../catalogues/set-coarse-scale.en';
 import { setTemplateEn } from '../catalogues/set-template.en';
 import { sheetBooksEn } from '../catalogues/sheet-books.en';
+import { sheetStatusEn } from '../catalogues/sheet-status.en';
 import { settingsEn } from '../catalogues/settings.en';
 import { sharedCommandsEn } from '../catalogues/shared-commands.en';
 import { sheetTemplatesEn } from '../catalogues/sheet-templates.en';
@@ -128,6 +129,7 @@ export const enSZ = {
   ...setCoarseScaleEn,
   ...setTemplateEn,
   ...sheetBooksEn,
+  ...sheetStatusEn,
   ...settingsEn,
   ...sharedCommandsEn,
   ...sheetTemplatesEn,

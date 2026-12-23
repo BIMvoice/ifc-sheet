@@ -24,7 +24,7 @@ import type { ProjectSheet } from '@/project/types';
 import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
-import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
+import { centreInEmbeddedFont, embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
 import { pdfFileId, pdfPageFormat, pdfText, trueSizePage } from '@bimvoice/ifcsheet/pdf-paths';
 import { lineWork, type LineWork } from './pdf-direct';
 import { pageLinks, referenceLinks, type PageLinks, type SheetLink } from './pdf-links';
@@ -34,6 +34,8 @@ import { pageStreams, type StreamFilters } from './pdf-streams';
 import { breather, pageTurn, phase, stopIfAborted, stoppable, type Turn } from './turns';
 
 export interface PdfLabels extends ListLabels {
+  /** Before the status the set goes out with, on the list page. */
+  status: string;
   /** Headings of the layers panel. */
   groups: Record<LayerGroup, string>;
   /** Names of the sheet's own and the generated drawing's layers, by role tag; a tag without a name is listed as it is. */
@@ -109,7 +111,7 @@ function listPage(doc: jsPDF, plan: IssuePlan, projectName: string, labels: PdfL
   doc.text(labels.title, 20, 28);
   doc.setFont(family, 'normal');
   doc.setFontSize(11);
-  doc.text([projectName, `${labels.issue}: ${plan.name}`, `${labels.date}: ${plan.date}`], 20, 38);
+  doc.text([projectName, `${labels.issue}: ${plan.name}`, `${labels.date}: ${plan.date}`, ...(plan.status ? [`${labels.status}: ${plan.status}`] : [])], 20, 38);
   const draw = (cells: string[], y: number, bold: boolean) => {
     doc.setFont(family, bold ? 'bold' : 'normal');
     doc.setFontSize(10);
@@ -181,6 +183,7 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
   if (parsed.querySelector('parsererror')) throw new Error('The sheet drawing did not parse as SVG.');
   const root = parsed.documentElement as unknown as SVGSVGElement;
   const replaced = useEmbeddedFont(root, embedded);
+  if (embedded) centreInEmbeddedFont(doc, root.querySelectorAll('[data-sheet-status] text'));
   const text = root.textContent ?? '';
   const links = referenceLinks(root, issued);
   read();
@@ -245,7 +248,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
     if (plan.listFirst) {
       nextPage(210, 297);
       listPage(doc, plan, projectName, labels, embedded ? FONT_FAMILY : FALLBACK_FAMILY, links, new Set(issued.map((s) => s.id)));
-      written.push(projectName, plan.name, ...plan.sheets.map(({ row }) => `${row.number} ${row.title} ${row.revision}`));
+      written.push(projectName, plan.name, plan.status ?? '', ...plan.sheets.map(({ row }) => `${row.number} ${row.title} ${row.revision}`));
       doc.outline.add(null, labels.title, { pageNumber: doc.getNumberOfPages() });
       await finishPages();
     }

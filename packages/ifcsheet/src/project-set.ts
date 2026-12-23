@@ -94,6 +94,7 @@ export interface ProjectSetFacts {
   name: string;
   titleBlock?: Record<string, string>;
   includeFarElements?: boolean;
+  sheetStatus?: string;
 }
 
 /**
@@ -116,6 +117,7 @@ export function projectSetOf(project: ProjectSetFacts & { set: ProjectSet }, mod
       titleBlock: project.titleBlock ?? {},
       ...(set.sheetNumbering ? { sheetNumbering: set.sheetNumbering } : {}),
       ...(project.includeFarElements ? { includeFarElements: true } : {}),
+      ...(project.sheetStatus ? { sheetStatus: project.sheetStatus } : {}),
     },
     levels: levelsFromStoreys(model.storeys),
     notes: [],

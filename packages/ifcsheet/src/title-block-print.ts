@@ -41,7 +41,7 @@ export function sheetLookup(sheet: ProjectSheet, doc: ProjectDocument, scale: st
   const fields = sheetFields(sheet, doc, projectFields);
   const page = doc.sheets.findIndex((s) => s.id === sheet.id) + 1;
   return paramLookup(sheet, doc.titleBlockParams, {
-    ...fieldBuiltins(fields, language), ...iso7200Values({ sheet, fields, sheetCount: doc.sheets.length, views: doc.views, language }), SheetNumber: sheet.number, SheetName: sheet.name, Scale: scale, Page: `${page}/${doc.sheets.length}`,
+    ...fieldBuiltins(fields, language), ...iso7200Values({ sheet, fields, sheetCount: doc.sheets.length, views: doc.views, language, status: doc.sheetStatus }), SheetNumber: sheet.number, SheetName: sheet.name, Scale: scale, Page: `${page}/${doc.sheets.length}`,
     // The revision is never typed: it is the latest the sheet has.
     Revision: currentRevisionOf(sheet, doc)?.code ?? '',
   });
