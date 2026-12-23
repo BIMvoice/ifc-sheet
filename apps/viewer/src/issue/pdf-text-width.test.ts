@@ -67,9 +67,15 @@ describe('the font lent to the page', () => {
     assert.equal(held.size, 0);
   });
 
-  it('is not asked for when the PDF embeds none, and a browser that refuses it still gets its PDF', async () => {
-    assert.equal(pageWith(async () => {}).size, 0);
-    (await lendEmbeddedFont(new jsPDF()))();
+  it('is not asked for when the font files could not be loaded: nothing throws, and the PDF keeps the standard font', async () => {
+    const held = pageWith(async () => assert.fail('no face to load'));
+    const doc = new jsPDF();
+    assert.equal(await embedFonts(doc, async () => { throw new Error('404'); }), false);
+    (await lendEmbeddedFont(doc))();
+    assert.equal(held.size, 0);
+  });
+
+  it('is left out, with nothing thrown, by a browser that refuses it', async () => {
     const held = pageWith(async () => { throw new Error('refused'); });
     const doc = new jsPDF();
     await embedFonts(doc, async (url) => file(url));
