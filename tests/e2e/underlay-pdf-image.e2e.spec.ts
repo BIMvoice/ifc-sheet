@@ -33,6 +33,7 @@ async function openPlan(page: Page): Promise<void> {
   await sheet.waitFor();
   await sheet.dblclick();
   await page.getByRole('button', { name: 'All sheets', exact: true }).waitFor();
+  await plansDrawn(page);
   await page.mouse.dblclick(550, 400); // the plan on the sheet: opens its drawing
   await expect(page.getByRole('button', { name: 'Back to sheet' })).toBeVisible();
   // The drawing settles first: its scale on screen is what the scaling is measured against.
@@ -40,10 +41,19 @@ async function openPlan(page: Page): Promise<void> {
   await page.waitForTimeout(500);
 }
 
+/**
+ * The sheet's plans drawn. Until they are, a plan is a stand-in box at the middle of its place, so a double-click on the
+ * plan's edge falls past it: the drawing did not open when the sheet was opened under load (2026-12-23).
+ */
+async function plansDrawn(page: Page): Promise<void> {
+  await page.locator('g[data-viewport-id] g[clip-path] path').first().waitFor({ timeout: 120000 });
+}
+
 async function addUnderlay(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, pdfPage?: number): Promise<void> {
   if (!(await panel(page).isVisible())) await page.getByRole('button', { name: 'Underlay', exact: true }).click();
   if (pdfPage !== undefined) await panel(page).getByRole('spinbutton', { name: 'PDF page' }).fill(String(pdfPage));
-  await panel(page).locator('input[type=file]').setInputFiles(file);
+  // By its name: the panel also holds the DXF underlays' file input (#718).
+  await panel(page).getByRole('button', { name: 'Add a PDF page or an image' }).setInputFiles(file);
 }
 
 /** The share of the picture's pixels that are opaque and dark, read back from what the underlay stored. */
@@ -143,6 +153,7 @@ test('#457 PDF page 2 and a PNG as underlays: scale by two points, fade, lock, p
 
   // 6. Moving the centre to 1 m moves the printed picture 10 mm per metre moved (1:100); a locked picture refuses, so unlock, move, lock.
   await page.getByRole('button', { name: 'All sheets', exact: true }).waitFor();
+  await plansDrawn(page);
   await page.mouse.dblclick(550, 400);
   await page.getByRole('button', { name: 'Underlay', exact: true }).click();
   await panel(page).getByLabel('Lock position and scale').uncheck();
@@ -156,6 +167,7 @@ test('#457 PDF page 2 and a PNG as underlays: scale by two points, fade, lock, p
 
   // 7. A PNG: kept as a JPEG within the cap, at 96 dpi until scaled.
   await page.getByRole('button', { name: 'All sheets', exact: true }).waitFor();
+  await plansDrawn(page);
   await page.mouse.dblclick(550, 400);
   await page.getByRole('button', { name: 'Underlay', exact: true }).click();
   await addUnderlay(page, { name: 'scan.png', mimeType: 'image/png', buffer: halfBlackPng() });
