@@ -16,7 +16,9 @@ import { generateDefaultSet } from './index.js';
 import { openModel, sheetGraphics } from './headless.js';
 import { sheetScaleReason } from './scale-reason.js';
 import { isSmallModel } from './small-model.js';
+import { scaleBarShapes, scaleBarTicks } from './scale-bar.js';
 import { textWidthEm } from './text-width.js';
+import { barMarkAt, barSize } from './viewport-marks.js';
 
 const box = (x: number, y: number, z: number): ModelExtent => ({ min: { x: 0, y: 0, z: 0 }, max: { x, y, z } });
 const elevation = (direction: string, name = `${direction} Elevation`): ProjectView => ({ id: direction, name, createdAt: 0, kind: 'elevation', direction, planeOffset: 0 }) as ProjectView;
@@ -73,6 +75,22 @@ describe('the titles of two small drawings on one sheet', () => {
   it('titles too long for the sheet do not push the drawings off it', () => {
     const area = drawingArea('A3');
     for (const x of place(['x'.repeat(400), 'y'], 0.05, 5)) expect(x > area.x && x < area.x + area.w).toBe(true);
+  });
+});
+
+describe('the scale bars at 1:5, 1:10 and 1:20', () => {
+  it.each([[5, 0.25], [10, 0.5], [20, 1]])('at 1:%i a viewport\'s bar measures what its figures say', (scale, half) => {
+    const size = barSize(scale, 'en')!;
+    expect(size.halfM).toBe(half);
+    const bar = barMarkAt(0, 50, size.halfM, scale, 'en');
+    expect(bar.texts.map((t) => t.text)).toEqual(['0', String(half), `${2 * half} m`]);
+    const xs = bar.strokes.flat().map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo((2 * half * 1000) / scale, 6);
+  });
+
+  it.each([5, 10, 20])('at 1:%i the bar placed by hand labels each tick with its own distance', (scale) => {
+    const labels = scaleBarShapes(scale).flatMap((s) => (s.type === 'text' && s.text !== 'm' ? [Number(s.text)] : []));
+    expect(labels).toEqual(scaleBarTicks(scale));
   });
 });
 

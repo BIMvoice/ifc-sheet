@@ -56,8 +56,6 @@ pack.zip: 6 files
 
 The set has a plan per level, the four elevations and two sections, on numbered sheets. `set.pdf` has one page per sheet, true to scale. `dxf/` holds `A-101.dxf`, `A-201.dxf` and so on. `pack.zip` holds the PDF, the DXFs and your IFC as given.
 
-A building's drawings start at 1:50 and get coarser until they fit the paper. A model no side of which is over 2 m, such as a washbasin, is drawn at 1:5, 1:10 or 1:20 instead.
-
 You need `--out`, `--handover`, or both. The options:
 
 | Option | What it does |
