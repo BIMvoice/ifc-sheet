@@ -30,6 +30,8 @@ export interface IssueInput {
   listFirst: boolean;
   /** What the scale column says of a sheet with several scales (translated by the caller). */
   asIndicated?: string;
+  /** The status every sheet prints (`ProjectDocument.sheetStatus`): the PDF's drawing list page says it too. */
+  status?: string;
 }
 
 export interface IssuePlan extends IssueInput {

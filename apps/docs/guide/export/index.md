@@ -29,7 +29,7 @@ Your browser saves one PDF. Each sheet is one page.
 
 **Status on every sheet** prints a few words in a box beside the title block of every sheet: **Preliminary**, **For information**, **For approval**, **For tender**, **Not for construction**, **For construction** or **As built**. Select **Other…** to type your own, at most 40 characters.
 
-You see it on the sheets at once. It is in the PDF, the SVG and the DXF, and it is saved with the project. It stays until you change it, so check it before each issue. Select **None** to take it off, or undo with `Ctrl+Z` (`⌘Z` on a Mac).
+You see it on the sheets at once. It is in the PDF, the SVG and the DXF, on the drawing list page of the PDF, and it is saved with the project. It stays until you change it, so check it before each issue. Select **None** to take it off, or undo with `Ctrl+Z` (`⌘Z` on a Mac).
 
 ## Print one sheet
 
