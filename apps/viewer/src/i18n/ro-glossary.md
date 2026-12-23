@@ -19,6 +19,7 @@ Command names typed by the user (CHECKSET, ISSUE, WHATCHANGED, DRAFTSET, LINE, T
 | Plan / floor plan | Plan | |
 | Section | Secțiune | |
 | Elevation | Fațadă | |
+| Interior elevations (the walls of one room) | Desfășurate; "Desfășurate interioare" where it stands alone | One wall: "desfășurată". On the sheet "<încăpere> – Desfășurate", its drawings "<încăpere> – Nord / Est / Sud / Vest". Not "fațade interioare" |
 | Detail | Detaliu | |
 | Title block | Cartuș | |
 | Scale | Scară / Scara | "Scara" in the title block, "Scară" as a field name |
