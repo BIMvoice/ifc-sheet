@@ -11,7 +11,7 @@
 
 import type { MeshData } from '@ifc-lite/geometry';
 import type { ModelExtent } from './drawing-set.js';
-import { createEntityBoundsLookup, unionEntityBounds, type BoundingBox3D, type Point3D } from './entity-bounds.js';
+import { createEntityBoundsLookup, getEntityBounds, unionEntityBounds, type BoundingBox3D, type Point3D } from './entity-bounds.js';
 import { boxGap } from './framing.js';
 import { withSquareFrame } from './plan-orientation.js';
 
@@ -69,6 +69,12 @@ function placedBox(mesh: MeshData, offset: Point3D): BoundingBox3D | null {
   return Number.isFinite(out.min.x + out.max.x + out.min.y + out.max.y + out.min.z + out.max.z) ? out : null;
 }
 
+/**
+ * A mesh's box in the render frame: of its vertices, else (a mesh without them) of its placed local box. A wall cut by its openings
+ * carries no local box, so measured on those alone a house was framed on its openings and its elevations were cut short.
+ */
+const meshBox = (mesh: MeshData, offset: Point3D): BoundingBox3D | null => (mesh.positions?.length ? getEntityBounds([mesh], mesh.expressId) : placedBox(mesh, offset));
+
 /** The box of everything in `meshes`, for a model whose geometry pass measured none (`MainBodyOptions.whole`). */
 export function boxOfMeshes(meshes: MeshData[]): BoundingBox3D | null {
   return unionEntityBounds(meshes, [...new Set(meshes.map((m) => m.expressId))], () => null);
@@ -97,7 +103,7 @@ export interface MainBodyOptions {
 export function mainBodyFrame(meshes: readonly MeshData[], { whole, offset, rotation, includeFar }: MainBodyOptions): MainBody {
   if (!whole) return { extent: null, left: [] };
   if (includeFar) return { extent: withSquareFrame(whole, meshes, rotation), left: [] };
-  const boxed = meshes.flatMap((mesh) => { const box = placedBox(mesh, offset); return box ? [{ mesh, box }] : []; });
+  const boxed = meshes.flatMap((mesh) => { const box = meshBox(mesh, offset); return box ? [{ mesh, box }] : []; });
   const body = mainBodyOf(boxed.map((b) => b.box));
   // A body outside the whole box still means the placements are not in the frame the bounds are (a placement the offset does not explain): trust the bounds.
   const inside = body !== null && body.bounds.min.x >= whole.min.x - 1 && body.bounds.max.x <= whole.max.x + 1 && body.bounds.min.z >= whole.min.z - 1 && body.bounds.max.z <= whole.max.z + 1;
@@ -114,4 +120,13 @@ export function apartFromBody(meshes: readonly MeshData[], ids: readonly number[
   const inBody = new Set(meshes.flatMap((m) => (left.has(m) ? [] : [m.expressId])));
   const boundsOf = createEntityBoundsLookup(body.left, ids.length);
   return ids.flatMap((key) => { const box = inBody.has(key) ? null : boundsOf(key); return box ? [{ key, distance: boxGap(box, extent) }] : []; }).sort((a, b) => b.distance - a.distance);
+}
+
+/**
+ * Where the one plan of a model with no storeys is cut, metres above its lowest point: mid-height, to 0.1 m, and to the millimetre in a
+ * model under 2 m high, where 0.1 m can round to its very bottom and the plan is blank. At least a millimetre, so a flat model is seen from above.
+ */
+export function midHeight(extent: BoundingBox3D): number {
+  const half = (extent.max.y - extent.min.y) / 2;
+  return half >= 1 ? Math.round(half * 10) / 10 : Math.max(0.001, Math.round(half * 1000) / 1000);
 }

@@ -49,6 +49,21 @@ const STOREY = `#32=IFCBUILDINGSTOREY('3wallsNoStoreyStorey01',$,'Ground floor',
 const emptyStorey = added(text, STOREY);
 /** The two walls on a storey, the one 500 m east in the building, outside it. */
 const heldStorey = added(farWall.replace(/\(#48,#57\),#31\)/, '(#48,#57),#32)'), STOREY);
+/** Wall A with a window opening cut out of it: its mesh carries no local box, the opening's does. */
+const cutWall = added(text, `#110=IFCCARTESIANPOINT((3.,0.15));
+#111=IFCAXIS2PLACEMENT2D(#110,#40);
+#112=IFCRECTANGLEPROFILEDEF(.AREA.,'O',#111,1.,0.6);
+#113=IFCCARTESIANPOINT((0.,0.,1.));
+#114=IFCAXIS2PLACEMENT3D(#113,#11,#12);
+#115=IFCEXTRUDEDAREASOLID(#112,#114,#11,1.);
+#116=IFCSHAPEREPRESENTATION(#15,'Body','SweptSolid',(#115));
+#117=IFCPRODUCTDEFINITIONSHAPE($,$,(#116));
+#118=IFCLOCALPLACEMENT(#47,#13);
+#119=IFCOPENINGELEMENT('3wallsNoStoreyOpening1',$,'Opening',$,$,#118,#117,$,.OPENING.);
+#120=IFCRELVOIDSELEMENT('3wallsNoStoreyVoids001',$,$,$,#48,#119);
+`);
+/** The two walls 60 mm high, as a tray or a plate stands. */
+const low = text.replace(/,#11,3\.\)/g, ',#11,0.06)');
 /** A storey and no element at all. */
 const storeyAlone = added(loose.replace(/^#(48|57)=IFCWALL.*\n/gm, ''), STOREY);
 
@@ -84,6 +99,20 @@ describe.skipIf(missing !== null)('a model no storey of which holds anything is 
     const drawing = (await generateViewDrawings([plan], model.buildingMeshes, set.levels, model.extent!)).get(plan.id)!;
     expect([...new Set(drawing.cutPolygons.map((p) => p.entityId))].sort((x, y) => x - y)).toEqual([48, 57]);
     expect((await drawingSetFromIfc(bytes(text))).emptyViews).toEqual([]);
+  }, 120_000);
+
+  it('a wall cut by its openings is framed whole, not on its openings', async () => {
+    const model = await openModel(bytes(cutWall.replace(/^#57=IFCWALL.*\n/m, '').replace('(#48,#57)', '(#48)')));
+    expect(model.meshes.some((m) => m.expressId === 119)).toBe(true);
+    const { min, max } = model.extent!;
+    expect(max.x - min.x).toBeCloseTo(6, 3);
+    expect(max.y - min.y).toBeCloseTo(3, 3);
+  }, 120_000);
+
+  it('a model 60 mm high is cut at 30 mm, where 0.1 m rounded to its bottom and the plan was blank', async () => {
+    const set = await drawingSetFromIfc(bytes(low));
+    expect(set.notes).toContainEqual({ key: 'draftSet.note.noStoreys', params: { height: 0.03 } });
+    expect(set.emptyViews).toEqual([]);
   }, 120_000);
 
   it('the same walls contained nowhere are framed alike', async () => {
