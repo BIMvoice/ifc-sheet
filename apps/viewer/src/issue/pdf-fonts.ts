@@ -114,22 +114,6 @@ export function useEmbeddedFont(root: Element, embedded = true): boolean {
   return replaced;
 }
 
-/**
- * Centre `texts` (bold, `text-anchor: middle`, sized in mm) by their width in the embedded font. svg2pdf centres a text by the
- * width the browser gives it, and the page has no Inter: it measures a narrower font, and the text stands right of its middle.
- */
-export function centreInEmbeddedFont(doc: jsPDF, texts: Iterable<Element>): void {
-  const prior = doc.getFont(), size = doc.getFontSize();
-  doc.setFont(FONT_FAMILY, 'bold');
-  for (const el of texts) {
-    doc.setFontSize((Number(el.getAttribute('font-size')) / 25.4) * 72);
-    el.setAttribute('x', String(Number(el.getAttribute('x')) - doc.getTextWidth(el.textContent ?? '') / 2));
-    el.setAttribute('text-anchor', 'start');
-  }
-  doc.setFont(prior.fontName, prior.fontStyle);
-  doc.setFontSize(size);
-}
-
 /** The characters of `text` the document's embedded font has no glyph for (white space aside), each once. */
 export function missingGlyphs(doc: jsPDF, text: string): string[] {
   const prior = doc.getFont();
