@@ -90,13 +90,13 @@ export async function runAnnotatedIfc(): Promise<AnnotatedIfcRun> {
 }
 
 /** Hand the files over: one IFC alone as it is; several, or with the SVGs its references name, as one ZIP. */
-export function deliverAnnotatedIfc(run: AnnotatedIfcRun): string | null {
+export async function deliverAnnotatedIfc(run: AnnotatedIfcRun): Promise<string | null> {
   if (run.files.length === 0) return null;
   if (run.files.length === 1 && run.support.length === 0) {
     downloadFile(run.files[0].bytes, run.files[0].name, 'application/x-step');
     return run.files[0].name;
   }
   const zipName = `${sanitizeFilename(resolve('annotatedIfc.action'), { fallback: 'annotated' })}.zip`;
-  downloadFile(annotatedZip(run.files, run.support), zipName, 'application/zip');
+  downloadFile(await annotatedZip(run.files, run.support, zipName), zipName, 'application/zip');
   return zipName;
 }

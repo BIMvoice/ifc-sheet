@@ -22,12 +22,12 @@
 
 import type { IfcSourceTransfer } from '@ifc-lite/parser';
 import { abortError, isAbort, stopIfAborted } from './turns';
-import { zipIssueFiles, type BlockedSource, type IssueZip, type IssueZipRequest, type IssueZipWorker, type ZipContent, type ZipFile } from './issue-zip';
+import { zipIssueFiles, type BlockedSource, type IssueZip, type IssueZipRequest, type IssueZipWorker, type ZipContent, type ZipDate, type ZipFile, type ZipLevel } from './issue-zip';
 
-/** The ZIP as the page asks for it: the files, each its bytes or a model's IFC as the model holds it, and the issue's date. */
+/** The ZIP as the page asks for it: the files, each its bytes or a model's IFC as the model holds it, and the date they carry. */
 export interface PageZip {
-  files: [name: string, content: ZipContent][];
-  date: string;
+  files: [name: string, content: ZipContent, level?: ZipLevel][];
+  date: ZipDate;
 }
 
 /** How long the worker may take to say it has the files, and the time it is given for any ZIP besides its size's. */
@@ -71,7 +71,7 @@ export function setIssueZipForTests(seams: IssueZipSeams): () => void {
 /** The bytes of every file, a model's IFC read whole: what the page zips when it writes the ZIP itself. */
 const onThePage = (zip: PageZip): IssueZip => ({
   date: zip.date,
-  files: zip.files.map(([name, content]): ZipFile => [name, content instanceof Uint8Array ? content : content.materialize()]),
+  files: zip.files.map(([name, content, level]): ZipFile => [name, content instanceof Uint8Array ? content : content.materialize(), level]),
 });
 
 /** What a file holds, as it can cross to a worker: bytes, or the parser's description of a model's IFC (`toTransferable`). */
@@ -127,8 +127,8 @@ function fromWorker(worker: IssueZipWorker, zip: PageZip, signal: AbortSignal | 
     silentFor(timeoutMs, 'did not start');
     try {
       // A copy of each file, given away: the page keeps its own, and a transfer copies nothing more.
-      const given = zip.files.map(([name, content]) => ({ name, ...handedOver(content) }));
-      const request: IssueZipRequest = { date: zip.date, files: given.map((g): IssueZipRequest['files'][number] => [g.name, g.content]) };
+      const given = zip.files.map(([name, content, level]) => ({ name, level, ...handedOver(content) }));
+      const request: IssueZipRequest = { date: zip.date, files: given.map((g): IssueZipRequest['files'][number] => [g.name, g.content, g.level]) };
       worker.postMessage(request, given.flatMap((g) => g.buffers));
     } catch (err) {
       fail(err instanceof Error ? err : new Error(String(err)));
