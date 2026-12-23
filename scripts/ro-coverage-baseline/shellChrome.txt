@@ -39,7 +39,6 @@ shellChrome.layout.dragToResizeAriaLabel
 shellChrome.layout.hierarchyLabel
 shellChrome.layout.openHierarchyAriaLabel
 shellChrome.layout.openPanelsAriaLabel
-shellChrome.layout.openPropertiesAriaLabel
 shellChrome.layout.panelsLabel
 shellChrome.layout.safeModeNotice
 shellChrome.mobileToolbar.addModelAriaLabel

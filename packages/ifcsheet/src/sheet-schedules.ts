@@ -21,6 +21,7 @@ import type { SheetStroke } from './sheet-annotations.js';
 import { sheetScaleLine } from './sheet-scale.js';
 import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
+import { sheetSayFor } from './sheet-words.js';
 import type { SheetLocale } from './units-and-numbers.js';
 
 /** A list schedule's table, run over the model, with the name its title prints. */
@@ -57,9 +58,10 @@ export interface SheetSchedules {
 /** The word for "continued" in a schedule's title, by language (the app's `schedule.continued`). */
 export const SCHEDULE_CONTINUED: Readonly<Record<string, string>> = { en: 'continued', ro: 'continuare' };
 
-/** The scale `sheet` states, as the app's does: a schedule's viewport (stored at scale 1) is no drawing. */
-export function statedScale(sheet: ProjectSheet, views: readonly ProjectView[], schedules?: SheetSchedules): string {
-  return sheetScaleLine(sheet, views, new Set([...(schedules?.ids ?? []), ...(schedules?.pages?.keys() ?? []), ...(schedules?.tables.keys() ?? [])]));
+/** The scale `sheet` states, as the app's does: a schedule's viewport (stored at scale 1) is no drawing, and "As indicated" is said in `language` (absent: English). */
+export function statedScale(sheet: ProjectSheet, views: readonly ProjectView[], schedules?: SheetSchedules, language = 'en'): string {
+  const notDrawings = new Set([...(schedules?.ids ?? []), ...(schedules?.pages?.keys() ?? []), ...(schedules?.tables.keys() ?? [])]);
+  return sheetScaleLine(sheet, views, notDrawings, sheetSayFor(language)('sheets.asIndicated'));
 }
 
 /** The page of the schedule `vp` shows, laid out and placed as the app's sheet does; null when `vp` shows no schedule of `schedules`. */

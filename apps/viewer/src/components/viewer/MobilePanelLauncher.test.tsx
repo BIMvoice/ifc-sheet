@@ -32,4 +32,12 @@ describe('MobilePanelLauncher button names', () => {
       assert.ok(name.toLowerCase().includes(visible.toLowerCase()), `"${name}" does not contain "${visible}"`);
     }
   });
+
+  it('the Properties button is named in Romanian with the word it shows (#1189 left it "Open Properties")', () => {
+    setLocale('ro');
+    const ui = render(<MobilePanelLauncher bottomInset={0} />);
+    const button = [...ui.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === 'Proprietăți');
+    assert.ok(button, 'no button shows "Proprietăți"');
+    assert.equal(button.getAttribute('aria-label'), 'Deschide panoul Proprietăți');
+  });
 });

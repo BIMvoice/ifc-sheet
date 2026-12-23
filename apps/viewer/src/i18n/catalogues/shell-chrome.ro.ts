@@ -7,6 +7,7 @@ import type { TranslationValue } from '../types';
 
 /** Romanian for the keys the IfcSheet face reaches in `shell-chrome` (#526). Term choices: `../ro-glossary.md`. */
 export const shellChromeRo = {
+  'shellChrome.layout.openPropertiesAriaLabel': 'Deschide panoul Proprietăți',
   'shellChrome.panelGroups.author': 'Autor',
   'shellChrome.panelGroups.authorDescription': 'Desenați și editați elemente de clădire în spațiul de lucru Model.',
   'shellChrome.panelGroups.automate': 'Automatizare',

@@ -182,6 +182,26 @@ describe.skipIf(missing !== null)('a hand-arranged project prints the same throu
     expect(fromMcp.flat()).toEqual(expect.arrayContaining(['Planșa', 'Revizie', 'Sinteza ariilor (Su, Sc, Sd)']));
   }, 300_000);
 
+  it('a Romanian project\'s title blocks, dates and scale bars are Romanian through MCP, page for page as the build prints them', async () => {
+    const document_id = (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
+    const saved = join(tmp, 'saved-block.ifclite-project.json');
+    await ok('ifcsheet_save_project', { document_id, file_path: saved });
+    const doc = JSON.parse(await readFile(saved, 'utf8'));
+    doc.language = 'ro';
+    doc.titleBlock = { ...doc.titleBlock, date: '2026-12-23' };
+    // One sheet of two scales, with a scale bar whose middle figure has a decimal.
+    const [first, second] = doc.sheets.flatMap((s: any) => s.viewports ?? []);
+    doc.sheets = [{ id: 'mixed', number: 'A-101', name: 'Plan', createdAt: 0, paper: 'A1', orientation: 'landscape', viewports: [{ ...first, x: 220, y: 200, scale: 50, scaleBar: true }, { ...second, x: 620, y: 200, scale: 100, scaleBar: true }] }];
+    const file = join(tmp, 'block.ifclite-project.json');
+    await writeFile(file, JSON.stringify(doc));
+    await cli('build', FZK, '--project', file, '--out', join(tmp, 'block-cli.pdf'));
+    const loaded = await ok('ifcsheet_load_project', { model_id: modelId, project_path: file });
+    await ok('ifcsheet_export_pdf', { document_id: loaded.document_id, file_path: join(tmp, 'block-mcp.pdf') });
+    const [fromCli, fromMcp] = [await pageTexts(join(tmp, 'block-cli.pdf')), await pageTexts(join(tmp, 'block-mcp.pdf'))];
+    expect(fromMcp[0]).toEqual(expect.arrayContaining(['Beneficiar', 'Nr. planșă', 'Scara', 'Conform indicațiilor', '23.12.2026', '2,5']));
+    expect(fromMcp).toEqual(fromCli);
+  }, 300_000);
+
   it('content the engine does not print yet is named in the tool result, as the build names it on stderr', async () => {
     const document_id = (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
     const saved = join(tmp, 'saved-left-out.ifclite-project.json');
