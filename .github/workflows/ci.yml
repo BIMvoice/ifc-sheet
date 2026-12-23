@@ -633,9 +633,10 @@ jobs:
           name: e2e-viewer-dist
           path: apps/viewer/dist
 
-      # The viewer-e2e-ci project runs real Chrome (`channel: 'chrome'`).
+      # The viewer-e2e-ci project runs real Chrome (`channel: 'chrome'`). The runner image has a Chrome already, which
+      # Playwright refuses to install over without --force; this puts the stable channel Playwright expects in its place.
       - name: Install Chrome and its system libraries
-        run: pnpm exec playwright install --with-deps chrome
+        run: pnpm exec playwright install --with-deps --force chrome
 
       - name: Run the listed specs
         # Shorter than the job's limit, so a hung shard still uploads its traces.
@@ -650,7 +651,7 @@ jobs:
           # deleted spec, or one outside the lane), so check each one is found.
           listed=$(pnpm exec playwright test --project=viewer-e2e-ci --list "${specs[@]}")
           for name in "${names[@]}"; do
-            grep -qF "/$name:" <<< "$listed" \
+            grep -qE "(^|[[:space:]/])${name//./\\.}:" <<< "$listed" \
               || { echo "::error::$name is listed but is not a spec of viewer-e2e-ci"; exit 1; }
           done
           pnpm exec playwright test --project=viewer-e2e-ci --shard=${{ matrix.shard }}/3 \
