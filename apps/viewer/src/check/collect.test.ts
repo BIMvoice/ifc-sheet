@@ -16,7 +16,6 @@ import { currentDrawingRuntime, publishDrawingRuntime } from '@/lib/drawing/draw
 import { roomsOfPlan } from '@bimvoice/ifcsheet';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { useViewerStore } from '@/store';
-import { disciplineViewFor } from '@/project/discipline-views';
 import { stepInto } from '@/components/viewer/wall/wall-nav';
 import { sheetsToDraw, useWallView } from '@/wall/wall-view';
 import { currentFindings } from './collect.js';
