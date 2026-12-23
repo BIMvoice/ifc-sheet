@@ -190,7 +190,7 @@ describe.skipIf(missing !== null)('a hand-arranged project prints the same throu
     doc.language = 'ro';
     doc.titleBlock = { ...doc.titleBlock, date: '2026-12-23' };
     // One sheet of two scales, with a scale bar whose middle figure has a decimal.
-    const [first, second] = doc.sheets.flatMap((s: any) => s.viewports ?? []);
+    const [first, second] = doc.sheets.flatMap((s: { viewports?: object[] }) => s.viewports ?? []);
     doc.sheets = [{ id: 'mixed', number: 'A-101', name: 'Plan', createdAt: 0, paper: 'A1', orientation: 'landscape', viewports: [{ ...first, x: 220, y: 200, scale: 50, scaleBar: true }, { ...second, x: 620, y: 200, scale: 100, scaleBar: true }] }];
     const file = join(tmp, 'block.ifclite-project.json');
     await writeFile(file, JSON.stringify(doc));
