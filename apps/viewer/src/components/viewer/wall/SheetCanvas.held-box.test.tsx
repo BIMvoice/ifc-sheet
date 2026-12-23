@@ -57,6 +57,19 @@ const canvas = (ui: HTMLElement) => {
   assert.ok(el);
   return el;
 };
+/**
+ * An Alt + wheel turn at `p`. happy-dom's `WheelEvent` keeps only the deltas of its init, so `altKey` and the
+ * position are defined on the event, as a browser supplies them (as in useMouseControls.wheelZoom.test.tsx).
+ */
+const altWheel = (p: { clientX: number; clientY: number }): WheelEvent => {
+  const e = new window.WheelEvent('wheel', { deltaY: -100, deltaMode: 0, bubbles: true, cancelable: true });
+  Object.defineProperties(e, {
+    altKey: { value: true, configurable: true },
+    clientX: { value: p.clientX, configurable: true },
+    clientY: { value: p.clientY, configurable: true },
+  });
+  return e as unknown as WheelEvent;
+};
 const second = (): SheetViewport => {
   const found = useProjectStore.getState().sheets[0]?.viewports?.find((v) => v.id === 'b');
   assert.ok(found);
@@ -94,7 +107,7 @@ describe('a plan being drawn again, on a stepped-into sheet', () => {
     act(() => { el.dispatchEvent(new window.MouseEvent('dblclick', { ...edge, bubbles: true, button: 0 })); });
     assert.deepEqual(opened, ['b'], 'a double-click on its edge opens it');
 
-    for (let i = 0; i < 4; i++) act(() => { el.dispatchEvent(new window.WheelEvent('wheel', { ...edge, deltaY: -100, altKey: true, bubbles: true, cancelable: true })); });
+    for (let i = 0; i < 4; i++) act(() => { el.dispatchEvent(altWheel(edge)); });
     assert.deepEqual(nudged, ['b', 'b', 'b', 'b'], 'each of four quick Alt + wheel turns steps it');
   });
 });
