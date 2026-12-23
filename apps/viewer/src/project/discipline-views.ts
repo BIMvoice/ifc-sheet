@@ -32,6 +32,7 @@
  */
 
 import { getInheritanceChainAcrossSchemas } from '@ifc-lite/parser';
+import { nameOf } from '@bimvoice/ifcsheet/names';
 import type { CategoryGraphics, NewProjectView, ProjectLevel, ProjectView } from './types';
 import { DEFAULT_PLAN_CUT_HEIGHT_M, freshProjectId, uniqueViewName } from './view-defaults';
 
@@ -144,7 +145,6 @@ type Categories = Record<string, CategoryGraphics>;
 const hidden = (...ids: string[]): Categories => Object.fromEntries(ids.map((id) => [id, { visible: false }]));
 
 interface DisciplinePreset {
-  name: string;
   /** Cut height above the plan's level and view depth below the cut, metres. */
   cutHeight: number;
   viewDepth: number;
@@ -161,7 +161,6 @@ export const ROOF_CUT_HEIGHT_M = 100;
 
 export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
   structural: {
-    name: 'Structural Plan',
     cutHeight: DEFAULT_PLAN_CUT_HEIGHT_M,
     viewDepth: DEFAULT_PLAN_CUT_HEIGHT_M,
     presetId: 'preset-structural',
@@ -172,7 +171,6 @@ export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
     },
   },
   foundation: {
-    name: 'Foundation Plan',
     cutHeight: 1,
     viewDepth: 6,
     presetId: 'preset-monochrome',
@@ -182,7 +180,6 @@ export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
     },
   },
   roof: {
-    name: 'Roof Plan',
     cutHeight: ROOF_CUT_HEIGHT_M,
     viewDepth: ROOF_CUT_HEIGHT_M,
     presetId: 'preset-monochrome',
@@ -199,13 +196,13 @@ export function defaultDisciplineLevel(discipline: DisciplineId, levels: readonl
   return [...levels].sort((a, b) => a.elevation - b.elevation)[discipline === 'foundation' ? 0 : levels.length - 1];
 }
 
-/** The plan view of `discipline` on `level`, set up as its starter. */
+/** The plan view of `discipline` on `level`, set up as its starter and named in the project's language. */
 export function disciplineViewFor(discipline: DisciplineId, level: ProjectLevel, views: readonly ProjectView[]): NewProjectView {
   const preset = DISCIPLINES[discipline];
   return {
     id: freshProjectId('view'),
     kind: 'plan',
-    name: uniqueViewName(`${preset.name} - ${level.name}`, views),
+    name: uniqueViewName(`${nameOf(`names.view.${discipline}` as const)} - ${level.name}`, views),
     level: { ...level, storeyGlobalIds: [...level.storeyGlobalIds] },
     cutHeight: preset.cutHeight,
     viewDepth: preset.viewDepth,

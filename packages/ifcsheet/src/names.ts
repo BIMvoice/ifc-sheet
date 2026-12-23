@@ -28,6 +28,10 @@ export {
 
 export const ENGINE_NAMES_EN = {
   'names.project.untitled': 'Untitled project',
+  // A duplicated drawing or sheet, a sheet added without a name, a room the model gives no name.
+  'names.copy': '{name} Copy',
+  'names.sheet.unnamed': 'Unnamed',
+  'names.room.unnamed': 'Room {id}',
   'names.sheet.plans': 'Floor plans',
   'names.sheet.plansN': 'Floor plans {n}',
   'names.sheet.elevations': 'Elevations',
@@ -39,6 +43,10 @@ export const ENGINE_NAMES_EN = {
   'names.sheet.schedules': 'Schedules',
   'names.view.plan': 'Plan',
   'names.view.site': 'Site plan',
+  // The discipline plans under "Add a drawing": the name before the level.
+  'names.view.structural': 'Structural Plan',
+  'names.view.foundation': 'Foundation Plan',
+  'names.view.roof': 'Roof Plan',
   'names.view.north': 'North Elevation',
   'names.view.east': 'East Elevation',
   'names.view.south': 'South Elevation',
@@ -62,6 +70,9 @@ export type EngineNameKey = keyof typeof ENGINE_NAMES_EN;
 /** The same names in Romanian (terms: `apps/viewer/src/i18n/ro-glossary.md`). The app's Romanian catalogue spreads this; there is no second copy. */
 export const ENGINE_NAMES_RO: Record<EngineNameKey, string> = {
   'names.project.untitled': 'Proiect fără titlu',
+  'names.copy': '{name} copie',
+  'names.sheet.unnamed': 'Fără nume',
+  'names.room.unnamed': 'Încăpere {id}',
   'names.sheet.plans': 'Planuri',
   'names.sheet.plansN': 'Planuri {n}',
   'names.sheet.elevations': 'Fațade',
@@ -73,6 +84,9 @@ export const ENGINE_NAMES_RO: Record<EngineNameKey, string> = {
   'names.sheet.schedules': 'Tabele',
   'names.view.plan': 'Plan',
   'names.view.site': 'Plan de situație',
+  'names.view.structural': 'Plan de structură',
+  'names.view.foundation': 'Plan de fundații',
+  'names.view.roof': 'Plan de acoperiș',
   'names.view.north': 'Fațada nord',
   'names.view.east': 'Fațada est',
   'names.view.south': 'Fațada sud',
