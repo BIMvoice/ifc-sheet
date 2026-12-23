@@ -11,7 +11,9 @@ import '@/test/setup-dom.js';
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup, render } from '@/test/render.js';
-import { setLocale } from '@/i18n';
+import { registerLocale, setLocale } from '@/i18n';
+import { checkCatalogue } from '@/i18n/check-catalogue';
+import { ro } from '@/i18n/locales/ro';
 import { MobilePanelLauncher } from './MobilePanelLauncher.js';
 
 afterEach(() => {
@@ -34,6 +36,7 @@ describe('MobilePanelLauncher button names', () => {
   });
 
   it('the Properties button is named in Romanian with the word it shows (#1189 left it "Open Properties")', () => {
+    registerLocale('ro', checkCatalogue(ro).catalogue);
     setLocale('ro');
     const ui = render(<MobilePanelLauncher bottomInset={0} />);
     const button = [...ui.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === 'Proprietăți');
