@@ -56,7 +56,7 @@ function Choice({ icon, title, hint, disabled, onClick }: { icon: ToolIconName; 
 /** What the panel offers. A list longer than the window (the rooms of a block of flats) scrolls here, beside the heading and Close, which stay in view. */
 function Choices({ className, children }: { className: string; children: ReactNode }) {
   return (
-    <div data-add-choices className="-m-1 flex min-w-0 self-stretch overflow-y-auto p-1">
+    <div className="-m-1 flex min-w-0 self-stretch overflow-y-auto p-1">
       <div className={`m-auto flex flex-wrap ${className}`}>{children}</div>
     </div>
   );

@@ -14,11 +14,13 @@ import { openDemoSheet } from './wall-demo.helpers';
 
 test('the panel\'s 90 rooms scroll inside it, the first and the last can be reached, and its heading and Close stay in view', async ({ page }) => {
   test.setTimeout(240000);
+  // The first visit's privacy notice would lie over the end of the list for a while and take the click.
+  await page.addInitScript(() => localStorage.setItem('ifclite.extensions.privacy-disclosure.v2', 'e2e acknowledged'));
   await openDemoSheet(page);
   await page.getByRole('button', { name: 'Add a drawing' }).first().click();
   const panel = page.getByRole('region', { name: 'Add a drawing' });
   await panel.getByRole('button', { name: /^Interior elevations/ }).click();
-  const rooms = panel.locator('[data-add-choices] button');
+  const rooms = panel.getByRole('button').filter({ hasNotText: /^Close$/ });
   expect(await rooms.count()).toBeGreaterThan(50);
 
   for (const size of [{ width: 1400, height: 900 }, { width: 1280, height: 640 }]) {
