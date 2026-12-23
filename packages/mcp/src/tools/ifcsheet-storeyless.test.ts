@@ -28,6 +28,12 @@ describe.skipIf(missing !== null)('ifcsheet_generate_set on a model with no stor
     expect(JSON.stringify(result.content)).toContain('The model has no storeys: one plan is cut at mid-height (1.5 m above its lowest point).');
   }, 120_000);
 
+  it('says once that the file is cut off and once that it has no storeys', async () => {
+    const said = JSON.stringify((await generate(text.slice(0, text.lastIndexOf('ENDSEC;')))).content);
+    expect(said.split('looks cut off')).toHaveLength(2);
+    expect(said.split('The model has no storeys')).toHaveLength(2);
+  }, 120_000);
+
   it('refuses a model with nothing in it to draw, and does not speak of storeys it has not', async () => {
     const empty = text.replace(/^#(48|57)=IFCWALL.*\n/gm, '').replace(/^#96=.*\n/m, '');
     await expect(generate(empty)).rejects.toThrow(/has no geometry to lay a drawing set out on\.$/);

@@ -27,6 +27,8 @@ export const exportToastsEn = {
   'exportToast.jsonFailed': 'JSON export failed: {reason}',
   'exportToast.screenshotDone': 'Screenshot saved',
   'exportToast.screenshotFailed': 'Screenshot failed',
+  'fileLoad.toast.cutOff': '{name} looks cut off, so the drawings may be incomplete; export it again.',
+  'fileLoad.toast.damaged': '{name} looks damaged (part of it could not be read), so the drawings may be incomplete; export it again.',
   'fileLoad.toast.changedSinceCached': '"{name}" changed since it was cached — reloading with the current file.',
   'fileLoad.toast.tooDetailed': '"{name}" was too detailed for this device — retrying at lower detail…',
   'fileLoad.toast.pointCloudsKeepRaw': 'Point clouds loaded before this model keep their raw coordinates — reload the scan to align it with the model georeference.',

@@ -13,6 +13,7 @@ import { openModel, readRooms, type OpenedModel } from './headless.js';
 import { NoIfcData } from './model.js';
 import { roomSchedule, roomScheduleCsv, roomScheduleLines, roomScheduleText, roomScheduleWords, type RoomSchedule } from './room-schedule.js';
 import type { CliIo } from './cli.js';
+import { sayDamage } from './cli-command.js';
 import type { RoomsRead } from './room-read.js';
 import { readProjectFile } from './project-read.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
@@ -105,6 +106,7 @@ export async function rooms(args: RoomsArgs, io: CliIo): Promise<number> {
     io.stderr(`ifcsheet: the geometry could not be read (${(error as Error).message}); rooms the model gives no area are listed without one\n`);
     model = await openModel(bytes, { geometry: false });
   }
+  sayDamage(args.model, model, io);
   const out = roomsOutput(args.model, model, language, units);
   if (!out) {
     io.stderr(`ifcsheet: ${args.model} has no rooms (IfcSpace) to list.\n`);

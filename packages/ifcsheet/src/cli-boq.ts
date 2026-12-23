@@ -20,6 +20,7 @@ import { sheetNumber } from './sheet-number.js';
 import { sheetFormat } from './units-and-numbers.js';
 import { readProjectFile, type ProjectFacts } from './project-read.js';
 import type { CliIo } from './cli.js';
+import { sayDamage } from './cli-command.js';
 import { commandLanguage } from './cli-language.js';
 import { cliSayFor } from './cli-words.js';
 import { nameLanguageOf } from './names.js';
@@ -119,6 +120,7 @@ export async function boq(args: BoqArgs, io: CliIo): Promise<number> {
   }
   // The quantities are read from the entity tables: no geometry is needed or measured.
   const model = await openModel(bytes, { geometry: false });
+  sayDamage(args.model, model, io);
   const language = commandLanguage({ project, ...(args.locale !== undefined ? { locale: args.locale } : {}) }, io);
   const out = boqOutput(args.model, args.project, model, project, language, args.detail);
   if (args.json) io.stdout(`${JSON.stringify(out.json, null, 2)}\n`);

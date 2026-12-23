@@ -201,6 +201,13 @@ describe.skipIf(missing !== null)('ifcsheet build says what it did with such a m
     expect(r.code).toBe(EXIT.ok);
   }, 120_000);
 
+  it('no storey, and the end of the file missing: each said once, the damage first', async () => {
+    const r = await build('cut', text.slice(0, text.lastIndexOf('ENDSEC;')));
+    expect(r.err).toBe('ifcsheet: cut.ifc looks cut off, so the drawings may be incomplete; export it again.\n'
+      + 'ifcsheet: The model has no storeys: one plan is cut at mid-height (1.5 m above its lowest point).\n');
+    expect(r.code).toBe(EXIT.ok);
+  }, 120_000);
+
   it('storeys and no geometry: exit 1, and that is what it says', async () => {
     const r = await build('storey-alone', storeyAlone);
     expect(r.err).toBe('ifcsheet: storey-alone.ifc has 1 storey but no geometry to lay a drawing set out on.\n');

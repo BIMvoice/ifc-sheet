@@ -25,6 +25,7 @@ import type { ProjectDocument, ProjectView } from './document.js';
 import { DEFAULT_DXF_EXPORT, isModelUnits, type DxfLayerScheme, type DxfUnits } from './dxf-export-options.js';
 import { exportPdf, type PdfOptions } from './export.js';
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
+import type { FileDamage } from './file-damage.js';
 import { openModel } from './model.js';
 import { nameLanguageOf, NAME_LANGUAGES, type NameLanguage } from './names.js';
 import { sheetGraphics } from './set-sheets.js';
@@ -83,6 +84,8 @@ export interface DrawingSetFromIfc {
   sheets: readonly SheetGraphic[];
   /** What the person should know about the set (no storeys, a drawing larger than its paper), as catalogue keys. */
   notes: readonly SetNote[];
+  /** The file lost part of what it held (`fileDamageNote` words it), so the set may be incomplete; absent for a whole file. */
+  damage?: FileDamage;
   /** The plans that hold nothing at all; their sheets carry the frame and title only. */
   emptyViews: readonly string[];
   /** What annotating drafted, view by view; empty without `annotate`. */
@@ -162,6 +165,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
     document,
     sheets,
     notes: set.notes,
+    ...(model.damage ? { damage: model.damage } : {}),
     emptyViews,
     annotated,
     tight,

@@ -195,6 +195,7 @@ export interface DataStoreTransport {
   entityCount: number;
   parseTime: number;
   lengthUnitScale?: number;
+  malformedRecordCount?: number;
 
   entityIndex: {
     byId: CompactEntityIndexColumns;
@@ -359,6 +360,7 @@ export function toTransport(
     entityCount: store.entityCount,
     parseTime: store.parseTime,
     lengthUnitScale: store.lengthUnitScale,
+    malformedRecordCount: store.malformedRecordCount,
     georeferencing: store.georeferencing,
 
     entityIndex: indexOverride ?? {
@@ -447,6 +449,7 @@ export function fromTransport(
     entityCount: payload.entityCount,
     parseTime: payload.parseTime,
     lengthUnitScale: payload.lengthUnitScale,
+    malformedRecordCount: payload.malformedRecordCount,
     georeferencing: payload.georeferencing,
 
     source: asSourceBytes(source),

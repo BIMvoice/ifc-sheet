@@ -15,7 +15,7 @@
 
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
-import { describeReadiness, paperLabel, paperOf, WARNING_KINDS } from '@bimvoice/ifcsheet';
+import { describeReadiness, fileDamageNote, paperLabel, paperOf, WARNING_KINDS } from '@bimvoice/ifcsheet';
 import type { ProjectFacts } from '@bimvoice/ifcsheet/project';
 import type { ToolContext } from '../context.js';
 import type { Tool } from './types.js';
@@ -81,6 +81,12 @@ async function openEntry(input: Record<string, unknown>, ctx: ToolContext) {
   return addSheetModel(ctx, name, model, { bytes, path, contentHash });
 }
 
+/** The sentence that says the model's file is cut off or damaged, for the text of a result and its `warning`; nothing for a whole file. */
+const damageOf = ({ name, model }: Awaited<ReturnType<typeof openEntry>>) => {
+  const warning = model.damage && fileDamageNote(`'${name}'`, model.damage);
+  return { said: warning ? ` Warning: ${warning}` : '', field: warning ? { warning } : {} };
+};
+
 export const ifcsheetOpenModel: Tool = {
   name: 'ifcsheet_open_model',
   description:
@@ -109,9 +115,10 @@ export const ifcsheetOpenModel: Tool = {
       hasGeometry: model.extent !== null,
       // The building's box in the viewer frame (X east, Y up, Z south), metres: the coordinates a section plane is given in.
       extent: model.extent,
+      ...damageOf(entry).field,
     };
     return okResult(
-      `Opened '${name}' as ${entry.id}: project '${summary.projectName}', ${summary.storeyCount} storeys, ${summary.meshCount} meshes. Next: ifcsheet_generate_set.`,
+      `Opened '${name}' as ${entry.id}: project '${summary.projectName}', ${summary.storeyCount} storeys, ${summary.meshCount} meshes.${damageOf(entry).said} Next: ifcsheet_generate_set.`,
       summary,
     );
   },
@@ -162,9 +169,10 @@ export const ifcsheetGenerateSet: Tool = {
       views: views.map((v) => ({ id: v.id, name: v.name, kind: v.kind, ...(v.kind === 'plan' ? { level: v.level.name } : {}) })),
       notes: set.notes,
       document: set.document,
+      ...damageOf(entry).field,
     };
     return okResult(
-      `Laid out ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) with ${views.length} views as ${stored.id}.${setStartNotes(entry.model, set.notes).map((n) => ` ${n}`).join('')} Next: ifcsheet_export_pdf.`,
+      `Laid out ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) with ${views.length} views as ${stored.id}.${damageOf(entry).said}${setStartNotes(entry.model, set.notes).map((n) => ` ${n}`).join('')} Next: ifcsheet_export_pdf.`,
       summary,
     );
   },

@@ -8,7 +8,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { failedOn } from './cli-command.js';
+import { failedOn, sayDamage } from './cli-command.js';
 import { openModel } from './headless.js';
 import { materialReport, materialReportText, readProjectMaterials } from './materials-report.js';
 import { materialsUnder, unknownStandardMessage } from './cli-standard.js';
@@ -85,6 +85,7 @@ async function materials(file: string, json: boolean, projectFile: string | unde
   table = [...materialsUnder(standardId, table)];
   const language = commandLanguage({ ...(facts ? { project: facts } : {}), ...(locale !== undefined ? { locale } : {}) }, io);
   const opened = await openModel(bytes, { geometry: false });
+  sayDamage(file, opened, io);
   const out = materialsOutput(file, projectFile, opened, table, standardId, language);
   io.stdout(json ? `${JSON.stringify(out.json, null, 2)}\n` : out.text);
   return OK;

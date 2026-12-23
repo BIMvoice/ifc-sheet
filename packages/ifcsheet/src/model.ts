@@ -20,6 +20,7 @@ import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js
 import { farElementLabel } from './framing.js';
 import { buildingElementIds, drawnElementIds } from './building-ids.js';
 import { holdsStepData } from './ifc-data.js';
+import { fileDamageOf, type FileDamage } from './file-damage.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
 import { storeyFloor } from './storey-origin.js';
@@ -90,6 +91,8 @@ export interface OpenedModel {
   dataStore: IfcDataStore;
   /** The render frame the meshes were made in (the offsets the geometry pass subtracted); absent without geometry or for IFCX. */
   coordinateInfo?: GeometryResult['coordinateInfo'];
+  /** The file lost part of what it held (`file-damage.ts`): the model is what could still be read. Absent for a whole file. */
+  damage?: FileDamage;
 }
 
 const footprint = (b: BoundingBox3D): Footprint => ({ min: { x: b.min.x, z: b.min.z }, max: { x: b.max.x, z: b.max.z } });
@@ -275,7 +278,8 @@ export async function openModel(bytes: Uint8Array, options: OpenModelOptions = {
       }
     }
   }
-  return modelOfStores(ds, meshes, frame, options);
+  const damage = fileDamageOf(ds);
+  return { ...modelOfStores(ds, meshes, frame, options), ...(damage ? { damage } : {}) };
 }
 
 /**
