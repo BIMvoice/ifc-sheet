@@ -9,7 +9,7 @@
  * for dead. The answer is the one the full scan gave, to the bit: see {@link SegmentEnds.nearest}.
  */
 
-import type { Point2D } from './types.js';
+import type { CutSegment, Point2D } from './types.js';
 import { point2DDistance } from './math.js';
 
 export interface ChainSegment {
@@ -17,6 +17,9 @@ export interface ChainSegment {
   end: Point2D;
   used: boolean;
 }
+
+/** `segments` in the drawing's plane, none of them chained yet. */
+export const segments2D = (segments: readonly CutSegment[]): ChainSegment[] => segments.map((s) => ({ start: s.p0_2d, end: s.p1_2d, used: false }));
 
 export class SegmentEnds {
   /** Segment indices by grid cell of either end; a cell is twice the tolerance wide, so a match is in the 3 x 3 around it. */

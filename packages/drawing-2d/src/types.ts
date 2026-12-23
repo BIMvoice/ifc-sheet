@@ -172,7 +172,7 @@ export interface DrawingLine {
    * a sloped edge). The hidden-line classifier lerps `depth`..`depthEnd`
    * along the 2D line per sample; omitted means constant depth.
    */
-  depthEnd?: number;
+  depthEnd?: number; unfilled?: true; // a cut line of an outline that does not close: no cut polygon has it, so a view that draws its cut outlines from those draws it too
 }
 
 /**

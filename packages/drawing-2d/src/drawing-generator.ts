@@ -137,7 +137,7 @@ export class Drawing2DGenerator {
     // ─────────────────────────────────────────────────────────────────────────
     report('polygons', 0);
 
-    const cutPolygons = this.polygonBuilder.buildPolygons(cutSegments, tick);
+    const unfilled = new Set<CutSegment>(), cutPolygons = this.polygonBuilder.buildPolygons(cutSegments, tick, unfilled);
     // Opaque base cross-section per multi-material entity, for the 3D overlay to
     // draw behind the per-layer fills (never see-through). Kept out of
     // `cutPolygons` so the flat 2D drawing / export / measure paths are untouched.
@@ -155,7 +155,7 @@ export class Drawing2DGenerator {
       entityId: seg.entityId,
       ifcType: seg.ifcType,
       modelIndex: seg.modelIndex,
-      depth: 0,
+      depth: 0, ...(unfilled.has(seg) ? { unfilled: true as const } : {}),
     }));
 
     // ─────────────────────────────────────────────────────────────────────────

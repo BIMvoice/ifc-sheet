@@ -733,7 +733,7 @@ export function Drawing2DCanvas({
         const lineMaxY = lineBounds.max.y + lineMargin;
 
         for (const line of drawing.lines) {
-          if (line.category === 'cut') continue;
+          if (line.category === 'cut' && !line.unfilled) continue;
           if (!showHiddenLines && line.visibility === 'hidden') continue;
 
           const { start, end } = line.line;
@@ -1042,8 +1042,8 @@ export function Drawing2DCanvas({
       const lineMaxY = lineBounds.max.y + lineMargin;
 
       for (const line of drawing.lines) {
-        // Skip 'cut' lines - they're triangulation edges, already handled by polygons
-        if (line.category === 'cut') continue;
+        // Skip 'cut' lines - they're triangulation edges, already handled by polygons, except where the outline has no polygon
+        if (line.category === 'cut' && !line.unfilled) continue;
 
         // Skip hidden lines if not showing
         if (!showHiddenLines && line.visibility === 'hidden') continue;
