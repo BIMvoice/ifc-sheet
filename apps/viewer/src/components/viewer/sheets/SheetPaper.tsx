@@ -31,6 +31,7 @@ import { cadKindOf, layerTags, lineTags, penTags } from './dxf-tags';
 import { entityPen, layerShows, lookOf, overrideKey } from '@/drafting/styles';
 import { useProjectStore } from '@/project/project-store';
 import { resolvedDraft } from '@/project/parametric-text';
+import { namedView } from '@/drafting/named-view';
 import { TitleBlockGraphic } from './TitleBlockGraphic';
 import { useSheetParamLookup } from './useSheetParams';
 import { currentRevisionOf, printsAtCurrentRevision, sheetRevisions } from '@/project/revisions';
@@ -207,7 +208,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
     const color = layerColor.get(e.layerId);
     return color === null ? null : isGeometry(e.shape)
       ? <PenPath key={e.id} layer={layerById.get(e.layerId)} params={e.params} d={shapePath(e.shape, t, axis)} color={color ?? '#000'} mark={dxfMarkTag(e)} />
-      : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))} {...dxfMarkTag(e)}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
+      : <g key={e.id} {...layerTags(layerById.get(e.layerId), cadKindOf(e.shape))} {...printOnly(layerById.get(e.layerId))} {...dxfMarkTag(e)} data-names-view={namedView(e)}><AnnotationGraphics shape={annotationAtFactor(e.shape, factor)} color={color ?? '#000'} selected={false} transform={t} axis={axis} extraPatterns={extraPatterns} strokeScale={0.25} look={lookOf(book, e.params)} paperUnit={paperUnit} symbols={live} levelNames={view?.levelNames} /></g>;
   };
   const titleBox = viewportTitleBox({ drawing, view, overlays, frame: { x: left, y: top, w: box.width, h: box.height }, toPaper: (p) => drawingToScreen(p, t, axis) }); const title = viewTitleLayout(titleBox, standard.type.viewTitle, content.drawingNumber, { text: titleText, marks: markBoxes, areaBottom: drawingArea.y + drawingArea.h, slot: { x: left, w: box.width } });
   const marks = viewportMarkShapes({ vp, view, drawing, drawingArea, north, locale: sheetLocale, ...(content.site ? { site: { drafts, toPaper: (p) => drawingToScreen(p, t, axis), labels: siteLabels } } : { title: { box: titleBox, layout: title, text: titleText, size: standard.type.viewTitle, marks: markBoxes } }) });
