@@ -4,13 +4,13 @@
 
 /**
  * What a discipline plan leaves out of its drawing: the facts of each drawn element read off its model, asked of the rule
- * (`discipline-rule.ts`). The walk that reads them is one (`readElementFacts`); where it reads is the caller's: the app hands it its
+ * (`discipline-rule.ts`). The walk that reads them is one (`readDisciplineFacts`); where it reads is the caller's: the app hands it its
  * session, edits included (`discipline-facts.ts` there), the engine a parsed store (`discipline-store-facts.ts`).
  */
 
 import { RelationshipType } from '@ifc-lite/data';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { disciplineKeeps, type DisciplineModel, type ElementFacts } from './discipline-rule.js';
+import { disciplineKeeps, type DisciplineModel, type DisciplineFacts } from './discipline-rule.js';
 import type { PlanProjectView, ProjectLevel, ProjectView } from './document.js';
 import type { LabelElement } from './labels/label-resolve.js';
 import { resolvePlanLevel } from './view-defaults.js';
@@ -57,7 +57,7 @@ export function loadBearingOf(el: Pick<FactsElement, 'propertySets' | 'typePrope
 }
 
 /** The facts of the element `el` reads; the relations come in from the model. */
-export function factsOf(el: FactsElement, storeyElevation: number | null, aggregateClass: string, host: { className: string; predefinedType: string } | null): ElementFacts {
+export function factsOf(el: FactsElement, storeyElevation: number | null, aggregateClass: string, host: { className: string; predefinedType: string } | null): DisciplineFacts {
   return {
     className: el.className().toUpperCase(),
     predefinedType: el.attribute('PredefinedType').toUpperCase(),
@@ -70,7 +70,7 @@ export function factsOf(el: FactsElement, storeyElevation: number | null, aggreg
 }
 
 /** The facts of the element `id` of `source`; null for an id that is no element of it. */
-export function readElementFacts(source: FactsSource, id: number): ElementFacts | null {
+export function readDisciplineFacts(source: FactsSource, id: number): DisciplineFacts | null {
   let at = id;
   let aggregate = source.relatingOf(at, RelationshipType.Aggregates);
   let el = source.element(at);
@@ -90,8 +90,8 @@ export function readElementFacts(source: FactsSource, id: number): ElementFacts 
 }
 
 /** `read`, remembering what it read: a drawing asks about one element for every one of its lines. */
-export function rememberedFacts(read: (id: number) => ElementFacts | null): (id: number) => ElementFacts | null {
-  const known = new Map<number, ElementFacts | null>();
+export function rememberedFacts(read: (id: number) => DisciplineFacts | null): (id: number) => DisciplineFacts | null {
+  const known = new Map<number, DisciplineFacts | null>();
   return (id) => {
     let facts = known.get(id);
     if (facts === undefined) known.set(id, (facts = read(id)));
@@ -103,7 +103,7 @@ export function rememberedFacts(read: (id: number) => ElementFacts | null): (id:
  * Whether `view` leaves an element out for its discipline, by the id `factsAt` knows it by; undefined for a view that is no discipline
  * plan. `levels` are the project's storeys. An element with no facts (an id of no model) is kept.
  */
-export function disciplineOmits(view: ProjectView | undefined, levels: readonly ProjectLevel[], factsAt: (id: number) => ElementFacts | null): ((entityId: number) => boolean) | undefined {
+export function disciplineOmits(view: ProjectView | undefined, levels: readonly ProjectLevel[], factsAt: (id: number) => DisciplineFacts | null): ((entityId: number) => boolean) | undefined {
   if (view?.kind !== 'plan' || !view.discipline) return undefined;
   const { discipline } = view;
   const plan: PlanProjectView = view;

@@ -9,7 +9,7 @@
  * provider, so an edited LoadBearing reads as it will export). And the view's omit predicate that `styledDrawing` takes.
  */
 
-import { disciplineOmits, readElementFacts, rememberedFacts, type ElementFacts, type FactsSource } from '@bimvoice/ifcsheet';
+import { disciplineOmits, readDisciplineFacts, rememberedFacts, type DisciplineFacts, type FactsSource } from '@bimvoice/ifcsheet';
 import { labelElementOf } from '@/labels/label-element';
 import { useViewerStore } from '@/store';
 import { useProjectStore } from './project-store';
@@ -40,14 +40,14 @@ function sessionSource(modelId: string): FactsSource {
  * read: one pass over a drawing asks about the same element for every one of
  * its lines. Null for an id that is no element of a loaded model.
  */
-function factsReader(): (renderId: number) => ElementFacts | null {
+function factsReader(): (renderId: number) => DisciplineFacts | null {
   const sources = new Map<string, FactsSource>();
   return rememberedFacts((renderId) => {
     const ref = useViewerStore.getState().resolveGlobalIdFromModels(renderId);
     if (!ref) return null;
     let source = sources.get(ref.modelId);
     if (!source) sources.set(ref.modelId, (source = sessionSource(ref.modelId)));
-    return readElementFacts(source, ref.expressId);
+    return readDisciplineFacts(source, ref.expressId);
   });
 }
 

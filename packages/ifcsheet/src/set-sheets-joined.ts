@@ -19,7 +19,7 @@ import type { IfcDataStore } from '@ifc-lite/parser';
 import { propertyValueReader } from './colour-scheme-read.js';
 import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
 import { curtainPanelTest } from './curtain-panel.js';
-import type { ElementFacts } from './discipline-rule.js';
+import type { DisciplineFacts } from './discipline-rule.js';
 import { storeFactsReader } from './discipline-store-facts.js';
 import type { DxfSheetOptions } from './dxf-export-options.js';
 import { elementLayerKeyReader } from './dxf-element-name.js';
@@ -71,7 +71,7 @@ export interface JoinedReads {
   containers: ContainerIndex;
   isRoof: (mesh: MeshData) => boolean;
   /** What a discipline plan's rule reads of an element, in its own model. */
-  factsOf(id: number): ElementFacts | null;
+  factsOf(id: number): DisciplineFacts | null;
   /** Every model's plan symbols, keyed by joined id. */
   symbols(): Map<number, PlanSymbol>;
   /** The door and window symbols of `view`, of every model, by joined id; `buildingMeshes` are the joined building meshes the view is cut from. */
@@ -117,7 +117,7 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
     terrain: inElementOrder([...joined.terrain]),
     containers,
     isRoof: (mesh) => inPart(mesh.expressId, false, (part, index, home) => (roofs[index] ??= roofIdsOf(part.model.dataStore)).has(home)),
-    factsOf: (id) => inPart<ElementFacts | null>(id, null, (_part, index, home) => facts[index](home)),
+    factsOf: (id) => inPart<DisciplineFacts | null>(id, null, (_part, index, home) => facts[index](home)),
     symbols() {
       const out = new Map<number, PlanSymbol>();
       for (const part of parts) {

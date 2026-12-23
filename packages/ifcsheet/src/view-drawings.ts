@@ -32,7 +32,7 @@ import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
 import { disciplineOmits, drawingWithout } from './discipline-plan.js';
-import type { ElementFacts } from './discipline-rule.js';
+import type { DisciplineFacts } from './discipline-rule.js';
 import { storeFactsReader } from './discipline-store-facts.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
 
@@ -164,7 +164,7 @@ export async function generateViewDrawings(
   turn?: (done: number, total: number) => Promise<void> | void,
   site: readonly MeshData[] = [],
   /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers, the roofs and a discipline plan's facts read in each model, in place of `dataStore`'s. */
-  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => ElementFacts | null },
+  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null },
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;

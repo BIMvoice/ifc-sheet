@@ -21,7 +21,7 @@ import type { DisciplineId } from '@bimvoice/ifcsheet';
 export type { DisciplineId } from '@bimvoice/ifcsheet';
 
 // The ids and their check are the engine's, which reads a plan's discipline from a project file (`set-read.ts`), and so is the rule.
-export { DISCIPLINE_IDS, isDisciplineId, disciplineKeeps, type DisciplineModel, type ElementFacts } from '@bimvoice/ifcsheet';
+export { DISCIPLINE_IDS, isDisciplineId, disciplineKeeps, type DisciplineFacts as ElementFacts, type DisciplineModel } from '@bimvoice/ifcsheet';
 
 type Categories = Record<string, CategoryGraphics>;
 

@@ -5,7 +5,7 @@
 /**
  * Which elements a discipline plan draws: a structural plan, a foundation plan, a roof plan. The one thing a view's category
  * switches cannot say (a wall is structural when its LoadBearing property says so, a wall is a foundation wall when it stands on
- * the lowest storey below ±0.00), so it is a predicate over `ElementFacts`. Pure; `discipline-plan.ts` reads the facts off a model.
+ * the lowest storey below ±0.00), so it is a predicate over `DisciplineFacts`. Pure; `discipline-plan.ts` reads the facts off a model.
  * The app's plans and the ones of the command line and the MCP server read this one rule.
  *
  * Selection rules, by IFC class:
@@ -30,7 +30,7 @@ import { getInheritanceChainAcrossSchemas } from '@ifc-lite/parser';
 import type { DisciplineId } from './document.js';
 
 /** What the filter needs to know of one element; the host's, for a part of a wall or slab. */
-export interface ElementFacts {
+export interface DisciplineFacts {
   /** Upper-case IFC class, `IFCWALL`. */
   className: string;
   /** Upper-case PredefinedType, '' without one. */
@@ -80,13 +80,13 @@ const FRAMING = ['IFCCOLUMN', 'IFCBEAM', 'IFCMEMBER', 'IFCSLAB', 'IFCFOOTING', '
 /** The framing class the element is (or descends from), '' for none. */
 const framingBase = (className: string): string => lineage(className).find((c) => FRAMING.includes(c)) ?? '';
 
-const isWall = (f: ElementFacts) => isA(f.className, 'IFCWALL');
+const isWall = (f: DisciplineFacts) => isA(f.className, 'IFCWALL');
 const isFooting = (className: string) => isA(className, 'IFCFOOTING') || isA(className, 'IFCPILE');
 const isRoofSlab = (className: string, predefined: string) => isA(className, 'IFCSLAB') && predefined === 'ROOF';
 const isRoofHost = (className: string, predefined: string) => isA(className, 'IFCROOF') || isRoofSlab(className, predefined);
 
 /** Whether `facts` stands on the foundation storey: the lowest, and below ground. */
-function onFoundationStorey(facts: ElementFacts, model: DisciplineModel): boolean {
+function onFoundationStorey(facts: DisciplineFacts, model: DisciplineModel): boolean {
   const { lowestStorey } = model;
   if (lowestStorey === null || lowestStorey > -GROUND_TOLERANCE_M || facts.storeyElevation === null) return false;
   return sameStorey(facts.storeyElevation, lowestStorey);
@@ -94,7 +94,7 @@ function onFoundationStorey(facts: ElementFacts, model: DisciplineModel): boolea
 
 const sameStorey = (a: number, b: number) => Math.abs(a - b) < GROUND_TOLERANCE_M;
 
-function structural(f: ElementFacts, model: DisciplineModel): boolean {
+function structural(f: DisciplineFacts, model: DisciplineModel): boolean {
   if (f.storeyElevation !== null && model.planStorey !== null && !sameStorey(f.storeyElevation, model.planStorey)) return false;
   if (isWall(f)) return f.loadBearing === true;
   const base = framingBase(f.className);
@@ -104,21 +104,21 @@ function structural(f: ElementFacts, model: DisciplineModel): boolean {
   return f.loadBearing !== false;
 }
 
-function foundation(f: ElementFacts, model: DisciplineModel): boolean {
+function foundation(f: DisciplineFacts, model: DisciplineModel): boolean {
   if (isFooting(f.className)) return true;
   if (isA(f.className, 'IFCSLAB')) return f.predefinedType === 'BASESLAB' || onFoundationStorey(f, model);
   if (isWall(f)) return f.loadBearing !== false && onFoundationStorey(f, model);
   return false;
 }
 
-function roof(f: ElementFacts): boolean {
+function roof(f: DisciplineFacts): boolean {
   if (isRoofHost(f.className, f.predefinedType) || isA(f.aggregateClass, 'IFCROOF')) return true;
   if (!isA(f.className, 'IFCWINDOW')) return false;
   return f.predefinedType === 'SKYLIGHT' || f.predefinedType === 'LIGHTDOME' || isRoofHost(f.hostClass, f.hostPredefinedType);
 }
 
 /** Whether a plan of `discipline` draws the element. */
-export function disciplineKeeps(discipline: DisciplineId, facts: ElementFacts, model: DisciplineModel): boolean {
+export function disciplineKeeps(discipline: DisciplineId, facts: DisciplineFacts, model: DisciplineModel): boolean {
   switch (discipline) {
     case 'structural': return structural(facts, model);
     case 'foundation': return foundation(facts, model);

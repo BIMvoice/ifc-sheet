@@ -3,17 +3,17 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * What a discipline plan's rule reads of an element (`readElementFacts`), from a model the engine read: its parsed store, through the
+ * What a discipline plan's rule reads of an element (`readDisciplineFacts`), from a model the engine read: its parsed store, through the
  * headless list provider, which answers as the app's does (`list-provider.ts`).
  */
 
 import type { IfcDataStore } from '@ifc-lite/parser';
-import { readElementFacts, rememberedFacts, type FactsSource } from './discipline-plan.js';
-import type { ElementFacts } from './discipline-rule.js';
+import { readDisciplineFacts, rememberedFacts, type FactsSource } from './discipline-plan.js';
+import type { DisciplineFacts } from './discipline-rule.js';
 import { createHeadlessListProvider } from './list-provider.js';
 
 /** The facts of the elements of `store`, by express id. */
-export function storeFactsReader(store: IfcDataStore): (id: number) => ElementFacts | null {
+export function storeFactsReader(store: IfcDataStore): (id: number) => DisciplineFacts | null {
   const provider = createHeadlessListProvider(store);
   const hierarchy = store.spatialHierarchy;
   const source: FactsSource = {
@@ -29,5 +29,5 @@ export function storeFactsReader(store: IfcDataStore): (id: number) => ElementFa
       return storey === undefined || !hierarchy?.byStorey.has(storey) ? null : hierarchy.storeyElevations.get(storey) ?? 0;
     },
   };
-  return rememberedFacts((id) => readElementFacts(source, id));
+  return rememberedFacts((id) => readDisciplineFacts(source, id));
 }
