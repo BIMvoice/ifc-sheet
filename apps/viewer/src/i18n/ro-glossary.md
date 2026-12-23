@@ -58,6 +58,7 @@ Command names typed by the user (CHECKSET, ISSUE, WHATCHANGED, DRAFTSET, LINE, T
 | Title (of a sheet, in the title block) | Titlu planșă | |
 | Untitled project | Proiect fără titlu | |
 | Generated names | Planuri, Fațade sud și nord, Fațade est și vest, Secțiuni, Tabele; Fațada nord/est/sud/vest; Secțiunea A-A; Detaliu 1 - … | Resolved once at creation (`names.*`), stored as plain text, never re-translated |
+| Names of added plans, copies and unnamed things | Plan de structură / Plan de fundații / Plan de acoperiș - <nivel>; <nume> copie; Fără nume; Încăpere 123 | Generated names too. A copied layer or book is also "<nume> copie" |
 | Drawn by / Checked by | Desenat / Verificat | As printed in Romanian title blocks |
 | Sheet no. | Nr. planșă | |
 | General designer (title block) | Proiectant general | The firm that holds the design; the title block's organisation |
