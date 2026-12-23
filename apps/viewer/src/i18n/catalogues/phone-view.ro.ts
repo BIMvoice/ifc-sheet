@@ -55,7 +55,7 @@ export const phoneViewRo = {
   'viewportLighting.container.emptyState.footer.shortcutsLabel': 'COMENZI RAPIDE',
   'viewportLighting.container.emptyState.footerCaption': 'proiect nou, fără titlu · sau LLM prin MCP',
   'viewportLighting.container.emptyState.layersDemo': 'Încercați demonstrația cu straturi',
-  'viewportLighting.container.emptyState.loadDemo.button': 'Încarcă proiectul demonstrativ',
+  'viewportLighting.container.emptyState.loadDemo.button': 'Proiect demonstrativ',
   'viewportLighting.container.emptyState.loadDemo.caption': 'O clădire mică, de probă. Fără cont, nimic nu se încarcă pe server.',
   'viewportLighting.container.emptyState.loadDemo.failed': 'Proiectul demonstrativ nu a putut fi încărcat. Verificați conexiunea și încercați din nou.',
   'viewportLighting.container.emptyState.logoAlt': 'Sigla {app}',

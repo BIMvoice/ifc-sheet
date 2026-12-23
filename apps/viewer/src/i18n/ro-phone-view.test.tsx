@@ -94,7 +94,7 @@ describe('a phone in Romanian', () => {
       const ui = render(
         <ViewportWelcomeCard webgpu={{ supported, checking: false }} onOpenClick={() => undefined} onStartBlank={() => undefined} recentFiles={[]} loadFile={() => Promise.resolve()} />,
       );
-      assert.ok(said(ui).includes('Încarcă proiectul demonstrativ'));
+      assert.ok(said(ui).includes('Proiect demonstrativ'));
       assert.deepEqual(englishIn(ui), []);
     });
   }
