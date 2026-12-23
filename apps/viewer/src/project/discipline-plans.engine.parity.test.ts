@@ -31,7 +31,7 @@ const MODELS: { path: string; structuralOn: string; keeps: Partial<Record<Discip
     path: fixture('disciplines.ifc'), structuralOn: 'Ground floor',
     keeps: { structural: ['Upper wall', 'Column'], foundation: ['Footing 1', 'Footing 2', 'Foundation wall', 'Ground slab'], roof: [] },
   },
-  { path: fixture('roof-two-wings.ifc'), structuralOn: 'Upper floor', keeps: { roof: ['Main roof', 'Wing roof'] } },
+  { path: fileURLToPath(new URL('../../public/samples/bloc-p4.ifc', import.meta.url)), structuralOn: 'Parter', keeps: {} },
 ];
 
 for (const { path, structuralOn, keeps } of MODELS) {
