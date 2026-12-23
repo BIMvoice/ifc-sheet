@@ -184,7 +184,8 @@ export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentF
       {webgpu.supported && (
         <p className="mt-2.5 text-2xs font-mono text-center text-zinc-400 dark:text-[#565f89]">
           <span>{t('viewportLighting.container.emptyState.dragDropHint')}</span>
-          <span className="block mt-0.5 text-2xs opacity-80">{MODEL_FORMATS_LABEL}</span>
+          {/* The muted ink in full: at 80 % opacity it measured 3.47:1 on white, under the 4.5:1 normal text needs. */}
+          <span className="block mt-0.5 text-2xs">{MODEL_FORMATS_LABEL}</span>
         </p>
       )}
 
