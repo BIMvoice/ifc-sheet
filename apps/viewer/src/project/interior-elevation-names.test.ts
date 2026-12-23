@@ -52,7 +52,7 @@ describe('the names of a room\'s interior elevations', () => {
 
   it('stay as they are when a project that has them is opened under ro', () => {
     const { sheet, views } = make();
-    useProjectStore.setState({ sheets: [sheet], views });
+    useProjectStore.setState({ sheets: [sheet], views: views.map((v) => ({ ...v, createdAt: 0 })) });
     const file = serializeProject(projectDocument());
     setLocale('ro');
     const read = parseProjectFile(file);
