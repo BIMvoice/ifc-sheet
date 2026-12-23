@@ -28,6 +28,7 @@ FacadeString: type (type-only)
 FigureBox: type (type-only)
 FigureOptions: type (type-only)
 FigurePlace: type (type-only)
+FileDamage: type (type-only)
 FrameShape: type (type-only)
 GLYPH_ASCENT: value
 GLYPH_DESCENT: value
@@ -123,6 +124,8 @@ elevationDefaults: value
 entityPen: value
 fail: value
 figureUp: value
+fileDamageNote: value
+fileDamageOf: value
 findPattern: value
 findSheetBook: value
 findSymbol: value

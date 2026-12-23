@@ -30,6 +30,8 @@ export const exportToastsRo = {
   'exportToast.jsonFailed': 'Exportul JSON a eșuat: {reason}',
   'exportToast.screenshotDone': 'Captura de ecran a fost salvată',
   'exportToast.screenshotFailed': 'Captura de ecran a eșuat',
+  'fileLoad.toast.cutOff': '„{name}” pare trunchiat, deci desenele pot fi incomplete; exportați-l din nou.',
+  'fileLoad.toast.damaged': '„{name}” pare deteriorat (o parte nu a putut fi citită), deci desenele pot fi incomplete; exportați-l din nou.',
   'fileLoad.toast.changedSinceCached': '„{name}” s-a schimbat de când a fost păstrat în memoria locală. Se reîncarcă fișierul curent.',
   'fileLoad.toast.tooDetailed': '„{name}” este prea detaliat pentru acest dispozitiv. Se reîncearcă cu mai puține detalii…',
   'fileLoad.toast.pointCloudsKeepRaw': 'Norii de puncte încărcați înaintea acestui model își păstrează coordonatele brute. Reîncărcați scanarea ca să o aliniați la georeferința modelului.',
