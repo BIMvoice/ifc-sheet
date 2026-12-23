@@ -17,7 +17,7 @@ import type { ModelExtent } from './drawing-set.js';
 import type { ProjectLevel } from './document.js';
 import { createEntityBoundsLookup, type BoundingBox3D } from './entity-bounds.js';
 import { farElementLabel } from './framing.js';
-import { buildingElementIds } from './building-ids.js';
+import { buildingElementIds, drawnElementIds } from './building-ids.js';
 import { holdsStepData } from './ifc-data.js';
 import { isTerrainMesh } from './contours.js';
 import { predefinedTypeReader } from './terrain.js';
@@ -67,9 +67,9 @@ export interface OpenedModel {
   storeys: StoreyInput[];
   /** The meshes, in the viewer frame (metres, Y up); empty without geometry. */
   meshes: MeshData[];
-  /** The meshes of the building (`storeyElementIds`: what the storeys contain and the parts aggregated under it, without the site around it, plus what the site or building contains on its footprint, `siteElementsInBuilding`): what the sheets' drawings are cut from. */
+  /** The meshes of the building (`storeyElementIds`: what the storeys contain and the parts aggregated under it, without the site around it, plus what the site or building contains on its footprint, `siteElementsInBuilding`; every element drawn when the storeys hold none, `drawnElementIds`): what the sheets' drawings are cut from. */
   buildingMeshes: MeshData[];
-  /** The box of the building (the elements of `buildingMeshes`, without the small elements far from it, `farElements`) the set is measured on; `null` without geometry or when no storey holds any. */
+  /** The box of the building (the elements of `buildingMeshes`, without the small elements far from it, `farElements`) the set is measured on; `null` without geometry. */
   extent: ModelExtent | null;
   /** Whether the geometry was read (`geometry` was not `false`): without it `extent` is `null` because nothing was measured, which says nothing about whether the model can be drawn. */
   geometryRead: boolean;
@@ -138,9 +138,14 @@ function storeysOf(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['
   });
 }
 
-/** The building's elements on `storeys` and on their footprint (`buildingElementIds`, the one reading the app's `buildingFraming` shares). */
+/**
+ * The building's elements on `storeys` and on their footprint (`buildingElementIds`, the one reading the app's `buildingFraming` shares);
+ * when the storeys hold nothing drawn, or there is none, every element the model draws (`drawnElementIds`).
+ */
 function buildingIds(ds: IfcDataStore, storeys: readonly StoreyInput[], meshes: MeshData[]): number[] {
-  return buildingElementIds(ds, new Set(storeys.flatMap((s) => (s.globalId ? [s.globalId] : []))), { meshes });
+  const ids = buildingElementIds(ds, new Set(storeys.flatMap((s) => (s.globalId ? [s.globalId] : []))), { meshes });
+  const onStoreys = new Set(ids);
+  return meshes.some((m) => onStoreys.has(m.expressId)) ? ids : drawnElementIds(ds, meshes);
 }
 
 /** The rooms and stairs of `level` and the building's footprint (`project/model-rooms.ts` reads the same from the app's stores). */
