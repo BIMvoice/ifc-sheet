@@ -120,7 +120,7 @@ export const ifcsheetOpenModel: Tool = {
 export const ifcsheetGenerateSet: Tool = {
   name: 'ifcsheet_generate_set',
   description:
-    'Lay out the default drawing set of an opened model: a floor plan per storey, elevations, and proposed sections, hung on numbered sheets (A-101 plans, A-201/A-202 elevations, A-301 sections). Returns document_id (pass it to ifcsheet_export_pdf), the sheets (number, name, paper, the views on each), the views (kind, level), and the full project document as JSON. Fails if the model has no geometry.',
+    'Lay out the default drawing set of an opened model: a floor plan per storey (one at mid-height when the model has no storeys, said in the result), elevations, and proposed sections, hung on numbered sheets (A-101 plans, A-201/A-202 elevations, A-301 sections). Returns document_id (pass it to ifcsheet_export_pdf), the sheets (number, name, paper, the views on each), the views (kind, level), and the full project document as JSON. Fails if the model has nothing to draw.',
   scope: 'read',
   inputSchema: {
     type: 'object',
@@ -136,12 +136,12 @@ export const ifcsheetGenerateSet: Tool = {
       throw new ToolExecutionError({ code: ToolErrorCode.INVALID_INPUT, message: 'Give exactly one of model_id (from ifcsheet_open_model) or ifc_base64 (the file\'s bytes, base64).' });
     }
     const entry = input.ifc_base64 !== undefined ? await openEntry(input, ctx) : getSheetModel(ctx, input.model_id as string);
-    const { generateDefaultSet } = await import('@bimvoice/ifcsheet');
+    const { generateDefaultSet, nothingToDraw, setStartNotes } = await import('@bimvoice/ifcsheet');
     const set = generateDefaultSet(entry.model, typeof input.name === 'string' ? { name: input.name } : {});
     if (!set) {
       throw new ToolExecutionError({
         code: ToolErrorCode.UNSUPPORTED_OPERATION,
-        message: `Model '${entry.id}' has no geometry inside its storeys, so there is nothing to lay a drawing set out on.`,
+        message: `Model '${entry.id}' ${nothingToDraw(entry.model)}.`,
       });
     }
     const stored = addSheetSet(ctx, entry.id, set);
@@ -164,7 +164,7 @@ export const ifcsheetGenerateSet: Tool = {
       document: set.document,
     };
     return okResult(
-      `Laid out ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) with ${views.length} views as ${stored.id}. Next: ifcsheet_export_pdf.`,
+      `Laid out ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) with ${views.length} views as ${stored.id}.${setStartNotes(entry.model, set.notes).map((n) => ` ${n}`).join('')} Next: ifcsheet_export_pdf.`,
       summary,
     );
   },

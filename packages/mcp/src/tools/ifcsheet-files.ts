@@ -15,8 +15,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { escapeCsvCell } from '@ifc-lite/export';
 import {
-  PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, declaredVersion, describeTemplateNote, generateDefaultSet, levelsFromStoreys, parseSetTemplate, readBoqArticles, readClassificationMappings, readListScheduleDef,
-  readProjectSet, readSchedule,
+  PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, declaredVersion, describeTemplateNote, generateDefaultSet, levelsFromStoreys, nothingToDraw, parseSetTemplate, readBoqArticles, readClassificationMappings, readListScheduleDef,
+  readProjectSet, readSchedule, setStartNotes,
   type ProjectDocument, type SetTemplate, type TemplateNoteKey,
 } from '@bimvoice/ifcsheet';
 import { readDxfUnderlays, readUnderlays } from '@bimvoice/ifcsheet/underlay-read';
@@ -80,11 +80,11 @@ export const ifcsheetApplyTemplate: Tool = {
     }
     const name = optText(input, 'name');
     const set = generateDefaultSet(entry.model, { ...(name ? { name } : {}), setTemplate });
-    if (!set) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: `Model '${entry.id}' has no geometry inside its storeys, so there is nothing to lay a drawing set out on.` });
+    if (!set) throw new ToolExecutionError({ code: ToolErrorCode.UNSUPPORTED_OPERATION, message: `Model '${entry.id}' ${nothingToDraw(entry.model)}.` });
     const dry = optBoolean(input, 'dry_run') ?? false;
     // A dry run lays the set out and reports it, but never enters it in the session (no document_id is made).
     const stored = dry ? { id: '', modelId: entry.id, model: entry, set, schedules: [], history: newHistory() } : addSheetSet(ctx, entry.id, set);
-    const notes = set.notes.filter((n) => n.key.startsWith('setTemplate.')).map((n) => describeTemplateNote({ key: n.key as TemplateNoteKey, params: n.params }));
+    const notes = [...setStartNotes(entry.model, set.notes), ...set.notes.filter((n) => n.key.startsWith('setTemplate.')).map((n) => describeTemplateNote({ key: n.key as TemplateNoteKey, params: n.params }))];
     const sheets = sheetsOf(stored);
     return okResult(
       dryPrefix(dry, `${dry ? 'Would lay out' : 'Laid out'} ${sheets.length} sheets (${sheets.map((s) => s.number).join(', ')}) from the template${dry ? '' : ` as ${stored.id}`}.`),

@@ -48,11 +48,9 @@ export function buildingElementIds(store: IfcDataStore, only?: ReadonlySet<strin
 }
 
 /**
- * Every element `meshes` draw, once each, for a model whose storeys hold none of them or that has no storey: the set is then framed
- * on all of it, as the app's set is (`setExtent`, which falls back to the model's main body), and the planner cuts one plan at
- * mid-height (`draftSet.note.noStoreys`). Without it such a model had no extent and was refused as having no geometry, though it
- * had some (a file of one element, a wall with its openings, a site of buildings with no storeys). Not a spatial element (a site's
- * ground, a building's own shape), an opening (a void), terrain or an origin marker, as on the storeys.
+ * Every element `meshes` draw, once each: what the drawings are cut from when no storey holds any of them (the set is then framed on
+ * the main body, `mainBodyFrame`). Not a spatial element (a site's ground, a room), an opening (a void), terrain or an origin
+ * marker, as on the storeys.
  */
 export function drawnElementIds(store: IfcDataStore, meshes: readonly MeshData[]): number[] {
   const predefined = predefinedTypeReader(store);

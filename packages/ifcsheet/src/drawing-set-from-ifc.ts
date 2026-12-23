@@ -28,6 +28,7 @@ import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
 import { openModel } from './model.js';
 import { nameLanguageOf, NAME_LANGUAGES, type NameLanguage } from './names.js';
 import { sheetGraphics } from './set-sheets.js';
+import { nothingToDraw } from './set-start-notes.js';
 import { sheetDxfFiles } from './sheet-dxf-files.js';
 import { dxfName } from './sheet-file-name.js';
 import type { SheetGraphic } from './sheet-graphic.js';
@@ -118,7 +119,7 @@ export async function drawingSetFromIfc(ifc: Uint8Array | ArrayBuffer, options: 
 
   const model = await openModel(bytes, { includeFarElements: options.includeFarElements === true, ...(options.fileName ? { fileName: options.fileName } : {}) });
   const generated = generateDefaultSet(model, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), ...(options.name ? { name: options.name } : {}), language });
-  if (!generated) throw new DrawingSetRefusal('The model has no geometry to lay a drawing set out on.');
+  if (!generated) throw new DrawingSetRefusal(`The model ${nothingToDraw(model)}.`);
   const set = withTitleBlock(generated, standard);
   const typedTitleBlock = withTypedProjectName(set.document.titleBlock, options.name);
   let document = typedTitleBlock ? { ...set.document, titleBlock: typedTitleBlock } : set.document;

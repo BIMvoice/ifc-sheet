@@ -15,6 +15,7 @@ import { buildStandard, unknownStandardMessage } from './cli-standard.js';
 import { drawForCheck, readCheckProject, type CheckProject, type DrawnForCheck } from './drawing-check-run.js';
 import { readAnnotateSpec, type AnnotateSpec } from './annotate/spec.js';
 import { openModel } from './model.js';
+import { nothingToDraw } from './set-start-notes.js';
 
 export type { DrawnForCheck };
 
@@ -65,7 +66,7 @@ export async function drawnForCheck(args: { model: string; project?: string; ann
     onLeftOut: (left) => io.stderr(`ifcsheet: ${left.sheet}: ${left.what} not printed yet.\n`),
   });
   if (!drawn) {
-    io.stderr(`ifcsheet: ${args.model} has no geometry to lay a drawing set out on.\n`);
+    io.stderr(`ifcsheet: ${args.model} ${nothingToDraw(model)}.\n`);
     return EXIT.failed;
   }
   return drawn;
