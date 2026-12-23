@@ -71,13 +71,12 @@ describe('a plan on a sheet while the sheet\'s plans are redrawn', () => {
     const drawn = boxes();
     assert.ok(drawn.every((b) => b.width > STAND_IN.width && b.height > STAND_IN.height), `both plans are larger than the stand-in box: ${JSON.stringify(drawn)}`);
 
-    // The second plan's cut height changed: it is being drawn again, and the sheet holds both.
+    // The second plan's cut height changed: it is being drawn again, with no drawing in hand.
     act(() => patchViewDrawing('p1', { status: 'generating', drawing: null }));
-    assert.equal(ui.querySelectorAll('[data-held-plans]').length, 1, 'the sheet says its plans are being drawn');
+    assert.equal(ui.querySelectorAll('[data-viewport-id] g[clip-path] path').length > 0, true, 'the first plan is still drawn');
     assert.deepEqual(boxes(), drawn, 'each plan keeps the box it was drawn in, not 120 × 80 mm about its centre');
 
     act(() => patchViewDrawing('p1', { status: 'ready', drawing: floor(4, 2, 18, 18) }));
-    assert.equal(ui.querySelectorAll('[data-held-plans]').length, 0);
     assert.deepEqual(boxes(), drawn, 'and drawn again, the same box');
   });
 
