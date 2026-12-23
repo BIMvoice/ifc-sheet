@@ -7,9 +7,10 @@
  * field on screen. AXIS's label and bubble size had none (#1123), then the underlay's known distance (2026-12-23): the prompt
  * asked for metres, typed keys went nowhere and Enter ended the tool.
  *
- * This goes through every registered drafting tool, on a plan with an underlay under it, and clicks the drawing a few times. A
- * step that wants a typed value or text, is not moved on by a click and shows nothing to answer it in (no command line, no
- * field, no choice to press) fails, naming the tool and its prompt.
+ * This goes through every registered drafting tool, on a plan with an underlay under it: it clicks the drawing a few times, and
+ * presses each choice the tool's first step offers. A step that wants a typed value or text, is not moved on by a click and
+ * shows nothing to answer it in (no command line, no field the tool brought, no choice to press) fails, naming the tool and its
+ * prompt.
  */
 
 import '@/test/setup-dom.js';
@@ -18,7 +19,7 @@ installLayout();
 import { act } from 'react';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanup, render } from '@/test/render.js';
+import { cleanup, click, render } from '@/test/render.js';
 import { useAutocadMode } from '@/lib/commands/autocad-mode';
 import { attachDraftingView, cancelCommand, clickDrawing, runningCommand, startDraftCommand, useDraftingSession } from '@/drafting/session';
 import { DRAFT_COMMANDS } from '@/drafting/commands/registry';
@@ -60,8 +61,7 @@ const fieldsOf = (ui: HTMLElement): Element[] => [
 function answerable(ui: HTMLElement, idle: ReadonlySet<Element>): boolean {
   if (ui.querySelector('textarea')) return true;
   if (fieldsOf(ui).some((f) => !idle.has(f))) return true;
-  const done = ['Done', 'Cancel'];
-  return [...ui.querySelectorAll('[data-tool-prompt] button')].some((b) => !done.includes(b.textContent?.trim() ?? ''));
+  return choiceLabels(ui).length > 0;
 }
 
 /** The step now running wants a typed value, or typed text not written on the drawing. */
@@ -72,6 +72,11 @@ function wantsTyping(): boolean {
 }
 
 const promptKey = () => useDraftingSession.getState().prompt?.key ?? null;
+const DONE = ['Done', 'Cancel'];
+const choiceLabels = (ui: HTMLElement): string[] =>
+  [...ui.querySelectorAll('[data-tool-prompt] button')].map((b) => b.textContent?.trim() ?? '').filter((l) => l && !DONE.includes(l));
+const choiceButton = (ui: HTMLElement, label: string) =>
+  [...ui.querySelectorAll<HTMLButtonElement>('[data-tool-prompt] button')].find((b) => b.textContent?.trim() === label);
 
 describe('every step only typing can answer has somewhere to type, with AutoCAD mode off', () => {
   it('no tool stops at a typed step with nothing to answer it in', () => {
@@ -83,24 +88,44 @@ describe('every step only typing can answer has somewhere to type, with AutoCAD 
     const idle = new Set(fieldsOf(ui));
 
     const stuck: string[] = [];
+    /** One click on the drawing; the step's prompt when it wanted typing, did not move on and had nothing to type in, else null. */
+    const stuckAt = (p: { x: number; y: number }): string | null => {
+      const key = promptKey();
+      const typed = wantsTyping();
+      const drafts = useProjectStore.getState().drafts;
+      act(() => { clickDrawing(p, 0.01, false); });
+      const unmoved = runningCommand() !== null && promptKey() === key && useProjectStore.getState().drafts === drafts;
+      return typed && unmoved && !answerable(ui, idle) ? key : null;
+    };
+    const restart = (id: string) => {
+      act(() => cancelCommand());
+      act(() => { startDraftCommand(id); });
+      return runningCommand() !== null;
+    };
     let tried = 0;
     for (const def of DRAFT_COMMANDS) {
       if (def.run) continue; // does its work when named: no steps
-      act(() => cancelCommand());
-      act(() => { startDraftCommand(def.id); });
-      if (!runningCommand()) continue;
+      if (!restart(def.id)) continue;
       tried++;
+      // The drawing clicked, step after step.
       for (const p of CLICKS) {
         if (!runningCommand()) break;
-        const key = promptKey();
-        const typed = wantsTyping();
-        const drafts = useProjectStore.getState().drafts;
-        act(() => { clickDrawing(p, 0.01, false); });
-        const unmoved = runningCommand() !== null && promptKey() === key && useProjectStore.getState().drafts === drafts;
-        if (typed && unmoved && !answerable(ui, idle)) {
+        const key = stuckAt(p);
+        if (key) {
           stuck.push(`${def.id}: ${key}`);
           break;
         }
+      }
+      // Each choice the first step offers (AXIS's Label… and Bubble size…), then the step it leads to.
+      if (!restart(def.id)) continue;
+      for (const label of choiceLabels(ui)) {
+        if (!restart(def.id)) break;
+        const choice = choiceButton(ui, label);
+        if (!choice) continue;
+        act(() => click(choice));
+        if (!runningCommand()) continue;
+        const key = stuckAt(CLICKS[0]);
+        if (key) stuck.push(`${def.id} (${label}): ${key}`);
       }
     }
     act(() => cancelCommand());
