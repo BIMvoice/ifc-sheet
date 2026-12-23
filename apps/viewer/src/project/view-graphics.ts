@@ -44,6 +44,9 @@ export type StyledDrawing = Omit<Drawing2D, 'lines' | 'cutPolygons'> & {
 /** Which element (and layer material) a hatch was cut from: what the CAD layer standard matches it on. */
 export interface HatchSource { ifcType?: string; entityId?: number; materialId?: number; elementStyle?: ElementStyle }
 
+/** How a drawing's cut takes its building materials (`viewMaterials`); null when none of it has any. */
+export type MaterialsOf = (drawing: Drawing2D) => MaterialDrawing | null;
+
 /** The phases a view shows and the phase of an element (by the drawing's entity id; null: not a model element, always shown). */
 export interface PhaseView {
   show: ReadonlySet<PhaseId>;
@@ -110,10 +113,13 @@ export function styledDrawing(
   drawing: Drawing2D,
   graphics: ViewGraphics | undefined,
   hostTypeOf: (entityId: number, ifcType: string | undefined) => string | null = () => null,
-  /** Elements a symbol draws instead (a plan's configured doors and windows): their cut and lines are left out. */
+  /** Elements the plan leaves out (`viewOmits`: a symbol draws them instead, or its discipline does not keep them): nothing of them is drawn, their materials included. */
   replaced?: (entityId: number, ifcType: string | undefined) => boolean,
-  /** The cut by building materials (`material-drawing.ts`), computed on this same drawing. */
-  materials?: MaterialDrawing | null,
+  /**
+   * The cut by building materials (`material-drawing.ts`): how to make it of the drawing without what `replaced` leaves out, or, for a drawing
+   * that leaves nothing out, made of this same drawing.
+   */
+  materials?: MaterialsOf | MaterialDrawing | null,
   /** A view that draws by phase (`phases.ts`): each element's lines and cut faces carry its phase. */
   phases?: PhaseView | null,
   /** What the view's colour scheme paints (`view-colour-scheme.ts`, #92). */
@@ -142,25 +148,26 @@ function styledByGraphics(
   drawing: Drawing2D,
   graphics: ViewGraphics | undefined,
   hostTypeOf: (entityId: number, ifcType: string | undefined) => string | null = () => null,
-  /** Elements a symbol draws instead (a plan's configured doors and windows): their cut and lines are left out. */
   replaced?: (entityId: number, ifcType: string | undefined) => boolean,
-  /** The cut by building materials (`material-drawing.ts`), computed on this same drawing. */
-  materials?: MaterialDrawing | null,
+  materials?: MaterialsOf | MaterialDrawing | null,
   /** A view that draws by phase (`phases.ts`): each element's lines and cut faces carry its phase. */
   phases?: PhaseView | null,
   globalIdOf?: (entityId: number) => string | null | undefined,
 ): StyledDrawing {
-  if (materials) {
-    // The engine's one application of a cut's materials, which the headless sheets draw through too (#645).
-    const { cutPolygons, lines, hatches, membranes } = materialFaces(drawing, materials);
-    drawing = { ...drawing, cutPolygons, lines, materialHatches: hatches, membranes } as StyledDrawing;
-  }
+  // First what the plan leaves out, then the materials of what is left, as the engine does (`withoutOpeningBodies`, then `materialDrawing`): a
+  // membrane line does not say whose it is, and a wall is closed where it met one that is not drawn.
   if (replaced) {
     drawing = {
       ...drawing,
       cutPolygons: drawing.cutPolygons.filter((p) => !replaced(p.entityId, p.ifcType)),
       lines: drawing.lines.filter((l) => !replaced(l.entityId, l.ifcType)),
     };
+  }
+  const made = typeof materials === 'function' ? materials(drawing) : materials;
+  if (made) {
+    // The engine's one application of a cut's materials, which the headless sheets draw through too (#645).
+    const { cutPolygons, lines, hatches, membranes } = materialFaces(drawing, made);
+    drawing = { ...drawing, cutPolygons, lines, materialHatches: hatches, membranes } as StyledDrawing;
   }
   if (phases) drawing = phased(drawing as StyledDrawing, phases);
   const hidden = hiddenClasses(graphics);

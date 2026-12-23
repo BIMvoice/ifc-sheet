@@ -225,7 +225,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
   const discipline = view.kind === 'plan' ? view.discipline : undefined;
   const shown = useMemo(() => {
     void materialsTable; void mutationVersionForMaterials;
-    return viewDrawing ? styledDrawing(viewDrawing, graphics, partHostType, viewOmits(view), viewMaterials(viewDrawing), phases, schemeResultOf(view, viewDrawing, runtimeGeometry?.meshes), renderIdGlobalId, cutMaterialName) : null;
+    return viewDrawing ? styledDrawing(viewDrawing, graphics, partHostType, viewOmits(view), viewMaterials, phases, schemeResultOf(view, viewDrawing, runtimeGeometry?.meshes), renderIdGlobalId, cutMaterialName) : null;
   }, [viewDrawing, graphics, detail, view.kind, discipline, materialsTable, mutationVersionForMaterials, phases, runtimeGeometry]);
   // Each face's and line's style: the view's one styler, its sheets' too (#34).
   const canvasStyler = useViewCanvasStyler(graphics, shown); const drawn = useLinesDrawnOnce(graphics, shown); // each segment once, as its sheets draw it
