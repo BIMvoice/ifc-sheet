@@ -40,7 +40,7 @@ import { coverLinesOf, penGroups, penOrder, type PenLayer } from './drawing-pens
 import { atDetailLevel, resolveDetailLevel } from './detail-level.js';
 import { PEN_TABLE, viewStyler, type PenTable, type ViewStyleInputs } from './view-style.js';
 import { paperOf } from './viewport-fit.js';
-import { sheetNoteLines } from './sheet-notes.js';
+import { sheetOwnMarks } from './sheet-status.js';
 import { crossRefAnnotations } from './sheet-cross-refs.js';
 import type { DxfTags } from './dxf-pen-tags.js';
 import { viewportAnnotations, type SheetAnnotations, type SheetStroke } from './sheet-annotations.js';
@@ -392,7 +392,7 @@ export function sheetGraphic(
   const block = titleBlock(sheet, doc, paper, statedScale(sheet, doc.views, project?.schedules, language), projectFields, language);
   out.frame.push(...block.frame);
   out.texts.push(...onLayer(block.texts, 'TITLEBLOCK'));
-  out.texts.push(...sheetNoteLines(sheet).map(({ at, text, size }): SheetText => ({ at, text, size, layer: 'VIEWPORT-LABELS' })));
+  const own = sheetOwnMarks(sheet, doc.sheetStatus); out.texts.push(...own.texts); strokes.push(...own.strokes); // Its notes, and the set's status beside the title block.
   out.images.push(...block.images);
   if (strokes.length) out.strokes = strokes;
   return out;

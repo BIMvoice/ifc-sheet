@@ -66,6 +66,7 @@ export interface TitleBlockFitProject extends Partial<ProjectSheets> {
   titleBlock?: Record<string, string>;
   titleBlockSources?: TitleSources;
   titleBlockParams?: TitleBlockParam[];
+  sheetStatus?: string;
 }
 
 /** The title block values of the project's saved sheets that the project's layout cuts short; none while the project keeps the standard layout, which wraps nothing. `asIndicated` is the scale line of a sheet of mixed scales. */
@@ -80,7 +81,7 @@ export function projectTitleBlockMisfits(project: TitleBlockFitProject, dataStor
     return {
       sheet: `${sheet.number} ${sheet.name}`.trim(),
       lookup: paramLookup(sheet, project.titleBlockParams, {
-        ...fieldBuiltins(fields), ...iso7200Values({ sheet, fields, sheetCount: sheets.length, views }), SheetNumber: sheet.number, SheetName: sheet.name, Scale: sheetScaleLine(sheet, views, notDrawings, asIndicated), Page: `${page}/${sheets.length}`,
+        ...fieldBuiltins(fields), ...iso7200Values({ sheet, fields, sheetCount: sheets.length, views, status: project.sheetStatus }), SheetNumber: sheet.number, SheetName: sheet.name, Scale: sheetScaleLine(sheet, views, notDrawings, asIndicated), Page: `${page}/${sheets.length}`,
         Revision: currentRevisionOf(sheet, { revisions, drafts })?.code ?? '',
       }),
     };

@@ -84,7 +84,9 @@ async function issued(without: readonly string[] = []) {
         links.push({ page: numbers[n - 1], to: numbers[await pdf.getPageIndex(a.dest[0])], x: x0 / MM, y: (page.view[3] - y1) / MM, w: (x1 - x0) / MM, h: (y1 - y0) / MM });
       }
     }
-    return { links, svgs: drawn.svgs };
+    const first = await pdf.getPage(1);
+    const list = (await first.getTextContent()).items.flatMap((i) => ('str' in i && i.str.trim() ? [{ text: i.str, x: i.transform[4] / MM, y: (first.view[3] - i.transform[5]) / MM }] : []));
+    return { links, list, svgs: drawn.svgs };
   } finally { await close(); }
 }
 
@@ -107,6 +109,19 @@ describe('the links of the issued PDF', () => {
     }
     const west = marks.find((l) => l.to === 'A-202')!, south = marks.find((l) => l.to === 'A-201')!;
     assert.ok(west.h > 2 * west.w && south.w > 2 * south.h, JSON.stringify({ west, south }));
+  });
+
+  it('sit on the rows of the drawing list when it says the status of the set', async () => {
+    useProjectStore.setState({ sheetStatus: 'For tender' });
+    const { links, list } = await issued();
+    const rows = links.filter((l) => l.page === null);
+    assert.equal(rows.length, SHEETS.length);
+    for (const l of rows) {
+      const inside = list.filter((t) => t.x >= l.x - 0.1 && t.x < l.x + l.w && t.y > l.y && t.y < l.y + l.h).map((t) => t.text);
+      assert.deepEqual(inside.slice(0, 2), [l.to, `Sheet ${l.to}`]);
+    }
+    const status = list.find((t) => t.text === 'Status: For tender');
+    assert.ok(status && status.y < Math.min(...rows.map((l) => l.y)), 'the status stands above the rows');
   });
 
   it('leave out a reference whose sheet is not in the issue, and keep the others', async () => {

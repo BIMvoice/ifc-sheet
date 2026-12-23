@@ -61,6 +61,8 @@ SET_PAPERS: value
 SET_SCALES: value
 SHEET_NOTE_SIZE: value
 SHEET_SCALES: value
+SHEET_STATUS_LINE_MM: value
+SHEET_STATUS_MAX: value
 SMALLEST_ROOM_M2: value
 SectionProposal: type (type-only)
 SetGroup: type (type-only)
@@ -68,6 +70,7 @@ SetInput: type (type-only)
 SheetLayout: type (type-only)
 SheetNoteLine: type (type-only)
 SheetRelayout: type (type-only)
+SheetStatusLayout: type (type-only)
 StoreyBuilding: type (type-only)
 StoreyInput: type (type-only)
 TARGET_SCALE: value
@@ -157,6 +160,7 @@ readFrame: value
 readNumberingScheme: value
 readPaper: value
 readSeriesTemplates: value
+readSheetStatus: value
 readTemplate: value
 registerNumberIn: value
 registerSlot: value
@@ -176,6 +180,7 @@ sheetIsAsLaid: value
 sheetNoteLines: value
 sheetScaleReason: value
 sheetSeries: value
+sheetStatusLayout: value
 steppedUpNote: value
 storeyBuildingKeys: value
 storeyBuildings: value

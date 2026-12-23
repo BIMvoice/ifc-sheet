@@ -93,7 +93,7 @@ export function pdfLabels(): PdfLabels {
   const t = (k: string) => resolve(`issue.layer.${k}` as TranslationKey);
   const roles: Record<string, string> = {};
   for (const role of ['SHEET', 'FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'FILL', 'HATCH', 'HIDDEN', 'SEEN', 'CUT', 'SYMBOLS', 'ROOF', 'MEMBRANE', 'ROAD', 'SCHEDULE', 'SCHEDULE-SYMBOLS', 'LEGEND']) roles[role] = t(role);
-  return { ...listLabels(), groups: { sheet: t('group.sheet'), drawing: t('group.drawing'), schedules: t('group.schedules'), drafting: t('group.drafting') }, roles, drafting: t('drafting') };
+  return { ...listLabels(), status: resolve('sheetStatus.inList'), groups: { sheet: t('group.sheet'), drawing: t('group.drawing'), schedules: t('group.schedules'), drafting: t('group.drafting') }, roles, drafting: t('drafting') };
 }
 
 /** The plan for the project as it stands (nothing is drawn or recorded). */
@@ -105,6 +105,7 @@ export function planFor(options: Pick<IssueOptions, 'name' | 'date' | 'listFirst
     date: validDate(options.date, todayText()),
     listFirst: options.pac ? false : (options.listFirst ?? true),
     asIndicated: resolve('sheets.asIndicated'),
+    ...(project.sheetStatus ? { status: project.sheetStatus } : {}),
   }, effectiveTitleBlock(), { issues: project.issues, schedules: project.schedules, model, keepOrder: book !== undefined });
   // A book is a print for one recipient: it is not compared with the issue before.
   return book ? { ...plan, changes: issueChanges([], undefined) } : plan;

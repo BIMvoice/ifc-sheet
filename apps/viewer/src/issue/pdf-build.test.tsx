@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import * as jspdf from 'jspdf';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { pacOpisOf } from '@bimvoice/ifcsheet';
+import { pacOpisOf, sheetStatusLayout } from '@bimvoice/ifcsheet';
 import { addProjectView, resetProject, useProjectStore } from '@/project/project-store';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import type { ProjectSheet } from '@/project/types';
@@ -79,7 +79,7 @@ function reference(): string {
 /** The fonts as the browser fetches them from `public/`. */
 const loadFont = async (url: string) => new Uint8Array(readFileSync(new URL(`../../public${url}`, import.meta.url)));
 
-async function issued(options: { archival?: boolean; romanian?: boolean; drawnBy?: string; logo?: string; extraText?: string; loadFont?: FontLoader; warnings?: PdfWarning[]; permitOpis?: boolean } = {}) {
+async function issued(options: { archival?: boolean; romanian?: boolean; drawnBy?: string; logo?: string; extraText?: string; loadFont?: FontLoader; warnings?: PdfWarning[]; permitOpis?: boolean; status?: string } = {}) {
   const view = reference();
   if (options.logo) useProjectStore.setState({ titleBlock: { logo: options.logo } });
   if (options.romanian) {
@@ -92,6 +92,7 @@ async function issued(options: { archival?: boolean; romanian?: boolean; drawnBy
     sheet('s1', 'A-101', options.romanian ? 'Secțiune longitudinală' : 'Ground floor plan', [vp('p1', view, 50, 100), vp('p2', view, 100, 200)]),
   ];
   useProjectStore.setState({ sheets: options.permitOpis ? sheets.map((x) => (x.id === 's1' ? { ...x, series: 'plans' as const } : x)) : sheets });
+  if (options.status) useProjectStore.setState({ sheetStatus: options.status });
   const plan = planFor({ name: 'P01', date: '2026-10-19', listFirst: !options.permitOpis, pac: options.permitOpis ? { locale: 'ro' } : undefined });
   const drawn = await captureSheets(plan.sheets.map((s) => s.sheet));
   assert.deepEqual(drawn.failed, []);
@@ -123,6 +124,26 @@ async function pageText(bytes: Uint8Array, n: number): Promise<string> {
 }
 
 describe('the issued PDF', () => {
+  it('says the status of the set on the drawing list page and on every sheet, and nothing about it without one', async () => {
+    const bytes = await issued({ status: 'For tender' });
+    assert.match(await pageText(bytes, 1), /Status: For tender/);
+    for (const n of [2, 3]) assert.match(await pageText(bytes, n), /For tender/, `page ${n}`);
+    resetProject();
+    assert.doesNotMatch(await pageText(await issued(), 1), /Status/);
+  });
+
+  it('centres the status in its box by the width of the font it is drawn in', async () => {
+    const text = 'Nu se folosește la execuție';
+    const { pdf, close } = await openPdf(await issued({ status: text }));
+    try {
+      const items = (await (await pdf.getPage(2)).getTextContent()).items.flatMap((i) => ('str' in i && i.str === text ? [i] : []));
+      assert.equal(items.length, 1);
+      const middle = ((items[0].transform[4] + items[0].width / 2) / 72) * 25.4;
+      const { x, w } = sheetStatusLayout(useProjectStore.getState().sheets[0], text)!.box!;
+      assert.ok(Math.abs(middle - (x + w / 2)) < 0.2, `${middle} against ${x + w / 2}`);
+    } finally { await close(); }
+  });
+
   it('keeps Romanian diacritics in the drawing list, the sheet text and the bookmarks', async () => {
     const bytes = await issued({ romanian: true });
     assert.ok((await pageText(bytes, 1)).includes('Secțiune longitudinală'), 'drawing list');

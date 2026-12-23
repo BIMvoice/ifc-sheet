@@ -12,7 +12,7 @@
  *   number of sheets, language code and paper size are computed here;
  *   identification number = `documentNumber`, else the project number and the sheet number;
  *   document type = `documentType`, else the kind of the sheet's views, in the language;
- *   document status = `documentStatus`, else "Released" on an issued sheet and "In preparation" otherwise;
+ *   document status = `documentStatus`, else the set's status (`sheet-status.ts`), else "Released" on an issued sheet and "In preparation" otherwise;
  *   supplementary title, responsible department, technical reference, classification / key words: typed fields.
  *
  * The app's sheets and this package's PDF both read through {@link iso7200Values}, so a field cannot print one thing
@@ -70,6 +70,8 @@ export interface Iso7200Input {
   language?: string;
   /** The sheet is printed as part of an issue: its status reads "Released" until someone types one. */
   issued?: boolean;
+  /** The status printed on every sheet of the set (`ProjectDocument.sheetStatus`): the cell must not say another. */
+  status?: string;
 }
 
 /**
@@ -83,7 +85,7 @@ export function iso7200Values(i: Iso7200Input): Partial<Record<BuiltinParam, str
     // The project number and the sheet number make a number no other sheet of the project has.
     DocumentNumber: typed('documentNumber') || [typed('projectNumber'), i.sheet.number].filter(Boolean).join('-'),
     DocumentType: typed('documentType') || documentTypeOf(i.sheet, i.views, i.language),
-    DocumentStatus: typed('documentStatus') || DOCUMENT_STATUSES[i.issued ? 'released' : 'inPreparation'][words],
+    DocumentStatus: typed('documentStatus') || i.status || DOCUMENT_STATUSES[i.issued ? 'released' : 'inPreparation'][words],
     SheetCount: String(i.sheetCount),
     Language: languageCodeOf(i.language),
     PaperSize: paperLabel(i.sheet.paper ?? 'A1'),

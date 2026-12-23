@@ -64,6 +64,7 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
         'fail-on': { type: 'string' },
         fix: { type: 'boolean' },
         book: { type: 'string' },
+        status: { type: 'string' },
         pac: { type: 'boolean' },
         intervention: { type: 'string' },
         'pac-mode': { type: 'string' },
@@ -100,6 +101,10 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
   }
   if (values.annotate !== undefined && command !== 'build' && command !== 'check-drawings') {
     io.stderr(`ifcsheet ${command} has no --annotate; it is an option of build and check-drawings.\n`);
+    return EXIT.usage;
+  }
+  if (values.status !== undefined && command !== 'build') {
+    io.stderr(`ifcsheet ${command} has no --status; it is an option of build.\n`);
     return EXIT.usage;
   }
   if (values['fail-on'] !== undefined && command !== 'check-drawings') {

@@ -49,6 +49,7 @@ import { selectionTurnRo } from '../catalogues/selection-turn.ro';
 import { setCoarseScaleRo } from '../catalogues/set-coarse-scale.ro';
 import { setTemplateRo } from '../catalogues/set-template.ro';
 import { sheetBooksRo } from '../catalogues/sheet-books.ro';
+import { sheetStatusRo } from '../catalogues/sheet-status.ro';
 import { settingsRo } from '../catalogues/settings.ro';
 import { sharedCommandsRo } from '../catalogues/shared-commands.ro';
 import { sheetContentRo } from '../catalogues/sheet-content.ro';
@@ -169,6 +170,7 @@ export const roMZ = {
   ...setCoarseScaleRo,
   ...setTemplateRo,
   ...sheetBooksRo,
+  ...sheetStatusRo,
   ...settingsRo,
   ...sharedCommandsRo,
   ...sheetContentRo,

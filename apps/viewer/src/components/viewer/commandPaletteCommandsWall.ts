@@ -6,11 +6,11 @@
  * The palette's rows for the Wall: its actions on a stepped-in sheet (the rows
  * of the keymap, run through the same bus as the keys, with the key written
  * beside them) and, on IfcSheet's own face, the project's sheets by number and
- * name, its schedules and its title block (#923). Choosing a sheet steps into it; the schedules and the title block
+ * name, its schedules, its title block (#923) and the status on every sheet. Choosing a sheet steps into it; the panel rows
  * open the same panels as the top bar.
  */
 
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowLeft, ClipboardList, Download, Eye, FileText, History, Maximize, MessageSquare, PencilRuler, Plus, Printer, Repeat, StepBack, StepForward } from 'lucide-react';
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowLeft, ClipboardList, Download, Eye, FileText, History, Maximize, MessageSquare, PencilRuler, Plus, Printer, Repeat, Stamp, StepBack, StepForward } from 'lucide-react';
 import { isDocsEdition } from '@/edition';
 import { resolveEnglish } from '@/i18n/registry';
 import { WALL_KEY_COMMANDS, type WallKeyId } from '@/lib/commands/wall-key-commands';
@@ -72,6 +72,7 @@ export function buildWallCommands(sheets: readonly ProjectSheet[], open: (sheetI
   })) : [];
   const panels = isDocsEdition() && sheets.length > 0 ? ([
     ['schedules', 'wall.group.schedules', 'schedule table list', ClipboardList],
+    ['issue', 'sheetStatus.label', 'status stamp issue preliminary draft information approval tender construction as built', Stamp],
     ['title-block', 'wall.tb.title', 'title block cartouche layout dxf svg', FileText],
   ] as const).map(([panel, labelKey, keywords, icon]): Command => ({
     id: `wall-panel:${panel}`, label: resolveEnglish(labelKey), labelKey,

@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "s.pdf",
+  "--status",
+  "A status that is a whole sentence and does not fit"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build --status is at most 40 characters: a few words such as \"For tender\".\n"
+}

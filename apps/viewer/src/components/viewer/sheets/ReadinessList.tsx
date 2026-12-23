@@ -60,10 +60,11 @@ function useModelReadiness() {
   const revisions = useProjectStore((s) => s.revisions);
   const drafts = useProjectStore((s) => s.drafts);
   const projectFields = useEffectiveTitleBlock();
+  const status = useProjectStore((s) => s.sheetStatus);
   const asIndicated = t('sheets.asIndicated');
   const misfits = useMemo(
-    () => sheetTitleBlockMisfits(template, sheets, { projectFields, projectName, params, sheets, schedules, revisions, drafts, views, asIndicated, language: locale }),
-    [template, sheets, projectFields, projectName, params, schedules, revisions, drafts, views, asIndicated, locale],
+    () => sheetTitleBlockMisfits(template, sheets, { projectFields, projectName, params, sheets, schedules, revisions, drafts, views, status, asIndicated, language: locale }),
+    [template, sheets, projectFields, projectName, params, schedules, revisions, drafts, views, status, asIndicated, locale],
   );
   // The model against the simplified PAC's scope, for a project in that mode only: measured from the same indicators as everywhere, and read again as they change.
   const rural = useProjectStore((s) => permitPackOf(s) === 'pacRural');

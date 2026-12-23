@@ -13,5 +13,5 @@ export const titleBlockIso7200En = {
   'tblayout.iso7200Language': 'Captions in',
   'wall.tb.documentNumberHint': 'Empty: the project number and the sheet number',
   'wall.tb.documentTypeHint': 'Empty: the kind of drawing on the sheet (floor plan, elevation, section)',
-  'wall.tb.documentStatusHint': 'Empty: Released on an issued sheet, else In preparation',
+  'wall.tb.documentStatusHint': 'Empty: the status on every sheet; without one, Released once issued, else In preparation',
 } as const satisfies Record<string, TranslationValue>;

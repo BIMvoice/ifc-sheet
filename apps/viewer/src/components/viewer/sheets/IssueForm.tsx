@@ -19,6 +19,7 @@ import { IssueChanges } from './IssueChanges';
 import { StarReminder } from './StarReminder';
 import { useIssue } from './useIssue';
 import { SheetBooks } from './SheetBooks';
+import { SheetStatusField } from './SheetStatusField';
 import { todayText, validDate } from '@/issue/plan';
 
 /** The project's file name pattern for the handover package, with the name it gives an example sheet. */
@@ -62,6 +63,7 @@ export function IssueForm({ skin }: { skin: SetSkin }) {
         <input id="issue-date" type="date" aria-describedby="issue-date-hint" className={skin.input} value={date} onChange={(e) => setDate(e.target.value)} />
         <p id="issue-date-hint" className={skin.note}>{t('issue.date.hint')}</p>
       </div>
+      <SheetStatusField skin={skin} />
       <IssueChanges skin={skin} date={issueDate} />
       <label className={skin.check}><input type="checkbox" checked={listFirst} onChange={(e) => setListFirst(e.target.checked)} />{t('issue.listFirst')}</label>
       <label className={skin.check}><input type="checkbox" checked={currentOnly} onChange={(e) => setCurrentOnly(e.target.checked)} />{t('issue.currentOnly')}</label>
