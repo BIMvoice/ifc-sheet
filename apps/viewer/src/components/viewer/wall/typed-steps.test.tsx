@@ -29,9 +29,15 @@ import { startDrawingSet } from '@/project/drawing-set-actions';
 import { defaultViews } from '@/project/view-defaults';
 import type { ModelExtent } from '@/project/drawing-set';
 import { addUnderlay } from '@/underlay/underlay-actions';
+import type { ProjectSheet } from '@/project/types';
+import { InfoCard } from './InfoCard.js';
 import { SteppedSheet } from './SteppedSheet.js';
 
 const HOUSE: ModelExtent = { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 6, z: 7 } };
+/** Tools this plan cannot stand for, and why. */
+const NOT_HERE: Record<string, string> = {
+  labelall: 'its choices are the classes of the model in view, and this plan has no model',
+};
 const CLICKS = [{ x: 1, y: 1 }, { x: 5, y: 1 }, { x: 5, y: 4 }, { x: 2, y: 3 }, { x: 8, y: 5 }];
 
 beforeEach(() => {
@@ -47,6 +53,17 @@ afterEach(() => {
   act(() => cancelCommand());
   cleanup();
 });
+
+/** The sheet as the Wall shows it while a tool runs: the drawing, and beside it the tool's own card with its fields (OFFSET's distance). */
+function SheetWithToolCard({ sheet, focus }: { sheet: ProjectSheet; focus: string }) {
+  const tool = useDraftingSession((s) => s.commandId);
+  return (
+    <>
+      <SteppedSheet sheet={sheet} extent={HOUSE} proposals={[]} initialFocus={focus} onBack={() => {}} onStep={() => {}} />
+      {tool ? <InfoCard tool={tool} onDone={() => {}} /> : null}
+    </>
+  );
+}
 
 /** The fields a value can be typed in: text and number inputs, and lists. */
 const fieldsOf = (ui: HTMLElement): Element[] => [
@@ -83,9 +100,8 @@ describe('every step only typing can answer has somewhere to type, with AutoCAD 
     const sheet = useProjectStore.getState().sheets[1];
     const plan = useProjectStore.getState().views.find((v) => v.kind === 'plan')!;
     addUnderlay({ viewId: plan.id, name: 'scan.png', kind: 'image', href: 'data:image/png;base64,', widthPx: 1000, heightPx: 500, mPerPx: 0.01 });
-    const ui = render(<SteppedSheet sheet={sheet} extent={HOUSE} proposals={[]} initialFocus={plan.id} onBack={() => {}} onStep={() => {}} />);
+    const ui = render(<SheetWithToolCard sheet={sheet} focus={plan.id} />);
     act(() => { attachDraftingView(plan.id, 'down', () => []); });
-    const idle = new Set(fieldsOf(ui));
 
     const stuck: string[] = [];
     /** One click on the drawing; the step's prompt when it wanted typing, did not move on and had nothing to type in, else null. */
@@ -97,14 +113,18 @@ describe('every step only typing can answer has somewhere to type, with AutoCAD 
       const unmoved = runningCommand() !== null && promptKey() === key && useProjectStore.getState().drafts === drafts;
       return typed && unmoved && !answerable(ui, idle) ? key : null;
     };
+    // The fields on screen while no tool runs: a field counts as the tool's only if it was not there before the tool started.
+    let idle: ReadonlySet<Element> = new Set();
     const restart = (id: string) => {
       act(() => cancelCommand());
+      idle = new Set(fieldsOf(ui));
       act(() => { startDraftCommand(id); });
       return runningCommand() !== null;
     };
     let tried = 0;
     for (const def of DRAFT_COMMANDS) {
       if (def.run) continue; // does its work when named: no steps
+      if (def.id in NOT_HERE) continue;
       if (!restart(def.id)) continue;
       tried++;
       // The drawing clicked, step after step.
