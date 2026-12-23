@@ -85,6 +85,7 @@ germanySetTemplate: value
 layoutOf: value
 norwayCoverage: value
 norwaySetTemplate: value
+nothingToDraw: value
 pacApplies: value
 pacCoverage: value
 pacOpis: value
@@ -104,3 +105,4 @@ planStoreys: value
 ruleOf: value
 ruledViews: value
 serializeSetTemplate: value
+setStartNotes: value

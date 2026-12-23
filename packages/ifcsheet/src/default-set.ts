@@ -21,6 +21,7 @@ import { buildDrawingSet, groundPlan, groupsThatDoNotFit, type ModelExtent, type
 import type { ElevationProjectView, NumberingScheme, PlanProjectView, ProjectDocument, ProjectLevel, ProjectView, SectionProjectView, SheetTemplate, TemplateSeries } from './document.js';
 import { foundationReach } from './foundation-plan.js';
 import { freshProjectId } from './ids.js';
+import { midHeight } from './main-body.js';
 import { nameLanguageOf, nameOf, withNameLanguage } from './names.js';
 import { DEFAULT_SCHEME } from './numbering.js';
 import { proposeSections, type ProposalInput, type SectionProposal } from './section-proposals.js';
@@ -124,7 +125,7 @@ class Planner {
   plans(): void {
     if (this.levels.length === 0) {
       if (this.views.some((v) => v.kind === 'plan')) return;
-      const height = Math.round(((this.extent.max.y - this.extent.min.y) / 2) * 10) / 10;
+      const height = midHeight(this.extent);
       this.notes.push({ key: 'draftSet.note.noStoreys', params: { height } });
       this.add<PlanProjectView>({ kind: 'plan', name: nameOf('names.view.plan'), cutHeight: height, level: { name: nameOf('names.view.plan'), elevation: this.extent.min.y, storeyGlobalIds: [] }, orientation: 'building' });
       return;

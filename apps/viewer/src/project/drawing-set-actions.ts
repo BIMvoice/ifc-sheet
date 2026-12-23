@@ -11,7 +11,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { applySetTemplate, elevationDefaults, type SetTemplate } from '@bimvoice/ifcsheet';
+import { applySetTemplate, elevationDefaults, midHeight, type SetTemplate } from '@bimvoice/ifcsheet';
 import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
@@ -165,7 +165,7 @@ function ensurePlans(extent: AxisBounds, report: EnsureReport): void {
   const { levels } = state();
   if (levels.length === 0) {
     if (state().views.some((v) => v.kind === 'plan')) return;
-    const height = Math.round(((extent.max.y - extent.min.y) / 2) * 10) / 10;
+    const height = midHeight(extent);
     report.notes.push({ key: 'draftSet.note.noStoreys', params: { height } });
     addProjectView({ kind: 'plan', name: resolveName('names.view.plan'), cutHeight: height, level: { name: resolveName('names.view.plan'), elevation: extent.min.y, storeyGlobalIds: [] }, orientation: 'building' });
     report.viewsAdded++;

@@ -43,6 +43,7 @@ export { boundsFromIndex, createEntityBoundsLookup, getEntityBounds, indexMeshes
 export { FRAMING_RULE, boxGap, farElementLabel, frameElements, frameEntities, type FarElement, type FramedElement, type Framing, type FramingOptions } from '../framing.js';
 export { storeyElementIds } from '../storey-elements.js';
 export { buildingElementIds } from '../building-ids.js';
+export { mainBodyFrame, midHeight } from '../main-body.js';
 export { isOriginMarker } from '../origin-marker.js';
 export { relaySheet, sheetIsAsLaid, type SheetRelayout } from '../sheet-relayout.js';
 export { awaitsPlanSlots, drawnBoundsOf, withPlanSlots } from '../plan-slots.js';

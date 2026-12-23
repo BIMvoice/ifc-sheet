@@ -13,6 +13,7 @@
 
 import { X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
+import { loadPhaseLabel } from '@/lib/load-phase-label';
 import { useViewerStore } from '@/store';
 import { selectActiveLoadProgress, selectLoadCanceller } from '@/store/slices/loadingSlice';
 import { Progress } from '@/components/ui/progress';
@@ -44,7 +45,7 @@ export function ViewportLoadingCard() {
             role="status"): which file, the phase and the percentage. */}
         <output aria-live="polite" className="mt-2 block truncate text-xs text-muted-foreground">
           <span className="sr-only">{title}: </span>
-          {progress?.phase ?? t('viewportLighting.container.loadingCard.titleFallback')}
+          {progress ? loadPhaseLabel(progress.phase, t) : t('viewportLighting.container.loadingCard.titleFallback')}
           {!progress?.indeterminate && ` · ${percent}%`}
         </output>
         <div className="mt-2 flex items-center gap-2">
