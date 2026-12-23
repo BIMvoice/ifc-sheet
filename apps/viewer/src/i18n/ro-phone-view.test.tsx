@@ -4,7 +4,7 @@
 
 /**
  * A phone in Romanian: the "Hierarchy" and "Panels" buttons over the 3D view, the toolbar and its menu, the start card, the card
- * shown while a model opens, and the Section and Measure bars were in English. The real components are mounted, and nothing they
+ * shown while a model opens, the view cube, and the Section and Measure bars were in English. The real components are mounted, and nothing they
  * show or name may be the English of a key whose Romanian is different.
  */
 
@@ -15,7 +15,9 @@ import { act } from 'react';
 import type { BimContext } from '@ifc-lite/sdk';
 import { MobilePanelLauncher } from '@/components/viewer/MobilePanelLauncher';
 import { MobileToolbar } from '@/components/viewer/MobileToolbar';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ViewportLoadingCard } from '@/components/viewer/ViewportLoadingCard';
+import { ViewportOverlays } from '@/components/viewer/ViewportOverlays';
 import { ViewportWelcomeCard } from '@/components/viewer/ViewportWelcomeCard';
 import { setEditionForTests } from '@/edition';
 import { loadPhaseLabel } from '@/lib/load-phase-label';
@@ -96,6 +98,13 @@ describe('a phone in Romanian', () => {
       assert.deepEqual(englishIn(ui), []);
     });
   }
+
+  it('the view cube, the zoom buttons and the storey count over the model', () => {
+    act(() => useViewerStore.setState({ ...fixtureModels(fixtureModel('model', { idOffset: 0 })), isMobile: true, loading: false }));
+    const ui = render(<TooltipProvider><ViewportOverlays /></TooltipProvider>);
+    for (const word of ['FAȚĂ', 'SPATE', 'SUS', 'JOS', 'DREAPTA', 'STÂNGA', 'Mărește']) assert.ok(said(ui).includes(word), `${word}: ${said(ui).join(' | ')}`);
+    assert.deepEqual(englishIn(ui), []);
+  });
 
   for (const [tool, word] of [['section', 'Secționează'], ['measure', 'Polilinie']] as const) {
     it(`the bar and the hint of the ${tool} tool`, () => {

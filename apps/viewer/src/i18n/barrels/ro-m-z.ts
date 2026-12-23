@@ -80,6 +80,7 @@ import { viewCoveringsRo } from '../catalogues/view-coverings.ro';
 import { viewFoundationRo } from '../catalogues/view-foundation.ro';
 import { viewTemplatesRo } from '../catalogues/view-templates.ro';
 import { windowPanesRo } from '../catalogues/window-panes.ro';
+import { viewCubeRo } from '../catalogues/view-cube.ro';
 import { viewerShellRo } from '../catalogues/viewer-shell.ro';
 import { visibilityReasonsRo } from '../catalogues/visibility-reasons.ro';
 import { wallArrangeRo } from '../catalogues/wall-arrange.ro';
@@ -199,6 +200,7 @@ export const roMZ = {
   ...viewFoundationRo,
   ...viewTemplatesRo,
   ...windowPanesRo,
+  ...viewCubeRo,
   ...viewerShellRo,
   ...visibilityReasonsRo,
   ...wallArrangeRo,
