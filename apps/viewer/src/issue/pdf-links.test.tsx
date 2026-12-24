@@ -124,6 +124,27 @@ describe('the links of the issued PDF', () => {
     assert.ok(status && status.y < Math.min(...rows.map((l) => l.y)), 'the status stands above the rows');
   });
 
+  it('cover every line of a title too long for its column, and the rows below move down', async () => {
+    const long = 'Ground floor plan with dimensions, room names and the furniture layout';
+    useProjectStore.setState({ sheets: SHEETS.map((s, i) => (i === 1 ? { ...s, name: long } : s)) });
+    const { links, list } = await issued();
+    const rows = links.filter((l) => l.page === null);
+    const words = (l: (typeof rows)[number]) => list.filter((t) => t.x >= 39.9 && t.x < 99 && t.y > l.y && t.y < l.y + l.h).map((t) => t.text);
+    assert.ok(words(rows[1]).length > 1, 'the title takes more than one line');
+    assert.equal(words(rows[1]).join(' '), long, 'the whole title is written');
+    assert.ok(Math.abs(rows[2].y - (rows[1].y + rows[1].h)) < 0.1, 'the next row starts under it');
+    assert.deepEqual(words(rows[2]), ['Sheet A-202']);
+  });
+
+  it('keep a long title whole at the foot of a page: the row moves to the next one', async () => {
+    const long = 'Ground floor plan with dimensions, room names and the furniture layout '.repeat(3).trim();
+    // Rows are 7 mm from 69 mm down: the 31st would start at 279 mm.
+    useProjectStore.setState({ sheets: Array.from({ length: 31 }, (_, i) => ({ ...SHEETS[0], id: `n${i}`, number: `B-${i + 1}`, name: i === 30 ? long : `Sheet ${i + 1}` })) });
+    const { list } = await issued();
+    assert.ok(list.some((t) => t.text === 'B-30') && !list.some((t) => t.text === 'B-31'));
+    assert.ok(Math.max(...list.map((t) => t.y)) < 281);
+  });
+
   it('leave out a reference whose sheet is not in the issue, and keep the others', async () => {
     const { links } = await issued(['A-301', 'A-901']);
     assert.deepEqual(links.map((l) => l.to).sort(), ['A-101', 'A-201', 'A-201', 'A-202', 'A-202']);
