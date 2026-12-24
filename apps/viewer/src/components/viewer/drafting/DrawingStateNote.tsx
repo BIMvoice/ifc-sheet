@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * What a drafting view says over its canvas: its viewport's state
+ * What a drafting view says over its canvas, and a viewport over its sheet: its viewport's state
  * (`ViewportState`), or, for a discipline plan that draws no element of the
  * model, why it is blank and what would appear on it.
  *
@@ -26,9 +26,11 @@ interface Props {
   view: ProjectView;
   /** How many door and window symbols the view draws over its drawing. */
   symbols: number;
+  /** One line, for a viewport on a sheet; the view itself says what would appear. */
+  short?: boolean;
 }
 
-export function DrawingStateNote({ entry, view, symbols }: Props) {
+export function DrawingStateNote({ entry, view, symbols, short = false }: Props) {
   const { t } = useTranslation();
   const levels = useProjectStore((s) => s.levels);
   const models = useViewerStore((s) => s.models);
@@ -47,7 +49,7 @@ export function DrawingStateNote({ entry, view, symbols }: Props) {
   if (!discipline || !empty) return <ViewportState state={state} />;
   return (
     <output data-empty-discipline={discipline} className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden p-2 text-center">
-      <span className="max-w-md rounded-md bg-white/90 px-3 py-2 text-xs text-zinc-700 shadow">{t(`drafting.emptyDiscipline.${discipline}` as const)}</span>
+      <span className="max-w-md rounded-md bg-white/90 px-3 py-2 text-xs text-zinc-700 shadow">{t(short ? 'drafting.emptyDiscipline.short' : (`drafting.emptyDiscipline.${discipline}` as const))}</span>
     </output>
   );
 }

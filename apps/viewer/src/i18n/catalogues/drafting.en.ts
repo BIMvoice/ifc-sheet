@@ -357,6 +357,7 @@ export const draftingEn = {
   'drafting.prompt.tagLabel': 'Click where the tag goes [{field}] — or type MARK / NAME / CLASS:',
   'drafting.msg.notAnElement': 'No model element there: click on one drawn in this view.',
   'drafting.exportDxf': 'Export this view as DXF (model millimetres)',
+  'drafting.emptyDiscipline.short': 'Nothing to draw here. Double-click to see why.',
   'drafting.emptyDiscipline.structural': 'This plan is empty because the model has none of the elements it draws on this level. A structural plan shows columns, beams, slabs and footings, and walls appear when their LoadBearing property is TRUE.',
   'drafting.emptyDiscipline.foundation': 'This plan is empty because the model has none of the elements it draws. A foundation plan shows footings, piles and base slabs (type BASESLAB), and the slabs and walls of the lowest storey when that storey is below ±0.00.',
   'drafting.emptyDiscipline.roof': 'This plan is empty because the model has none of the elements it draws. A roof plan shows roofs, slabs of type ROOF and roof windows.',
