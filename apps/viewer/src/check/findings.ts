@@ -45,8 +45,9 @@ export function untaggedElements(input: CheckInput): Finding[] {
   });
 }
 
+/** A plan on a sheet with no dimension; a discipline plan that shows no wall is not asked for one. */
 export function plansWithoutDimensions(input: CheckInput): Finding[] {
-  return platedPlans(input).filter(({ v }) => !draftsIn(input.drafts, v.id).some((d) => d.shape.type === 'dimension'))
+  return platedPlans(input).filter(({ v }) => !draftsIn(input.drafts, v.id).some((d) => d.shape.type === 'dimension') && input.hasWallsToDimension?.(v.id) !== false)
     .map(({ v, sheet }): Finding => ({ kind: 'planNoDimensions', key: 'check.planNoDimensions', sheetId: sheet.id, viewId: v.id, params: { view: v.name, sheet: sheet.number }, fix: 'DIMALL' }));
 }
 

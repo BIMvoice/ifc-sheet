@@ -42,19 +42,24 @@ describe('what is missing from a discipline plan of FZK-Haus', { skip: planModel
     const found = currentFindings();
     assert.ok(!found.some((f) => f.kind === 'planNotDrawn'));
     const count = (what: string) => found.find((f) => f.params.what === what)?.guids?.length ?? 0;
-    return { view, counts: { door: count('door'), window: count('window'), room: count('room') } };
+    return { view, dimensions: found.some((f) => f.kind === 'planNoDimensions'), counts: { door: count('door'), window: count('window'), room: count('room') } };
   }
   const ground = () => [...model.levels].sort((a, b) => a.elevation - b.elevation)[0];
 
   it('a floor plan is asked for its doors, windows and rooms', async () => {
-    const { counts } = await asked(() => ({ ...planViewFor(ground(), [], 0, model.levels), auto: false }));
+    const { counts, dimensions } = await asked(() => ({ ...planViewFor(ground(), [], 0, model.levels), auto: false }));
     assert.deepEqual(counts, { door: 8, window: 10, room: 6 });
+    assert.equal(dimensions, true);
   });
 
   it('a structural and a foundation plan, which draw none of them, are asked for none', async () => {
     for (const id of ['structural', 'foundation'] as const) {
       assert.deepEqual((await asked(() => disciplineViewFor(id, ground(), []))).counts, { door: 0, window: 0, room: 0 }, id);
     }
+  });
+
+  it('a structural plan, which shows no wall of a model that says of none that it is load-bearing, is not asked for dimensions', async () => {
+    assert.equal((await asked(() => disciplineViewFor('structural', ground(), []))).dimensions, false);
   });
 
   it('each is asked for as many doors and windows as it is painted with', async () => {

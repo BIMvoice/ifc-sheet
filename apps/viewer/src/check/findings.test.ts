@@ -52,6 +52,10 @@ describe('untaggedElements', () => {
 });
 
 describe('plansWithoutDimensions', () => {
+  it('does not ask for dimensions on a plan that shows no wall', () => {
+    assert.deepEqual(plansWithoutDimensions(base({ hasWallsToDimension: () => false })), []);
+    assert.equal(plansWithoutDimensions(base({ hasWallsToDimension: () => true })).length, 1);
+  });
   it('finds a plan on a sheet with none, with the command that fixes it', () => {
     assert.deepEqual(plansWithoutDimensions(base()).map((x) => [x.viewId, x.fix]), [['plan', 'DIMALL']]);
     assert.deepEqual(plansWithoutDimensions(base({ drafts: [dim('plan')] })), []);
