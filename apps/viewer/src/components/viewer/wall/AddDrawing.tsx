@@ -26,7 +26,7 @@ import { placeLibraryDetail } from '@/catalogue/detail-actions';
 import type { ElevationDirection, PlanProjectView, ProjectLevel } from '@/project/types';
 import { ToolIcon, type ToolIconName } from '../ifcsheet/ToolIcon';
 import { addStoreyPlan } from '@/project/storey-plan';
-import { interiorRooms } from '@/project/interior-elevation-actions';
+import { interiorRooms, type InteriorRoomChoice } from '@/project/interior-elevation-actions';
 import { runInteriorElevations } from '../interior-elevations-command';
 import { ensureSitePlan } from '@/siteplan/site-actions';
 import { CutawayAxoForm } from './CutawayAxoForm';
@@ -67,6 +67,23 @@ function Picks({ children }: { children: ReactNode }) {
 }
 
 const pick = 'rounded-full border border-sky-300/40 px-4 py-2 text-sky-50 hover:border-sky-300 hover:bg-sky-500/10';
+
+/** The rooms under the name of the level each is on: a block of flats has the same room names on every floor. */
+function RoomPicks({ rooms, onPick }: { rooms: readonly InteriorRoomChoice[]; onPick: (renderId: number) => void }) {
+  const levels = [...new Set(rooms.map((r) => r.level))];
+  return (
+    <Choices className="max-w-[640px] flex-col gap-5">
+      {levels.map((level) => (
+        <section key={level ?? ''} aria-label={level ?? undefined}>
+          {level && <h3 className="mb-2 mt-0 text-sm font-normal text-cyan-300">{level}</h3>}
+          <div className="flex flex-wrap gap-2">
+            {rooms.filter((r) => r.level === level).map((r) => <button key={r.renderId} type="button" className={pick} onClick={() => onPick(r.renderId)}>{r.label}</button>)}
+          </div>
+        </section>
+      ))}
+    </Choices>
+  );
+}
 
 export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: AddDrawingProps) {
   const { t } = useTranslation();
@@ -144,7 +161,7 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
       ) : step === 'storey' ? (
         <Picks>{levels.map((level, i) => <button key={level.name + level.elevation} type="button" className={pick} onClick={() => planOf(i)}>{level.name}</button>)}</Picks>
       ) : step === 'room' ? (
-        <Picks>{roomsOf.map((room) => <button key={room.renderId} type="button" className={pick} onClick={() => interiorOf(room.renderId)}>{room.label}</button>)}</Picks>
+        <RoomPicks rooms={roomsOf} onPick={interiorOf} />
       ) : step === 'cutaway' ? (
         <CutawayAxoForm onAdd={(view) => inOneStep(() => onView(addProjectView(view)))} />
       ) : step === 'drafting' ? (
