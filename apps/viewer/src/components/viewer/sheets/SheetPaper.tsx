@@ -232,7 +232,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
           strokeWidth={0.4} strokeDasharray="3 2" data-export-ignore="true" />
       ) : null}
       {title.number ? <TitleNumber number={title.number} size={standard.type.viewTitle} /> : null}
-      <text {...penTags('VIEWPORT-LABELS', 0.25)} x={title.textX} y={title.baseline} fontSize={standard.type.viewTitle} fontFamily="ui-sans-serif, system-ui, sans-serif" fill="#000">
+      <text {...penTags('VIEWPORT-LABELS', 0.25)} xmlSpace="preserve" /* keeps the two spaces before the scale */ x={title.textX} y={title.baseline} fontSize={standard.type.viewTitle} fontFamily="ui-sans-serif, system-ui, sans-serif" fill="#000">
         {titleText}
       </text>
       {content.site ? <SiteBalance x={left} y={top + box.height + standard.type.viewTitle + 4} /> : null}
