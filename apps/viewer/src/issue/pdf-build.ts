@@ -80,6 +80,8 @@ export type PdfWarning =
 const QUOTED_GLYPHS = 12;
 
 const LIST_ROW_MM = 7;
+/** From one line of a wrapped cell to the next: the list's 10 pt at jsPDF's line height of 1.15. */
+const LIST_LINE_MM = 4.06;
 
 /** The marks the PDF step leaves on the browser's performance timeline, so its time can be read from outside (`tests/e2e/issue-pdf-measure.e2e.spec.ts`). */
 const PDF_MARKS = { start: 'ifcsheet:issue-pdf:start', end: 'ifcsheet:issue-pdf:end' } as const;
@@ -113,29 +115,38 @@ function listPage(doc: jsPDF, plan: IssuePlan, projectName: string, labels: PdfL
   doc.setFont(family, 'normal');
   doc.setFontSize(11);
   doc.text([projectName, `${labels.issue}: ${plan.name}`, `${labels.date}: ${plan.date}`, ...(plan.status ? [`${labels.status}: ${plan.status}`] : [])], 20, 38);
-  const draw = (cells: string[], y: number, bold: boolean) => {
+  /** The row's cells in lines of their columns, and how far its last line is below its first; a long title takes the lines it needs. */
+  const wrapped = (cells: string[], bold: boolean): { lines: string[][]; below: number } => {
     doc.setFont(family, bold ? 'bold' : 'normal');
     doc.setFontSize(10);
+    const lines = cells.map((c, i): string[] => doc.splitTextToSize(c, cols[i] - 2));
+    return { lines, below: (Math.max(1, ...lines.map((l) => l.length)) - 1) * LIST_LINE_MM };
+  };
+  const draw = ({ lines, below }: ReturnType<typeof wrapped>, y: number) => {
     let x = 20;
-    cells.forEach((c, i) => {
-      doc.text(doc.splitTextToSize(c, cols[i] - 2)[0] ?? '', x, y);
+    lines.forEach((cell, i) => {
+      cell.forEach((line, n) => doc.text(line, x, y + n * LIST_LINE_MM));
       x += cols[i];
     });
     doc.setLineWidth(0.2);
-    doc.line(20, y + 2, 190, y + 2);
+    doc.line(20, y + below + 2, 190, y + below + 2);
   };
   let y = 62;
-  draw(head, y, true);
+  const header = wrapped(head, true);
+  draw(header, y);
+  y += header.below;
   for (const [i, r] of rows.entries()) {
+    const row = wrapped(r, false);
     y += LIST_ROW_MM;
-    if (y > 280) {
+    if (y + row.below > 280) {
       doc.addPage('a4', 'portrait');
       y = 28;
     }
-    draw(r, y, false);
+    draw(row, y);
     // The rows after the sheets are those of removed ones.
     const sheetId = plan.sheets[i]?.sheet.id;
-    if (sheetId && issued.has(sheetId)) links.add([{ sheetId, box: { x: 20, y: y + 2 - LIST_ROW_MM, w: 170, h: LIST_ROW_MM } }], { w: 210, h: 297 });
+    if (sheetId && issued.has(sheetId)) links.add([{ sheetId, box: { x: 20, y: y + 2 - LIST_ROW_MM, w: 170, h: LIST_ROW_MM + row.below } }], { w: 210, h: 297 });
+    y += row.below;
   }
 }
 
