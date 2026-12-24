@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { strToU8, zipSync } from 'fflate';
 import { buildPackage, readPackage, unzipPackage } from './package-io.js';
-import { answerZipRequest, setZipWorkerFactoryForTests, zipPackage, zipPackageOffThread, type ZipReply, type ZipRequest, type ZipWorker } from './package-zip.js';
+import { answerZipRequest, setZipWorkerFactoryForTests, zipPackage, zipTimeLimitMs, zipPackageOffThread, type ZipReply, type ZipRequest, type ZipWorker } from './package-zip.js';
 import type { ProjectDocument } from '../types.js';
 
 const doc: ProjectDocument = { name: 'House', models: [{ key: 'arch', name: 'arch.ifc' }], views: [], sheets: [{ id: 'sh1', number: 'A-101', name: 'Plans', createdAt: 5 }], drafts: [], draftLayers: [] } as unknown as ProjectDocument;
@@ -21,11 +21,13 @@ const ifc = strToU8(`ISO-10303-21;\nHEADER;\n${'/* wall */\n'.repeat(5000)}ENDSE
 const build = () => buildPackage({ projectId: 'prj-1', doc, now: new Date('2026-10-09T10:00:00Z'), models: [{ id: 'arch', name: 'arch.ifc', role: 'native', bytes: ifc }] });
 
 /** A worker that answers on a later turn, behind a structuredClone as a real one is. */
-function fakeWorker(log: { posts: number }, fail?: 'reply' | 'error'): ZipWorker {
+function fakeWorker(log: { posts: number }, fail?: 'reply' | 'error' | 'post' | 'silent'): ZipWorker {
   const w: ZipWorker = {
     onmessage: null, onerror: null, terminate: () => {},
     postMessage(message: ZipRequest) {
       log.posts++;
+      if (fail === 'post') throw new RangeError('out of memory');
+      if (fail === 'silent') return;
       const request = structuredClone(message);
       setTimeout(() => {
         if (fail === 'error') return void w.onerror?.({ message: 'boom' });
@@ -75,7 +77,7 @@ describe('the recovery copy zipped off the main thread', () => {
     assert.deepEqual(await zipPackageOffThread(files), zipPackage(files));
   });
 
-  for (const fail of ['reply', 'error'] as const) {
+  for (const fail of ['reply', 'error', 'post'] as const) {
     it(`zips on the page when the worker fails (${fail})`, async () => {
       const { files } = await build();
       const log = { posts: 0 };
@@ -85,4 +87,35 @@ describe('the recovery copy zipped off the main thread', () => {
       assert.equal(log.posts, 1);
     });
   }
+
+  it('zips on the page when the worker never answers, so the next copy is not held up', async () => {
+    const { files } = await build();
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    mock.method(console, 'warn', () => {});
+    let ended = 0;
+    restore = setZipWorkerFactoryForTests(() => ({ ...fakeWorker({ posts: 0 }, 'silent'), terminate: () => { ended++; } }));
+    let bytes: Uint8Array | null = null;
+    const zipped = zipPackageOffThread(files).then((b) => { bytes = b; });
+    mock.timers.tick(zipTimeLimitMs(files) - 1);
+    await Promise.resolve();
+    assert.equal(bytes, null, 'it is given its time');
+    mock.timers.tick(1);
+    await zipped;
+    assert.deepEqual(bytes, zipPackage(files));
+    assert.equal(ended, 1, 'and is ended');
+  });
+
+  it('says so when the page cannot zip either', async () => {
+    mock.method(console, 'warn', () => {});
+    restore = setZipWorkerFactoryForTests(() => fakeWorker({ posts: 0 }, 'error'));
+    // Read once for the worker; the page's own turn then finds no memory.
+    const broken = new Map([['model.ifc', ifc]]);
+    let reads = 0;
+    broken[Symbol.iterator] = () => {
+      if (++reads > 1) throw new RangeError('no memory');
+      return broken.entries();
+    };
+    await assert.rejects(zipPackageOffThread(broken), /no memory/);
+  });
 });
