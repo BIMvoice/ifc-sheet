@@ -74,12 +74,12 @@ function RoomPicks({ rooms, onPick }: { rooms: readonly InteriorRoomChoice[]; on
   return (
     <Choices className="max-w-[640px] flex-col gap-5">
       {levels.map((level) => (
-        <div key={level ?? ''} role="group" aria-label={level ?? undefined}>
+        <section key={level ?? ''} aria-label={level ?? undefined}>
           {level && <h3 className="mb-2 mt-0 text-sm font-normal text-cyan-300">{level}</h3>}
           <div className="flex flex-wrap gap-2">
             {rooms.filter((r) => r.level === level).map((r) => <button key={r.renderId} type="button" className={pick} onClick={() => onPick(r.renderId)}>{r.label}</button>)}
           </div>
-        </div>
+        </section>
       ))}
     </Choices>
   );

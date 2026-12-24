@@ -36,7 +36,7 @@ function open(meshOrder: number[]): HTMLElement {
   click(interior);
   return ui;
 }
-const listed = (ui: HTMLElement) => [...ui.querySelectorAll('[role="group"]')]
+const listed = (ui: HTMLElement) => [...ui.querySelectorAll('section:not(:has(section))')]
   .map((g) => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('button')].map((b) => b.textContent)]);
 
 beforeEach(() => {
