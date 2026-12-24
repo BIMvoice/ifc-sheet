@@ -22,6 +22,7 @@ import { levelMarkAt, levelMarkFloor, planParts } from '@bimvoice/ifcsheet';
 import { viewElements } from '@bimvoice/ifcsheet';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import type { ProjectLevel, ProjectView } from '@/project/types';
+import { disciplineDraws, disciplineMeasures, drawingOf } from '@/project/discipline-drawing';
 import { useProjectStore } from '@/project/project-store';
 import { resolvePlanLevel } from '@/project/view-defaults';
 import { viewWorkPlane } from '@/project/view-plane-config';
@@ -54,17 +55,24 @@ export interface ViewInputsSource {
 
 export function viewInputs({ view, drawing, entities, plane, levels, frame = currentDrawingRuntime().geometryResult?.coordinateInfo }: ViewInputsSource): ViewInputs {
   const resolve = levelResolverFor(view, levels, plane, frame);
+  // What the view draws of its stored drawing: a discipline plan's own elements, any other view's all of them. Read on each call: an edited LoadBearing changes it.
+  const drawn = () => drawingOf(drawing, disciplineDraws(view));
+  const planRooms = (v: Extract<ProjectView, { kind: 'plan' }>) => {
+    const draws = disciplineDraws(v);
+    const rooms = roomsOfPlan(v, levels, geometryOfView(currentDrawingRuntime().geometryResult, v.graphics), renderIdGlobalId);
+    return draws ? rooms.filter((r) => draws(r.renderId, 'IfcSpace')) : rooms;
+  };
   return {
-    viewElements: () => (drawing ? viewElements(drawing) : []),
+    viewElements: () => { const d = drawn(); return d ? viewElements(d) : []; },
     // A detail also reads the slabs and roofs its cut passes through (`planParts`, `detail`).
-    planParts: () => planParts(drawing, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], { detail: view.detail !== undefined }),
+    planParts: () => planParts(drawingOf(drawing, disciplineMeasures(view)), geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], { detail: view.detail !== undefined }),
     // The door leaves, swings and window frames this plan draws, which a tag keeps clear of (the same symbols the marks keep clear of).
     planObstacles: () => planSymbolObstacles(view, levels, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], useProjectStore.getState().symbolFlips),
     // The rooms of this plan, each space cut at the plan's height (read as the check reads them).
     // A section or an elevation shows the rooms its plane cuts, by their cut outlines (#677).
-    rooms: () => (view.kind === 'plan' ? roomsOfPlan(view, levels, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics), renderIdGlobalId) : roomsOfCut(plane ?? drawing?.config.plane, drawing, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], renderIdGlobalId)),
+    rooms: () => (view.kind === 'plan' ? planRooms(view) : roomsOfCut(plane ?? drawing?.config.plane, drawing, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], renderIdGlobalId)),
     // Every line the drawing carries, hidden ones too: a figure inside a room keeps off them, and a dimension line does not run along one.
-    planLines: () => (drawing?.lines ?? []).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })),
+    planLines: () => (drawn()?.lines ?? []).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })),
     // Hatch boundaries: drafted closed shapes and the drawing's cut outlines.
     closedLoops: () => closedLoopsOf(entities, drawing),
     // The cut faces by element and material, for HATCH JOINED and MATERIAL (#985); read once per drawing.
