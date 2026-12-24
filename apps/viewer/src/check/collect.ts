@@ -18,7 +18,25 @@ import { roomsOfPlan } from '@bimvoice/ifcsheet';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { checkSet } from './findings';
+import type { ProjectView } from '@/project/types';
 import type { CheckInput, Finding, PlanElement } from './types';
+
+type Shown = (renderId: number, guid: string | null, className: string | undefined) => boolean;
+
+/** Whether a view shows an element of its stored drawing: a discipline plan leaves out what its filter and its hidden categories do. */
+function shownBy(view: ProjectView): Shown {
+  const omits = view.kind === 'plan' && view.discipline ? viewOmits(view) : undefined;
+  return (renderId, guid, className) => !omits || (!omits(renderId, className) && elementShown(view.graphics, guid, className));
+}
+
+/** Whether a plan shows a wall to dimension; true for any but a drawn discipline plan, which may show none (a structural plan shows the load-bearing ones). */
+function hasWallsToDimension(viewId: string): boolean {
+  const view = useProjectStore.getState().views.find((v) => v.id === viewId);
+  const entry = useViewDrawings.getState().byView[viewId];
+  if (view?.kind !== 'plan' || !view.discipline || entry?.status !== 'ready' || !entry.drawing) return true;
+  const shown = shownBy(view);
+  return entry.drawing.cutPolygons.some((p) => /^ifc(curtain)?wall(?!type)/i.test(p.ifcType) && shown(p.entityId, renderIdGlobalId(p.entityId), p.ifcType));
+}
 
 /**
  * The doors, windows and rooms a plan shows; null while the plan has no drawing (it has not been opened). The stored drawing holds
@@ -30,8 +48,7 @@ function planElements(viewId: string): PlanElement[] | null {
   const view = views.find((v) => v.id === viewId);
   const entry = useViewDrawings.getState().byView[viewId];
   if (!view || view.kind !== 'plan' || entry?.status !== 'ready' || !entry.drawing) return null;
-  const omits = view.discipline ? viewOmits(view) : undefined;
-  const shown = (renderId: number, guid: string, className: string) => !omits || (!omits(renderId, className) && elementShown(view.graphics, guid, className));
+  const shown = shownBy(view);
   const openings = labelTargets(viewElements(entry.drawing)).filter((t) => /^ifc(door|window)/i.test(t.className) && shown(t.renderId, t.guid, t.className)).map((t) => ({ guid: t.guid, className: t.className }));
   // The rooms TAGALL would label, read the way it reads them.
   const rooms = roomsOfPlan(view, levels, currentDrawingRuntime().geometryResult, renderIdGlobalId).filter((r) => shown(r.renderId, r.guid, 'IfcSpace')).map((r) => ({ guid: r.guid, className: 'IfcSpace' }));
@@ -63,7 +80,7 @@ const modelsLoaded = (): boolean => [...useViewerStore.getState().models.values(
 export function collectInput(): CheckInput {
   const { views, sheets, drafts, name, schedules, joineryOverrides } = useProjectStore.getState();
   const titleBlock = effectiveTitleBlock();
-  return { views, sheets, drafts, schedules: modelsLoaded() ? schedules ?? [] : [], ...(modelsLoaded() && joineryOverrides?.length ? { joinery: { overrides: joineryOverrides, entries: scheduleData('all').entries } } : {}), titleBlock, projectName: name, planElements, modelLines, elementExists: (guid) => elementByGlobalId(guid) !== null, lastKnown };
+  return { views, sheets, drafts, schedules: modelsLoaded() ? schedules ?? [] : [], ...(modelsLoaded() && joineryOverrides?.length ? { joinery: { overrides: joineryOverrides, entries: scheduleData('all').entries } } : {}), titleBlock, projectName: name, planElements, hasWallsToDimension, modelLines, elementExists: (guid) => elementByGlobalId(guid) !== null, lastKnown };
 }
 
 /** What is missing from the project as it stands. */

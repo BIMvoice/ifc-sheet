@@ -60,6 +60,8 @@ export interface CheckInput {
   drafts: readonly DraftEntity[];
   /** The doors, windows and rooms a plan shows; null when the plan has not been drawn (it is open in no tab yet). */
   planElements(viewId: string): PlanElement[] | null;
+  /** False for a drawn discipline plan that shows no wall: a plan is dimensioned round its walls, so DIMALL has nothing to add there. */
+  hasWallsToDimension?(viewId: string): boolean;
   /** The lines of the generated drawing of a view, by element, before any hiding; null while the view has no drawing (an edit cannot be judged then). */
   modelLines?(viewId: string): { globalId: string; line: { start: { x: number; y: number }; end: { x: number; y: number } } }[] | null;
   elementExists(guid: string): boolean;
