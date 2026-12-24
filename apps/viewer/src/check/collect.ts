@@ -5,7 +5,8 @@
 /** The project as the checks read it: the stores' views, sheets and drafts, and what a drawn plan shows. */
 
 import { labelTargets } from '@/labels/label-all';
-import { viewElements } from '@bimvoice/ifcsheet';
+import { elementShown, viewElements } from '@bimvoice/ifcsheet';
+import { viewOmits } from '@/project/discipline-facts';
 import { elementByGlobalId } from '@/project/element-label';
 import { useProjectStore } from '@/project/project-store';
 import { snapshotElements } from '@/whatchanged/snapshot';
@@ -19,15 +20,21 @@ import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { checkSet } from './findings';
 import type { CheckInput, Finding, PlanElement } from './types';
 
-/** The doors, windows and rooms a plan shows; null while the plan has no drawing (it has not been opened). */
+/**
+ * The doors, windows and rooms a plan shows; null while the plan has no drawing (it has not been opened). The stored drawing holds
+ * every element the plane cuts or sees: a discipline plan leaves out what its filter and its hidden categories do when it is painted,
+ * so they are left out here too (a structural plan is not asked for a tag on a door it does not draw).
+ */
 function planElements(viewId: string): PlanElement[] | null {
   const { views, levels } = useProjectStore.getState();
   const view = views.find((v) => v.id === viewId);
   const entry = useViewDrawings.getState().byView[viewId];
   if (!view || view.kind !== 'plan' || entry?.status !== 'ready' || !entry.drawing) return null;
-  const openings = labelTargets(viewElements(entry.drawing)).filter((t) => /^ifc(door|window)/i.test(t.className)).map((t) => ({ guid: t.guid, className: t.className }));
+  const omits = view.discipline ? viewOmits(view) : undefined;
+  const shown = (renderId: number, guid: string, className: string) => !omits || (!omits(renderId, className) && elementShown(view.graphics, guid, className));
+  const openings = labelTargets(viewElements(entry.drawing)).filter((t) => /^ifc(door|window)/i.test(t.className) && shown(t.renderId, t.guid, t.className)).map((t) => ({ guid: t.guid, className: t.className }));
   // The rooms TAGALL would label, read the way it reads them.
-  const rooms = roomsOfPlan(view, levels, currentDrawingRuntime().geometryResult, renderIdGlobalId).map((r) => ({ guid: r.guid, className: 'IfcSpace' }));
+  const rooms = roomsOfPlan(view, levels, currentDrawingRuntime().geometryResult, renderIdGlobalId).filter((r) => shown(r.renderId, r.guid, 'IfcSpace')).map((r) => ({ guid: r.guid, className: 'IfcSpace' }));
   return [...openings, ...rooms];
 }
 

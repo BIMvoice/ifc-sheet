@@ -143,6 +143,8 @@ AC20-FZK-Haus.ifc: 1 thing the model lacks
 
 `check` says what the IFC lacks and which drawings get weaker for it: storeys, rooms, materials, quantities, unique GlobalIds. Run it before you build.
 
+Every command also takes an `.ifczip`: it reads the one model inside. A zip with no model, with more than one, damaged, or unpacking to more than 4 GiB is refused with one sentence and exit code 1.
+
 A model with no storeys still gets a set: one plan cut at mid-height, the elevations and the sections. `build` says so on stderr, names any element so far from the rest that it was left out of the frame (`--include-far-elements` frames it too), and exits 0. A model with nothing to draw is refused with exit code 1.
 
 - `--json` prints the same as data: `{ file, ready, findings }`.

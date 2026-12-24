@@ -24,13 +24,14 @@ import type { ProjectSheet } from '@/project/types';
 import type { IssuePlan } from './plan';
 import { changeCell, listsChanges, paperText, type ListLabels } from './output';
 import { archival } from './pdf-archival';
-import { centreInEmbeddedFont, embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
+import { embedFonts, FALLBACK_FAMILY, FONT_FAMILY, missingGlyphs, useEmbeddedFont, type FontLoader } from './pdf-fonts';
 import { pdfFileId, pdfPageFormat, pdfText, trueSizePage } from '@bimvoice/ifcsheet/pdf-paths';
 import { lineWork, type LineWork } from './pdf-direct';
 import { pageLinks, referenceLinks, type PageLinks, type SheetLink } from './pdf-links';
 import { layerRuns, type LayerGroup, type LayerRef } from './pdf-layers';
 import { optionalContent, type LayerName, type OptionalContent } from './pdf-ocg';
 import { pageStreams, type StreamFilters } from './pdf-streams';
+import { alignByTextLength, lendEmbeddedFont } from './pdf-text-width';
 import { breather, pageTurn, phase, stopIfAborted, stoppable, type Turn } from './turns';
 
 export interface PdfLabels extends ListLabels {
@@ -183,7 +184,7 @@ async function sheetPage(doc: jsPDF, oc: OptionalContent, svgText: string, w: nu
   if (parsed.querySelector('parsererror')) throw new Error('The sheet drawing did not parse as SVG.');
   const root = parsed.documentElement as unknown as SVGSVGElement;
   const replaced = useEmbeddedFont(root, embedded);
-  if (embedded) centreInEmbeddedFont(doc, root.querySelectorAll('[data-sheet-status] text'));
+  alignByTextLength(root);
   const text = root.textContent ?? '';
   const links = referenceLinks(root, issued);
   read();
@@ -228,6 +229,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
   const links = pageLinks(doc), issued = sheets.map(({ sheet }) => sheet);
   // The signal too: once a page is handed to the worker the page only waits for it, and takes no turn a Cancel is read in.
   const streams = pageStreams(doc, jsPDF.API as unknown as StreamFilters, turn, signal);
+  const takeFontBack = await lendEmbeddedFont(doc);
   // A set stopped on the way (a Cancel, a sheet that does not parse) ends the worker that compresses its pages.
   let bytes: Uint8Array;
   try {
@@ -286,6 +288,7 @@ export async function buildIssuePdf(plan: IssuePlan, svgs: ReadonlyMap<string, s
     wrote();
   } finally {
     streams.dispose();
+    takeFontBack();
   }
   // Writing the file took turns of its own: a Cancel during them leaves no bytes to save.
   stopIfAborted(signal);

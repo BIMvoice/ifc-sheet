@@ -25,7 +25,7 @@ import {
   MutablePropertyView,
   StoreEditor,
 } from '@ifc-lite/mutations';
-import { IfcParser, extractEntityAttributesOnDemand, extractPropertiesOnDemand, type IfcDataStore } from '@ifc-lite/parser';
+import { IfcParser, extractEntityAttributesOnDemand, extractPropertiesOnDemand, unwrapIfcZipView, type IfcDataStore } from '@ifc-lite/parser';
 import {
   VIEW_ANNOTATION_PSET,
   addViewAnnotationToStore,
@@ -242,8 +242,9 @@ function ownerHistoryOf(ds: IfcDataStore): number | null {
 }
 
 export async function buildAnnotatedIfc(input: AnnotatedIfcInput): Promise<AnnotatedIfcResult> {
-  // Parse a COPY of the bytes: the parser keeps the buffer it is given as its source, and the source must stay the caller's.
-  const buffer = input.source.slice().buffer as ArrayBuffer;
+  // Parse a COPY of the bytes: the parser keeps the buffer it is given as its source, and the source must stay the caller's. An .ifczip
+  // is read as the model it holds, as `openModel` reads it.
+  const buffer = await unwrapIfcZipView(input.source.slice());
   const store = await new IfcParser().parseColumnar(buffer, { disableWorkerScan: true });
   const schema = store.schemaVersion ?? 'IFC4';
   if (schema !== 'IFC2X3' && schema !== 'IFC4' && schema !== 'IFC4X3') throw new Error(`annotated IFC: ${schema} is not written (IFC2X3, IFC4 and IFC4X3 are)`);

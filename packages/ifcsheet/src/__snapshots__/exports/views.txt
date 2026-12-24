@@ -35,7 +35,9 @@ DEFAULT_INK: value
 DEFAULT_VIEW_PRESET: value
 DETAIL_LEVELS: value
 DetailLevel: type (type-only)
+DisciplineFacts: type (type-only)
 DisciplineId: type (type-only)
+DisciplineModel: type (type-only)
 DraftingProjectView: type (type-only)
 EARTH_TONE: value
 ElementGraphics: type (type-only)
@@ -45,6 +47,7 @@ ElevationDirection: type (type-only)
 ElevationProjectView: type (type-only)
 ElongatedPaper: type (type-only)
 FINE_UP_TO_SCALE: value
+FactsSource: type (type-only)
 GROUND_OVERHANG_M: value
 GlobalId: type (type-only)
 GridEnds: type (type-only)
@@ -115,6 +118,7 @@ WeightPair: type (type-only)
 assignDefaultTemplates: value
 atBelowGround: value
 atDetailLevel: value
+boundsKept: value
 categoryIdOf: value
 classKey: value
 classificationOf: value
@@ -130,9 +134,12 @@ contourLines: value
 coverLinesOf: value
 defaultDetailLevel: value
 defaultViewTemplates: value
+disciplineKeeps: value
+disciplineOmits: value
 drawingWithGround: value
 elementProperties: value
 elementShown: value
+factsOf: value
 fillColourOf: value
 fillLoopsOf: value
 groundLevelY: value
@@ -159,6 +166,7 @@ lineHidden: value
 lineKey: value
 lineOverride: value
 linesDrawnOnce: value
+loadBearingOf: value
 makeDraft: value
 mappingsFor: value
 maskingFill: value
@@ -179,6 +187,8 @@ readClassificationMapping: value
 readClassificationMappings: value
 readClassificationRule: value
 readContainers: value
+readDisciplineFacts: value
+rememberedFacts: value
 resolveBelowGround: value
 resolveDetailLevel: value
 resolveElementGraphics: value

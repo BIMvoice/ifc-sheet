@@ -163,6 +163,22 @@ describe('unwrapIfcZip', () => {
     await expect(unwrapIfcZipWithLimit(zip, 10)).rejects.toThrow(/refusing to decompress/);
   });
 
+  it('says in plain words that an archive is damaged: cut off, or with a changed byte that still inflates', async () => {
+    const zip = await makeDeflatedZip({ 'model.ifc': `${STEP_HEADER}\n${Array.from({ length: 400 }, (_, i) => `#${i}=IFCCARTESIANPOINT((${i * 7}.,${i * 3}.));`).join('\n')}` });
+    const bytes = new Uint8Array(zip);
+    await expect(unwrapIfcZip(zip.slice(0, bytes.length - 30))).rejects.toThrow(/damaged or cut off/);
+    for (let at = 100; at < bytes.length - 200; at += 50) {
+      const flipped = bytes.slice();
+      flipped[at] ^= 0x10;
+      await expect(unwrapIfcZip(flipped.buffer), `byte ${at}`).rejects.toThrow(/damaged or cut off/);
+    }
+  });
+
+  it('gives a small limit in MiB, not as 0.0 GiB', async () => {
+    const zip = await makeDeflatedZip({ 'model.ifc': `${STEP_HEADER}${' '.repeat(3 * 1024 * 1024)}` });
+    await expect(unwrapIfcZipView(new Uint8Array(zip), 1024 * 1024)).rejects.toThrow('size of 3.0 MiB, over the 1.0 MiB limit');
+  });
+
   it('aborts inflation when forged metadata understates the actual model size', async () => {
     const expanded = `${STEP_HEADER}\n${' '.repeat(1024 * 1024)}`;
     const zip = await makeDeflatedZip({ 'model.ifc': expanded });

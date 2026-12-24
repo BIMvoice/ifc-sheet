@@ -102,6 +102,6 @@ function withOutlinedLayers<D extends Drawing2D>(drawing: D): D {
     cutPolygons.push(...whole);
   }
   const rings = new Map<number, P[][]>([...outline].map(([id, ps]) => [id, ps.flatMap((p) => [p.polygon.outer, ...p.polygon.holes])]));
-  const lines = drawing.lines.filter((l) => !rings.has(l.entityId) || l.category !== 'cut' || lineOnOutline(l, rings.get(l.entityId)!));
+  const lines = drawing.lines.filter((l) => !rings.has(l.entityId) || l.category !== 'cut' || l.unfilled || lineOnOutline(l, rings.get(l.entityId)!));
   return { ...drawing, cutPolygons, lines: lines.length === drawing.lines.length ? drawing.lines : lines };
 }

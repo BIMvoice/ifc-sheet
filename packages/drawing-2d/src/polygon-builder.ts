@@ -21,7 +21,8 @@ import {
   ensureCCW,
   ensureCW,
 } from './math.js';
-import { SegmentEnds, type ChainSegment as Segment2D } from './segment-ends.js';
+import { SegmentEnds, segments2D, type ChainSegment as Segment2D } from './segment-ends.js';
+import { closeOutlines, encloses, isOpen, type Chain } from './open-outlines.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -101,9 +102,9 @@ export class PolygonBuilder {
 
   /**
    * Build polygons from cut segments
-   * Groups segments by entity and reconstructs closed loops
+   * Groups segments by entity and reconstructs closed loops. The segments of an outline that does not close go to `unfilled`.
    */
-  buildPolygons(segments: CutSegment[], tick?: () => void): DrawingPolygon[] {
+  buildPolygons(segments: CutSegment[], tick?: () => void, unfilled?: Set<CutSegment>): DrawingPolygon[] {
     // Group segments by entity
     const byEntity = new Map<EntityKey, CutSegment[]>();
 
@@ -119,7 +120,7 @@ export class PolygonBuilder {
     const polygonArrays: DrawingPolygon[][] = [];
     this.ticking(tick, () => { for (const entitySegments of byEntity.values()) {
       tick?.();
-      polygonArrays.push(this.withScaleAwareTolerance(entitySegments, () => this.buildEntityPolygons(entitySegments)));
+      polygonArrays.push(this.withScaleAwareTolerance(entitySegments, () => this.buildEntityPolygons(entitySegments, unfilled)));
     } });
     return polygonArrays.flat();
   }
@@ -177,7 +178,7 @@ export class PolygonBuilder {
    * colour group and is built identically to before, with no colour stamped
    * (so renderers keep their per-`ifcType` / per-entity fill for it).
    */
-  private buildEntityPolygons(segments: CutSegment[]): DrawingPolygon[] {
+  private buildEntityPolygons(segments: CutSegment[], unfilled?: Set<CutSegment>): DrawingPolygon[] {
     if (segments.length === 0) return [];
 
     const byColor = new Map<string, CutSegment[]>();
@@ -194,11 +195,13 @@ export class PolygonBuilder {
     // Only a genuinely multi-material cut (≥2 colours) gets per-layer fills;
     // ordinary elements stay colourless so existing fill rules apply.
     const multiMaterial = byColor.size > 1;
+    // A layer band, open along its interfaces, is closed there with a straight line only in an element whose whole section closes.
+    let whole: boolean | undefined; const closes = () => (whole ??= this.sectionCloses(segments));
 
     const out: DrawingPolygon[] = [];
     for (const groupSegments of byColor.values()) {
       const groupColor = multiMaterial ? groupSegments[0].color : undefined;
-      out.push(...this.buildColorGroupPolygons(groupSegments, groupColor).map((p) => (groupSegments[0].materialId === undefined ? p : { ...p, materialId: groupSegments[0].materialId })));
+      out.push(...this.buildColorGroupPolygons(groupSegments, groupColor, multiMaterial ? closes : undefined, unfilled).map((p) => (groupSegments[0].materialId === undefined ? p : { ...p, materialId: groupSegments[0].materialId })));
     }
     return out;
   }
@@ -210,20 +213,15 @@ export class PolygonBuilder {
   private buildColorGroupPolygons(
     segments: CutSegment[],
     color: [number, number, number, number] | undefined,
+    wholeCloses?: () => boolean,
+    unfilled?: Set<CutSegment>,
   ): DrawingPolygon[] {
     const first = segments[0];
     const { entityId, ifcType, modelIndex } = first;
 
-    // Convert to 2D segments
-    const segments2D: Segment2D[] = segments.map((seg) => ({
-      start: seg.p0_2d,
-      end: seg.p1_2d,
-      used: false,
-    }));
-
     // Build closed loops. Multi-material (per-layer) groups additionally STITCH
     // disconnected open band segments at the interface chords (see `buildLoops`).
-    const loops = this.buildLoops(segments2D, color !== undefined);
+    const loops = this.buildLoops(segments, wholeCloses?.(), color !== undefined, unfilled);
 
     if (loops.length === 0) return [];
 
@@ -247,43 +245,51 @@ export class PolygonBuilder {
   /**
    * Build closed loops from segments using a greedy chain-building algorithm.
    *
-   * `stitchOpen` (multi-material / per-layer groups only): an INTERIOR layer band
+   * `band` (per-layer groups only: whether the element's whole section closes) and `stitchOpen`: an INTERIOR layer band
    * of a 3+ layer wall has no wall face — its plan section is two disconnected
    * end strips that no single chain can close. Such fragments are collected and
    * stitched end-to-end at the interface chords (`stitchOpenChains`) so the core
    * layer still fills. Chains that close into a non-degenerate loop on their own
    * (a 2-layer U-band, the finish-on-both-faces case) stay separate, preserving
    * existing per-loop behaviour.
+   * Any other open chain is filled only where it does close (`open-outlines.ts`); flat fragments alone are dropped.
    */
-  private buildLoops(segments: Segment2D[], stitchOpen: boolean): Loop[] {
+  private buildLoops(segments: CutSegment[], band: boolean | undefined, stitchOpen: boolean, unfilled?: Set<CutSegment>): Loop[] {
     const loops: Loop[] = [];
     const fragments: Point2D[][] = [];
-    const ends = new SegmentEnds(segments, this.tolerance); // the scan of every segment per step was quadratic (#863)
+    const open: Chain[] = [];
+    const add = (points: Point2D[]) => loops.push({ points, area: polygonSignedArea(points) });
 
-    while (true) {
-      const startIdx = ends.firstUnused();
-      if (startIdx === -1) break;
-
-      const chain = this.buildSingleLoop(segments, startIdx, ends);
-      if (!chain) continue;
-
-      const standalone =
-        chain.points.length >= 3 &&
-        (chain.closed || Math.abs(polygonSignedArea(chain.points)) > 1e-9);
-
-      if (standalone) {
-        loops.push({ points: chain.points, area: polygonSignedArea(chain.points) });
-      } else if (stitchOpen) {
-        fragments.push(chain.points); // too short/degenerate to close alone — stitch it
-      }
-      // else (single-material, sub-loop fragment): dropped, as before.
+    for (const chain of this.chainsOf(segments2D(segments))) {
+      if (chain.points.length >= 3 && (chain.closed || (band && encloses(chain.points)))) add(chain.points);
+      else if (band && stitchOpen) fragments.push(chain.points); // too short/degenerate to close alone — stitch it
+      else open.push(chain);
     }
 
-    if (stitchOpen && fragments.length > 0) {
-      loops.push(...this.closeOpenBands(fragments));
+    if (fragments.length > 0) loops.push(...this.closeOpenBands(fragments));
+    if (!band && open.some((chain) => band === false || encloses(chain.points))) {
+      const { loops: closed, left } = closeOutlines(open, this.tolerance, (s) => this.chainsOf(s), this.tick);
+      closed.forEach(add);
+      for (const i of left) unfilled?.add(segments[i]);
     }
 
     return loops;
+  }
+
+  /** Every chain `segments` make, closed or not. */
+  private chainsOf(segments: Segment2D[]): Chain[] {
+    const ends = new SegmentEnds(segments, this.tolerance); // the scan of every segment per step was quadratic (#863)
+    const chains: Chain[] = [];
+    for (let start = ends.firstUnused(); start !== -1; start = ends.firstUnused()) chains.push(this.buildSingleLoop(segments, start, ends));
+    return chains;
+  }
+
+  /** Whether the section of a whole element, its layers together, closes (across a hairline gap too). */
+  private sectionCloses(segments: CutSegment[]): boolean {
+    const opens = (some: CutSegment[]) => this.chainsOf(segments2D(some)).filter(isOpen), open = opens(segments);
+    if (!open.some((chain) => encloses(chain.points))) return true;
+    const { left } = closeOutlines(open, this.tolerance, (s) => this.chainsOf(s), this.tick);
+    return !opens(left.map((i) => segments[i])).some((chain) => encloses(chain.points));
   }
 
   /**
@@ -510,11 +516,12 @@ export class PolygonBuilder {
     segments: Segment2D[],
     startIdx: number,
     ends: SegmentEnds,
-  ): { points: Point2D[]; closed: boolean } | null {
+  ): Chain {
     const startSeg = segments[startIdx];
     startSeg.used = true;
 
     const points: Point2D[] = [startSeg.start, startSeg.end];
+    const members = [startIdx];
 
     const maxIterations = segments.length;
     let iterations = 0;
@@ -530,7 +537,7 @@ export class PolygonBuilder {
       // endpoint and return the closed loop (the pre-existing behaviour).
       if (points.length >= 3 && point2DDistance(tail, head) < this.tolerance) {
         points.pop();
-        return { points, closed: true };
+        return { points, members, closed: true };
       }
 
       // Prefer extending the tail forward.
@@ -541,6 +548,7 @@ export class PolygonBuilder {
         const next =
           point2DDistance(seg.start, tail) < this.tolerance ? seg.end : seg.start;
         points.push(next);
+        members.push(tailIdx);
         continue;
       }
 
@@ -552,6 +560,7 @@ export class PolygonBuilder {
         const prev =
           point2DDistance(seg.start, head) < this.tolerance ? seg.end : seg.start;
         points.unshift(prev);
+        members.unshift(headIdx);
         continue;
       }
 
@@ -560,7 +569,7 @@ export class PolygonBuilder {
       break;
     }
 
-    return points.length >= 2 ? { points, closed: false } : null;
+    return { points, members, closed: false };
   }
 
   /**

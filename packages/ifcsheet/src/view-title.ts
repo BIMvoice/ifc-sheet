@@ -12,10 +12,21 @@ import { penTags } from './dxf-pen-tags.js';
 import type { SheetStroke } from './sheet-stroke.js';
 import type { SheetText } from './sheet-graphic.js';
 import { textWidthEm } from './text-width.js';
+import { DEFAULT_SHEET_TYPE } from './title-block-standard.js';
 import { titleDrop, type PaperBox } from './title-clear.js';
+
+/** A view's title as printed: its name and scale. */
+export const viewTitleText = (name: string, scale: number): string => `${name}  1:${scale}`;
 
 /** Width on paper of the drawing number's ring, mm: round for one or two characters, longer for a longer number. */
 export const numberWidth = (n: string, size: number): number => Math.max(size + 1, n.length * size * 0.6 + 2);
+
+/** Paper mm between the end of a view's title and the title beside it. */
+const TITLE_SPACE_MM = 5;
+
+/** Paper mm from the start of a view's title (its ring, the name, the scale) to where the title beside it may start. */
+export const titleRowWidth = (name: string, scale: number, size = DEFAULT_SHEET_TYPE.viewTitle): number =>
+  numberWidth('1', size) + 2 + textWidthEm(viewTitleText(name, scale)) * size + TITLE_SPACE_MM;
 
 /** Paper mm a viewport reserves under its drawing for its title: at least 12, more when marks pushed the title lower (`bottom`, the title's lowest point). */
 export const stripHeight = (box: { y: number; h: number }, bottom?: number): number => Math.max(12, bottom === undefined ? 0 : bottom - (box.y + box.h));

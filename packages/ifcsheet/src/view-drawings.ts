@@ -31,6 +31,10 @@ import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
+import { disciplineOmits, drawingWithout } from './discipline-plan.js';
+import type { DisciplineFacts } from './discipline-rule.js';
+import { storeFactsReader } from './discipline-store-facts.js';
+import { drawnBoundsOf, type DrawnBounds } from './plan-slots.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
@@ -148,6 +152,7 @@ export function siteMeshesOf(meshes: readonly MeshData[] | undefined): MeshData[
  * `terrain` (`terrainMeshesOf`) is the ground the building stands on, which `meshes` leave out (#683): a section and a facade
  * elevation are cut from both and drawn with the ground as the app draws it (`drawingWithGround`: the earth cut, the ground line).
  * `site` (`siteMeshesOf`) is what a plan draws beside the building, as the app's plans show IfcSite; the sheet clips it to the plan.
+ * A discipline plan (`view.discipline`) keeps the elements its discipline does, read in `dataStore` (`discipline-plan.ts`).
  */
 export async function generateViewDrawings(
   views: readonly ProjectView[], meshes: MeshData[], levels: readonly ProjectLevel[], extent: ModelExtent,
@@ -159,8 +164,10 @@ export async function generateViewDrawings(
   /** Called before each view is drawn, with how many are done: the caller's turn (a page repaints, a Cancel is read). What it throws stops the drawing. */
   turn?: (done: number, total: number) => Promise<void> | void,
   site: readonly MeshData[] = [],
-  /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers and the roofs read in each model, in place of `dataStore`'s. */
-  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean },
+  /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers, the roofs and a discipline plan's facts read in each model, in place of `dataStore`'s. */
+  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null },
+  /** Filled with what each discipline plan drew before its elements were left out: a sheet's slot is sized to that, as the app's is. */
+  wholes?: Map<string, DrawnBounds | null>,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
@@ -171,6 +178,7 @@ export async function generateViewDrawings(
   // A view limited to spatial containers (#933) is cut from what they keep, before the generator, so what is left out occludes nothing (as the app).
   const containers = reads?.containers ?? (dataStore ? containerIndexOf(dataStore) : undefined);
   const isRoof = reads?.isRoof;
+  const factsOf = reads?.factsOf ?? (dataStore ? storeFactsReader(dataStore) : () => null);
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
@@ -216,7 +224,11 @@ export async function generateViewDrawings(
         // plan that leaves the floor below out drops its dashed lines (as the app).
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => !leftOutWithoutHidden(l)) };
         // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
-        const drawing = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
+        const whole = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
+        // A discipline plan draws only what its discipline keeps, taken from the finished plan as the app takes it (`viewOmits`).
+        const omits = disciplineOmits(view, levels, factsOf);
+        if (omits) wholes?.set(view.id, drawnBoundsOf(whole));
+        const drawing = omits ? drawingWithout(whole, omits) : whole;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);
       } catch (err) {

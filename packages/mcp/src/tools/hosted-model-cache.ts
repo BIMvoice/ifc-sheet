@@ -89,7 +89,8 @@ class HostedModelCache {
     const hit = this.cache.get(hash);
     if (hit) return { model: hit, hash };
     const model = await open(bytes);
-    this.cache.set(hash, model, bytes.byteLength * CACHE_COST_FACTOR);
+    // What is kept is the model unpacked, which an .ifczip's own size understates.
+    this.cache.set(hash, model, Math.max(bytes.byteLength, model.dataStore.source.byteLength) * CACHE_COST_FACTOR);
     return { model, hash };
   }
 }

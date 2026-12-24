@@ -165,7 +165,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
         const windows = view?.kind === 'plan' && view.discipline !== 'roof' ? symbols.filter((o) => o.ifcType === 'IfcWindow').flatMap((o) => closedOutlines(o.shapes)) : [];
         // Nor under a symbol's solid line (`withoutHiddenOnShapes`): the symbol draws that edge as seen.
         const plain = kept ? withoutHiddenOnShapes(withoutHiddenInWindows(kept, windows), solidSymbolShapes(symbols)) : null;
-        const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials(plain), phases, schemeResultOf(view, plain, modelMeshes), renderIdGlobalId, cutMaterialName) : null;
+        const styledKept = plain ? styledDrawing(plain, graphics, partHostType, viewOmits(view), viewMaterials, phases, schemeResultOf(view, plain, modelMeshes), renderIdGlobalId, cutMaterialName) : null;
         // The coloured style of an elevation or section (#499): the visible surfaces in the materials' colours, under the linework.
         const drawing = styledKept ? withSurfaceFills(styledKept, view, graphics, symbolMeshes, hiddenClasses(graphics), materialsTable ?? []) : null;
         const overlays = [...symbols, ...(view?.kind === 'plan' ? contourOverlays(kept, vp.scale, sheetLocale) : []), ...membraneOverlays(drawing)];

@@ -176,7 +176,7 @@ export function joinLikeCuts<P extends DrawingPolygon, L extends DrawingLine, D 
   };
   // The joined elements' cut lines are trimmed to the joined outlines; any other line is cut back to what lies outside the joined
   // faces (a joined element's own edge at the joint, a line seen below the cut along the joint), whichever element it is of.
-  const lines = drawing.lines.flatMap((l): L[] => (l.category === 'cut' ? (trimmed.has(l.entityId) ? (trimToBoundary(l, near) as L[]) : [l]) : outside(l)));
+  const lines = drawing.lines.flatMap((l): L[] => (l.category === 'cut' ? (trimmed.has(l.entityId) && !l.unfilled ? (trimToBoundary(l, near) as L[]) : [l]) : outside(l)));
   return { ...drawing, cutPolygons: polygons.sort((a, b) => a.at - b.at).map((f) => f.p), lines };
 }
 

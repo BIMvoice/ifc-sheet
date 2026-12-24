@@ -16,6 +16,8 @@ import { currentDrawingRuntime, publishDrawingRuntime } from '@/lib/drawing/draw
 import { roomsOfPlan } from '@bimvoice/ifcsheet';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { useViewerStore } from '@/store';
+import { stepInto } from '@/components/viewer/wall/wall-nav';
+import { sheetsToDraw, useWallView } from '@/wall/wall-view';
 import { currentFindings } from './collect.js';
 
 /** A 4 x 3 m space from the floor to 3 m, as two triangles per face, in the viewer's Y-up frame. */
@@ -54,5 +56,19 @@ describe('the check reads the rooms TAGALL labels', () => {
     assert.deepEqual(fix, [GUID], 'the fix has the room');
     const found = currentFindings().filter((f) => f.kind === 'unlabelledRooms');
     assert.deepEqual(found.map((f) => [f.viewId, f.guids, f.fix]), [[id, [GUID], 'TAGALL']]);
+  });
+});
+
+describe('a sheet stepped into keeps its drawing', () => {
+  it('is still drawn after stepping into another, though the Wall never queued it', () => {
+    useProjectStore.setState({ sheets: ['s1', 's2'].map((id) => ({ id, number: id, name: id, createdAt: 0, viewports: [] })) as never });
+    const drawn = (stepped: string) => sheetsToDraw(useProjectStore.getState().sheets, { wall: true, queue: useWallView.getState().queue, stepped, open: [] }).map((s) => s.id).sort();
+    stepInto('s1');
+    assert.deepEqual(drawn('s1'), ['s1'], 'the other one is not drawn before it is opened');
+    stepInto('s2');
+    assert.deepEqual(drawn('s2'), ['s1', 's2']);
+    stepInto('s1');
+    assert.equal(useWallView.getState().queue.length, 2, 'queued once');
+    stepInto(null);
   });
 });

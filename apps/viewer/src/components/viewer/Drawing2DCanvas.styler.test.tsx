@@ -17,7 +17,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { Drawing2DCanvas } from './Drawing2DCanvas.js';
-import type { CanvasStyler } from './drawing/canvas-item-style.js';
+import { viewCanvasStyler, type CanvasStyler } from './drawing/canvas-item-style.js';
+import type { ViewStyler } from '@bimvoice/ifcsheet';
 
 installLayout();
 
@@ -78,6 +79,21 @@ describe('Drawing2DCanvas with a project view\'s styler (#34)', () => {
       assert.ok(stub.fills.includes('#a1a1a1 1'), JSON.stringify(stub.fills));
       assert.ok(stub.strokes.includes('#b2b2b2 0.700 [3,1.5]'), JSON.stringify(stub.strokes));
       assert.deepEqual(stub.strokes.filter((s) => s.startsWith('#c3c3c3')), ['#c3c3c3 0.350 []'], 'the projection line; the silhouette is left out, the cut line is the outline');
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('draws the cut lines of an outline that does not close, which no face outlines', () => {
+    const stub = installCanvasStub();
+    try {
+      const pen = { visible: true, stroke: '#d4d4d4', weight: 0.5, dash: [], fill: null, opacity: 1 };
+      const styler = viewCanvasStyler({ face: () => ({ ...pen, kind: 'cut' }), line: (l: { category: string }) => ({ ...pen, kind: l.category === 'cut' ? 'cut' : 'projection' }) } as unknown as ViewStyler);
+      const root = createRoot(document.createElement('div'));
+      mounted.push(root);
+      const drawing: Drawing2D = { ...DRAWING, cutPolygons: [], lines: [line('cut', 4), { ...line('cut', 5), unfilled: true }, { ...line('cut', 6), unfilled: true }] };
+      act(() => root.render(<Drawing2DCanvas drawing={drawing} transform={{ x: 0, y: 0, scale: 1 }} showHiddenLines styler={styler} sectionAxis="down" />));
+      assert.equal(stub.strokes.filter((s) => s.startsWith('#d4d4d4')).length, 2, JSON.stringify(stub.strokes));
     } finally {
       stub.restore();
     }

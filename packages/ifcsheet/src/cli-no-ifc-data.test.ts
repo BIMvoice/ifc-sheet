@@ -22,13 +22,11 @@ afterEach(() => vi.restoreAllMocks());
 const HEADER_ONLY = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('h.ifc','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n";
 /** Fixed bytes, not random ones, so a failure repeats. */
 const BINARY = Uint8Array.from({ length: 4096 }, (_, i) => (i * 167 + 13) % 256);
-const ZIP = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00]);
 
 const CASES: [string, string | Uint8Array][] = [
   ['empty.ifc', ''],
   ['text.ifc', 'This is a shopping list, not a building.\n'],
   ['binary.ifc', BINARY],
-  ['zipped.ifc', ZIP],
   ['header-only.ifc', HEADER_ONLY],
 ];
 

@@ -10,7 +10,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { openModel, readRooms, type OpenedModel } from './headless.js';
-import { NoIfcData } from './model.js';
+import { ModelRefusal } from './model.js';
 import { roomSchedule, roomScheduleCsv, roomScheduleLines, roomScheduleText, roomScheduleWords, type RoomSchedule } from './room-schedule.js';
 import type { CliIo } from './cli.js';
 import { sayDamage } from './cli-command.js';
@@ -101,7 +101,7 @@ export async function rooms(args: RoomsArgs, io: CliIo): Promise<number> {
   try {
     model = await openModel(bytes);
   } catch (error) {
-    if (error instanceof NoIfcData) throw error;
+    if (error instanceof ModelRefusal) throw error;
     // Without geometry a room with no stated area has none: said below.
     io.stderr(`ifcsheet: the geometry could not be read (${(error as Error).message}); rooms the model gives no area are listed without one\n`);
     model = await openModel(bytes, { geometry: false });

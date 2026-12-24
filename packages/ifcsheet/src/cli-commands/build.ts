@@ -221,7 +221,8 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
     const parts: HandoverPart[] = [
       { kind: 'pdf', extension: 'pdf', tokens: { ...tokens, sheet: set.document.name }, data: pdf },
       ...sheets.flatMap((sheet) => sheetDxfFiles(sheet, dxfOptions, new Set(), viewName).map((f) => ({ kind: 'dxf' as const, extension: 'dxf', tokens: { ...tokens, number: sheet.number, sheet: f.viewId ? `${sheet.name} ${viewName(f.viewId) ?? f.viewId}` : sheet.name }, data: f.data }))),
-      { kind: 'ifc', extension: 'ifc', tokens: { ...tokens, sheet: basename(args.model).replace(/\.ifc$/i, '') }, data: bytes },
+      // The model as it was given: an .ifczip goes in under its own name, not as an .ifc no program would open.
+      { kind: 'ifc', extension: bytes[0] === 0x50 && bytes[1] === 0x4b ? 'ifczip' : 'ifc', tokens: { ...tokens, sheet: basename(args.model).replace(/\.ifc(zip)?$/i, '') }, data: bytes },
     ];
     const built = buildHandoverZip(args.pattern, parts);
     await mkdir(resolve(args.handover, '..'), { recursive: true });

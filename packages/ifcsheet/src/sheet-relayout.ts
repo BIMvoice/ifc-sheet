@@ -73,7 +73,7 @@ export function relaySheet(sheet: ProjectSheet, views: readonly ProjectView[], e
   if (!members) return null;
   const olds = sheet.viewports ?? [];
   const sizes = members.map((v, i) => slotOf(olds[i], v, extent));
-  const scale = scaleOn(sizes, sheet, wanted);
+  const scale = scaleOn(sizes, sheet, wanted, extent);
   const viewports = placeViewports(members, sizes, scale, sheet, extent).map((vp, i) => {
     const old = olds[i];
     // The viewport keeps its identity, and what is about the drawing rather than its place (hidden layers, number); a plan sized to what it draws keeps its room and centre.

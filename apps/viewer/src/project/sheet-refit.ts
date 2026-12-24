@@ -27,7 +27,7 @@ export function relaidOnPaper(sheet: ProjectSheet, views: readonly ProjectView[]
   const drawn = vps.flatMap((vp) => { const view = views.find((v) => v.id === vp.viewId); return view ? [{ vp, view }] : []; });
   const sizes = drawn.map(({ view }) => viewExtent(view, extent));
   const first = drawn[0]?.view;
-  const scale = scaleOn(sizes, sheet, drawn.length === 1 && first?.detail ? first.scale : undefined);
+  const scale = scaleOn(sizes, sheet, drawn.length === 1 && first?.detail ? first.scale : undefined, extent);
   const placed = new Map(placeViewports(drawn.map((d) => d.view), sizes, scale, sheet, extent).map((p, i) => [drawn[i].vp.id, p] as const));
   return {
     ...sheet,

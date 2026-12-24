@@ -19,7 +19,7 @@ const OVERLAP = 64;
 
 /**
  * True for a STEP file with at least one `#n=` entity in its DATA section. Reads no further than the first one.
- * A zip (`.ifczip`) is false: `openModel` does not unpack it.
+ * A zip is false: `openModel` unpacks an `.ifczip` before it asks.
  */
 export function holdsStepData(bytes: Uint8Array): boolean {
   const decoder = new TextDecoder();
