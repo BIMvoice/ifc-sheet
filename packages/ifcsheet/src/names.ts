@@ -20,6 +20,8 @@
  * its resolver without loading the engine.
  */
 
+import { sheetLevel } from './sheet-number.js';
+
 export { sheetNumber, sheetLevel, type SheetNumberOptions, type SheetLevelOptions } from './sheet-number.js';
 export {
   LENGTH_UNITS, NUMBER_KINDS, MAX_DECIMALS, readUnitsAndNumbers, sheetFormat, languageOf, decimalMarkOf, decimalsOf, groupingOff, lengthUnitOf, intlLocaleOf,
@@ -32,6 +34,8 @@ export const ENGINE_NAMES_EN = {
   'names.copy': '{name} Copy',
   'names.sheet.unnamed': 'Unnamed',
   'names.room.unnamed': 'Room {id}',
+  // A level the model gives no name, by its height ({@link unnamedLevelName}): metres and centimetres, so each language writes its own decimal mark.
+  'names.level.unnamed': 'Level {m}.{cm}',
   'names.sheet.plans': 'Floor plans',
   'names.sheet.plansN': 'Floor plans {n}',
   'names.sheet.elevations': 'Elevations',
@@ -73,6 +77,7 @@ export const ENGINE_NAMES_RO: Record<EngineNameKey, string> = {
   'names.copy': '{name} copie',
   'names.sheet.unnamed': 'Fără nume',
   'names.room.unnamed': 'Încăpere {id}',
+  'names.level.unnamed': 'Nivel {m},{cm}',
   'names.sheet.plans': 'Planuri',
   'names.sheet.plansN': 'Planuri {n}',
   'names.sheet.elevations': 'Fațade',
@@ -175,4 +180,15 @@ export function setNameResolver(next: NameResolver | null): void {
 /** The name for `key` in the installed language. */
 export function nameOf(key: EngineNameKey, params?: NameParams): string {
   return resolver(key, params);
+}
+
+/** The name of a level the model gives none: its height, "Level +3.00", which a reader can find in the building, as an entity number is not. */
+export function unnamedLevelName(elevation: number): string {
+  const [m, cm = '00'] = sheetLevel('en', elevation, { digits: 2 }).split('.');
+  return nameOf('names.level.unnamed', { m, cm });
+}
+
+/** Whether `name` is what {@link unnamedLevelName} calls a level of this height, in any of the languages. */
+export function isUnnamedLevelName(name: string, elevation: number): boolean {
+  return NAME_LANGUAGES.some((language) => withNameLanguage(language, () => unnamedLevelName(elevation)) === name);
 }

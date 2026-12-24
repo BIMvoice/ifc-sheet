@@ -17,7 +17,7 @@ import { sayDamage } from './cli-command.js';
 import type { RoomsRead } from './room-read.js';
 import { readProjectFile } from './project-read.js';
 import { sheetFormat, type UnitsAndNumbers } from './units-and-numbers.js';
-import { nameLanguageOf } from './names.js';
+import { nameLanguageOf, withNameLanguage } from './names.js';
 import { commandLanguage } from './cli-language.js';
 import { cliSayFor } from './cli-words.js';
 
@@ -60,7 +60,7 @@ export interface RoomsOutput {
 
 /** The room schedule of an opened model; null when it has no rooms (IfcSpace) to list. */
 export function roomsOutput(file: string, model: OpenedModel, locale: string, units?: UnitsAndNumbers): RoomsOutput | null {
-  const read = readRooms(model.dataStore, model.meshes);
+  const read = withNameLanguage(locale, () => readRooms(model.dataStore, model.meshes));
   const schedule = roomSchedule(read.levels, read.rooms);
   if (schedule.rooms === 0) return null;
   const say = cliSayFor(nameLanguageOf(locale) ?? 'en');

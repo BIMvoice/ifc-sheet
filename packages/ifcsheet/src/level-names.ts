@@ -17,6 +17,7 @@ import { formatLevel } from './dimension-layout.js';
 import type { LevelMarkShape } from './draft-types.js';
 import { floorAboveDatum, projectDatum } from './level-datum.js';
 import type { SheetLocale } from './units-and-numbers.js';
+import { isUnnamedLevelName } from './names.js';
 
 /** The storeys of the project, as far as a name needs them. */
 export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds' | 'storeyName'>>;
@@ -61,7 +62,9 @@ export function printsLevelName(shape: Pick<LevelMarkShape, 'showName'>, view: P
 export function withLevelName<T extends { type: string }>(shape: T, view: Pick<ProjectView, 'levelNames'> | undefined, levels: readonly NamedLevel[] | undefined): T {
   if (shape.type !== 'level') return shape;
   const mark = shape as unknown as LevelMarkShape;
-  const name = levels && printsLevelName(mark, view) ? storeyNameOf(mark, levels) : null;
+  const stored = levels && printsLevelName(mark, view) ? storeyNameOf(mark, levels) : null;
+  // A level the model gives no name is named by its height, which the mark prints already.
+  const name = levels?.some((l) => l.name === stored && isUnnamedLevelName(l.name, l.elevation)) ? null : stored;
   if (name === null) {
     if (mark.storeyName === undefined) return shape;
     const { storeyName: _derived, ...plain } = mark;

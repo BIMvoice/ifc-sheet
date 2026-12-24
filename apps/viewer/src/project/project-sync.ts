@@ -17,7 +17,7 @@ import { useViewerStore } from '@/store';
 import type { FederatedModel } from '@/store/types';
 import { modelLevels } from './model-levels';
 import { loadProjectDocument, resetProject, syncProjectWithModels, useProjectStore } from './project-store';
-import type { StoreyInput } from './view-defaults';
+import { namedStorey, type StoreyInput } from './view-defaults';
 import type { ProjectModelRef } from './types';
 import { autosaveKey } from './project-saved';
 import { watchProjectForAutosave } from './autosave-watch';
@@ -39,8 +39,7 @@ export function storeysOf(ds: StoreySource | null | undefined): StoreyInput[] {
   if (!ds?.spatialHierarchy) return [];
   const { byStorey, storeyElevations } = ds.spatialHierarchy;
   return Array.from(byStorey.keys(), (id) => ({
-    name: ds.entities.getName(id) || `Storey #${id}`,
-    elevation: storeyElevations.get(id) ?? 0,
+    ...namedStorey(ds.entities.getName(id), storeyElevations.get(id) ?? 0),
     globalId: ds.entities.getGlobalId(id) || undefined,
   }));
 }

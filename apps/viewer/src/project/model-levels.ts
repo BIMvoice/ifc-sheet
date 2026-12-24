@@ -22,7 +22,7 @@ import type { FederatedModel } from '@/store/types';
 import { modelEditTarget, recordModellingEdit } from '@/store/slices/mutation-modelling-records';
 import { ensureStoreyPlacement } from '@/store/slices/storeyPlacement';
 import { mutationDenial } from '@/store/mutation-permission';
-import type { StoreyBuilding, StoreyInput } from './view-defaults';
+import { namedStorey, type StoreyBuilding, type StoreyInput } from './view-defaults';
 import { resolveStoreyOriginMeters } from '@/lib/geo/storey-elevation';
 import { dxfElevationRenderY } from '@/hooks/dxfUnderlayMath';
 
@@ -110,8 +110,7 @@ export function modelLevels(modelId: string, options: { footprints?: boolean } =
     const building = buildings.get(id);
     levels.push({
       expressId: id,
-      name: (typeof renamed === 'string' && renamed) || ds.entities.getName(id) || `Storey #${id}`,
-      elevation: hierarchy.storeyElevations.get(id) ?? 0,
+      ...namedStorey((typeof renamed === 'string' && renamed) || ds.entities.getName(id), hierarchy.storeyElevations.get(id) ?? 0),
       globalId: ds.entities.getGlobalId(id) || undefined,
       ...floorOf(ds, id, frame),
       ...(building !== undefined ? { building } : {}),
@@ -128,8 +127,7 @@ export function modelLevels(modelId: string, options: { footprints?: boolean } =
     const [globalId, name, elevation] = [at(0), at(2), at(9)];
     levels.push({
       expressId: entity.expressId,
-      name: typeof name === 'string' && name ? name : `Storey #${entity.expressId}`,
-      elevation: typeof elevation === 'number' ? fromNativeLength({ lengthUnitScale: scale }, elevation) : 0,
+      ...namedStorey(typeof name === 'string' ? name : null, typeof elevation === 'number' ? fromNativeLength({ lengthUnitScale: scale }, elevation) : 0),
       globalId: typeof globalId === 'string' ? globalId : undefined,
       created: true,
     });
