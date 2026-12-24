@@ -26,6 +26,8 @@ export interface ListLabels {
   portrait: string;
   /** The words of the drawing list's file name (plain ASCII). */
   drawingList: string;
+  /** The heading of the Status column, written when the set goes out with a status. */
+  status: string;
   /** The words of the Change column; without them the list has none. */
   change?: { change: string; new: string; changed: string; removed: string };
 }
@@ -46,13 +48,15 @@ export const listsChanges = (plan: IssuePlan, labels: Pick<ListLabels, 'change'>
 
 /**
  * The drawing list as rows, the heading first: what the CSV and the handover's register workbook both write, so they cannot differ.
+ * A set that goes out with a status (`ProjectDocument.sheetStatus`) says it on every row, as every sheet does.
  * An issue compared with the one before adds a Change column, and a row for each sheet it no longer holds.
  */
 export function drawingListRows(plan: IssuePlan, labels: ListLabels): string[][] {
   const change = listsChanges(plan, labels) ? labels.change : undefined;
-  const rows = [[labels.sheet, labels.sheetTitle, labels.scale, labels.paper, labels.revision, labels.issue, labels.date, ...(change ? [change.change] : [])]];
-  for (const { row } of plan.sheets) rows.push([row.number, row.title, row.scale, paperText(row, labels), row.revision, plan.name, plan.date, ...(change ? [changeCell(plan, row.number, change)] : [])]);
-  if (change) for (const r of plan.changes.removed) rows.push([r.number, r.title, '', '', '', plan.name, plan.date, change.removed]);
+  const status = plan.status ? [plan.status] : [];
+  const rows = [[labels.sheet, labels.sheetTitle, labels.scale, labels.paper, labels.revision, labels.issue, labels.date, ...(plan.status ? [labels.status] : []), ...(change ? [change.change] : [])]];
+  for (const { row } of plan.sheets) rows.push([row.number, row.title, row.scale, paperText(row, labels), row.revision, plan.name, plan.date, ...status, ...(change ? [changeCell(plan, row.number, change)] : [])]);
+  if (change) for (const r of plan.changes.removed) rows.push([r.number, r.title, '', '', '', plan.name, plan.date, ...status.map(() => ''), change.removed]);
   return rows;
 }
 

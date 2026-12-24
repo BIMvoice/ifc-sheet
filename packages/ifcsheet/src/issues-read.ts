@@ -76,6 +76,6 @@ export function readIssues(raw: unknown): ProjectIssue[] {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`${path}/date`, 'must be YYYY-MM-DD');
     if (typeof v.createdAt !== 'number' || !Number.isFinite(v.createdAt)) fail(`${path}/createdAt`, 'must be a number');
     if (!Array.isArray(v.sheets)) fail(`${path}/sheets`, 'must be an array');
-    return { id, name: text(v, 'name', path), date, createdAt: v.createdAt, sheets: v.sheets.map((s, j) => readSheet(s, `${path}/sheets/${j}`)), ...(v.changes !== undefined ? { changes: readChanges(v.changes, `${path}/changes`) } : {}), ...(v.model !== undefined ? { model: readModel(v.model, `${path}/model`) } : {}) };
+    return { id, name: text(v, 'name', path), date, createdAt: v.createdAt, sheets: v.sheets.map((s, j) => readSheet(s, `${path}/sheets/${j}`)), ...(v.status !== undefined ? { status: text(v, 'status', path) } : {}), ...(v.changes !== undefined ? { changes: readChanges(v.changes, `${path}/changes`) } : {}), ...(v.model !== undefined ? { model: readModel(v.model, `${path}/model`) } : {}) };
   });
 }
