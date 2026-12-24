@@ -19,5 +19,5 @@ export const sheetStatusRo = {
   'sheetStatus.own': 'Altul…',
   'sheetStatus.ownText': 'Textul stadiului',
   'sheetStatus.inList': 'Stadiu',
-  'sheetStatus.hint': 'Se tipărește lângă cartuș, pe ecran și în toate fișierele, și în lista de planșe din PDF. Rămâne până îl schimbați.',
+  'sheetStatus.hint': 'Se tipărește lângă cartuș, pe ecran și în toate fișierele, și în lista de planșe. Rămâne până îl schimbați.',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

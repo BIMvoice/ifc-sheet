@@ -35,8 +35,6 @@ import { alignByTextLength, lendEmbeddedFont } from './pdf-text-width';
 import { breather, pageTurn, phase, stopIfAborted, stoppable, type Turn } from './turns';
 
 export interface PdfLabels extends ListLabels {
-  /** Before the status the set goes out with, on the list page. */
-  status: string;
   /** Headings of the layers panel. */
   groups: Record<LayerGroup, string>;
   /** Names of the sheet's own and the generated drawing's layers, by role tag; a tag without a name is listed as it is. */

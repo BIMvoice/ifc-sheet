@@ -84,7 +84,7 @@ export function listLabels(): ListLabels {
   const t = (k: string) => resolve(`issue.list.${k}` as TranslationKey);
   return {
     title: t('title'), issue: t('issue'), date: t('date'), sheet: t('sheet'), sheetTitle: t('sheetTitle'), scale: t('scale'), paper: t('paper'), revision: t('revision'),
-    landscape: t('landscape'), portrait: t('portrait'), drawingList: resolve('issue.file.drawingList'),
+    landscape: t('landscape'), portrait: t('portrait'), drawingList: resolve('issue.file.drawingList'), status: resolve('sheetStatus.inList'),
     change: { change: resolve('issue.changes.column'), new: resolve('issue.changes.cell.new'), changed: resolve('issue.changes.cell.changed'), removed: resolve('issue.changes.cell.removed') },
   };
 }
@@ -93,7 +93,7 @@ export function pdfLabels(): PdfLabels {
   const t = (k: string) => resolve(`issue.layer.${k}` as TranslationKey);
   const roles: Record<string, string> = {};
   for (const role of ['SHEET', 'FRAME', 'TITLEBLOCK', 'VIEWPORT-LABELS', 'FILL', 'HATCH', 'HIDDEN', 'SEEN', 'CUT', 'SYMBOLS', 'ROOF', 'MEMBRANE', 'ROAD', 'SCHEDULE', 'SCHEDULE-SYMBOLS', 'LEGEND']) roles[role] = t(role);
-  return { ...listLabels(), status: resolve('sheetStatus.inList'), groups: { sheet: t('group.sheet'), drawing: t('group.drawing'), schedules: t('group.schedules'), drafting: t('group.drafting') }, roles, drafting: t('drafting') };
+  return { ...listLabels(), groups: { sheet: t('group.sheet'), drawing: t('group.drawing'), schedules: t('group.schedules'), drafting: t('group.drafting') }, roles, drafting: t('drafting') };
 }
 
 /** The plan for the project as it stands (nothing is drawn or recorded). */

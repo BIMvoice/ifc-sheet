@@ -17,7 +17,7 @@ const vp = (viewId: string, scale: number) => ({ id: `vp-${viewId}-${scale}`, vi
 const sheet = (id: string, number: string, name: string, extra: Partial<ProjectSheet> = {}): ProjectSheet => ({ id, number, name, createdAt: 1, viewports: [vp('v1', 50)], ...extra });
 const none = { documents: [{ id: 'v1', createdAt: 1 }], drafts: [], views: [], sheets: [] };
 const input = { name: 'Planning', date: '2026-10-13', listFirst: true };
-const labels = { title: 'Drawing list', issue: 'Issue', date: 'Date', sheet: 'Sheet', sheetTitle: 'Title', scale: 'Scale', paper: 'Paper', revision: 'Revision', landscape: 'landscape', portrait: 'portrait', drawingList: 'drawing list' };
+const labels = { title: 'Drawing list', issue: 'Issue', date: 'Date', sheet: 'Sheet', sheetTitle: 'Title', scale: 'Scale', paper: 'Paper', revision: 'Revision', landscape: 'landscape', portrait: 'portrait', drawingList: 'drawing list', status: 'Status' };
 
 describe('planning an issue', () => {
   it('orders sheets by number, naturally', () => {
@@ -128,6 +128,13 @@ describe('what is written and read back', () => {
 
   it('reads back what it writes', () => {
     assert.deepEqual(readIssues(JSON.parse(JSON.stringify([record]))), [record]);
+  });
+
+  it('keeps the status the sheets printed, and none when they printed none', () => {
+    const tender = issueRecord({ ...plan, status: 'For tender' }, 'i2', 6);
+    assert.equal(tender.status, 'For tender');
+    assert.deepEqual(readIssues(JSON.parse(JSON.stringify([tender]))), [tender]);
+    assert.ok(!('status' in record));
   });
 
   it('refuses a damaged issue with its place', () => {

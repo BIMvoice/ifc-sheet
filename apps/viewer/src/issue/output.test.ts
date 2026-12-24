@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import type { IssuePlan } from './plan.js';
 import { drawingListCsv, issueFileNames } from './output.js';
 
-const labels = { title: 'T', issue: 'Issue', date: 'Date', sheet: 'Sheet', sheetTitle: 'Title', scale: 'Scale', paper: 'Paper', revision: 'Rev', landscape: 'landscape', portrait: 'portrait', drawingList: 'drawing list' };
+const labels = { title: 'T', issue: 'Issue', date: 'Date', sheet: 'Sheet', sheetTitle: 'Title', scale: 'Scale', paper: 'Paper', revision: 'Rev', landscape: 'landscape', portrait: 'portrait', drawingList: 'drawing list', status: 'Status' };
 
 const planWith = (title: string, number = 'A-1'): IssuePlan =>
   ({
@@ -37,6 +37,24 @@ describe('drawingListCsv escaping', () => {
     for (const lead of ['=', '+', '-', '@']) {
       assert.ok(secondLine(drawingListCsv(planWith(`${lead}SUM(A1)`), labels)).includes(`'${lead}SUM(A1)`), lead);
     }
+  });
+});
+
+describe('the status of a set on its drawing list', () => {
+  const change = { change: 'Change', new: 'New', changed: 'Changed', removed: 'Removed' };
+  it('is said of every sheet, in the words the sheets print', () => {
+    const csv = drawingListCsv({ ...planWith('Plan'), status: 'For tender' }, labels);
+    assert.deepEqual(csv.split('\r\n').slice(0, 2), ['Sheet,Title,Scale,Paper,Rev,Issue,Date,Status', 'A-1,Plan,1:50,A3 landscape,,P01,2026-10-19,For tender']);
+  });
+  it('is not said of a sheet the issue no longer holds', () => {
+    const plan = planWith('Plan');
+    const compared = { ...plan, status: 'For tender', changes: { ...plan.changes, status: 'compared', removed: [{ number: 'A-9', title: 'Old' }] } } as unknown as IssuePlan;
+    assert.deepEqual(drawingListCsv(compared, { ...labels, change }).trim().split('\r\n'), [
+      'Sheet,Title,Scale,Paper,Rev,Issue,Date,Status,Change', 'A-1,Plan,1:50,A3 landscape,,P01,2026-10-19,For tender,', 'A-9,Old,,,,P01,2026-10-19,,Removed',
+    ]);
+  });
+  it('has no column when the set has none', () => {
+    assert.ok(!drawingListCsv(planWith('Plan'), labels).includes('Status'));
   });
 });
 
