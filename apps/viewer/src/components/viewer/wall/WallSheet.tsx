@@ -19,7 +19,7 @@ import { viewportState } from '@/project/viewport-state';
 import type { ProjectSheet } from '@/project/types';
 import { SheetPaper } from '../sheets/SheetPaper';
 import { useSheetContent, type SheetContent } from '../sheets/useSheetContent';
-import { ViewportState } from './ViewportState';
+import { DrawingStateNote } from '../drafting/DrawingStateNote';
 
 interface WallSheetProps {
   sheet: ProjectSheet;
@@ -74,29 +74,31 @@ export const WallSheet = forwardRef<SVGSVGElement, WallSheetProps>(function Wall
         currentCloudsOnly={currentCloudsOnly}
         issueDate={issueDate}
       />
-      <ViewportStates sheet={sheet} boxOf={boxOf} pxPerMm={pxPerMm} />
+      <ViewportStates sheet={sheet} content={content} boxOf={boxOf} pxPerMm={pxPerMm} />
     </div>
   );
 });
 
 /**
- * Each viewport's drawing state (generating, failed, empty) over the paper. Screen only: laid over the paper's SVG, never
+ * Each viewport's drawing state (generating, failed, empty, a discipline plan that draws nothing) over the paper. Screen only: laid over the paper's SVG, never
  * inside it, so no export reads it. Its own component, reading only this sheet's views: the sheet read every view's entry,
  * so every progress tick of any view drew every sheet again (about 800 times each on the Wall of a large model (28 sheets; 2026-12-18).
  */
-function ViewportStates({ sheet, boxOf, pxPerMm }: { sheet: ProjectSheet; boxOf: SheetContent['boxOf']; pxPerMm: number }) {
+function ViewportStates({ sheet, content, boxOf, pxPerMm }: { sheet: ProjectSheet; content: SheetContent['content']; boxOf: SheetContent['boxOf']; pxPerMm: number }) {
   const viewports = sheet.viewports ?? [];
   const entries = useViewDrawings(useShallow((s) => viewports.map((vp) => s.byView[vp.viewId])));
   const views = useProjectStore((s) => s.views);
   return (
     <>
       {viewports.map((vp, i) => {
-        const state = viewportState(entries[i], views.find((v) => v.id === vp.viewId)?.kind);
-        if (state.kind === 'idle' || state.kind === 'ready') return null;
+        const entry = entries[i], view = views.find((v) => v.id === vp.viewId);
+        const state = viewportState(entry, view?.kind);
+        // A plan of one discipline may come out blank though its drawing is made (`DrawingStateNote`).
+        if (!entry || !view || state.kind === 'idle' || (state.kind === 'ready' && !(view.kind === 'plan' && view.discipline))) return null;
         const box = boxOf(vp);
         return (
           <div key={vp.id} data-viewport-overlay={vp.id} className="pointer-events-none absolute" style={{ left: (vp.x - box.width / 2) * pxPerMm, top: (vp.y - box.height / 2) * pxPerMm, width: box.width * pxPerMm, height: box.height * pxPerMm }}>
-            <ViewportState state={state} />
+            <DrawingStateNote entry={entry} view={view} symbols={content(vp).overlays?.length ?? 0} short />
           </div>
         );
       })}

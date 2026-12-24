@@ -260,4 +260,8 @@ export const draftingRo = {
   'drafting.unit.degrees': '{value}°',
   'drafting.unit.metres': '{value} m',
   'drafting.unit.squareMetres': '{value} m²',
+  'drafting.emptyDiscipline.short': 'Nimic de desenat aici. Dublu clic ca să vedeți de ce.',
+  'drafting.emptyDiscipline.structural': 'Planul este gol deoarece modelul nu are pe acest nivel niciunul dintre elementele pe care le desenează. Un plan de structură arată stâlpii, grinzile, plăcile și fundațiile, iar pereții apar când proprietatea lor LoadBearing este TRUE.',
+  'drafting.emptyDiscipline.foundation': 'Planul este gol deoarece modelul nu are niciunul dintre elementele pe care le desenează. Un plan de fundații arată fundațiile, piloții și radierele (tip BASESLAB), precum și plăcile și pereții celui mai de jos etaj, când acesta se află sub ±0,00.',
+  'drafting.emptyDiscipline.roof': 'Planul este gol deoarece modelul nu are niciunul dintre elementele pe care le desenează. Un plan de acoperiș arată acoperișurile, plăcile de tip ROOF și ferestrele de acoperiș.',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

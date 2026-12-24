@@ -8,6 +8,7 @@ installLayout();
 import { act } from 'react';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { cleanup, render } from '@/test/render.js';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { patchViewDrawing, useViewDrawings } from '@/project/view-drawings';
@@ -76,6 +77,26 @@ describe('the viewport state on a sheet', () => {
       assert.equal(ui.querySelector('[data-viewport-state]')?.getAttribute('data-viewport-state'), 'emptyView');
     });
   }
+
+  it('says a foundation plan has nothing to draw, and nothing on one with an element', () => {
+    const foundation: ProjectView = { ...plan, id: 'f', discipline: 'foundation' };
+    const onView: ProjectSheet = { ...sheet, viewports: [{ ...vp, viewId: 'f' }] };
+    useProjectStore.setState({ views: [foundation], sheets: [onView] });
+    // A door is drawn by its symbol, so a discipline plan leaves its cut out; no model is loaded, so any other element is kept.
+    const drawingOf = (ifcType: string) => ({
+      config: { plane: { axis: 'y', position: 1, flipped: false }, projectionDepth: 0, includeHiddenLines: false, creaseAngle: 30, scale: 1 },
+      bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } }, lines: [], projectionPolygons: [],
+      cutPolygons: [{ polygon: { outer: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], holes: [] }, entityId: 3, ifcType, modelIndex: 0, isCut: true }],
+      stats: { cutLineCount: 0, projectionLineCount: 0, hiddenLineCount: 0, silhouetteLineCount: 0, polygonCount: 1, totalTriangles: 0, processingTimeMs: 0 },
+    }) as unknown as Drawing2D;
+    const ui = render(<WallSheet sheet={onView} width={1000} />);
+    act(() => patchViewDrawing('f', { status: 'ready', drawing: drawingOf('IfcDoor') }));
+    const note = ui.querySelector('[data-viewport-overlay] [data-empty-discipline]');
+    assert.match(note?.textContent ?? '', /Nothing to draw here/);
+    assert.ok(note?.closest('svg') === null, 'over the paper, not in it');
+    act(() => patchViewDrawing('f', { status: 'ready', drawing: drawingOf('IfcFooting') }));
+    assert.ok(ui.querySelector('[data-empty-discipline]') === null);
+  });
 
   it('keeps every overlay out of the SVG and out of PDF and DXF', () => {
     const ui = render(<WallSheet sheet={sheet} width={1000} />);

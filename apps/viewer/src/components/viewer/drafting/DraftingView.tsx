@@ -22,8 +22,7 @@ import { FileDown, Layers, Maximize2, Redo2, Undo2 } from 'lucide-react';
 import { openStandards } from '@/project/standards-dialog-store';
 import { useTranslation } from '@/i18n';
 
-import { viewportState } from '@/project/viewport-state';
-import { ViewportState } from '../wall/ViewportState';
+import { DrawingStateNote } from './DrawingStateNote';
 
 import { IconButton } from '@/components/ui/icon-button';
 
@@ -352,7 +351,7 @@ export function DraftingView({ view, bare = false, target }: { view: Exclude<Pro
         <CutHatchLayer hatches={hatches} extraPatterns={extraPatterns} transform={viewTransform} axis={axis} schemeUnit={(view.scale ?? 100) / 1000} />
         <MembraneLayer shapes={shown?.membranes} transform={viewTransform} axis={axis} />
         {ghosts ? <HiddenGhostLayer ghosts={ghosts} transform={viewTransform} axis={axis} onShowElement={showElement} onShowLine={showLineEntry} /> : null}
-        <ViewportState state={viewportState(entry, view.kind)} />
+        <DrawingStateNote entry={entry} view={view} symbols={planSymbols.length} />
         <OpeningSymbolsLayer plane={view.kind === 'plan' || view.kind === 'elevation' || view.kind === 'section' ? plane ?? null : null} drawing={view.kind === 'plan' ? null : shown} hidden={hidden} phases={phases} graphics={graphics} detail={detail} level={view.kind === 'plan' ? view.level : undefined} transform={viewTransform} axis={axis} symbols={view.kind === 'plan' ? planSymbols : undefined} />
         <RoofPlanLayer view={view} plane={view.kind === 'plan' ? plane ?? null : null} transform={viewTransform} axis={axis} />
         <GridLayer view={view} plane={plane ?? null} drawing={shown} transform={viewTransform} axis={axis} />
