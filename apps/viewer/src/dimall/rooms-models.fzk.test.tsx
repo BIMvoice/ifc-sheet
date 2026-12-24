@@ -64,4 +64,4 @@ describe('room dimensions on real models', { skip: missing }, () => {
   });
 });
 
-const OPEN_HOUSE_LEVEL = 'Storey #38';
+const OPEN_HOUSE_LEVEL = 'Level ±0.00';

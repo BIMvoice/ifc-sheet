@@ -26,7 +26,7 @@ import { predefinedTypeReader } from './terrain.js';
 import { storeyFloor } from './storey-origin.js';
 import { storeyBuildings } from './storey-buildings.js';
 import { PROPOSAL_WALL_TYPES, type Footprint, type ProposalInput, type RoomFootprint } from './section-proposals.js';
-import type { StoreyInput } from './view-defaults.js';
+import { namedStorey, type StoreyInput } from './view-defaults.js';
 import { turnedFootprintLookup } from './plan-orientation.js';
 import { buildingFrameOf } from './model-framing.js';
 import { boxOfMeshes, mainBodyFrame, type MainBody } from './main-body.js';
@@ -139,8 +139,7 @@ function storeysOf(ds: IfcDataStore, meshes: MeshData[], frame: GeometryResult['
     const floor = storeyFloor(ds, id, unit, frame);
     const building = buildings.get(id);
     return {
-      name: ds.entities.getName(id) || `Storey #${id}`,
-      elevation: hierarchy.storeyElevations.get(id) ?? 0,
+      ...namedStorey(ds.entities.getName(id), hierarchy.storeyElevations.get(id) ?? 0),
       globalId: ds.entities.getGlobalId(id) || undefined,
       ...(floor ?? {}),
       ...(building !== undefined ? { building } : {}),

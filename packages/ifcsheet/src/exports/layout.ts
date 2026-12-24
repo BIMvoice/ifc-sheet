@@ -20,7 +20,7 @@ export { paperSigns, placer } from '../viewport-room.js';
 export { readSheetStatus, SHEET_STATUS_LINE_MM, SHEET_STATUS_MAX, sheetStatusLayout, type SheetStatusLayout } from '../sheet-status.js';
 export { SHEET_NOTE_SIZE, sheetNoteLines, steppedUpNote, rescaledNote, isRescaledNote, type SheetNoteLine } from '../sheet-notes.js';
 export {
-  DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, LEVEL_MATCH_TOLERANCE_M, NEXT_FLOOR_CLEARANCE_M, defaultPlanCutHeight, defaultViews, elevationName, isPlanOf, levelFloorY, levelsFromStoreys, levelsWithoutPlan,
+  DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, LEVEL_MATCH_TOLERANCE_M, NEXT_FLOOR_CLEARANCE_M, defaultPlanCutHeight, defaultViews, elevationName, isPlanOf, levelFloorY, levelsFromStoreys, levelsWithoutPlan, namedStorey,
   planDepthBelowCut, planViewFor, resolveLevel, resolvePlanLevel, sameElevation, sameLevel, syncDefaultViews, uniqueViewName, type StoreyBuilding, type StoreyInput,
 } from '../view-defaults.js';
 export { foundationBottomOf, foundationReach, type FoundationReach } from '../foundation-plan.js';

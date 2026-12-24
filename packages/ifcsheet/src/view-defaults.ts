@@ -10,7 +10,7 @@
  * project file opened before its models load loses nothing.
  */
 
-import { nameOf } from './names.js';
+import { nameOf, unnamedLevelName } from './names.js';
 import type { ElevationDirection, ProjectLevel, ProjectView, PlanProjectView } from './document.js';
 import { freshProjectId } from './ids.js';
 import { buildingGroups, byText, keyOfBuilding } from './building-groups.js';
@@ -59,6 +59,8 @@ export interface StoreyBuilding {
 
 export interface StoreyInput {
   name: string;
+  /** The model gives no name and `name` was made from the height (`unnamedLevelName`): a storey the model names comes first. */
+  unnamed?: true;
   elevation: number;
   globalId?: string;
   /** The storey's floor in the drawing frame (`ProjectLevel.floorY`), when its placement resolves. */
@@ -67,6 +69,11 @@ export interface StoreyInput {
   floorZ?: number;
   /** The building the storey stands in; absent for a storey under none (or added in this session), which goes with any. */
   building?: StoreyBuilding;
+}
+
+/** A storey's name and elevation, named by its height when the model gives no name ({@link unnamedLevelName}). */
+export function namedStorey(name: string | null | undefined, elevation: number): Pick<StoreyInput, 'name' | 'elevation' | 'unnamed'> {
+  return name?.trim() ? { name, elevation } : { name: unnamedLevelName(elevation), elevation, unnamed: true };
 }
 
 /** Where a level's floor is in the drawing frame: the frame plan cuts, work planes and bands are in. */
@@ -129,7 +136,7 @@ export function planDepthBelowCut(viewDepth: number, cut: number, modelTop: numb
  * Merge storeys from every model into levels, sorted top-down like a project browser lists them. What the model says comes
  * first: storeys of one building ({@link buildingGroups}) are one level when they are at one height ({@link sameLevel}: their
  * stated elevations within {@link LEVEL_MATCH_TOLERANCE_M}, and their floors when both resolve within 1 m); two buildings keep
- * their own levels however close their heights. A level is named by its storey of the shortest name (of two as short, the first
+ * their own levels however close their heights. A level is named by its storey of the shortest name the model gives (of two as short, the first
  * in alphabetical order, then the higher floor) and stands at the highest floor any of its storeys resolved, whatever their names
  * ({@link highestFloor}); levels left with one name are named with their buildings ({@link nameByBuilding}). The storeys are taken
  * in an order of their own (height, floor, name, GlobalId, building), so the levels are the same whichever model loaded first.
@@ -163,13 +170,15 @@ export function levelsFromStoreys(storeys: readonly StoreyInput[]): ProjectLevel
   const namedBy = new Map<ProjectLevel, StoreyInput>();
   const levels = found.map((members): ProjectLevel => {
     // Of one name, the higher floor: the finished floor of the architecture model over the structure model's slab.
-    const named = [...members].sort((a, b) => a.name.length - b.name.length || byText(a.name, b.name) || (b.floorY ?? -Infinity) - (a.floorY ?? -Infinity) || storeyOrder(a, b));
+    const named = [...members].sort((a, b) => Number(a.unnamed ?? false) - Number(b.unnamed ?? false) || a.name.length - b.name.length || byText(a.name, b.name) || (b.floorY ?? -Infinity) - (a.floorY ?? -Infinity) || storeyOrder(a, b));
     const floor = highestFloor(members);
     const building = named.map(keyOf).find((k) => k !== undefined);
+    // The Elevation of the storey it stands at: a structure model stating its slab top must not move the ±0.00 (`projectDatum`).
+    const { elevation } = floor ?? members[0];
     const level: ProjectLevel = {
-      name: named[0].name,
-      // The Elevation of the storey it stands at: a structure model stating its slab top must not move the ±0.00 (`projectDatum`).
-      elevation: (floor ?? members[0]).elevation,
+      // Named here again when the model gives no name: the command line reads the storeys before it knows the project's language.
+      name: named[0].unnamed ? unnamedLevelName(elevation) : named[0].name,
+      elevation,
       storeyGlobalIds: [...new Set(members.flatMap((s) => (s.globalId ? [s.globalId] : [])))],
       ...(floor?.floorY !== undefined ? { floorY: floor.floorY } : {}),
       ...(floor?.floorZ !== undefined ? { floorZ: floor.floorZ } : {}),

@@ -137,6 +137,7 @@ levelsWithoutPlan: value
 mainBodyFrame: value
 midHeight: value
 mmPerMetre: value
+namedStorey: value
 nextNumber: value
 numberAt: value
 numberGroupOf: value
