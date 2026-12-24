@@ -12,7 +12,7 @@
  */
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { drawingWithGround, drawingWithoutFarOverhead, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
+import { boundsKept, drawingWithGround, drawingWithoutFarOverhead, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
 import { cropDrawing } from './drawing-crop';
 import { interiorCropRect } from './interior-crop';
 import { outlineLines } from './elevation-outline';
@@ -38,20 +38,6 @@ type Shown = Pick<ProjectView, 'kind' | 'showHidden' | 'detail'> & {
    */
   omits?: (entityId: number, ifcType: string | undefined) => boolean;
 };
-
-/** The extent of the lines and cut faces of `drawing` that `omits` keeps; null when none is left. */
-function boundsKept(drawing: Drawing2D, omits: NonNullable<Shown['omits']>): Drawing2D['bounds'] | null {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const take = (x: number, y: number): void => {
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  };
-  for (const l of drawing.lines) if (!omits(l.entityId, l.ifcType)) { take(l.line.start.x, l.line.start.y); take(l.line.end.x, l.line.end.y); }
-  for (const p of drawing.cutPolygons) if (!omits(p.entityId, p.ifcType)) for (const q of p.polygon.outer) take(q.x, q.y);
-  return minX <= maxX ? { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } } : null;
-}
 
 function withoutOverlays(source: Drawing2D, view: Shown): Drawing2D {
   // The ground line is a facade's: an interior elevation looks at a wall from inside the room.
