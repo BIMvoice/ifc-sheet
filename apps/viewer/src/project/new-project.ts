@@ -9,6 +9,7 @@
  * are metres; a millimetre file gets them converted.
  */
 
+import { nameOf } from '@bimvoice/ifcsheet/names';
 import { createBlankIfcFile } from '@/utils/createBlankIfc';
 
 export interface NewProjectLevel {
@@ -35,30 +36,30 @@ export interface NewProjectSpec {
   schema: 'IFC2X3' | 'IFC4' | 'IFC4X3';
 }
 
-/** Levels for `above` storeys from ±0.00 up and `below` basements, `height` metres apart (top-down). */
+/** Levels for `above` storeys from ±0.00 up and `below` basements, `height` metres apart (top-down), named in the language the app is in. */
 export function generateLevels(above: number, below: number, height: number): NewProjectLevel[] {
   const levels: NewProjectLevel[] = [];
   for (let i = Math.max(0, above) - 1; i >= 0; i--) {
-    levels.push({ name: i === 0 ? 'Ground Floor' : `Level ${i}`, elevation: Number((i * height).toFixed(3)) });
+    levels.push({ name: i === 0 ? nameOf('names.level.ground') : nameOf('names.level.above', { n: i }), elevation: Number((i * height).toFixed(3)) });
   }
   for (let i = 1; i <= Math.max(0, below); i++) {
-    levels.push({ name: `Basement ${i}`, elevation: Number((-i * height).toFixed(3)) });
+    levels.push({ name: nameOf('names.level.basement', { n: i }), elevation: Number((-i * height).toFixed(3)) });
   }
   return levels;
 }
 
 export function defaultNewProjectSpec(): NewProjectSpec {
   return {
-    projectName: 'New Project',
+    projectName: nameOf('names.project.new'),
     description: '',
     author: '',
     organization: '',
-    siteName: 'Site',
+    siteName: nameOf('names.project.site'),
     siteAddress: '',
     latitude: null,
     longitude: null,
     siteElevation: null,
-    buildingName: 'Building',
+    buildingName: nameOf('names.project.building'),
     buildingLongName: '',
     levels: generateLevels(2, 0, 3),
     lengthUnit: 'METRE',
