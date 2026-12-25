@@ -97,6 +97,10 @@ Command names typed by the user (CHECKSET, ISSUE, WHATCHANGED, DRAFTSET, LINE, T
 | Extension gap / extension beyond | Distanța liniei de ajutor / depășirea liniei de ajutor | |
 | Library | Bibliotecă | |
 | Project navigator | Navigatorul de proiect | |
+| Drafting view (drawn by hand, no model behind it) | Vedere desenată | `projectNavigator.*` |
+| Host model / linked model | Model gazdă / model legat | |
+| Halftone | Estompat | |
+| Site (IfcSite, the New Project window) | Teren | |
 | Keyboard (settings) | Tastatură | |
 | Key / key combination | Tastă / combinație de taste | "Tasta implicită" for the default key |
 | Shortcut | Comandă rapidă | "Comenzile rapide" for the list |
