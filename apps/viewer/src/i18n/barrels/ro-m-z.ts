@@ -4,6 +4,8 @@
 
 import { viewContainersRo } from '../catalogues/view-containers.ro';
 import { polylineCardRo } from '../catalogues/polyline-card.ro';
+import { newProjectRo } from '../catalogues/new-project.ro';
+import { projectNavigatorRo } from '../catalogues/project-navigator.ro';
 import { penRo } from '../catalogues/pen.ro';
 import { planSlotsRo } from '../catalogues/plan-slots.ro';
 import { repeatToolRo } from '../catalogues/repeat-tool.ro';
@@ -151,6 +153,8 @@ export const roMZ = {
   ...panelTitlesRo,
   ...phasesRo,
   ...planOrientationRo,
+  ...newProjectRo,
+  ...projectNavigatorRo,
   ...printPreviewRo,
   ...profileSectionRo,
   ...projectPackageRo,

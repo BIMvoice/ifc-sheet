@@ -67,7 +67,7 @@ bridge from the model commands, and the Info dialog the Keyboard button opens
 drafting tools through them. Command names (`drafting.cmd.*`: LINE, TAGALL) and the
 option words a prompt offers (Close, Undo, SINGLE, MARK / NAME / CLASS) are what a
 person types and stay as they are. Panels outside those files (the ribbon,
-the drafting properties panel and its tool labels, joinery, project navigator, civil
+the drafting properties panel and its tool labels, joinery, civil
 and the legend editors) still stay English by design and are not gated; add their
 directory to `FACE_SOURCES` when their catalogues are translated. The roof, road,
 bridge, sweep, revolve and door-placement keys of `drafting.en.ts` and the design
