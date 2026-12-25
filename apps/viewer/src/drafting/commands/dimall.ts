@@ -4,11 +4,12 @@
 
 /**
  * DIMALL: the dimension strings an architect draws around a building, in one
- * action, on the plan in front (`dimall/plan.ts`). They are ordinary
+ * action, on the plan in front (`dimall/plan.ts`), and the heights beside a
+ * section (`dimall/section-plan.ts`). They are ordinary
  * dimensions, one undo step, and a second run adds only what is missing.
  */
 
-import { detailInputsOf, dimStyleOf, isDetailScale, planDimAll, type DimAllInputs } from '@bimvoice/ifcsheet';
+import { detailInputsOf, dimStyleOf, isDetailScale, planDimAll, sectionInputsOf, type DimAllInputs } from '@bimvoice/ifcsheet';
 import { draftReader } from '@/dimall/reader';
 import { getLocale } from '@/i18n';
 import { rectsOf } from '@/labels/label-annotations';
@@ -18,6 +19,7 @@ import { useProjectStore } from '@/project/project-store';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
 import { draftsOfView } from '../draft-store';
+import { acrossLinesOf, cutLinesOf } from './across-lines';
 import { placeAllStep, type PlannedPlacement } from './place-all';
 import type { DraftEntity } from '../types';
 import type { DraftCommandDef, DraftContext } from './types';
@@ -35,7 +37,8 @@ export function dimAllInputs(ctx: DraftContext, newId: () => string, placed?: re
     parts: ctx.planParts(),
     rooms: ctx.rooms(),
     obstacles: ctx.planObstacles(),
-    lines: ctx.planLines?.() ?? [],
+    // On a detail every line is one the cut is dimensioned through; on a plan the dashed ones and the section lines are only kept off where there is space.
+    ...(view?.detail ? { lines: ctx.planLines?.() ?? [] } : { lines: (ctx.planLines?.() ?? []).filter((l) => !l.dashed), acrossLines: acrossLinesOf(ctx), cutLines: cutLinesOf(ctx) }),
     newId,
     book,
     paperUnit: paperUnitOf(ctx.viewId),
@@ -47,6 +50,8 @@ export function dimAllInputs(ctx: DraftContext, newId: () => string, placed?: re
     rectsOf,
     // A detail at a detail scale is dimensioned through what its cut passes through: the crop, and on a section or elevation the floors (`planDetailDimAll`).
     ...(view?.detail && kind ? { detail: detailInputsOf(view.detail, kind, kind === 'plan' ? undefined : (p) => ctx.levelAt(p), useProjectStore.getState().levels, reader.measure.frame) } : {}),
+    // A whole section is dimensioned in heights beside the building (`planSectionDimAll`).
+    ...(!view?.detail && kind === 'section' ? { section: sectionInputsOf(ctx.planLines?.() ?? [], (p) => ctx.levelAt(p), useProjectStore.getState().levels, reader.measure.frame) } : {}),
   };
 }
 
@@ -64,6 +69,7 @@ export function dimAllPlan(ctx: DraftContext): PlannedPlacement {
   const detail = ctx.view()?.detail;
   // A detail at a detail scale (1:50 and finer) is dimensioned through what its cut passes through, a plan, a section or an elevation alike.
   if (detail && ctx.viewKind() !== null && isDetailScale(ctx.view()?.scale)) return planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
+  if (!detail && ctx.viewKind() === 'section') return planDimAll(dimAllInputs(ctx, () => freshProjectId('draft')));
   if (ctx.viewKind() !== 'plan') return { add: [], messages: [{ key: 'drafting.msg.dimAllPlanOnly' }] };
   // At a larger scale a detail's outline is the crop's edge, not a facade: the strings round a building are not drawn on it.
   if (detail) return { add: [], messages: [{ key: 'drafting.msg.dimAllNotOnDetail' }] };

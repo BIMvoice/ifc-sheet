@@ -11,7 +11,7 @@ import { choicesFrom, hasChoices, type AnnotateCommand } from '@/annotate-set/ch
 import { deleteAnnotationPreset, effectiveOptions, saveAnnotationPreset } from '@/annotate-set/presets';
 import type { TagParts } from '@bimvoice/ifcsheet';
 import { targetViews } from '@/annotate-set/annotate-set';
-import { applyAnnotationPreset, missingModel, runAnnotateSet, stopAnnotateSet, switchCommand, switchTagPart, useAnnotatePanel } from '@/annotate-set/store';
+import { applyAnnotationPreset, missingModel, runAnnotateSet, stopAnnotateSet, switchCommand, switchRegister, switchTagPart, useAnnotatePanel } from '@/annotate-set/store';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { closeFrontPanel, setPanel, useWallNav } from '../wall/wall-nav';
@@ -38,7 +38,7 @@ const frame = 'absolute inset-y-0 right-0 z-20 flex w-96 flex-col border-l borde
 
 function AnnotatePanel() {
   const { t } = useTranslation();
-  const { on, tagParts, running, summary, problem } = useAnnotatePanel();
+  const { on, tagParts, register, running, summary, problem } = useAnnotatePanel();
   const presets = useProjectStore((s) => s.annotationPresets) ?? [];
   const [name, setName] = useState('');
   // The views the choice runs on; read again when the set changes.
@@ -79,6 +79,10 @@ function AnnotatePanel() {
           ))}
         </fieldset>
         <AnnotateScopeChoice disabled={running !== null} />
+        <label className={`flex items-center gap-2 text-sm ${scope === 'set' ? 'text-white' : 'text-sky-200/50'}`}>
+          <input type="checkbox" checked={register && scope === 'set'} disabled={running !== null || scope !== 'set'} onChange={(e) => switchRegister(e.target.checked)} />
+          <span className="min-w-0">{t('wall.annotateRegister.add')}</span>
+        </label>
         {!hasChoices(choices) ? <p className="m-0 text-xs text-amber-300">{t('wall.annotate.nothingChosen')}</p> : views === 0 ? <p className="m-0 text-xs text-amber-300">{t(scope === 'chosen' ? 'wall.annotateScope.noneChosen' : 'wall.annotate.noViews')}</p> : noModel ? <p className="m-0 text-xs text-amber-300">{t('wall.annotateRun.noModel')}</p> : null}
         {hasChoices(choices) && views > 0 ? <p className="m-0 text-xs text-sky-200" data-testid="annotate-count">{t('wall.annotateScope.count', { count: views })}</p> : null}
         <div className="flex flex-wrap items-center gap-2">

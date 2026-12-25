@@ -30,6 +30,7 @@ export {
 } from '../draft-look.js';
 export { angularLayout, arcPoints, arrowMark, axisLayout, formatLength, formatLevel, leaderTextRight, levelWitness, linearLayout, radialLayout, unitVector, type ArrowMark, type DimensionLayout, type LayoutOptions } from '../dimension-layout.js';
 export { DEFAULT_VIEW_SCALE, annotationAtFactor, annotationFactor, viewportPaperUnit } from '../viewport-annotation.js';
+export { sheetScales } from '../sheet-scales.js';
 // A schedule on paper, and where it sits on a sheet
 export type { ScheduleCell, ScheduleLayout, SchedulePrim } from '../schedule-prim.js';
 export {
@@ -37,6 +38,7 @@ export {
   type PagedOptions, type TableBlock, type TableItem,
 } from '../paged-table.js';
 export { layoutListSchedule, type ListSheetLabels } from '../list-schedule-layout.js';
+export { withContinuationPages } from '../continuation-pages.js';
 export { layoutOnSheet, layoutTableOnSheet, registerHolders, scheduleBox, scheduleHomeBox, sheetDrawingArea } from '../schedule-place.js';
 // Hatches: the pattern format, the built-in library and the strokes a pattern makes inside a region
 export { parsePat, serializePat, type HatchLineFamily, type HatchPattern } from '../hatch-pattern.js';

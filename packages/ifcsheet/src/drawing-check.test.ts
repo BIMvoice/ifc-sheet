@@ -71,6 +71,20 @@ describe('the drawing check on synthetic sheets', () => {
     expect(only(sheet({ texts: [text([30, 40], '3.50', ref('dim1', 'dimension', 'v1', 'figure'))], strokes: [line] }), 'text-over-dimension-line')).toEqual([]);
   });
 
+  it('a text over the line or the thin line of another level mark, not over its own', () => {
+    // Two marks 4 mm apart: the line of the upper one runs through the figure of the lower one, whose foot is 2.9 mm over its own line.
+    const mark = (id: string, y: number) => ({
+      line: stroke([[{ x: 27, y }, { x: 42, y }]], ref(id, 'level')), figure: text([33, y - 2.9], y === 50 ? '+16.00' : '+16.40', ref(id, 'level')),
+    });
+    const [upper, lower] = [mark('upper', 46), mark('lower', 50)];
+    const [fault, ...rest] = checkDrawings([sheet({ texts: [upper.figure, lower.figure], strokes: [upper.line, lower.line] })]);
+    expect(rest).toEqual([]);
+    expect(fault).toMatchObject({ kind: 'text-over-level-line', severity: 'error' });
+    expect(fault.items.map((i) => i.entity)).toEqual(['lower', 'upper']);
+    const apart = mark('upper', 44);
+    expect(kinds(sheet({ texts: [apart.figure, lower.figure], strokes: [apart.line, lower.line] }))).toEqual([]);
+  });
+
   it('a text over the outline of a cut face, when a drafted entity prints it', () => {
     const cut = [[{ x: 40, y: 30 }, { x: 40, y: 80 }]];
     expect(kinds(sheet({ cut, texts: [text([30, 40], 'Living room', ref('tag1'))] }))).toEqual(['text-over-cut']);

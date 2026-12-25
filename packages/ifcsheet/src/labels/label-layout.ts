@@ -55,6 +55,10 @@ export interface LayoutItem {
   preferred?: readonly Pt[];
   /** Places to try after all the others, in this order, before settling for the least bad. */
   fallback?: readonly Pt[];
+  /** The places of its own (a door's room, on a section): a free one of these is taken before any other free place. */
+  home?: (centre: Pt) => boolean;
+  /** What a free place costs beside its lines (`LayoutScene.linesIn`), in lines: a leader, one over a name. */
+  cost?: (centre: Pt) => number;
 }
 
 export interface LayoutScene {
@@ -62,10 +66,14 @@ export interface LayoutScene {
   elements: readonly LayoutElement[];
   /** Boxes of annotations already on the view: a list, or a grid (`rect-index.ts`) the caller keeps for a view with many; the labels placed are added to a grid. */
   annotations: readonly Rect[] | RectIndex;
+  /** Those of the annotations that are words (the names of the rooms): with no free place a label keeps off them as off the other labels of its run. */
+  names?: readonly Rect[];
   /** Drawing units per paper millimetre. */
   paperUnit: number;
   /** The label type's gap, paper millimetres (`LabelSpec.gap`, #842); absent: the standard spacing (`labelSpacing`). */
   gapMm?: number;
+  /** How many of the lines the drawing shows run through a box: a free place with none is taken before one with some (an elevation's marks). */
+  linesIn?: (box: Rect) => number;
 }
 
 export interface Placed {
@@ -142,6 +150,9 @@ export function layoutLabels(items: readonly LayoutItem[], scene: LayoutScene): 
   if (!(scene.annotations instanceof RectIndex)) for (const a of scene.annotations) taken.add(a);
   const solid = solidHits(scene.elements, clear, cell);
   const out = new Map<string, Placed>();
+  /** The labels of this run and the names on the view: a label printed on one is read as neither. */
+  const labels = new RectIndex(cell);
+  for (const r of scene.names ?? []) labels.add(r);
   for (const item of items) {
     const box = orientedBox(item.ring);
     const centres = [...(item.preferred ?? []), ...candidateCentres({ box, w: item.w, h: item.h, gap, away: away(box.c) }), ...(item.fallback ?? [])];
@@ -149,17 +160,26 @@ export function layoutLabels(items: readonly LayoutItem[], scene: LayoutScene): 
       const { n, over } = solid(item.id, c, item.w, item.h);
       return { n: n + taken.count(growRect(rectAround(c, item.w, item.h), clear)), over };
     };
-    let pick: Placed | null = null;
-    // With no free place, the least bad: one off every cut piece before one over it, then the fewest things too near.
-    let least = { c: centres[0] ?? box.c, over: true, n: Infinity };
+    let pick: (Placed & { rank: number }) | null = null;
+    // With no free place, the least bad: one off the other labels and the names before one over them, then off every cut piece, then the fewest things too near.
+    let least = { c: centres[0] ?? box.c, covers: Infinity, n: Infinity };
+    // The best free place: in its home before out of it, then through the fewest lines (and what `cost` adds), then the first offered.
     for (const c of centres) {
       const { n, over } = hits(c);
-      if (n === 0) { pick = { centre: c, free: true }; break; }
-      if ((least.over && !over) || (least.over === over && n < least.n)) least = { c, over, n };
+      if (n === 0) {
+        const rank = (item.home && !item.home(c) ? 1e6 : 0) + (item.cost?.(c) ?? 0) + (scene.linesIn?.(rectAround(c, item.w, item.h)) ?? 0);
+        if (!pick || rank < pick.rank) pick = { centre: c, free: true, rank };
+        if (rank === 0) break;
+        continue;
+      }
+      const covers = (labels.any(rectAround(c, item.w, item.h)) ? 2 : 0) + (over ? 1 : 0);
+      if (covers < least.covers || (covers === least.covers && n < least.n)) least = { c, covers, n };
     }
-    const placed = pick ?? { centre: least.c, free: false };
+    const placed: Placed = pick ? { centre: pick.centre, free: true } : { centre: least.c, free: false };
     out.set(item.id, placed);
-    taken.add(growRect(rectAround(placed.centre, item.w, item.h), 0));
+    const at = rectAround(placed.centre, item.w, item.h);
+    taken.add(at);
+    labels.add(at);
   }
   return out;
 }

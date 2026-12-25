@@ -10,7 +10,7 @@
 
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearDraftHistory, redoDrafts, undoDrafts } from '@/drafting/draft-store';
+import { clearDraftHistory, newDraft, redoDrafts, undoDrafts } from '@/drafting/draft-store';
 import { createProposedSection } from '@/drafting/section-create';
 import { addProjectSheet, projectDocument, removeProjectItem, resetProject, syncProjectWithModels, updateProjectView, useProjectStore } from './project-store.js';
 import { parseProjectFile, serializeProject } from './project-file.js';
@@ -214,6 +214,16 @@ describe('ensureDrawingSet', () => {
     const report = ensureDrawingSet(null, { min: { x: 0, y: 0, z: 0 }, max: { x: 25000, y: 20, z: 20000 } });
     assert.ok(report.notes.some((n) => n.key === 'draftSet.note.noFit' && n.params.kind === 'plans'));
     assert.deepEqual(new Set(state().sheets.filter((s) => s.number.startsWith('A-1')).map((s) => s.paper)), new Set(['A0']));
+  });
+
+  it('gives the sections and elevations the scale of their sheet, but not one somebody has drawn on', () => {
+    const south = state().views.find((v) => v.kind === 'elevation' && v.direction === 'south');
+    assert.ok(south);
+    useProjectStore.setState({ drafts: [newDraft(south.id, 'layer', { type: 'text', p: { x: 1, y: 1 }, text: 'Render', height: 0.25, rotation: 0 })] });
+    ensureDrawingSet(null, { min: { x: 0, y: 0, z: 0 }, max: { x: 150, y: 8, z: 40 } });
+    const drawn = state().sheets.flatMap((s) => s.viewports ?? []).map((vp) => ({ view: state().views.find((v) => v.id === vp.viewId)!, scale: vp.scale })).filter((d) => d.view.kind !== 'plan');
+    assert.ok(drawn.length >= 4 && drawn.every((d) => d.scale === 200));
+    for (const { view } of drawn) assert.equal(view.scale, view.id === south.id ? undefined : 200, view.name);
   });
 
   it('fits a site too large for A0 at 1:200 at a coarser scale, with no note that it does not fit (#927)', () => {

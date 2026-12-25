@@ -11,7 +11,7 @@
 
 import { useProjectStore } from '@/project/project-store';
 import { freshProjectId } from '@/project/view-defaults';
-import type { ProjectDocument, ProjectRevision, ProjectSheet, ProjectView } from '@/project/types';
+import type { ProjectDocument, ProjectRevision, ProjectSchedule, ProjectSheet, ProjectView } from '@/project/types';
 import { DOCUMENT_FIELDS } from '@/project/fields';
 import type { FieldKey } from '@/project/fields/define';
 import { diffById, isEmptyDelta, redoDelta, undoDelta, type Delta } from './step-delta';
@@ -173,7 +173,7 @@ export function runAsStartingState(change: () => void): void {
 
 /**
  * Work that happens in several runs with the page free between them (annotating the whole set, #333), made ONE undo step.
- * Each `run` is synchronous and leaves no step of its own; the drafts it adds, removes or changes are kept, and `close`
+ * Each `run` is synchronous and leaves no step of its own; the drafts, sheets and schedules it adds, removes or changes are kept, and `close`
  * records them as one grouped step. Anything the user does between two runs makes its own step and is not in this one, so
  * Undo takes back just what the runs did.
  */
@@ -183,24 +183,31 @@ export interface UndoSpan {
 }
 
 export function openUndoSpan(): UndoSpan {
-  const delta: Delta<DraftEntity> = { added: [], removed: [], changed: [] };
+  const none = <T extends { id: string }>(): Delta<T> => ({ added: [], removed: [], changed: [] });
+  const drafts = none<DraftEntity>(), sheets = none<ProjectSheet>(), schedules = none<ProjectSchedule>();
+  const keep = <T extends { id: string }>(delta: Delta<T>, before: readonly T[], after: readonly T[]): void => {
+    const d = diffById(before, after);
+    delta.added.push(...d.added);
+    delta.removed.push(...d.removed);
+    delta.changed.push(...d.changed);
+  };
   return {
     run(change) {
-      const before = useProjectStore.getState().drafts;
+      const before = useProjectStore.getState();
       try {
         runAsStartingState(change);
       } finally {
         // What a run did before it failed is part of the step too.
-        const d = diffById(before, useProjectStore.getState().drafts);
-        delta.added.push(...d.added);
-        delta.removed.push(...d.removed);
-        delta.changed.push(...d.changed);
+        const after = useProjectStore.getState();
+        keep(drafts, before.drafts, after.drafts);
+        keep(sheets, before.sheets, after.sheets);
+        keep(schedules, before.schedules ?? [], after.schedules ?? []);
       }
     },
     close() {
-      if (isEmptyDelta(delta)) return;
-      const none = <T extends { id: string }>(): Delta<T> => ({ added: [], removed: [], changed: [] });
-      pushStep({ group: { drafts: delta, views: none(), sheets: none(), revisions: { ...none<ProjectRevision>(), before: [], after: [] }, lists: [], orders: {}, fields: [] } });
+      const lists: ListChange[] = isEmptyDelta(schedules) ? [] : [{ key: 'schedules', delta: schedules }];
+      if (isEmptyDelta(drafts) && isEmptyDelta(sheets) && lists.length === 0) return;
+      pushStep({ group: { drafts, views: none(), sheets, revisions: { ...none<ProjectRevision>(), before: [], after: [] }, lists, orders: {}, fields: [] } });
     },
   };
 }

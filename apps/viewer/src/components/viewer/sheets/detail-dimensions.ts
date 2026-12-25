@@ -9,17 +9,5 @@
 
 import type { DraftEntity } from '@/drafting/types';
 
-type Pt = { x: number; y: number };
-
 /** Whether the sheet prints `e` past the crop of `view`: a dimension on a detail. */
 export const printsPastCrop = (view: { detail?: unknown } | undefined, e: DraftEntity): boolean => view?.detail !== undefined && e.shape.type === 'dimension';
-
-/** The boxes (drawing space) of a detail's dimensions, which the viewport's title keeps clear of where they stand past the crop. */
-export function pastCropBoxes(view: { detail?: unknown } | undefined, drafts: readonly DraftEntity[]): { min: Pt; max: Pt }[] {
-  return drafts.flatMap((e) => {
-    if (!printsPastCrop(view, e) || e.shape.type !== 'dimension') return [];
-    const s = e.shape;
-    const pts = [s.a, s.b, s.at, ...(s.textAt ? [s.textAt] : [])];
-    return [{ min: { x: Math.min(...pts.map((p) => p.x)), y: Math.min(...pts.map((p) => p.y)) }, max: { x: Math.max(...pts.map((p) => p.x)), y: Math.max(...pts.map((p) => p.y)) } }];
-  });
-}

@@ -49,9 +49,9 @@
     "hash": "e29d8bce00726ef5"
    },
    "lines": {
-    "paths": 5139,
-    "points": 10278,
-    "hash": "99877121ed84e3a0"
+    "paths": 5150,
+    "points": 10300,
+    "hash": "6776d165af671107"
    },
    "marks": {
     "paths": 0,
@@ -110,10 +110,10 @@
     "SEEN stroke=#000000 fill=- #1": {
      "width": 0.25,
      "dash": "",
-     "paths": 292,
+     "paths": 298,
      "regions": 0,
-     "points": 584,
-     "hash": "20f69326f38960a7"
+     "points": 596,
+     "hash": "1c7050e5236c23d3"
     },
     "SEEN stroke=#000000 fill=- #2": {
      "width": 0.25,

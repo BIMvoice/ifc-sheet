@@ -36,6 +36,9 @@ export function textRun(rotation: number, frame: Frame): Pt {
   return { x: sign * Math.cos(rotation), y: sign * Math.sin(rotation) };
 }
 
+/** The way a text's lines follow each other down the page, in the drawing, for a text running `run` (`textRun`). */
+export const textDown = (run: Pt, { up, right }: Frame): Pt => ({ x: right * up * run.y, y: -right * up * run.x });
+
 /** `shape` with its insertion point at `align` of its block, `width` wide in drawing units; the block stays where it is. The same object when nothing changes. */
 export function reanchored(shape: TextShape, align: TextAlign | undefined, width: number, frame: Frame): TextShape {
   const want = storedAlign(align);

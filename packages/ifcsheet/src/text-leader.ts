@@ -13,6 +13,7 @@ import { rotatePt } from './draft-vec.js';
 import type { AnnotationShape, Pt, TextAlign, TextFrame } from './draft-types.js';
 import { hexagonInset, textBlock } from './text-block.js';
 import { tableWidthEm, type TextFace } from './text-advance.js';
+import { textDown, textRun } from './text-align.js';
 import { wrapWidthOf } from './text-wrap.js';
 
 export interface Rect {
@@ -68,18 +69,23 @@ type WidthOf = (line: string, face?: TextFace) => number;
 
 /**
  * A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977), in a
- * view whose screen-up is `up`; `wrap` is the width the text wraps in, in text heights (#978).
+ * view whose screen-up is `up`; `wrap` is the width the text wraps in, in text heights (#978). On a side view, where drawing x runs
+ * leftward on the paper (`right` -1), the text still reads rightward, so its box lies the other way from `p`.
  */
-export function textBoxOf(p: Pt, text: string, height: number, rotation: number, frame: TextFrame | undefined, up: 1 | -1, widthOf: WidthOf = tableWidthEm, anchor?: TextAlign, wrap?: number): Pt[] {
+export function textBoxOf(p: Pt, text: string, height: number, rotation: number, frame: TextFrame | undefined, up: 1 | -1, widthOf: WidthOf = tableWidthEm, anchor?: TextAlign, wrap?: number, right: 1 | -1 = 1): Pt[] {
   const { outer } = textBlock(text, height, frame, undefined, widthOf, { anchor, ...(wrap === undefined ? {} : { width: wrap }) });
+  if (right < 0) {
+    const run = textRun(rotation, { up, right }), down = textDown(run, { up, right });
+    return ([[outer.x0, outer.y1], [outer.x1, outer.y1], [outer.x1, outer.y0], [outer.x0, outer.y0]] as const).map(([x, y]) => ({ x: p.x + x * run.x + y * down.x, y: p.y + x * run.y + y * down.y }));
+  }
   const at = (x: number, y: number): Pt => ({ x: p.x + x, y: p.y - y * up });
   return [at(outer.x0, outer.y1), at(outer.x1, outer.y1), at(outer.x1, outer.y0), at(outer.x0, outer.y0)].map((c) => rotatePt(c, p, rotation));
 }
 
 /** The leader a text carries, drawing coordinates: from the edge of its frame to the tip on the element. */
-export function textLeaderOf(shape: Extract<AnnotationShape, { type: 'text' }>, up: 1 | -1, widthOf: WidthOf = tableWidthEm): { from: Pt; tip: Pt } | null {
+export function textLeaderOf(shape: Extract<AnnotationShape, { type: 'text' }>, up: 1 | -1, widthOf: WidthOf = tableWidthEm, right: 1 | -1 = 1): { from: Pt; tip: Pt } | null {
   if (!shape.leader) return null;
-  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align, wrapWidthOf(shape));
+  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align, wrapWidthOf(shape), right);
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const from = leaderStart({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, shape.frame === 'hexagon' ? 'hexagon' : shape.frame === 'bubble' || shape.frame === 'circle', shape.leader);
   return from ? { from, tip: shape.leader } : null;

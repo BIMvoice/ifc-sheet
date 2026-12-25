@@ -20,6 +20,8 @@ export { sheetGraphicToDxf, type SheetDxfOptions } from './sheet-dxf.js';
 export { sheetDxfFiles, type SheetDxfFile } from './sheet-dxf-files.js';
 export { DEFAULT_DXF_EXPORT } from './dxf-export-options.js';
 export { exportSvg } from './svg-export.js';
+export { setWithRegister } from './register-sheet.js';
+export { annotatedScheduleSheets, withSchedules, type ScheduleSheetProject } from './annotate/schedule-sheets.js';
 export { projectSheetOptions, projectSheetOptionsWithViews, type LeftOut, type ProjectSheetSource } from './project-sheets.js';
 export { SCHEDULE_CONTINUED } from './sheet-schedules.js';
 export { readPlanSymbols, withPlanSymbols, type PlanSymbol, type PlanSymbolRead } from './plan-symbols.js';

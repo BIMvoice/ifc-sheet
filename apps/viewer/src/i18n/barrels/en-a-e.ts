@@ -23,6 +23,10 @@ import { annotatePaletteEn } from '../catalogues/annotate-palette.en';
 import { annotateRunEn } from '../catalogues/annotate-run.en';
 import { annotateScopeEn } from '../catalogues/annotate-scope.en';
 import { annotateSetEn } from '../catalogues/annotate-set.en';
+import { annotatePaperEn } from '../catalogues/annotate-paper.en';
+import { annotateRegisterEn } from '../catalogues/annotate-register.en';
+import { drawingsPerSheetEn } from '../catalogues/drawings-per-sheet.en';
+import { annotateScheduleEn } from '../catalogues/annotate-schedule.en';
 import { annotateWaitEn } from '../catalogues/annotate-wait.en';
 import { annotatedIfcEn } from '../catalogues/annotated-ifc.en';
 import { annotationLabelFrameEn } from '../catalogues/annotation-label-frame.en';
@@ -120,6 +124,10 @@ export const enAE = {
   ...annotateRunEn,
   ...annotateScopeEn,
   ...annotateSetEn,
+  ...annotatePaperEn,
+  ...annotateRegisterEn,
+  ...drawingsPerSheetEn,
+  ...annotateScheduleEn,
   ...annotateWaitEn,
   ...annotatedIfcEn,
   ...annotationLabelFrameEn,

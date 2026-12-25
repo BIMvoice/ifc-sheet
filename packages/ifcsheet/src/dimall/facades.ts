@@ -12,6 +12,7 @@
  */
 
 import type { Pt } from '../draft-types.js';
+import { COATED } from './coats.js';
 import { boxOf, GRID_TOL, ringOfBox, unionBox, type Box } from './outline.js';
 import type { PlanPart } from './types.js';
 
@@ -45,6 +46,8 @@ export interface Facade {
   /** The extent along `u`. */
   s0: number;
   s1: number;
+  /** Where the facade is several runs on one line with something else between them (balcony recesses with a kitchen standing out between two of them): the end of each run and the start of the next. */
+  breaks?: [number, number][];
 }
 
 export interface FacadeContent {
@@ -86,15 +89,39 @@ export function facadesOf(loop: readonly Pt[]): Facade[] {
     runs.push({ u, n, D, s0: Math.min(sa, sb), s1: Math.max(sa, sb) });
   }
   const joined: Facade[] = [];
+  const pieces = new Map<Facade, Facade[]>();
   for (const r of runs) {
     const same = joined.find((f) => f.u.x === r.u.x && f.u.y === r.u.y && near(f.D, r.D, SHALLOW));
     if (same) {
       same.s0 = Math.min(same.s0, r.s0);
       same.s1 = Math.max(same.s1, r.s1);
       same.D = Math.max(same.D, r.D);
-    } else joined.push({ ...r });
+      pieces.get(same)!.push(r);
+    } else {
+      const f = { ...r };
+      joined.push(f);
+      pieces.set(f, [r]);
+    }
+  }
+  for (const f of joined) {
+    const breaks: [number, number][] = [];
+    let end = f.s0;
+    for (const r of pieces.get(f)!.sort((a, b) => a.s0 - b.s0)) {
+      if (r.s0 - end > MIN_RUN) breaks.push([end, r.s0]);
+      end = Math.max(end, r.s1);
+    }
+    if (breaks.length) f.breaks = breaks;
   }
   return joined;
+}
+
+/** The facade's breaks at the walls' own edges, which the outline's grid lines only average; one with no wall edge at it is left out. */
+export function breakEdges(f: Facade, walls: readonly Box[]): number[] {
+  const edges = walls.map((w) => inFacade(f, w)).filter((w) => w.d1 >= f.D - SHALLOW).flatMap((w) => [w.s0, w.s1]);
+  return (f.breaks ?? []).flat().flatMap((at) => {
+    const best = edges.reduce((a, s) => (Math.abs(s - at) < Math.abs(a - at) ? s : a), Infinity);
+    return Math.abs(best - at) <= LINE_TOL ? [best] : [];
+  });
 }
 
 /** `box` in a facade's coordinates. */
@@ -180,8 +207,8 @@ export function facadeEnds(f: Facade, walls: readonly Box[]): { s0: number; s1: 
   return { s0: Math.min(...starts), s1: Math.max(...ends) };
 }
 
-/** What lies on the facade `f`; `walls` and `openings` are the plan's parts (openings bridged). */
-export function contentOf(f: Facade, walls: readonly Box[], openings: readonly Opening[]): FacadeContent {
+/** What lies on the facade `f`; `walls` and `openings` are the plan's parts (openings bridged), `coats` the finishes on the walls (`splitCoats`): the facade can end on one, with its corner wall that much further in. */
+export function contentOf(f: Facade, walls: readonly Box[], openings: readonly Opening[], coats: readonly Box[] = []): FacadeContent {
   const c: FacadeContent = { openings: [], openingParts: [], endFaces: [], crossFaces: [], crossAxes: [] };
   const sd = walls.map((w) => inFacade(f, w));
   // The facade wall's thickness: the thickest wall lying along it with its outer face on it.
@@ -195,13 +222,19 @@ export function contentOf(f: Facade, walls: readonly Box[], openings: readonly O
       c.openingParts.push({ s0: Math.max(b.s0, f.s0), s1: Math.min(b.s1, f.s1), id: o.part.id });
     }
   }
+  const onCoats = coats.map((w) => inFacade(f, w));
+  const reach = (end: number) => (onCoats.some((w) => w.s1 - w.s0 < COATED && (near(w.s0, end) || near(w.s1, end))) ? COATED : TOUCH);
+  const [reach0, reach1] = [reach(f.s0), reach(f.s1)];
   for (const w of sd) {
     const thinInS = w.s1 - w.s0 < w.d1 - w.d0;
     if (!thinInS || w.d1 < f.D - depth - TOUCH || w.d1 > f.D + TOUCH || w.d0 > f.D - depth - 0.1) continue;
     if (w.s1 < f.s0 - TOUCH || w.s0 > f.s1 + TOUCH) continue;
-    if (w.s0 <= f.s0 + TOUCH) c.endFaces.push(w.s1);
-    else if (w.s1 >= f.s1 - TOUCH) c.endFaces.push(w.s0);
-    else c.crossFaces.push(w.s0, w.s1), c.crossAxes.push((w.s0 + w.s1) / 2);
+    if (w.s0 <= f.s0 + reach0) c.endFaces.push(w.s1);
+    else if (w.s1 >= f.s1 - reach1) c.endFaces.push(w.s0);
+    else {
+      c.crossFaces.push(w.s0, w.s1);
+      c.crossAxes.push((w.s0 + w.s1) / 2);
+    }
   }
   // A face inside a door or window is a plaster coat seen past its jamb: the span is the opening's.
   const inOpening = (s: number) => c.openingParts.some((o) => s > o.s0 + GRID_TOL && s < o.s1 - GRID_TOL);

@@ -24,18 +24,25 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { DraftEntity } from '@/drafting/types';
 import { useProjectStore } from '@/project/project-store';
 import { freshProjectId } from '@/project/view-defaults';
-import { annotateViews, type AnnotateProgress, type SetSummary, type TagParts, type ViewSummary } from '@bimvoice/ifcsheet';
+import { annotateViews, type AnnotateProgress, type PaperStep, type SetSummary as EngineSummary, type TagParts, type ViewSummary } from '@bimvoice/ifcsheet';
 import { commandsFor, type AnnotateChoices } from './choices';
 import { demandDrawings, waitForDrawing, type DrawingResult } from './drawing-demand';
 import { appReaders, type AnnotatableView } from './run-view';
+import { clearSectionHeads } from './section-heads';
+import { addAskedRegister, addMissingSchedule } from './schedule-sheet';
+import { makeRoomOnSheets, sheetsOf } from './sheet-room';
 
-export type { AnnotateProgress, SetSummary, ViewSummary };
+export type { AnnotateProgress, ViewSummary };
+/** What the run did to each view, the sheets it put on a larger paper to hold it, the door and window schedule's sheet it added, and the drawing register's when one was asked for (`added` false: the set had it). */
+export type SetSummary = EngineSummary & { papers?: PaperStep[]; schedule?: { number: string; name: string }; register?: { number: string; name: string; added: boolean } };
 
 export interface AnnotateRun {
   choices: AnnotateChoices;
   mode: 'undoable' | 'starting';
   /** Which labels TAGALL places (an annotation preset, #497); absent: every kind. */
   tagParts?: TagParts;
+  /** Also add the drawing register, on a sheet of its own; only a run on the whole set does. */
+  register?: boolean;
   /** Only these views (a preset applied to one plan); absent: every view of the right kind. */
   viewIds?: ReadonlySet<string>;
   /** Only the drafts this accepts are kept (labels for the new elements of a reload, #991); absent: all. */
@@ -81,7 +88,15 @@ export function targetViews(choices: AnnotateChoices, only?: ReadonlySet<string>
 }
 
 export async function annotateSet(run: AnnotateRun): Promise<SetSummary> {
-  const drawingOf = noticingWait(run.drawingOf ?? ((view, signal) => waitForDrawing(view.id, { signal })), run.onDrawingWait);
+  const made = run.drawingOf ?? ((view: { id: string }, signal?: AbortSignal) => waitForDrawing(view.id, { signal }));
+  // The drawings are kept to the end of the run: the sheets make room by what their drawings and annotation measure together.
+  const drawings = new Map<string, Drawing2D>();
+  const drawingOf = noticingWait(async (view, signal) => {
+    const result = await made(view, signal);
+    if (result.drawing) drawings.set(view.id, result.drawing);
+    return result;
+  }, run.onDrawingWait);
+  const before = useProjectStore.getState().drafts;
   const span = run.mode === 'undoable' ? openUndoSpan() : null;
   const draft = (change: () => void) => (span ? span.run(change) : runAsStartingState(change));
   const releases = new Map<string, () => void>();
@@ -111,7 +126,26 @@ export async function annotateSet(run: AnnotateRun): Promise<SetSummary> {
       // The view's drawing is let go, unless a tab or a sheet on the screen holds it.
       afterView: (view) => { releases.get(view.id)?.(); releases.delete(view.id); },
     });
-    return summary;
+    // The whole set, asked for by hand: a template's sheets are its rules', and a run on some views or for a reload's new elements adds no sheet.
+    const wholeSet = run.mode === 'undoable' && !run.viewIds && !run.keep && !run.signal?.aborted;
+    const askedRegister = (): Pick<SetSummary, 'register'> => {
+      let register: SetSummary['register'] | null = null;
+      if (wholeSet && run.register && !run.signal?.aborted) draft(() => { register = addAskedRegister(); });
+      return register ? { register } : {};
+    };
+    if (summary.added === 0) return { ...summary, ...askedRegister() };
+    // A sheet is laid out by all its drawings, so one beside an annotated view is asked for too.
+    const annotated = new Set(drawings.keys());
+    const beside = sheetsOf(annotated).flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId));
+    for (const view of useProjectStore.getState().views.filter(isAnnotatable)) {
+      if (run.signal?.aborted || !beside.includes(view.id) || drawings.has(view.id)) continue;
+      ask(view);
+      await drawingOf(view, run.signal);
+    }
+    let papers: PaperStep[] = [];
+    let schedule: SetSummary['schedule'] | null = null;
+    draft(() => { clearSectionHeads(drawings); papers = makeRoomOnSheets({ drawings, before, mayChangePaper: run.mode === 'undoable' && !run.viewIds }); if (wholeSet && !run.signal?.aborted) schedule = addMissingSchedule(run); });
+    return { ...summary, ...(papers.length > 0 ? { papers } : {}), ...(schedule ? { schedule } : {}), ...askedRegister() };
   } finally {
     for (const release of releases.values()) release();
     span?.close();

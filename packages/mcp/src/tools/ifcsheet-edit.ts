@@ -13,7 +13,7 @@
 
 import {
   DEFAULT_SCHEME, FIELD_PARAMS, SCHEME_PRESETS, SHEET_SCALES, drawingArea,
-  fitsScale, placeViewports, planRenumber, renumbered, scaleOn, sheetFields,
+  fitsOnSheet, placeViewports, planRenumber, renumbered, scaleOn, sheetFields,
   viewExtent, withViewHung,
   type ModelExtent, type NumberingScheme, type ProjectDocument, type ProjectSheet, type ProjectView,
 } from '@bimvoice/ifcsheet';
@@ -58,7 +58,7 @@ function laidOut(sheet: ProjectSheet, members: readonly ProjectView[], scale: nu
 /** The most detailed offered scale at which `members` fit `sheet`, as the words an agent can act on. */
 function fitAdvice(sheet: ProjectSheet, members: readonly ProjectView[], extent: ModelExtent): string {
   const sizes = members.map((v) => viewExtent(v, extent));
-  const fitting = SHEET_SCALES.find((s) => fitsScale(sizes, drawingArea(sheet), s));
+  const fitting = SHEET_SCALES.find((s) => fitsOnSheet(sizes, sheet, drawingArea(sheet), s));
   return fitting ? `The most detailed scale at which they fit is 1:${fitting}.` : 'They fit at no offered scale: use a larger sheet or fewer views.';
 }
 
@@ -113,7 +113,7 @@ export const ifcsheetPlaceView: Tool = {
       members.splice(slot ?? members.length, 0, view);
       const sizes = members.map((v) => viewExtent(v, extent));
       const use = scale ?? scaleOn(sizes, current, undefined, extent);
-      if (!fitsScale(sizes, drawingArea(current), use)) {
+      if (!fitsOnSheet(sizes, current, drawingArea(current), use)) {
         throw invalid(`${members.map((v) => v.name).join(', ')} do not fit sheet ${current.number} at 1:${use}. ${fitAdvice(current, members, extent)}`, { sheet: current.number, scale: use });
       }
       placedOn = laidOut(current, members, use, extent);
@@ -126,7 +126,7 @@ export const ifcsheetPlaceView: Tool = {
       if (scale !== undefined) {
         const members = viewsOn(placedOn).concat(view);
         const sizes = members.map((v) => viewExtent(v, extent));
-        if (!fitsScale(sizes, drawingArea(placedOn), scale)) {
+        if (!fitsOnSheet(sizes, placedOn, drawingArea(placedOn), scale)) {
           throw invalid(`${members.map((v) => v.name).join(', ')} do not fit sheet ${placedOn.number} at 1:${scale}. ${fitAdvice(placedOn, members, extent)} Name a larger sheet with sheet.`, { sheet: placedOn.number, scale });
         }
         placedOn = laidOut(placedOn, members, scale, extent);

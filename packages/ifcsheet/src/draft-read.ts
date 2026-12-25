@@ -58,7 +58,7 @@ function readAnnotation(v: Json, path: string): AnnotationShape | null {
       {
       const frame = asTextFrame(v.frame);
       if (v.frame !== undefined && !frame) fail(`${path}.frame`, `must be ${TEXT_FRAMES.slice(0, -1).join(', ')} or ${TEXT_FRAMES[TEXT_FRAMES.length - 1]}`);
-      return { type: 'text', p: pt('p'), text: v.text, height: readHeight(v, path), rotation: isNumber(v.rotation) ? v.rotation : 0, ...(frame ? { frame } : {}), ...(isObject(v.leader) ? { leader: readPt(v.leader, `${path}.leader`) } : {}), ...readLeaderEnd(v, path), ...storedAlign(asTextAlign(v.align)), ...readWidth(v, path) };
+      return { type: 'text', p: pt('p'), text: v.text, height: readHeight(v, path), rotation: isNumber(v.rotation) ? v.rotation : 0, ...(frame ? { frame } : {}), ...(isObject(v.leader) ? { leader: readPt(v.leader, `${path}.leader`) } : {}), ...readLeaderEnd(v, path), ...storedAlign(asTextAlign(v.align)), ...readWidth(v, path), ...(v.mask === true ? { mask: true as const } : {}) };
     }
     case 'leader':
       if (!Array.isArray(v.pts) || v.pts.length < 2 || !isString(v.text)) fail(path, 'must be a leader { pts, text }');
@@ -68,7 +68,7 @@ function readAnnotation(v: Json, path: string): AnnotationShape | null {
         type: 'dimension', variant: v.variant === 'linear' ? 'linear' : 'aligned', a: pt('a'), b: pt('b'), at: pt('at'),
         height: readHeight(v, path), ...(isString(v.text) ? { text: v.text } : {}),
         ...(isObject(v.textAt) ? { textAt: readPt(v.textAt, `${path}.textAt`) } : {}),
-        ...(v.upright === true && isObject(v.textAt) ? { upright: true as const } : {}),
+        ...(v.upright === true && isObject(v.textAt) ? { upright: true as const } : {}), ...(v.mask === true ? { mask: true as const } : {}),
       };
     case 'radial':
       if (!isNumber(v.r) || v.r <= 0) fail(`${path}.r`, 'must be a positive radius');
@@ -77,7 +77,7 @@ function readAnnotation(v: Json, path: string): AnnotationShape | null {
       return { type: 'angular', c: pt('c'), a: pt('a'), b: pt('b'), at: pt('at'), height: readHeight(v, path) };
     case 'level':
       if (!isNumber(v.value)) fail(`${path}.value`, 'must be a number');
-      return { type: 'level', p: pt('p'), value: v.value, height: readHeight(v, path), ...(v.ref === undefined ? {} : { ref: readLevelRef(v.ref, `${path}.ref`) }), ...(v.showName === true ? { showName: true as const } : {}) };
+      return { type: 'level', p: pt('p'), value: v.value, height: readHeight(v, path), ...(v.ref === undefined ? {} : { ref: readLevelRef(v.ref, `${path}.ref`) }), ...(v.showName === true ? { showName: true as const } : {}), ...(isNumber(v.parapet) ? { parapet: v.parapet } : {}) };
     case 'axis':
       if (!isString(v.label)) fail(`${path}.label`, 'must be a string');
       return {

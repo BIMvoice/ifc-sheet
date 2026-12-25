@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DRAGGED_FAULTS, DRAGGED_LEFT, dragFigures } from './annotated-faults.fixture.js';
 import { EXIT, run } from './cli.js';
 import { generateDefaultSet } from './default-set.js';
 import { DEFAULT_DRAFT_LAYER, annotateSetHeadless, openModel } from './headless.js';
@@ -45,13 +46,13 @@ describe.skipIf(missing !== null)('ifcsheet check-drawings --fix on a saved proj
     if (!set) throw new Error('FZK has no drawing set');
     const done = await annotateSetHeadless({ model, set, choices: (readAnnotateSpec('all', []) as { choices: never }).choices, existing: [], locale: sheetFormat('en', undefined) });
     const doc = set.document;
-    writeFileSync(file, `${JSON.stringify({ format: PROJECT_FILE_FORMAT, version: PROJECT_FILE_VERSION, name: 'FZK', views: doc.views, viewTemplates: doc.viewTemplates, titleBlock: doc.titleBlock, sheets: done.sheets, drafts: done.all, draftLayers: [DEFAULT_DRAFT_LAYER] }, null, 2)}\n`);
+    writeFileSync(file, `${JSON.stringify({ format: PROJECT_FILE_FORMAT, version: PROJECT_FILE_VERSION, name: 'FZK', views: doc.views, viewTemplates: doc.viewTemplates, titleBlock: doc.titleBlock, sheets: done.sheets, drafts: dragFigures(done.all), draftLayers: [DEFAULT_DRAFT_LAYER] }, null, 2)}\n`);
   }, 300_000);
 
   it('check, fix, check: the far figure is back on its line, the wall-outline fault stays, nothing new, one draft changed in the file', async () => {
     const first = await check(['--project', file]);
-    expect(first.report.counts.byKind).toEqual({ 'text-over-cut': 1, 'long-leader': 1 });
-    expect(first.report.faults.map((f) => [f.kind, f.safeFix])).toEqual([['text-over-cut', false], ['long-leader', true]]);
+    expect(first.report.counts.byKind).toEqual(DRAGGED_FAULTS);
+    expect(first.report.faults.map((f) => [f.kind, f.safeFix]).sort()).toEqual([['long-leader', true], ['text-over-cut', false]]);
     const bytes = readFileSync(file, 'utf8');
 
     const fixed = await check(['--project', file, '--fix']);
@@ -59,7 +60,7 @@ describe.skipIf(missing !== null)('ifcsheet check-drawings --fix on a saved proj
     expect(fixed.report.fix?.applied).toHaveLength(1);
     expect(fixed.report.fix?.applied[0].do).toBe('default-figure-place');
     expect(fixed.report.fix?.reverted).toEqual([]);
-    expect(fixed.report.counts.byKind).toEqual({ 'text-over-cut': 1 });
+    expect(fixed.report.counts.byKind).toEqual(DRAGGED_LEFT);
 
     const after = JSON.parse(readFileSync(file, 'utf8')) as { drafts: { id: string; shape: Record<string, unknown> }[] };
     const was = JSON.parse(bytes) as typeof after;
@@ -69,7 +70,7 @@ describe.skipIf(missing !== null)('ifcsheet check-drawings --fix on a saved proj
 
     // The saved file checks to what the fix reported, and a second --fix has nothing left to do.
     const second = await check(['--project', file]);
-    expect(second.report.counts.byKind).toEqual({ 'text-over-cut': 1 });
+    expect(second.report.counts.byKind).toEqual(DRAGGED_LEFT);
     const again = await check(['--project', file, '--fix']);
     expect(again.report.fix?.applied).toEqual([]);
     expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(after, null, 2) + '\n');

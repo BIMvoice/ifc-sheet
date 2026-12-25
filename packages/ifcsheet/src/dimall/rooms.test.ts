@@ -62,6 +62,18 @@ describe('room dimensions: the figures', () => {
     assert.ok(Math.abs(Math.min(a.x, c.x) - 0.3) < MM && Math.abs(Math.max(a.x, c.x) - 5.7) < MM);
   });
 
+  it('stands off a line across the room where there is space, and is drawn over it where there is none', () => {
+    const b = box(), rooms = [room('r1', 0.3, 0.3, 5.7, 4.2)];
+    const run = (acrossLines: { a: Pt; b: Pt }[]) => planRoomChains(b.parts, rooms, { textHeight: H, measure: tableMeasure, obstacles: [], acrossLines });
+    // A section's cut line down the middle of the room, where the width's figure stands otherwise.
+    const cut = { a: { x: 3, y: -1 }, b: { x: 3, y: 6 } }, over = (p: RoomPlan) => hit(figureBox(p, chainOf(p, 'r1', 'x')), { x0: 2.99, x1: 3.01, y0: -1, y1: 6 });
+    assert.ok(over(run([])), 'the figure stands on the line when it is not told of it');
+    assert.ok(!over(run([cut])));
+    // Lines all over the room: both dimensions are still drawn.
+    const dense = Array.from({ length: 28 }, (_, i) => ({ a: { x: 0.4 + i * 0.2, y: -1 }, b: { x: 0.5 + i * 0.2, y: 6 } }));
+    assert.equal(run(dense).dropped, 0);
+  });
+
   it('does not read the figure off the space: a space drawn to the wall axes still gives the clear size', () => {
     const b = box();
     const p = plan(b.parts, [room('r1', 0.15, 0.15, 5.85, 4.35)]);
@@ -279,5 +291,29 @@ describe('room dimensions: nothing is printed over anything', () => {
     const x = chainOf(p, 'r1', 'x');
     assert.ok(x >= 0);
     assert.ok(Math.abs(p.chains[x].a.y - 0.65) > 0.04, `line at y ${p.chains[x].a.y}`);
+  });
+});
+
+describe('room dimensions: where the line stands', () => {
+  const settings = { textHeight: H, measure: tableMeasure, obstacles: [] };
+  const rooms = [room('r1', 0.3, 0.3, 5.7, 4.2)];
+
+  it('stands apart from the wall beside it where the room has space, 3.5 mm at 1:100', () => {
+    const p = planRoomChains(box().parts, rooms, settings);
+    for (const c of p.chains) {
+      const off = c.dir === 'x' ? Math.min(c.a.y - 0.3, 4.2 - c.a.y) : Math.min(c.a.x - 0.3, 5.7 - c.a.x);
+      assert.ok(off >= 0.35 - MM, `${c.dir} stands ${off.toFixed(2)} from the wall`);
+    }
+  });
+
+  it('keeps free only the side the figure is written on when the style writes it above the line', () => {
+    // A room 0.9 m deep with a cupboard along the lower part: a figure above its line fits over it, one that may be on either side does not.
+    const parts = [part('wall', rect(0, 0, 6, 0.3)), part('wall', rect(0, 1.2, 6, 1.5)), part('wall', rect(0, 0.3, 0.3, 1.2)), part('wall', rect(5.7, 0.3, 6, 1.2))];
+    const narrow = [room('n', 0.3, 0.3, 5.7, 1.2)];
+    const cupboard = [{ x0: 0.3, y0: 0.75, x1: 5.7, y1: 1.2 }];
+    const either = planRoomChains(parts, narrow, { ...settings, obstacles: cupboard });
+    const above = planRoomChains(parts, narrow, { ...settings, obstacles: cupboard, figureAbove: true });
+    assert.equal(chainOf(either, 'n', 'x'), -1);
+    assert.ok(chainOf(above, 'n', 'x') >= 0);
   });
 });

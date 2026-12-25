@@ -52,6 +52,8 @@ export const ENGINE_NAMES_EN = {
   'names.sheet.sections': 'Sections',
   'names.sheet.sectionsN': 'Sections {n}',
   'names.sheet.schedules': 'Schedules',
+  'names.sheet.joinery': 'Door and window schedule',
+  'names.sheet.register': 'Drawing register',
   'names.view.plan': 'Plan',
   'names.view.site': 'Site plan',
   // The discipline plans under "Add a drawing": the name before the level.
@@ -100,6 +102,8 @@ export const ENGINE_NAMES_RO: Record<EngineNameKey, string> = {
   'names.sheet.sections': 'Secțiuni',
   'names.sheet.sectionsN': 'Secțiuni {n}',
   'names.sheet.schedules': 'Tabele',
+  'names.sheet.joinery': 'Tabel de tâmplărie (uși și ferestre)',
+  'names.sheet.register': 'Registru de desene',
   'names.view.plan': 'Plan',
   'names.view.site': 'Plan de situație',
   'names.view.structural': 'Plan de structură',

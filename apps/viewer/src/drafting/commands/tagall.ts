@@ -20,6 +20,7 @@ import { tagAllInputsOf } from '@/tagall/plan';
 import { getLocale } from '@/i18n';
 import { MARK_TYPE_ID, ROOM_TYPE_ID, TAGALL_TYPES, planTagAll, type TagAllInputs, type TagParts } from '@bimvoice/ifcsheet';
 import { placeAllStep, placePlanned, type PlannedPlacement } from './place-all';
+import { acrossLinesOf } from './across-lines';
 import type { DraftCommandDef, DraftContext } from './types';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 
@@ -42,7 +43,7 @@ export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: Tag
   return tagAllInputsOf({
     onPlan,
     elements: onPlan ? drawn : [],
-    ...(onPlan ? {} : { cutElements: drawn.filter((e) => e.cut) }),
+    ...(onPlan ? { acrossLines: acrossLinesOf(ctx) } : { cutElements: drawn.filter((e) => e.cut), seenLines: (ctx.planLines?.() ?? []).filter((l) => !l.unseen) }),
     targets: labelTargets(drawn),
     rooms: ctx.rooms(),
     existing: ctx.entities(),

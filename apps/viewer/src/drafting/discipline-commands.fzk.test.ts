@@ -143,7 +143,8 @@ describe('the one-action commands on a discipline plan of FZK-Haus', { skip: pla
   }
 
   it('DIMALL: a floor plan is dimensioned round its walls, a structural plan that draws no wall is not', async () => {
-    assert.equal((await dimAll(add(floorPlan))).length, 56);
+    // 56 round the walls and 10 in the rooms: 9 until a room's name could step aside for a dimension (`room-labels.ts`). There were none in the rooms while a dashed line kept every figure out of one.
+    assert.equal((await dimAll(add(floorPlan))).length, 66);
     assert.equal((await dimAll(add(() => disciplineViewFor('structural', ground(), [])))).length, 0);
   });
 

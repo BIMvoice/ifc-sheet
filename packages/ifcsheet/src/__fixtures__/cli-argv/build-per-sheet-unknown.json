@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "s.pdf",
+  "--per-sheet",
+  "four"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build --per-sheet is one of two, fit.\n"
+}

@@ -20,7 +20,9 @@ import { drawingAreaIn, frameOf, type Rect } from './sheet-frame.js';
 import { templateFields } from './sheet-templates.js';
 import { fitViewportBox, SHEET_SCALES } from './viewport-fit.js';
 import { freshProjectId } from './ids.js';
+import { packedRows, type DrawingsPerSheet } from './set-pack.js';
 import { setLayout } from './set-split.js';
+import { fitsOnSheet, gridPlaces } from './sheet-grid.js';
 import { viewCentre } from './view-centre.js';
 import { squareAcross, viewTurn, type SquareFrame } from './plan-orientation.js';
 import { facadeLength } from './square-elevation.js';
@@ -62,9 +64,12 @@ export interface ModelExtent {
 export type SetGroup = 'plans' | 'elevations' | 'sections' | 'interiors' | 'schedules';
 
 /** What the drawing area depends on: a paper (landscape, the default frame), or a sheet's own paper, orientation and frame. */
-export type SheetLayout = Paper | Pick<ProjectSheet, 'paper' | 'orientation' | 'frame'>;
+export type SheetLayout = Paper | Pick<ProjectSheet, 'paper' | 'orientation' | 'frame' | 'columns'>;
 
-const isSheetLike = (l: SheetLayout): l is Pick<ProjectSheet, 'paper' | 'orientation' | 'frame'> => typeof l === 'object' && !('kind' in l);
+const isSheetLike = (l: SheetLayout): l is Pick<ProjectSheet, 'paper' | 'orientation' | 'frame' | 'columns'> => typeof l === 'object' && !('kind' in l);
+
+/** How many drawings a sheet's grid has across (`sheet-grid.ts`); undefined for a sheet laid out as a row or a column. */
+const columnsOf = (l: SheetLayout): number | undefined => (isSheetLike(l) ? l.columns : undefined);
 
 /** The paper, orientation and frame a new sheet starts with: the template's, else `paper` in landscape. */
 function startOf(template: SheetTemplate | undefined, paper: PaperSize): Pick<ProjectSheet, 'paper' | 'orientation' | 'frame' | 'templateId'> {
@@ -168,11 +173,13 @@ export function choosePaper(rows: readonly (readonly { w: number; h: number }[])
 export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | ProjectView)[], sizes: readonly { w: number; h: number; titleRoom?: number }[], scale: number, layout: SheetLayout = SET_PAPER, extent?: ModelExtent | null): SheetViewport[] {
   const area = drawingArea(layout);
   const k = 1000 / scale;
-  const fit = rowFit(sizes, area, scale);
+  const columns = columnsOf(layout);
+  const fit = columns ? null : rowFit(sizes, area, scale);
   const gap = fit?.gap ?? GAP_MM;
   const make = (view: Pick<ProjectView, 'id'> | ProjectView, x: number, y: number): SheetViewport => ({
     id: freshProjectId('viewport'), viewId: view.id, x, y, scale, width: 0, height: 0, center: extent && 'kind' in view ? viewCentre(view, extent) : null,
   });
+  if (columns) return gridPlaces(sizes, area, scale, columns).map((at, i) => make(views[i], at.x, at.y));
   if ((fit?.arrangement ?? arrangementOf(area)) === 'column') {
     const heights = sizes.map((s) => s.h * k + titleRoomOf(s));
     const total = heights.reduce((a, b) => a + b, 0) + gap * Math.max(0, views.length - 1);
@@ -213,7 +220,7 @@ export function placeViewports(views: readonly (Pick<ProjectView, 'id'> | Projec
 export function scaleOn(sizes: readonly { w: number; h: number }[], layout: SheetLayout, preferred?: number, extent?: ModelExtent): number {
   const area = drawingArea(layout);
   const first = [...(preferred ? [preferred] : []), ...(extent && isSmallModel(extent) ? SMALL_MODEL_SCALES : [])];
-  return first.find((scale) => fitsScale(sizes, area, scale)) ?? fittingScale(sizes, area);
+  return [...first, ...SET_SCALES, ...FALLBACK_SCALES].find((scale) => fitsOnSheet(sizes, { columns: columnsOf(layout) }, area, scale)) ?? FALLBACK_SCALES[FALLBACK_SCALES.length - 1];
 }
 
 const ELEVATION_PAIRS: { directions: ElevationDirection[]; name: EngineNameKey }[] = [
@@ -235,6 +242,8 @@ export interface SetInput {
   templates?: Partial<Record<TemplateSeries, SheetTemplate>>;
   /** The project's numbering; today's A-101 style when absent. */
   scheme?: NumberingScheme;
+  /** How many drawings a sheet holds; absent: two. */
+  perSheet?: DrawingsPerSheet;
 }
 
 /** One sheet of the set to be: its group, name and the drawings it holds. */
@@ -275,7 +284,7 @@ export function groupsThatDoNotFit(views: readonly ProjectView[], extent: ModelE
  * with nothing to show makes no sheet. Each sheet records the group it
  * belongs to (`series`) and is numbered by the project's scheme.
  */
-export function buildDrawingSet({ views, extent, now = Date.now(), templates = {}, scheme = DEFAULT_SCHEME }: SetInput): ProjectSheet[] {
+export function buildDrawingSet({ views, extent, now = Date.now(), templates = {}, scheme = DEFAULT_SCHEME, perSheet = 'two' }: SetInput): ProjectSheet[] {
   const { rows, papers } = setLayout(setRows(views), extent);
   const laid = rows.map((row) => {
     const start = startOf(templates[row.group], papers.get(row.group)?.paper ?? SET_PAPER);
@@ -285,7 +294,8 @@ export function buildDrawingSet({ views, extent, now = Date.now(), templates = {
   // Scales count up as they get coarser, so the largest number is the worst case.
   const shared = new Map<SetGroup, number>();
   for (const { group, own } of laid) shared.set(group, Math.max(shared.get(group) ?? 0, own));
-  const sheets = laid.map(({ group, name, members, start, sizes }) => ({
+  const put = perSheet === 'fit' ? packedRows(laid, shared, extent, new Set(laid.flatMap((r) => (templates[r.group] ? [r.group] : [])))) : laid;
+  const sheets = put.map(({ group, name, members, start, sizes }) => ({
     id: freshProjectId('sheet'), number: '', series: group, name, createdAt: now, ...start,
     viewports: placeViewports(members, sizes, shared.get(group) ?? scaleOn(sizes, start, undefined, extent), start, extent),
   }));

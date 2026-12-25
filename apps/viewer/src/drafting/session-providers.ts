@@ -14,7 +14,7 @@ import type { PlanPart } from '@bimvoice/ifcsheet';
 import type { RoomOfPlan } from '@bimvoice/ifcsheet';
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { ProjectView } from '@/project/types';
-import type { ModelLinePick } from './commands/types';
+import type { ModelLinePick, PlanLine } from './commands/types';
 import type { ElementBox } from './dimension-anchor';
 import type { LevelResolver } from './level-mark';
 import type { ViewInputs } from './view-inputs';
@@ -131,11 +131,11 @@ export function setPlanObstaclesProvider(provider: (() => Box[]) | null): void {
 export const planObstaclesOf = (): Box[] => planObstaclesProvider();
 
 /** The lines the plan in front's drawing carries, for the room dimensions of DIMALL. */
-let planLinesProvider: () => { a: Pt; b: Pt }[] = () => [];
-export function setPlanLinesProvider(provider: (() => { a: Pt; b: Pt }[]) | null): void {
+let planLinesProvider: () => PlanLine[] = () => [];
+export function setPlanLinesProvider(provider: (() => PlanLine[]) | null): void {
   planLinesProvider = provider ?? (() => []);
 }
-export const planLinesOf = (): { a: Pt; b: Pt }[] => planLinesProvider();
+export const planLinesOf = (): PlanLine[] => planLinesProvider();
 
 /** The cut faces of the drawing in front, by element and material (HATCH JOINED, MATERIAL; #985). */
 let cutFacesProvider: () => CutFace[] = () => [];

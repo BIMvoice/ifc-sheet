@@ -16,7 +16,7 @@
  */
 
 import { boxOfPoints } from './drawing-check-geometry.js';
-import { entryOf, longLeader, markWithoutFigure, outsideFrame, overNeighbourDrawing, overTitleBlock, textOverCut, textOverDimensionLine, textOverText, textTooSmall, type SheetScene } from './drawing-check-rules.js';
+import { entryOf, longLeader, markWithoutFigure, outsideFrame, overNeighbourDrawing, overTitleBlock, textOverCut, textOverDimensionLine, textOverLevelLine, textOverText, textTooSmall, type SheetScene } from './drawing-check-rules.js';
 import { fixOf, textMover } from './drawing-fix-place.js';
 import { DEFAULT_MAX_LEADER_MM, DEFAULT_MIN_TEXT_MM, DRAWING_FAULT_KINDS, SEVERITY_OF, type DrawingCheckOptions, type DrawingFault, type FoundFault } from './drawing-check-types.js';
 import type { SheetGraphic } from './sheet-graphic.js';
@@ -40,13 +40,13 @@ const sortKey = (f: DrawingFault): string => f.items.map((i) => `${i.text ?? ''}
 export function checkSheet(sheet: SheetGraphic, options: DrawingCheckOptions = {}): DrawingFault[] {
   const scene = sceneOf(sheet);
   const found: FoundFault[] = [
-    ...textOverText(scene), ...textOverDimensionLine(scene), ...textOverCut(scene), ...overNeighbourDrawing(scene), ...outsideFrame(scene), ...overTitleBlock(scene),
+    ...textOverText(scene), ...textOverDimensionLine(scene), ...textOverLevelLine(scene), ...textOverCut(scene), ...overNeighbourDrawing(scene), ...outsideFrame(scene), ...overTitleBlock(scene),
     ...markWithoutFigure(scene), ...longLeader(scene, options.maxLeaderMm ?? DEFAULT_MAX_LEADER_MM), ...textTooSmall(scene, options.minTextMm ?? DEFAULT_MIN_TEXT_MM),
   ];
   const moveOf = textMover(scene);
   return found
     .map((f): DrawingFault => {
-      const fix = fixOf(f, moveOf);
+      const fix = fixOf(f, moveOf, scene.texts);
       return { sheet: sheet.number, sheetId: sheet.sheetId, severity: SEVERITY_OF[f.kind], safeFix: fix !== undefined, ...f, ...(fix ? { fix } : {}) };
     })
     .sort((a, b) => DRAWING_FAULT_KINDS.indexOf(a.kind) - DRAWING_FAULT_KINDS.indexOf(b.kind) || a.at.y - b.at.y || a.at.x - b.at.x || (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0));

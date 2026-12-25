@@ -34,6 +34,8 @@ export interface DimensionSettings {
   textHeight: number;
   /** Boxes of what the view already carries beyond the walls (tags with their leaders, notes), drawing space: the strings stand beyond the ones in front of their facade. */
   clear?: readonly { x0: number; y0: number; x1: number; y1: number }[];
+  /** The lines the plan draws, solid and dashed: a string stands beyond the balcony, canopy or steps its line would cross (`past-lines.ts`). */
+  lines?: readonly { a: Pt; b: Pt }[];
 }
 
 export type StringKind = 'inner' | 'middle' | 'overall';

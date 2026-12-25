@@ -63,6 +63,23 @@ describe('layoutLabels', () => {
     assert.ok(Math.abs(p.centre.x - 5) < 1e-9, 'centred along it');
   });
 
+  it('with no free place, stands close to other elements rather than over another label of the run', () => {
+    // A pane shut in by two layers on every side: each place is too near two of them but the one above it, where the tag of the pane drawn before it stands.
+    const pane = wallAt('p', 0, 0, 0.2, 0.1);
+    const near = ['a', 'b'].flatMap((k) => [
+      wallAt(`l${k}`, -4, -0.6, -0.7, 0.73), wallAt(`r${k}`, 0.9, -0.6, 4, 0.73),
+      ...[-4, 0].flatMap((x) => [wallAt(`u${x}${k}`, x, 0.73, x + 4, 3), wallAt(`d${x}${k}`, x, -3, x + 4, -0.6)]),
+    ]);
+    const same: LayoutElement = { ...pane, id: 'q' }, places = { preferred: [{ x: 0.1, y: 0.45 }, { x: 0.1, y: -0.35 }] };
+    const out = layoutLabels([{ ...item(pane), ...places }, { ...item(same), ...places }], scene([pane, ...near]));
+    assert.deepEqual([out.get('p')!.free, out.get('q')!.free], [true, false]);
+    assert.ok(!rectsOverlap(rectOf(out.get('p')!.centre), rectOf(out.get('q')!.centre)), 'off the other tag');
+    // The same where a room's name stands in that place.
+    const name = rectOf(places.preferred[0]);
+    const alone = layoutLabels([{ ...item(pane), ...places }], { ...scene([pane, ...near], [name]), names: [name] }).get('p')!;
+    assert.ok(!alone.free && !rectsOverlap(rectOf(alone.centre), name), 'off the name');
+  });
+
   it('keeps two labels apart that would otherwise meet: two walls end to end with labels wider than each', () => {
     const a = wallAt('a', 0, 0, 5, 0.2), b = wallAt('b', 5, 0, 10, 0.2);
     const out = layoutLabels([item(a, 7, 0.6), item(b, 7, 0.6)], scene([a, b]));

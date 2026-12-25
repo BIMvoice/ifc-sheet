@@ -18,6 +18,7 @@
 
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
 import { generateDefaultSet } from './default-set.js';
+import type { DrawingsPerSheet } from './set-pack.js';
 import { resolveLanguage } from './cli-language.js';
 import { buildStandard, withTitleBlock, type BuildStandard } from './cli-standard.js';
 import { annotateSetHeadless, annotationsOf } from './annotate/headless.js';
@@ -77,6 +78,8 @@ export interface DrawForCheckInput {
   tagAllTypes?: CheckProject['tagAllTypes'];
   /** Annotate the set first (`ifcsheet check-drawings --annotate`). */
   annotate?: AnnotateSpec;
+  /** How many drawings a sheet of a starting set holds (`ifcsheet check-drawings --per-sheet`). */
+  perSheet?: DrawingsPerSheet;
   language: NameLanguage;
   standard: BuildStandard;
   /** What the project holds that the sheets do not print yet. */
@@ -86,11 +89,11 @@ export interface DrawForCheckInput {
 }
 
 /** The sheets as `build` draws them; null when the model has no geometry to lay a set out on. */
-export async function drawForCheck({ model, joined, modelName, project, tagAllTypes, annotate, language, standard, onLeftOut, turn }: DrawForCheckInput): Promise<DrawnForCheck | null> {
+export async function drawForCheck({ model, joined, modelName, project, tagAllTypes, annotate, perSheet, language, standard, onLeftOut, turn }: DrawForCheckInput): Promise<DrawnForCheck | null> {
   // What the set is laid out on and cut from: the models joined, else the one model.
   const drawnFrom = joined?.whole ?? model;
   const own = project ? projectSetOf({ ...project }, drawnFrom) : null;
-  const generated = own ?? generateDefaultSet(drawnFrom, { ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
+  const generated = own ?? generateDefaultSet(drawnFrom, { ...(perSheet ? { perSheet } : {}), ...(standard.sheetNumbering ? { scheme: standard.sheetNumbering } : {}), language });
   const set = generated && withTitleBlock(generated, standard);
   if (!set) return null;
   const typed = withTypedProjectName(set.document.titleBlock, undefined);

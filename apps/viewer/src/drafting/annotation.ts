@@ -12,7 +12,7 @@
 import { nearestOnShape, shapeBounds } from './curves';
 import { placeSymbol as placeLevelMark } from './level-mark';
 import { mirrorShape, rotateShape, translateShape } from './transform';
-import { findSymbol, missingSymbolMark, placeSymbol, axisLayout as engineAxisLayout, dimensionLayout as engineDimensionLayout, formatLength, formatLevel, textBoxOf, textLeaderOf, withWrapWidth, wrapHandleOf, wrapWidthAt, wrapWidthOf, type DimensionLayout, type LayoutOptions, type TextAlign } from '@bimvoice/ifcsheet';
+import { findSymbol, missingSymbolMark, placeSymbol, axisLayout as engineAxisLayout, dimensionLayout as engineDimensionLayout, formatLength, formatLevel, levelLabel, textBoxOf, textLeaderOf, withWrapWidth, wrapHandleOf, wrapWidthAt, wrapWidthOf, type DimensionLayout, type LayoutOptions, type TextAlign } from '@bimvoice/ifcsheet';
 import { add, mirrorPt, rotatePt } from './vec';
 import { leaderTextRight } from './leader-segments';
 import { textBlock, type TextFrame } from './text-block';
@@ -48,16 +48,10 @@ export function setAnnotationScreenUp(sign: 1 | -1): void {
  * put the session's back. Anything derived from an entity's text box (a
  * leader's tip, a section symbol's letter) is measured with this, so it comes
  * out the same whichever view the session happens to be looking at: on a page
- * that has just opened a project, none.
+ * that has just opened a project, none. `right` is the view's screen-right sign (-1: a side view, mirrored).
  */
-export function withAnnotationScreenUp<T>(sign: 1 | -1, fn: () => T): T {
-  const was = screenUp;
-  screenUp = sign;
-  try {
-    return fn();
-  } finally {
-    screenUp = was;
-  }
+export function withAnnotationScreenUp<T>(sign: 1 | -1, fn: () => T, right: 1 | -1 = 1): T {
+  return withAnnotationFrame(sign, right, fn);
 }
 
 /** Which way drawing x runs on screen for the view being annotated (-1: mirrored, as in a side view). */
@@ -84,13 +78,13 @@ export { HATCH_UNIT_M } from '@bimvoice/ifcsheet';
  * The leader a text carries, drawing coordinates: from the edge of its frame to the tip on the element (the engine's `textLeaderOf`,
  * which the PDF of `ifcsheet build` places it with). `up` is the screen-up of the view the text is in (default: the view being annotated).
  */
-export function textLeader(shape: Extract<AnnotationShape, { type: 'text' }>, up: 1 | -1 = screenUp): { from: Pt; tip: Pt } | null {
-  return textLeaderOf(shape, up, textWidthEm);
+export function textLeader(shape: Extract<AnnotationShape, { type: 'text' }>, up: 1 | -1 = screenUp, right: 1 | -1 = screenRight): { from: Pt; tip: Pt } | null {
+  return textLeaderOf(shape, up, textWidthEm, right);
 }
 
-/** A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977; `wrap`: the width it wraps in, text heights, #978). */
-export function textBox(p: Pt, text: string, height: number, rotation: number, frame?: TextFrame, anchor?: TextAlign, wrap?: number): Pt[] {
-  return textBoxOf(p, text, height, rotation, frame, screenUp, textWidthEm, anchor, wrap);
+/** A text box's corners (frame included), as the text block lays it out about `p` (`anchor`: the point of the block it is, #977; `wrap`: the width it wraps in, text heights, #978; `right`: the view's screen-right sign, for a text shape on a side view). */
+export function textBox(p: Pt, text: string, height: number, rotation: number, frame?: TextFrame, anchor?: TextAlign, wrap?: number, right: 1 | -1 = 1): Pt[] {
+  return textBoxOf(p, text, height, rotation, frame, screenUp, textWidthEm, anchor, wrap, right);
 }
 
 type TextShape = Extract<AnnotationShape, { type: 'text' }>;
@@ -136,7 +130,7 @@ export function entitySkeleton(shape: EntityShape): DraftShape[] {
   if (isGeometry(shape)) return [shape];
   switch (shape.type) {
     case 'text': {
-      const box: DraftShape = { type: 'polyline', pts: textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align, wrapWidthOf(shape)), closed: true };
+      const box: DraftShape = { type: 'polyline', pts: textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align, wrapWidthOf(shape), screenRight), closed: true };
       const line = textLeader(shape);
       return line ? [box, { type: 'polyline', pts: [line.from, line.tip], closed: false }] : [box];
     }
@@ -153,6 +147,10 @@ export function entitySkeleton(shape: EntityShape): DraftShape[] {
       return [
         { type: 'polyline', pts: [shape.p, { x: shape.p.x - shape.height, y: shape.p.y + h }, { x: shape.p.x + shape.height, y: shape.p.y + h }], closed: true },
         { type: 'line', a: shape.p, b: { x: shape.p.x + shape.height * 5, y: shape.p.y } },
+        // The words after the figure run past the line, so a sheet's frame that did not count them cut them off (`levelLabel`, in English, the longer).
+        ...(shape.storeyName || shape.parapet !== undefined
+          ? [{ type: 'polyline' as const, pts: textBox({ x: shape.p.x + shape.height * 1.3 * screenRight, y: shape.p.y + h * 1.15 }, levelLabel('en', shape), shape.height, 0), closed: true }]
+          : []),
       ];
     }
     case 'symbol': {

@@ -11,6 +11,7 @@
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { Pt } from '../draft-types.js';
+import { isBelowGround } from '../ground.js';
 import { convexHull } from './label-geometry.js';
 
 export type DrawingForLabels = Pick<Drawing2D, 'cutPolygons' | 'projectionPolygons' | 'lines'>;
@@ -105,3 +106,17 @@ export function viewElements(drawing: DrawingForLabels): ViewElement[] {
     })),
   ].sort((a, b) => a.renderId - b.renderId);
 }
+
+/** Whether a section or an elevation shows the line: what is below the ground too, dashed; no hidden line and no space's. */
+export const isSeenLine = (l: Drawing2D['lines'][number]): boolean => (l.visibility !== 'hidden' || isBelowGround(l)) && !/^ifcspace$/i.test(l.ifcType);
+
+/** Whether a plan draws the line dashed: an edge hidden or over the cut (a roof's outline), no space's. */
+export const isDashedLine = (l: Drawing2D['lines'][number]): boolean => l.visibility === 'hidden' && !/^ifcspace$/i.test(l.ifcType);
+
+/** The lines a plan draws dashed, as segments. */
+export const dashedLinesOf = (drawing: Pick<Drawing2D, 'lines'>): { a: Pt; b: Pt }[] =>
+  drawing.lines.filter(isDashedLine).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } }));
+
+/** The lines a section or an elevation shows, as segments. */
+export const seenLinesOf = (drawing: Pick<Drawing2D, 'lines'>): { a: Pt; b: Pt }[] =>
+  drawing.lines.filter(isSeenLine).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } }));

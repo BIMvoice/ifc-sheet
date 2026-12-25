@@ -20,12 +20,13 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { PaperSize, ProjectDocument, ProjectSheet, SheetViewport } from './document.js';
 import type { DraftEntity } from './draft-types.js';
-import { GAP_MM, SET_PAPERS, TITLE_ROOM_MM, drawingArea, placeViewports, sheetGroup, viewExtent, type ModelExtent } from './drawing-set.js';
+import { GAP_MM, SET_PAPERS, TITLE_ROOM_MM, drawingArea, placeViewports, sheetGroup, type ModelExtent } from './drawing-set.js';
 import { viewportAnnotations, type SheetAnnotations } from './sheet-annotations.js';
 import { crossRefAnnotations } from './sheet-cross-refs.js';
 import { membersOf, sheetIsAsLaid } from './sheet-relayout.js';
 import { printedPaperBoxes, type PaperBox } from './title-clear.js';
 import { paperSigns, unionBox, viewportRoom } from './viewport-room.js';
+import { slotOf } from './viewport-slot.js';
 
 /** Paper millimetres kept between the annotation of one drawing and the next drawing, where there is no room for the layout's own gap. */
 export const ANNOTATION_CLEAR_MM = 5;
@@ -111,6 +112,24 @@ function together(spans: readonly Span[], lo: number, hi: number): { shift: numb
   return { shift: from < lo ? lo - from : to > hi ? hi - to : 0, need };
 }
 
+/** `spaced` for a sheet whose drawings stand in a grid: its columns moved apart across the area and its rows up and down it, each as one, so what stood in line still does. */
+function spacedGrid(sheet: ProjectSheet, columns: number, boxes: readonly PaperBox[]): { sheet: ProjectSheet; tight: TightSheet[] } {
+  const area = drawingArea(sheet);
+  const tight: TightSheet[] = [];
+  const shiftsOf = (direction: TightSheet['direction'], lineOf: (i: number) => number, span: (b: PaperBox) => Span, lo: number, room: number): number[] => {
+    const lines: Span[] = [];
+    boxes.forEach((b, i) => { const [line, s] = [lineOf(i), span(b)], had = lines[line]; lines[line] = had ? { lo: Math.min(had.lo, s.lo), hi: Math.max(had.hi, s.hi) } : s; });
+    if (clear(lines, lo, lo + room)) return lines.map(() => 0);
+    const { shifts, need } = apart(lines, lo, lo + room);
+    if (need > room + SAME_PLACE_MM) tight.push({ sheet: sheet.number, direction, need, room });
+    return shifts;
+  };
+  const across = shiftsOf('across', (i) => i % columns, (b) => ({ lo: b.x0, hi: b.x1 }), area.x, area.w);
+  const up = shiftsOf('up', (i) => Math.floor(i / columns), (b) => ({ lo: b.y0, hi: b.y1 }), area.y, area.h);
+  if ([...across, ...up].every((s) => s === 0)) return { sheet, tight };
+  return { sheet: { ...sheet, viewports: (sheet.viewports ?? []).map((vp, i) => ({ ...vp, x: vp.x + across[i % columns], y: vp.y + up[Math.floor(i / columns)] })) }, tight };
+}
+
 /** `sheet`, standing as the layout left it, with room for what `drafts` print. */
 function spaced(sheet: ProjectSheet, input: AnnotationLayoutInput, drafts: readonly DraftEntity[]): { sheet: ProjectSheet; tight: TightSheet[] } {
   const vps = sheet.viewports ?? [];
@@ -118,6 +137,7 @@ function spaced(sheet: ProjectSheet, input: AnnotationLayoutInput, drafts: reado
   const annotations = { ...input.annotations, drafts };
   const boxes = vps.map((vp) => filled(vp, sheet, input, annotations));
   if (boxes.some((b) => b === null)) return { sheet, tight: [] };
+  if (sheet.columns) return spacedGrid(sheet, sheet.columns, boxes.flatMap((b) => b ?? []));
   const area = drawingArea(sheet);
   const xs = boxes.map((b): Span => ({ lo: b!.x0, hi: b!.x1 }));
   const ys = boxes.map((b): Span => ({ lo: b!.y0, hi: b!.y1 }));
@@ -148,7 +168,7 @@ function asLaid(sheet: ProjectSheet, input: AnnotationLayoutInput, paper = sheet
   const vps = sheet.viewports ?? [];
   if (!members) return null;
   const on = paper === sheet.paper ? sheet : { ...sheet, paper };
-  const places = placeViewports(members, members.map((v) => viewExtent(v, extent)), vps[0].scale, on, extent);
+  const places = placeViewports(members, members.map((v, i) => slotOf(vps[i], v, extent)), vps[0].scale, on, extent);
   const laid = { ...on, viewports: vps.map((vp, i) => ({ ...vp, x: places[i].x, y: places[i].y })) };
   return sheetIsAsLaid(laid, views, extent) ? laid : null;
 }

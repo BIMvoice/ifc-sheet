@@ -13,8 +13,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { annotationRects } from '../dimall/annotation-rects.js';
-import { textBoxIn, tableMeasure } from '../dimall/measure.js';
+import { figureBoxIn, tableMeasure } from '../dimall/measure.js';
 import { dimensionLayout } from '../dimension-figure.js';
+import { AXIS_NAME, annotationFrameOf } from '../drawing-frame.js';
 import { generateDefaultSet, type DefaultSet } from '../default-set.js';
 import type { DraftEntity } from '../draft-types.js';
 import { markIndex } from '../element-mark.js';
@@ -59,12 +60,17 @@ describe.skipIf(missing !== null)('annotateSetHeadless matches the app on AC20-F
   });
 
   it('keeps every label clear of the labels and dimension figures placed with it', () => {
-    const rectsOf = annotationRects(tableMeasure);
+    // Each view measured in its own frame, as it is annotated and printed: a side view is mirrored.
+    const measures = new Map(set.document.views.flatMap((v) => {
+      const plane = sectionConfigFor(v, set.levels, model.extent!)?.plane; // None for a view that cuts nothing: it has no labels.
+      return plane ? [[v.id, { ...tableMeasure, frame: annotationFrameOf(AXIS_NAME[plane.axis]) }] as const] : [];
+    }));
     // A dimension's figure is the box of its printed value; the span of its lines is not a place a label may not be.
     const boxOf = (d: DraftEntity) => {
-      if (d.shape.type !== 'dimension') return rectsOf([d])[0]!;
-      const layout = dimensionLayout(d.shape, {}, tableMeasure.frame, tableMeasure.widthOf);
-      const pts = textBoxIn(tableMeasure, layout.textAt, layout.label, d.shape.height, layout.textAngle);
+      const measure = measures.get(d.viewId)!;
+      if (d.shape.type !== 'dimension') return annotationRects(measure)([d])[0]!;
+      const layout = dimensionLayout(d.shape, {}, measure.frame, measure.widthOf);
+      const pts = figureBoxIn(measure, layout, d.shape.height);
       return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
     };
     const name = (d: DraftEntity) => (d.shape.type === 'text' ? d.shape.text : 'dimension');
@@ -111,7 +117,7 @@ describe.skipIf(missing !== null)('annotateSetHeadless matches the app on AC20-F
     const figure = (d: DraftEntity) => {
       if (d.shape.type !== 'dimension') return rectsOf([d])[0]!;
       const layout = dimensionLayout(d.shape, {}, tableMeasure.frame, tableMeasure.widthOf);
-      const pts = textBoxIn(tableMeasure, layout.textAt, layout.label, d.shape.height, layout.textAngle);
+      const pts = figureBoxIn(tableMeasure, layout, d.shape.height);
       return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
     };
     const sources = { live: { dataStore: model.dataStore!, view: null }, project: { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING } };

@@ -31,7 +31,7 @@ import { growRect, nearestOnRing, rectAround, rectHitsRing, rectsOverlap, ringBo
 import { RectIndex } from '../labels/rect-index.js';
 import { leaderStart, textBoxOf } from '../text-leader.js';
 import { roomLabelBeside } from './room-beside.js';
-import { crossing, ENTRY_BAND, crosses, leaderCrossesOutsideEntry, roomLabelOutside, segmentHitsRect, type OutsideScene } from './room-outside.js';
+import { crossing, ENTRY_BAND, crosses, inOtherRoom, leaderCrossesOutsideEntry, roomLabelOutside, segmentHitsRect, type OutsideScene } from './room-outside.js';
 import { roomLabelPoint } from './room-point.js';
 
 /** A room tag placed in the first pass. */
@@ -97,7 +97,7 @@ export const FIXTURES_COMPACT = 4;
 /** Whether a tag's text box as drawn lies over one of the texts (a frameless text's is a quarter of its height lower than the box it is placed by). */
 const textBoxOver = (d: DraftEntity, texts: readonly Rect[], env: LabelEnv): boolean => {
   if (d.shape.type !== 'text') return false;
-  const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align);
+  const pts = textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align, undefined, env.right);
   const box = { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
   return texts.some((r) => rectsOverlap(box, r));
 };
@@ -219,7 +219,7 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
       linesTaken = new RectIndex(4 * at.textHeight);
       for (const r of [...scene.obstacles, ...scene.texts, ...others(i), ...tag.lines]) linesTaken.add(r);
     }
-    const attempt = (inside: readonly (CompactMode | undefined)[], beside: readonly (CompactMode | undefined)[], noLinesOnly = false, lines?: OutsideScene['lines']): boolean => {
+    const attempt = (inside: readonly (CompactMode | undefined)[], beside: readonly (CompactMode | undefined)[], noLinesOnly = false, lines?: OutsideScene['lines'], rooms = tag.outside?.rooms): boolean => {
       const avoids = (rest: RectIndex[]): RectIndex[] => (linesTaken ? (noLinesOnly ? [linesTaken] : [linesTaken, ...rest]) : rest);
       // (1) Inside, no leader: clear of everything, else of the texts only (never of the cut or a door swing).
       for (const mode of inside) {
@@ -234,7 +234,7 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
       for (const mode of beside) {
         const s = sizeOf(tag, mode);
         if (!s) continue;
-        const leaderOk = (c: Pt) => !leaderBad(i, rectAround(c, s.w, s.h), tip, textList) && (!lines || (!crosses(rectAround(c, s.w, s.h), lines) && !leaderCrossesOutsideEntry(tag.shown, c, tip, lines)));
+        const leaderOk = (c: Pt) => !inOtherRoom(rectAround(c, s.w, s.h), tag.shown, rooms) && !leaderBad(i, rectAround(c, s.w, s.h), tip, textList) && (!lines || (!crosses(rectAround(c, s.w, s.h), lines) && !leaderCrossesOutsideEntry(tag.shown, c, tip, lines)));
         for (const annotations of avoids([taken, texts])) {
           for (const solid of scene.solid) {
             const centre = roomLabelBeside(tag.shown, s.w, s.h, clear, { solid, annotations, crop: scene.crop, accept: leaderOk });
@@ -254,7 +254,9 @@ export function fitRoomTags(tags: PlacedRoomTag[], scene: RoomFitScene, moved = 
       if (whole && out && place(i, tag, whole, out.centre, out.tip)) return;
       if (attempt([], [undefined], false, tag.outside?.lines)) return;
       // No place clear of the lines: the whole tag over a line (the run says so) rather than a cut down one.
-      if (attempt([undefined], [undefined]) || attempt(modes.slice(1), modes.slice(1))) return;
+      if (attempt([undefined], [undefined])) return;
+      // The cut fills its room (a section along the inside of a wall): the whole tag in the next room, its leader telling, before one cut down.
+      if (attempt([], [undefined], false, undefined, []) || attempt(modes.slice(1), modes.slice(1))) return;
     } else if (attempt(modes, besideModes)) return;
     // (3) The number alone at the room's best place, when that is less trouble.
     const s = compactOk ? sizeOf(tag, 'number') : null;

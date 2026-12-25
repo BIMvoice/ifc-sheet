@@ -4,12 +4,12 @@
 
 /**
  * `ifcsheet_check_drawings` (#994), end to end over the stdio transport on AC20-FZK-Haus: the set as generated has no fault, the set
- * annotated has the two the command line's `check-drawings --annotate` lists, paging and filters narrow the list, nothing in the set
+ * annotated has the one the command line's `check-drawings --annotate` lists, with two figures dragged it has three, paging and filters narrow the list, nothing in the set
  * changes (undo has nothing to take back), and a wrong argument is refused.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -36,7 +36,7 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
   let tmp: string;
   let stdin: PassThrough;
   let transport: StdioTransport;
-  let nextId = 1;
+  let nextId = 1, nextFile = 0;
   let modelId: string;
   const waiting = new Map<number, (r: Reply) => void>();
 
@@ -63,6 +63,23 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
     return r.structuredContent;
   };
   const generate = async () => (await ok('ifcsheet_generate_set', { model_id: modelId })).document_id as string;
+  /** The annotated set with two figures dragged in its project file, faults the annotation no longer makes: "5.45" far from its line (a safe fix), "11.40" onto the attic's roof wall (none). */
+  const generateDragged = async (): Promise<string> => {
+    const document_id = await generate(), file_path = join(tmp, `dragged-${++nextFile}.ifclite-project.json`);
+    await ok('ifcsheet_annotate', { document_id });
+    await ok('ifcsheet_save_project', { document_id, file_path });
+    const project = JSON.parse(await readFile(file_path, 'utf8')) as { drafts: { shape: { type: string; a: { x: number; y: number }; b: { x: number; y: number }; textAt?: unknown } }[] };
+    let dragged = 0;
+    for (const { shape: s } of project.drafts) {
+      if (s.type !== 'dimension' || s.textAt) continue;
+      const length = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), mid = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+      const by = Math.abs(length - 5.45) < 0.005 ? { x: -1.75, y: 0 } : Math.abs(length - 11.4) < 0.005 ? { x: 0, y: -0.35 } : null;
+      if (by) { s.textAt = { x: mid.x + by.x, y: mid.y + by.y }; dragged++; }
+    }
+    expect(dragged).toBe(2);
+    await writeFile(file_path, JSON.stringify(project));
+    return (await ok('ifcsheet_load_project', { model_id: modelId, project_path: file_path })).document_id;
+  };
 
   beforeAll(async () => {
     tmp = await realpath(await mkdtemp(join(tmpdir(), 'ifcsheet-mcp-check-drawings-')));
@@ -100,16 +117,19 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
   });
 
   it('finds no fault on the set as generated, and the faults of the annotated set, in one order, paged and filtered', async () => {
-    const document_id = await generate();
-    const bare = await ok('ifcsheet_check_drawings', { document_id });
+    const plain = await generate();
+    const bare = await ok('ifcsheet_check_drawings', { document_id: plain });
     expect(bare.counts.total).toBe(0);
     expect(bare.faults).toEqual([]);
-    await ok('ifcsheet_annotate', { document_id });
+    await ok('ifcsheet_annotate', { document_id: plain });
+    // It had one long-leader: the "7.11" far along its line is back on it since a room's name steps aside for a dimension (`room-labels.ts`).
+    expect((await ok('ifcsheet_check_drawings', { document_id: plain })).counts.by_kind).toEqual({});
+    const document_id = await generateDragged();
     const all = await ok('ifcsheet_check_drawings', { document_id });
     expect(all.counts).toEqual({ total: 2, errors: 0, warnings: 2, by_kind: { 'text-over-cut': 1, 'long-leader': 1 } });
     expect(all.faults.map((f) => f.kind)).toEqual(['text-over-cut', 'long-leader']);
     for (const f of all.faults) {
-      expect(f).toMatchObject({ sheet: 'A-101', severity: 'warning', safe_fix: f.kind === 'long-leader' });
+      expect(f).toMatchObject({ sheet: 'A-101', severity: 'warning', safe_fix: f.message.includes('5.45') });
       expect(f.at.x).toBeGreaterThan(0);
       expect(f.items[0].entity).toMatch(/^draft-/);
       expect(f.message).toMatch(/mm|outline/);
@@ -119,7 +139,7 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
     const one = await ok('ifcsheet_check_drawings', { document_id, limit: 1 });
     expect(one.faults.map((f) => f.kind)).toEqual(['text-over-cut']);
     expect(one.next_offset).toBe(1);
-    const rest = await ok('ifcsheet_check_drawings', { document_id, limit: 1, offset: 1 });
+    const rest = await ok('ifcsheet_check_drawings', { document_id, limit: 2, offset: 1 });
     expect(rest.faults.map((f) => f.kind)).toEqual(['long-leader']);
     expect(rest.next_offset).toBeUndefined();
     // Filters: the kind, the severity, a sheet without the faults, a looser leader.
@@ -128,14 +148,13 @@ describe.skipIf(missing !== null)('ifcsheet_check_drawings over stdio on AC20-FZ
     expect((await ok('ifcsheet_check_drawings', { document_id, sheets: ['A-201'] })).faults).toEqual([]);
     expect((await ok('ifcsheet_check_drawings', { document_id, max_leader_mm: 40 })).counts.by_kind).toEqual({ 'text-over-cut': 1 });
     // Read-only: undo takes back the annotation, not a check.
-    await ok('ifcsheet_undo', { document_id });
-    expect((await ok('ifcsheet_check_drawings', { document_id })).counts.total).toBe(0);
+    await ok('ifcsheet_undo', { document_id: plain });
+    expect((await ok('ifcsheet_check_drawings', { document_id: plain })).counts.total).toBe(0);
   }, 300_000);
 
   it('ifcsheet_fix_drawings puts the far figure back in one step, proved on the redrawn sheets; a dry run and an undo change nothing', async () => {
-    const document_id = await generate();
-    await refused('ifcsheet_fix_drawings', { document_id }, /no drafted annotation/);
-    await ok('ifcsheet_annotate', { document_id });
+    await refused('ifcsheet_fix_drawings', { document_id: await generate() }, /no drafted annotation/);
+    const document_id = await generateDragged();
     type Fixed = { applied: { kind: string; do: string; entity: string }[]; reverted: unknown[]; before: { total: number; by_kind: Record<string, number> }; after: { total: number; by_kind: Record<string, number> } };
     const dry = (await ok('ifcsheet_fix_drawings', { document_id, dry_run: true })) as unknown as Fixed;
     expect(dry.applied.map((a) => [a.kind, a.do])).toEqual([['long-leader', 'default-figure-place']]);

@@ -155,7 +155,7 @@ function planCommand<V extends AnnotateView, D>(command: AnnotateCommand, reader
       const inputs = readers.dimall(call);
       return inputs.detail ? planDimAll(inputs) : say('drafting.msg.dimAllNotOnDetail');
     }
-    if (call.view.kind !== 'plan') return say('drafting.msg.dimAllPlanOnly');
+    if (call.view.kind === 'elevation') return say('drafting.msg.dimAllPlanOnly');
     return planDimAll(readers.dimall(call));
   }
   if (command === 'tagall') {

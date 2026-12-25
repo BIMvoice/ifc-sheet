@@ -13,11 +13,11 @@ import type { DimAllMeasure } from '../dimall/measure.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
 import type { MarkStyle } from '../graphic-standard.js';
 import { annotationFactor, viewportPaperUnit } from '../viewport-annotation.js';
-import { dimensionObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
+import { dimensionObstacleBoxes, labelObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
 import { elevationMarkDrafts, elevationMarkPlan, markedElevation, MARK_MARGIN_MM } from './elevation-marks.js';
-import { namedSections, sectionReferenceDrafts } from './section-marks.js';
-import { sectionLineMarks, sectionsWithLines } from './section-lines.js';
-import { withoutSectionLink } from './section-geometry.js';
+import { namedSections, placeSectionReferences, sectionReferenceDrafts } from './section-marks.js';
+import { cutLineAmong, sectionLineMarks, sectionsWithLines, storedSectionEnds } from './section-lines.js';
+import { sectionLink, symbolParts, withoutSectionLink } from './section-geometry.js';
 import { REFERENCE_LAYER } from './reference-layer.js';
 import type { DrawingPlane } from '../world-frame.js';
 
@@ -57,25 +57,43 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
     || b.x0 < bounds.min.x + reach || b.y0 < bounds.min.y + reach || b.x1 > bounds.max.x - reach || b.y1 > bounds.max.y - reach;
   // The plan's dimensions: a mark stands clear of their figures, lines and ticks, past the outermost chain when it must.
   const dimensionBoxes = view ? dimensionObstacleBoxes(drafts, measure, factor).filter(outside) : [];
+  // Its tags, room names and notes, which a mark is no more printed on than on a figure.
+  const labels = view ? labelObstacleBoxes(drafts, measure, factor) : [];
+  // The heads of the symbols the plan carries, at the height they print at: a reference stands as far from its own as beside a derived line.
+  const storedHeads = views.filter((v) => v.kind === 'section').flatMap((v) => obstacleBoxes(symbolParts(drafts, v.id).slice(1).map((d) => (d.shape.type === 'text' ? { ...d, shape: { ...d.shape, height: d.shape.height * factor } } : d)), measure));
   // The stored symbols' references as they were placed; the derived section lines' (never stored) stand outside the building too.
-  const stored = view?.kind === 'plan' ? sectionReferenceDrafts(drafts, views, sheets, { measure, obstacles: symbols, paperUnit, factor, markStyle: input.markStyle }) : [];
-  const lines = view?.kind === 'plan' && !view.site && !view.detail && bounds
-    ? sectionLineMarks({ measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, clearOf: [...dimensionBoxes, ...symbols.filter(outside)] })
-    : { parts: [], obstacles: [] };
+  const stored = view?.kind === 'plan' ? sectionReferenceDrafts(drafts, views, sheets, { measure, obstacles: [...symbols, ...labels, ...dimensionBoxes, ...storedHeads], paperUnit, factor, markStyle: input.markStyle }) : [];
   const inner = bounds ? [{ x0: bounds.min.x, y0: bounds.min.y, x1: bounds.max.x, y1: bounds.max.y }] : [];
-  const lineRefs = lines.parts.length ? sectionReferenceDrafts(lines.parts, views, sheets, { measure, obstacles: [...symbols, ...inner, ...lines.obstacles, ...dimensionBoxes, ...obstacleBoxes(stored, measure)], paperUnit, factor, markStyle: input.markStyle }) : [];
+  // What the reference of a derived line keeps clear of, besides the lines themselves.
+  const beside = [...symbols, ...inner, ...labels, ...dimensionBoxes, ...obstacleBoxes(stored, measure)];
+  const lines = view?.kind === 'plan' && !view.site && !view.detail && bounds
+    ? sectionLineMarks({ measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, clearOf: [...dimensionBoxes, ...[...symbols, ...labels].filter(outside)],
+      referenceFits: (parts, heads, id) => !placeSectionReferences(parts, views, sheets, { measure, obstacles: [...beside, ...heads], paperUnit, factor, markStyle: input.markStyle }).crowded.has(id) })
+    : { parts: [], obstacles: [] };
+  const lineRefs = lines.parts.length ? sectionReferenceDrafts(lines.parts, views, sheets, { measure, obstacles: [...beside, ...lines.obstacles], paperUnit, factor, markStyle: input.markStyle }) : [];
   const refs = [...stored, ...lineRefs];
   // A derived part is shown without its claim to be a stored symbol's.
   const sections = [...lines.parts.map((d) => ({ ...d, params: withoutSectionLink(d.params) })), ...refs];
+  const ends = view?.kind === 'plan' ? storedSectionEnds(view.id, drafts, views, paperUnit) : [];
   const withSections = refs.length ? [...drafts, ...refs] : [...drafts];
-  const dimensions = view && view.id === groundPlanId ? dimensionBoxes : [];
   const elevations = view && view.id === groundPlanId && bounds
     ? elevationMarkDrafts({
       measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, sheets, bounds, paperUnit,
-      factor, obstacles: [...obstacleBoxes(withSections, measure), ...lines.obstacles, ...dimensions, ...symbols.filter(outside)], clearOf: dimensions, markStyle: input.markStyle, turn: input.turn,
+      factor, obstacles: [...obstacleBoxes(withSections, measure), ...lines.obstacles, ...dimensionBoxes, ...[...symbols, ...labels].filter(outside)],
+      // Past the dimensions, and past the section heads that stand outside them.
+      clearOf: [...dimensionBoxes, ...lines.obstacles, ...obstacleBoxes(refs, measure).filter(outside)], markStyle: input.markStyle, turn: input.turn,
     })
     : [];
-  return [...sections, ...elevations];
+  return [...ends, ...sections, ...elevations];
+}
+
+/**
+ * Where the line of section `sectionId` runs on the plan, its heads clear of the plan's dimensions, whether or not the plan carries a
+ * stored symbol of it: what the app lengthens a stored symbol to once the plan has dimensions. Null when the plan does not cross it.
+ */
+export function sectionLineEnds(input: PlanCrossRefs, sectionId: string): { a: Pt; b: Pt } | null {
+  const drafts = input.drafts.filter((d) => sectionLink(d) !== sectionId);
+  return input.view ? cutLineAmong(crossReferenceMarks({ ...input, drafts }), input.view.id, sectionId) : null;
 }
 
 /**

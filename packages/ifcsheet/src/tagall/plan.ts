@@ -16,13 +16,16 @@
 
 import type { AnnotationType } from '../annotation-type.js';
 import { pieceRects, symbolPieces } from '../dimall/avoid.js';
+import { maskedOver } from '../dimall/over-lines.js';
 import type { DraftReader, RectsOf } from '../dimall/measure.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
 import { clipLoop } from '../clip-loop.js';
+import { tableWidthEm } from '../text-advance.js';
 import { textBoxOf } from '../text-leader.js';
+import { wrapWidthEm } from '../text-wrap.js';
 import { labelDraft, labelSize, type ElementReader, type LabelEnv, type LabelPlacement } from '../labels/label-draft.js';
 import type { LabelExtras } from '../labels/label-extras.js';
-import { growRect, rectAround, rectHitsRing, rectsOverlap, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { convexHull, growRect, rectAround, rectHitsRing, rectsOverlap, ringBounds, type Rect } from '../labels/label-geometry.js';
 import { DEFAULT_LEADER, DISPLACED_MM } from '../labels/label-leader.js';
 import { labelSpacing, layoutElementOf, layoutLabels, solidHits, solidPieces, type LayoutElement, type SolidHits } from '../labels/label-layout.js';
 import type { LabelTarget } from '../labels/label-place.js';
@@ -35,9 +38,11 @@ import { ringArea, type RoomOfPlan } from './footprint.js';
 import { fitMarks, MARK_LEADER_MAX_MM, type FitMark, type FitTag } from './mark-fit.js';
 import { fitRoomTags, ROOM_LEADER_MAX_MM, type PlacedRoomTag } from './room-fit.js';
 import { roomLabelPoint } from './room-point.js';
-import { roomLabelPointLeast } from './room-point-least.js';
+import { narrowTagLeast, narrowTagPlace, tagForms, type FormPlace } from './room-narrow.js';
+import { moveOffLines } from './room-off-lines.js';
 import { crosses, roomLabelOutside } from './room-outside.js';
 import { roomLabelSpill } from './room-spill.js';
+import { windowSides } from './window-sides.js';
 import { ALL_TAG_PARTS, AREA_FIELDS, MARK_TYPE_ID, ROOM_TYPE_ID, type TagAllSummary, type TagParts } from './types.js';
 
 /** A moved room tag keeps at least half its text height clear of the text it avoids, so the two do not read as one block of text (the label clearance, 0.75 mm, is under a third of a 2.5 mm line). */
@@ -52,6 +57,12 @@ export interface TagAllDrafts {
    */
   cutElements?: readonly ViewElement[];
   targets: readonly LabelTarget[];
+  /** The lines a section or an elevation shows: a door's or window's mark keeps off them where it can. */
+  seenLines?: readonly { a: Pt; b: Pt }[];
+  /** The lines that run across a plan's rooms: its dashed ones (`dashedLinesOf`) and its sections' cut lines (`sectionCutLines`). A room tag keeps off them where it can. */
+  acrossLines?: readonly { a: Pt; b: Pt }[];
+  /** The outlines of the doors and windows a section shows: a room tag there stands off them where it can, so their own marks have room. */
+  openings?: readonly (readonly Pt[])[];
   /** Each room of the plan: its footprint and the GlobalId of its space. */
   rooms: readonly RoomOfPlan[];
   existing: readonly DraftEntity[];
@@ -101,7 +112,10 @@ export function modelArea(read: ElementReader, guid: string): number | undefined
 }
 
 export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summary: TagAllSummary } {
-  const { placement: at, env } = input;
+  const { placement: at } = input;
+  // On a section a tag stands close between walls and lines: its text is taken as wide as the PDF prints it where that is wider (`wrapWidthEm`).
+  const printed: LabelEnv = { ...input.env, widthOf: (line, face) => Math.max((input.env.widthOf ?? tableWidthEm)(line, face), wrapWidthEm(line, face)) };
+  const env = input.rooms.some((r) => r.floorArea !== undefined) ? printed : input.env;
   const read = env.read;
   const parts = input.parts ?? ALL_TAG_PARTS;
   // On a detail a room is labelled where it shows: inside the crop (its area stays the whole room's).
@@ -116,9 +130,12 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
 
   // Doors and windows.
   const marked = labelledBy(input.existing, MARK_TYPE_ID);
+  // A window's frame is cut in pieces: its mark stands beside the whole window, not beside its biggest jamb.
+  const piecesOf = new Map(input.elements.flatMap((e) => (e.pieces ? [[e.renderId, e.pieces] as const] : [])));
+  const whole = (t: LabelTarget): LabelTarget => { const pieces = /^ifcwindow/i.test(t.className) ? piecesOf.get(t.renderId) : undefined; return pieces ? { ...t, ring: convexHull(pieces.flat()) } : t; };
   const openings = input.targets.filter((t) => isOpening(t.className) && (/^ifcdoor/i.test(t.className) ? parts.doors : parts.windows));
   const firstSeen = new Set<string>();
-  const todo = openings.filter((t) => !marked.has(t.guid) && !firstSeen.has(t.guid) && !!firstSeen.add(t.guid));
+  const todo = openings.filter((t) => !marked.has(t.guid) && !firstSeen.has(t.guid) && !!firstSeen.add(t.guid)).map(whole);
   summary.already += openings.length - todo.length;
   let counter = Math.max(0, ...input.existing.map((d) => (typeof d.params.numbered === 'number' ? d.params.numbered : 0)));
   const extrasOf = new Map<string, LabelExtras>();
@@ -131,9 +148,12 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   // The marks stand their type's gap from their door or window (#842), and keep it from each other and what they avoid.
   const markGap = input.types.mark.label?.gap;
   const gap = labelSpacing(markGap).gap * at.paperUnit;
+  // On a detail a mark is drawn where its middle is inside the crop: no mark stands there with the crop's edge through it, where it can.
+  const { crop } = input;
+  const cutByCrop = (c: Pt, w: number, h: number): boolean => { const r = rectAround(c, w, h); return !!crop && within(crop, c) && (r.x0 < crop.min.x || r.x1 > crop.max.x || r.y0 < crop.min.y || r.y1 > crop.max.y); };
   const items = todo.flatMap((t) => {
     const size = labelSize(env, input.types.mark, t.guid, at.textHeight, at.locale, extrasOf.get(t.guid));
-    return size ? [{ id: String(t.renderId), ring: t.ring, ...size, ...(/^ifcdoor/i.test(t.className) ? { preferred: beyondSwing(t.ring, size.w, size.h, gap) } : { fallback: beyondSwing(t.ring, size.w, size.h, gap).slice(2) }) }] : [];
+    return size ? [{ id: String(t.renderId), ring: t.ring, ...size, ...(crop ? { cost: (c: Pt) => (cutByCrop(c, size.w, size.h) ? 2e6 : 0) } : {}), ...(/^ifcdoor/i.test(t.className) ? { preferred: beyondSwing(t.ring, size.w, size.h, gap) } : { fallback: beyondSwing(t.ring, size.w, size.h, gap).slice(2) }) }] : [];
   });
   // What a label keeps clear of besides the elements' outlines: the room a door swings through, and the section symbols on the plan.
   const swings = input.targets.filter((t) => /^ifcdoor/i.test(t.className)).map((t): LayoutElement => ({ id: String(t.renderId), ring: swingOf(t.ring) }));
@@ -147,7 +167,12 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
   const elements = [...outlines, ...swings];
   const markClear = labelSpacing(markGap).clear * at.paperUnit;
   const scene = { elements, annotations: index, paperUnit: at.paperUnit, ...(markGap === undefined ? {} : { gapMm: markGap }) };
-  const spots = layoutLabels(items, scene);
+  // The window marks along one side of the building on one side of their wall: placed once to see where they go, then again (`window-sides.ts`).
+  const trial = new RectIndex(4 * at.textHeight);
+  for (const r of base) trial.add(r);
+  const windowIds = new Set(todo.filter((t) => /^ifcwindow/i.test(t.className)).map((t) => String(t.renderId)));
+  const sides = windowSides(items, (id) => windowIds.has(id), input.elements.filter((e) => e.cut).map(layoutElementOf), at.paperUnit);
+  const spots = layoutLabels(sides.settled(layoutLabels(sides.outside, { ...scene, annotations: trial })), scene);
   // What the rooms keep clear of: the same boxes and the marks drawn (a mark that was placed but not drawn, outside a detail's crop, is not one).
   const roomIndex = new RectIndex(4 * at.textHeight);
   // A room tag keeps half its text height clear of what is already on the view, wherever it goes, as one that does not fit does
@@ -212,8 +237,8 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     return over;
   };
   // The box the tag's text is drawn in, which is what lies over the cut or not.
-  const textRectOf = (d: DraftEntity): Rect => {
-    const pts = d.shape.type === 'text' ? textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, env.widthOf, d.shape.align) : [];
+  const textRectOf = (d: DraftEntity, as = env): Rect => {
+    const pts = d.shape.type === 'text' ? textBoxOf(d.shape.p, d.shape.text, d.shape.height, d.shape.rotation, d.shape.frame, env.up, as.widthOf, d.shape.align, undefined, env.right) : [];
     return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
   };
   const drawnOverCut = (d: DraftEntity): boolean => d.shape.type === 'text' && boxOverCut(textRectOf(d));
@@ -226,24 +251,36 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     const fromModel = modelArea(read, room.guid) !== undefined;
     // A plan's footprint is the floor; a section's outline (`floorArea` present) is a slice, so its area is the space's own floor area or none.
     const computed = room.floorArea === undefined ? ringArea(room.ring) : room.floorArea;
-    const extras: LabelExtras = fromModel || computed === null ? {} : { computedArea: computed };
-    const size = labelSize(env, input.types.room, room.guid, at.textHeight, at.locale, extras);
+    let extras: LabelExtras = fromModel || computed === null ? {} : { computedArea: computed };
+    let size = labelSize(env, input.types.room, room.guid, at.textHeight, at.locale, extras);
     if (!size) continue;
+    let turned = false;
     // On a section the lines the drawing shows in the room are kept clear of when there is room to; when there is not, the label goes over the fewest of them (`room-point-least.ts`) and the run says so.
     const hard = { rects: [], rings: [], rectIndex: roomIndex, ringIndex };
-    const wanted = room.preferClear?.length ? roomLabelPoint(shown, size.w, size.h, { ...hard, rects: room.preferClear }, clear) : null;
+    const offLines = { ...hard, rects: room.preferClear ?? [] }, openings = input.openings ?? [];
+    const offOpenings = room.preferClear?.length && openings.length ? roomLabelPoint(shown, size.w, size.h, { ...offLines, rings: openings }, clear) : null;
+    const wanted = offOpenings?.fits ? offOpenings : room.preferClear?.length ? roomLabelPoint(shown, size.w, size.h, offLines, clear) : null;
     let spot = wanted?.fits ? wanted : roomLabelPoint(shown, size.w, size.h, hard, clear);
     let tip: Pt | undefined;
-    if (wanted && !wanted.fits) {
-      // No place inside the room clear of the lines: outside it, with a short leader into the room; failing that, over the fewest lines, and the run says so.
-      const outside = room.outside ? roomLabelOutside(shown, size.w, size.h, room.outside, roomIndex, clear) : null;
-      if (outside) {
+    if (wanted && (!wanted.fits || overCut(wanted.centre, size.w, size.h))) {
+      // No place inside the room clear of the lines and the cut as it is: on more lines or upright (`room-narrow.ts`); else outside it and every
+      // other room, with a short leader into the room; failing that, over the fewest lines, and the run says so.
+      const plain = extras;
+      const forms = tagForms((reflow) => labelSize(env, input.types.room, room.guid, at.textHeight, at.locale, reflow ? { ...plain, reflow } : plain));
+      const take = (p: FormPlace): void => {
+        const { reflow, w, h } = p.form;
+        [extras, size, turned, spot] = [reflow ? { ...plain, reflow } : plain, { w, h }, p.form.turned === true, { centre: p.centre, fits: true }];
+      };
+      const own = narrowTagPlace(shown, forms, { ...offLines, ringIndex: cut }, openings, clear);
+      const outside = !own && room.outside ? roomLabelOutside(shown, size.w, size.h, room.outside, roomIndex, clear) : null;
+      if (own) take(own);
+      else if (outside) {
         spot = { centre: outside.centre, fits: true };
         tip = outside.tip;
         summary.roomsOutside++;
       } else {
-        const least = roomLabelPointLeast(shown, size.w, size.h, room.preferClear ?? [], roomIndex);
-        if (least) spot = { centre: least.centre, fits: true };
+        const least = narrowTagLeast(shown, forms, room.preferClear ?? [], roomIndex);
+        if (least) take(least);
         summary.roomsOverLines++;
       }
     }
@@ -261,7 +298,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
         if (off.fits) { spot = off; tip = undefined; break; }
       }
     }
-    const placed = labelDraft(env, input.types.room, room.guid, spot.centre, at, undefined, extras);
+    const placed = labelDraft(env, input.types.room, room.guid, spot.centre, turned ? { ...at, turned: true } : at, undefined, extras);
     // The leader stays as it is drawn: the tag is not on the room, so `settleLeader` must not take it for a label with none (`leaderFixed`).
     const draft = placed && tip && placed.shape.type === 'text' ? { ...placed, shape: { ...placed.shape, leader: tip }, params: { ...placed.params, leaderFixed: true } } : placed;
     if (!draft) continue;
@@ -288,7 +325,7 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
       const box = rectAround(c, w, h);
       return !noteIndex.any(growRect(box, markClear)) && !symbolIndex.any(box) && solidHere()(id, c, w, h, true).n === 0;
     },
-    gap, clear: markClear, leader: input.types.mark.label?.leader ?? DEFAULT_LEADER, displaced: DISPLACED_MM * at.paperUnit, leaderMax: MARK_LEADER_MAX_MM * at.paperUnit, crop: input.crop,
+    gap, clear: markClear, leader: input.types.mark.label?.leader ?? DEFAULT_LEADER, displaced: DISPLACED_MM * at.paperUnit, leaderMax: MARK_LEADER_MAX_MM * at.paperUnit, crop: input.crop, lines: input.acrossLines,
   });
   for (const [i, centre] of marksMoved) {
     const m = markTags[i];
@@ -298,12 +335,21 @@ export function tagAllDrafts(input: TagAllDrafts): { drafts: DraftEntity[]; summ
     m.box = rectAround(centre, m.box.x1 - m.box.x0, m.box.y1 - m.box.y0);
   }
   if (marksMoved.size && roomTags.some((t) => markTags.some((m) => rectsOverlap(fitTagOf(t).box, m.box)))) fitted = fitRooms(markTags.map((m) => m.box));
+  // The names off the lines that run across the rooms, as wide as the PDF prints them.
+  if (input.acrossLines?.length) {
+    const formOf = (t: PlacedRoomTag) => tagForms((reflow) => labelSize(printed, input.types.room, t.guid, at.textHeight, at.locale, reflow ? { ...t.extras, reflow } : t.extras));
+    moveOffLines(roomTags, {
+      lines: input.acrossLines, clear, obstacles: [...roomObstacles, ...markTags.map((m) => m.box)], drawn: offDrawn, textRect: (d) => textRectOf(d, printed), overCut: drawnOverCut, forms: formOf,
+      draft: (t, extras, centre) => labelDraft(printed, input.types.room, t.guid, centre, at, undefined, extras),
+    });
+  }
   if (fitted.compact) summary.roomsCompact = fitted.compact;
   if (fitted.leader) summary.roomsLeader = fitted.leader;
   // On a section the tags the fit left over a line are told as the first pass tells its own.
   if (roomTags.some((t) => t.outside)) summary.roomsOverLines = roomTags.filter((t) => t.outside && t.draft.shape.type === 'text' && crosses(textRectOf(t.draft), t.outside.lines)).length;
   for (const t of roomTags) {
-    drafts.push(t.draft);
+    // A name no place is clear for breaks the line it stands on.
+    drafts.push({ ...t.draft, shape: maskedOver(t.draft.shape, input.acrossLines ?? [], input.reader.measure) });
     if (!t.fits) summary.roomsTooSmall++;
   }
   return { drafts, summary };

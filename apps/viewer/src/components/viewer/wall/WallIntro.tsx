@@ -17,6 +17,7 @@ import type { ProjectSheet } from '@/project/types';
 import { useProjectStore } from '@/project/project-store';
 import { TOUR_ANCHORS, tourAnchor } from '@/lib/tours/anchors';
 import { EarlierProjectOffer } from './EarlierProjectOffer';
+import { PerSheetChoice } from './PerSheetChoice';
 import { RecoveryOffer } from './RecoveryOffer';
 import { TemplateReport } from './SetTemplate';
 import { ReadinessList } from '../sheets/ReadinessList';
@@ -24,6 +25,7 @@ import { WALL_SKIN } from '../sheets/set-skin';
 import { WallSheet } from './WallSheet';
 import { useIssue } from '../sheets/useIssue';
 import { AnnotateProblem } from '../annotate/AnnotateProblem';
+import { AddedRegister, AddedSchedule, PaperSteps } from '../annotate/AnnotateSummary';
 import { runAnnotateSet, useAnnotatePanel } from '@/annotate-set/store';
 import { startWallFill } from '@/wall/wall-fill';
 
@@ -54,6 +56,7 @@ function IntroActions() {
       <div className="mt-2"><IssueProgressLine progress={progress} onCancel={cancel} className="text-xs text-sky-200" buttonClassName={quiet} /></div>
       <output className="mt-2 block text-xs leading-relaxed text-sky-200">
         {running ? t('wall.annotate.progress', { done: Math.min(running.done + 1, running.total), total: running.total, name: running.viewName }) : problem ? <AnnotateProblem problem={problem} /> : summary ? (added > 0 ? t('wall.introActions.annotated', { count: added, views }) : t('wall.introActions.nothing')) : null}
+        {running || problem ? null : <><PaperSteps papers={summary?.papers} /><AddedSchedule schedule={summary?.schedule} /><AddedRegister register={summary?.register} /></>}
         {lines.map((l, i) => <span key={i} className="block">{l}</span>)}
       </output>
     </div>
@@ -69,7 +72,9 @@ const THUMB_PX = 210;
 function IntroSheets({ sheets, onOpen }: { sheets: readonly ProjectSheet[]; onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   // The set is drawn while the intro is read, in sheet order: the papers here fill in, and the overview opens already drawn.
-  useEffect(() => startWallFill(), []);
+  // Laid out again (`PerSheetChoice`, a further model), the set has new sheets, which a fill that is done would leave blank.
+  const ids = sheets.map((s) => s.id).join(' ');
+  useEffect(() => startWallFill(), [ids]);
   if (sheets.length === 0) return null;
   const rest = sheets.length - SHOWN;
   return (
@@ -128,6 +133,7 @@ export function WallIntro({ modelName, extent, onHang, onOpenSheet }: { modelNam
           <Chip>{t('wall.intro.sheets', { count: sheets.length })}</Chip>
           <Chip>{t('wall.intro.views', { count: views })}</Chip>
         </div>
+        <PerSheetChoice extent={extent} />
         <TemplateReport />
         <div className="mt-6 max-w-lg"><ReadinessList skin={WALL_SKIN} compact foldAs={(count) => t('wall.introSheets.check', { count })} /></div>
         <button type="button" {...tourAnchor(TOUR_ANCHORS.wallHang)} onClick={onHang} className="mt-8 inline-flex items-center gap-3 rounded-md bg-sky-600 px-5 py-2.5 text-base text-white hover:bg-sky-500">

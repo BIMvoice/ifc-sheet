@@ -116,14 +116,16 @@ describe.skipIf(missing !== null)('the figures of the annotated plans of bloc-p4
     model = await openModel(new Uint8Array(readFileSync(BLOC)));
   }, 300_000);
 
-  // Off their line before #964: 250, 250, 403, 403. Leaders that ran through a figure: 0, 0, 10, 10 (the 10 left have no other free place).
+  // Off their line before #964: 250, 250, 403, 403. Leaders that ran through a figure: 0, 0, 10, 10, and none since the plaster has no figures.
+  // Off their line 240, 240, 401 and 391 until the plaster on the walls had no figures of its own (`coats.ts`).
   it.each([
-    ['1:50 m', METRES, 50, 240, 0], ['1:50 mm', MILLIMETRES, 50, 240, 0], ['1:100 m', METRES, 100, 401, 0], ['1:100 mm', MILLIMETRES, 100, 391, 10],
+    ['1:50 m', METRES, 50, 110, 0], ['1:50 mm', MILLIMETRES, 50, 110, 0], ['1:100 m', METRES, 100, 279, 0], ['1:100 mm', MILLIMETRES, 100, 269, 0],
   ] as const)('%s: no figure that fits is off its line, and none lies on another figure or line', async (_, locale, scale, moved, through) => {
     const set = generateDefaultSet(model, {})!;
     const document = { ...set.document, views: set.document.views.map((v) => (v.kind === 'plan' ? { ...v, scale } : v)) };
     const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: ALL_CHOICES, locale });
-    const strings = done.all.filter((d) => d.shape.type === 'dimension' && !String(d.params.dimAll).startsWith('room:'));
+    const plans = new Set(document.views.filter((v) => v.kind === 'plan').map((v) => v.id));
+    const strings = done.all.filter((d) => plans.has(d.viewId) && d.shape.type === 'dimension' && !String(d.params.dimAll).startsWith('room:'));
     const off = strings.map((d) => d.shape as Dim).filter((d) => !onItsLine(d));
     const length = (d: Dim) => Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
     expect(off.filter((d) => fits(locale, length(d), scale)).map((d) => label(locale, length(d)))).toEqual([]);

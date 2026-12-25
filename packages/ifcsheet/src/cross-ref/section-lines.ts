@@ -17,7 +17,7 @@ import type { MarkStyle } from '../graphic-standard.js';
 import { customPlaneCenter } from '../section-plane.js';
 import { turnOf, worldToDrawing, type DrawingPlane } from '../world-frame.js';
 import { boxesOverlap, obstacleBoxes, type CrossRefBox } from './boxes.js';
-import { SECTION_LINK, sectionMarkOfName, symbolParts } from './section-geometry.js';
+import { placementOf, SECTION_LINK, sectionMarkOfName, symbolParts } from './section-geometry.js';
 import { sectionSymbolShapes } from './section-symbol.js';
 import { XREF } from './section-marks.js';
 
@@ -32,6 +32,38 @@ const THICK_END_MM = 12;
 const END_WEIGHT_MM = 0.7;
 const POLE_WEIGHT_MM = 0.35;
 const EPS = 1e-9;
+
+/** The pen of part `i` of a section's symbol (`sectionSymbolShapes`), as a draft's parameters: the cut line a chain line, the poles and arrowheads their own weight. */
+export function sectionPartPen(shape: { type: string }, i: number): Record<string, DraftParamValue> {
+  if (i === 0) return { 'o.lineType': 'dashdot' };
+  return shape.type === 'line' ? { 'o.lineWeight': POLE_WEIGHT_MM } : {};
+}
+
+/** The thick ends of a cut line `a`-`b`: a stretch of it from each end, never more than a third of it. */
+function thickEnds(a: Pt, b: Pt, paperUnit: number): { type: 'line'; a: Pt; b: Pt }[] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const end = Math.min(THICK_END_MM * paperUnit, len / 3);
+  const u = { x: (b.x - a.x) / (len || 1), y: (b.y - a.y) / (len || 1) };
+  return [
+    { type: 'line', a, b: { x: a.x + u.x * end, y: a.y + u.y * end } },
+    { type: 'line', a: b, b: { x: b.x - u.x * end, y: b.y - u.y * end } },
+  ];
+}
+
+/**
+ * The thick ends of the section symbols stored on plan `planViewId`: a stored symbol holds the cut line, its poles and its letters, and
+ * the ends are drawn with it here, so a plan that carries the symbol prints the mark the other plans derive.
+ */
+export function storedSectionEnds(planViewId: string, drafts: readonly DraftEntity[], views: readonly ProjectView[], paperUnit: number): DraftEntity[] {
+  return views.flatMap((view) => {
+    const parts = view.kind === 'section' ? symbolParts(drafts, view.id) : [];
+    const at = placementOf(parts);
+    if (!at) return [];
+    return thickEnds(at.a, at.b, paperUnit).map((shape, i): DraftEntity => ({
+      id: `${linePrefix(planViewId, view.id)}:${parts.length + i}${XREF}`, viewId: planViewId, layerId: parts[0]!.layerId, shape, params: { 'o.lineWeight': END_WEIGHT_MM },
+    }));
+  });
+}
 
 /** The sections a plan can show a line for: a vertical plane cut through the model on a line (the SECTION command's and the set's own). */
 const lineSections = (views: readonly ProjectView[]): SectionProjectView[] => views.flatMap((v) => (v.kind === 'section' && !v.detail && verticalPlane(v) ? [v] : []));
@@ -60,6 +92,46 @@ function clipLine(p: Pt, u: Pt, box: { min: Pt; max: Pt }): [number, number] | n
   return t1 - t0 > EPS && Number.isFinite(t0) && Number.isFinite(t1) ? [t0, t1] : null;
 }
 
+/** A plane as a plan's section lines are drawn through: square to the building but for its turn. */
+const flatOf = (plane: DrawingPlane): DrawingPlane => { const turn = turnOf(plane); return { ...plane, ...(turn ? { turn } : {}) }; };
+
+/** Where the cut line of `view` runs on the plan drawn on `flat`: a point on it, its direction, the way it looks, and the part of it inside `bounds`; null when it misses them. */
+function cutLineOf(view: SectionProjectView, flat: DrawingPlane, bounds: { min: Pt; max: Pt }): { o: Pt; u: Pt; looks: Pt; span: [number, number] } | null {
+  const custom = view.plane.custom!;
+  const [nx, , nz] = custom.normal;
+  const c = customPlaneCenter(custom);
+  const centre = { x: c[0], y: c[1], z: c[2] };
+  const o = worldToDrawing(flat, centre);
+  const along = worldToDrawing(flat, { x: centre.x - nz, y: centre.y, z: centre.z + nx });
+  const looks = worldToDrawing(flat, { x: centre.x - nx, y: centre.y, z: centre.z - nz });
+  const len = Math.hypot(along.x - o.x, along.y - o.y);
+  if (len < EPS) return null;
+  const u = { x: (along.x - o.x) / len, y: (along.y - o.y) / len };
+  const span = clipLine(o, u, bounds);
+  return span && { o, u, looks, span };
+}
+
+/** The cut lines a sheet will draw across `bounds` on the plan `view` (`sectionLineMarks`), which are never stored: what a tag placed before them keeps off. */
+export function sectionCutLines(view: ProjectView, views: readonly ProjectView[], drafts: readonly DraftEntity[], plane: DrawingPlane, bounds: { min: Pt; max: Pt }): { a: Pt; b: Pt }[] {
+  if (view.kind !== 'plan' || view.site || view.detail) return [];
+  const flat = flatOf(plane);
+  return lineSections(views).flatMap((v) => {
+    const line = symbolParts(drafts, v.id).length > 0 ? null : cutLineOf(v, flat, bounds);
+    if (!line) return [];
+    const at = (t: number): Pt => ({ x: line.o.x + line.u.x * t, y: line.o.y + line.u.y * t });
+    return [{ a: at(line.span[0]), b: at(line.span[1]) }];
+  });
+}
+
+/** What the ids of the parts of a section's derived line on a plan start with; part 0 is the cut line. */
+const linePrefix = (planViewId: string, sectionId: string): string => `${planViewId}:section:${sectionId}`;
+
+/** The ends of the cut line of section `sectionId` among the marks of a plan (`crossReferenceMarks`); null when they hold none. */
+export function cutLineAmong(marks: readonly DraftEntity[], planViewId: string, sectionId: string): { a: Pt; b: Pt } | null {
+  const cut = marks.find((d) => d.id === `${linePrefix(planViewId, sectionId)}:0${XREF}`);
+  return cut?.shape.type === 'line' ? { a: cut.shape.a, b: cut.shape.b } : null;
+}
+
 export interface SectionLineInput {
   measure: DimAllMeasure;
   planViewId: string;
@@ -75,6 +147,8 @@ export interface SectionLineInput {
   markStyle?: MarkStyle | undefined;
   /** What a head keeps clear of, however far out it stands: the plan's dimensions and its door and window symbols. The line is lifted out past them. */
   clearOf?: readonly CrossRefBox[];
+  /** Whether the "1 / A-301" of section `id` finds a clear place beside its letters among `parts`, clear of `heads`; absent: always. The line is lifted out until it does too. */
+  referenceFits?(parts: readonly DraftEntity[], heads: readonly CrossRefBox[], id: string): boolean;
   /** The plan's drawing plane, or just its turn (a plan square to the building). */
   plane?: DrawingPlane | undefined;
   turn?: number | undefined;
@@ -91,26 +165,17 @@ export interface SectionLineMarks {
 export function sectionLineMarks(input: SectionLineInput): SectionLineMarks {
   const { measure, planViewId, layerId, views, drafts, bounds, paperUnit, factor } = input;
   const plane: DrawingPlane = input.plane ?? { axis: 'y', position: 0, flipped: false, turn: input.turn ?? 0 };
-  const turned = turnOf(plane);
-  const flat = { ...plane, ...(turned ? { turn: turned } : {}) };
+  const flat = flatOf(plane);
   const height = SECTION_LETTER_MM * paperUnit;
   const parts: DraftEntity[] = [];
-  const heads: DraftEntity[] = [];
+  // The heads of the lines at the height they print at: everything but the cut lines and their thick ends.
+  const obstacles: CrossRefBox[] = [];
   const textBox = (p: Pt, text: string, h: number, rotation: number): Pt[] => textBoxIn(measure, p, text, h, rotation);
   for (const view of lineSections(views)) {
-    const custom = view.plane.custom!;
     if (symbolParts(drafts, view.id).length > 0) continue;
-    const [nx, , nz] = custom.normal;
-    const c = customPlaneCenter(custom);
-    const centre = { x: c[0], y: c[1], z: c[2] };
-    const o = worldToDrawing(flat, centre);
-    const along = worldToDrawing(flat, { x: centre.x - nz, y: centre.y, z: centre.z + nx });
-    const looks = worldToDrawing(flat, { x: centre.x - nx, y: centre.y, z: centre.z - nz });
-    const len = Math.hypot(along.x - o.x, along.y - o.y);
-    if (len < EPS) continue;
-    const u = { x: (along.x - o.x) / len, y: (along.y - o.y) / len };
-    const span = clipLine(o, u, bounds);
-    if (!span) continue;
+    const line = cutLineOf(view, flat, bounds);
+    if (!line) continue;
+    const { o, u, looks, span } = line;
     const reach = (lift: number): { a: Pt; b: Pt } => ({
       a: { x: o.x + u.x * (span[0] - lift), y: o.y + u.y * (span[0] - lift) },
       b: { x: o.x + u.x * (span[1] + lift), y: o.y + u.y * (span[1] + lift) },
@@ -124,35 +189,33 @@ export function sectionLineMarks(input: SectionLineInput): SectionLineMarks {
     // The heads stand outside the building, clear of the plan's dimensions: the line is taken out a step at a time until they do.
     const base = OVERSHOOT_MM * paperUnit;
     const margin = HEAD_MARGIN_MM * paperUnit;
-    const meets = (shapes: ReturnType<typeof sectionSymbolShapes>): boolean => {
-      const boxes = obstacleBoxes(shapes.slice(1).map((shape, i) => ({ id: String(i), viewId: planViewId, layerId, shape, params: { [SECTION_LINK]: view.id } })), measure);
-      return boxes.some((b) => (input.clearOf ?? []).some((c) => boxesOverlap(b, c, margin)));
+    const headBoxes = (shapes: ReturnType<typeof sectionSymbolShapes>): CrossRefBox[] =>
+      obstacleBoxes(shapes.slice(1).map((shape, i) => ({ id: String(i), viewId: planViewId, layerId, shape, params: { [SECTION_LINK]: view.id } })), measure);
+    const id = linePrefix(planViewId, view.id);
+    const partsOf = ({ a, b, shapes }: ReturnType<typeof symbolAt>): DraftEntity[] => {
+      return [...shapes, ...thickEnds(a, b, paperUnit)].map((shape, i): DraftEntity => {
+        const params = { [SECTION_LINK]: view.id, ...(i < shapes.length ? sectionPartPen(shape, i) : { 'o.lineWeight': END_WEIGHT_MM }) };
+        // The letters print at the viewport's annotation factor, so they are made `factor` times smaller here.
+        const sized = shape.type === 'text' ? { ...shape, height: shape.height / factor } : shape;
+        return { id: `${id}:${i}${XREF}`, viewId: planViewId, layerId, shape: sized, params };
+      });
     };
-    let placed = symbolAt(base);
-    for (let step = 1; step <= LIFT_STEPS && meets(placed.shapes); step++) placed = symbolAt(base + step * 2 * margin);
-    const { a, b, shapes } = placed;
+    // The nearest place clear for the head and its reference; else the nearest clear for the head alone; else as far out as it goes.
+    let headClear: ReturnType<typeof symbolAt> | null = null;
+    let placed: ReturnType<typeof symbolAt> | null = null;
+    let last = symbolAt(base);
+    for (let step = 0; step <= LIFT_STEPS && !placed; step++) {
+      last = symbolAt(base + step * 2 * margin);
+      const boxes = headBoxes(last.shapes);
+      if (boxes.some((b) => (input.clearOf ?? []).some((c) => boxesOverlap(b, c, margin)))) continue;
+      headClear ??= last;
+      if (input.referenceFits?.([...parts, ...partsOf(last)], [...obstacles, ...boxes], view.id) ?? true) placed = last;
+    }
+    const chosen = placed ?? headClear ?? last;
+    const { shapes } = chosen;
     if (shapes.length === 0) continue;
-    // The thick ends: a stretch of the cut line from each end, never more than a third of it.
-    const end = Math.min(THICK_END_MM * paperUnit, Math.hypot(b.x - a.x, b.y - a.y) / 3);
-    const thick = [
-      { type: 'line' as const, a, b: { x: a.x + u.x * end, y: a.y + u.y * end } },
-      { type: 'line' as const, a: b, b: { x: b.x - u.x * end, y: b.y - u.y * end } },
-    ];
-    const id = `${planViewId}:section:${view.id}`;
-    const made = [...shapes, ...thick].map((shape, i): DraftEntity => {
-      const params: Record<string, DraftParamValue> = { [SECTION_LINK]: view.id };
-      if (i === 0) params['o.lineType'] = 'dashdot';
-      else if (shape.type === 'line' && i >= shapes.length) params['o.lineWeight'] = END_WEIGHT_MM;
-      else if (shape.type === 'line') params['o.lineWeight'] = POLE_WEIGHT_MM;
-      // The letters print at the viewport's annotation factor, so they are made `factor` times smaller here.
-      const sized = shape.type === 'text' ? { ...shape, height: shape.height / factor } : shape;
-      return { id: `${id}:${i}${XREF}`, viewId: planViewId, layerId, shape: sized, params };
-    });
-    parts.push(...made);
-    // What stands outside the building: everything but the cut line and its thick ends.
-    heads.push(...made.filter((d, i) => i > 0 && i < shapes.length));
+    parts.push(...partsOf(chosen));
+    obstacles.push(...headBoxes(shapes));
   }
-  // A letter's box is measured at the height it prints at.
-  const obstacles = obstacleBoxes(heads.map((d) => (d.shape.type === 'text' ? { ...d, shape: { ...d.shape, height: d.shape.height * factor } } : d)), measure);
   return { parts, obstacles };
 }

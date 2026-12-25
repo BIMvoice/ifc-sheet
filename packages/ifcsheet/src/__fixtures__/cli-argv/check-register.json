@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "check",
+  "m.ifc",
+  "--register"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet check has no --register; it is an option of build.\n"
+}

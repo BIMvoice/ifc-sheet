@@ -5,7 +5,8 @@
 /**
  * LEVELALL's planner: the level marks a section or elevation still needs, one
  * at each storey level the view shows and one at the top of the building, all
- * on one vertical line outside the building, on the side with more room. Each
+ * on one vertical line outside the building, clear of what stands beside it:
+ * on the side where they reach least far out, else the one with more room. Each
  * mark references the point on the building's outline at its height, so its
  * number is the model's and follows it; the symbol stays on the line. Each mark
  * prints the name of its storey beside the figure (#979). Marks too close in
@@ -46,6 +47,8 @@ export interface LevelsInput {
    * frame each level's floor is placed in (`floorAboveDatum`). Absent: the drawing's y is the height.
    */
   heightAt?: (p: Pt) => number;
+  /** Whether the building ends in a parapet in this view (`parapetAtTop`): the mark at its top says so. */
+  parapet?: boolean;
   /** Drawing units per paper millimetre. */
   paperUnit: number;
 }
@@ -69,8 +72,8 @@ const SAME_HEIGHT = 0.01;
 
 /** The symbol reaches one text height left of its point and five right (`annotation.ts`); its label starts 1.3 heights right of the point. */
 const REACH_LEFT = 1, REACH_RIGHT = 5, LABEL_START = 1.3;
-/** Text heights a mark takes up and down from its line (the triangle and the figure over it), with a margin. */
-const BAND = 1.4;
+/** Text heights a mark takes up from its line, to the top of the figure that stands over the triangle, and down, each with a margin. */
+const BAND_UP = 2.4, BAND_DOWN = 1.4;
 /** Text heights between a mark's right end and the next line of marks. */
 const COLUMN_GAP = 0.8;
 
@@ -100,11 +103,32 @@ function levelKeys(levels: LevelsInput['levels'], datum: number | null): string[
   return keys;
 }
 
+/**
+ * How much further out than its place at the building the line of marks stands on `side` to be clear of what the view carries there: a
+ * section's dimension strings, a row of tags. `spots` are the marks' heights and columns, `width` the reach of a mark.
+ */
+function pushOut(side: 'left' | 'right', input: LevelsInput, spots: readonly { y: number; column: number }[], width: number): number {
+  const { bounds: b, textHeight: h } = input;
+  const beside = input.taken.map((r) => ({ near: side === 'right' ? r.x0 - b.x1 : b.x0 - r.x1, far: side === 'right' ? r.x1 - b.x1 : b.x0 - r.x0, y0: r.y0, y1: r.y1 }));
+  const pitch = width + COLUMN_GAP * h;
+  let push = 0;
+  // Each round goes past at least one more box, so it ends.
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const spot of spots) for (const r of beside) {
+      const near = LEVEL_OFFSET_MM * input.paperUnit + push + spot.column * pitch;
+      if (r.near >= near + width - 1e-9 || r.far <= near + 1e-9 || r.y0 >= spot.y + BAND_UP * h || r.y1 <= spot.y - BAND_DOWN * h) continue;
+      push += r.far - near + COLUMN_GAP * h;
+      moved = true;
+    }
+  }
+  return push;
+}
+
 export function planLevels(input: LevelsInput): LevelsPlan {
   const { bounds: b, textHeight: h } = input;
-  const side = room('left', input) > room('right', input) ? 'left' : 'right';
-  const gap = LEVEL_OFFSET_MM * input.paperUnit;
-  const edge = side === 'right' ? b.x1 : b.x0;
+  const roomier = room('left', input) > room('right', input) ? 'left' : 'right';
+  let edge = roomier === 'right' ? b.x1 : b.x0;
   // Height = h0 + slope * y along the line of marks: invert it to find the drawing y of a level's height.
   const heightAt = input.heightAt ?? ((p: Pt) => p.y);
   const h0 = heightAt({ x: edge, y: 0 });
@@ -119,14 +143,10 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const widthOf = input.widthOf ?? tableWidthEm;
   const locale = input.locale ?? 'en';
   const valueAt = (y: number): number => heightAt({ x: edge, y });
-  const labelOf = (y: number): string => levelLabel(locale, { value: valueAt(y), storeyName: storeyNameOf({ value: valueAt(y) }, input.levels) ?? undefined });
+  const parapetOf = (key: string, y: number): { parapet?: number } => (key === 'top' && input.parapet ? { parapet: valueAt(y) } : {});
+  const labelOf = (l: { key: string; y: number }): string => levelLabel(locale, { value: valueAt(l.y), storeyName: storeyNameOf({ value: valueAt(l.y) }, input.levels) ?? undefined, ...parapetOf(l.key, l.y) });
   // How far right of its point the longest mark reaches: the symbol, or its figure and name, whichever is longer.
-  const reach = Math.max(REACH_RIGHT * h, ...heights.map((l) => (LABEL_START + widthOf(labelOf(l.y))) * h));
-  // The symbol's long side and its label run toward paper right (drawing +x unless the view is mirrored): they face the building on the left of an unmirrored view and on the right of a mirrored one, and there they need the whole reach between mark and building.
-  const facing = (side === 'left') === ((input.screenRight ?? 1) === 1);
-  const away = facing ? reach : REACH_LEFT * h;
-  const x = side === 'right' ? b.x1 + gap + away : b.x0 - gap - away;
-  const pitch = (REACH_LEFT * h + reach + COLUMN_GAP * h) * (side === 'right' ? 1 : -1);
+  const reach = Math.max(REACH_RIGHT * h, ...heights.map((l) => (LABEL_START + widthOf(labelOf(l))) * h));
   const kept: { key: string; y: number }[] = [];
   let already = 0;
   for (const level of heights) {
@@ -135,10 +155,10 @@ export function planLevels(input: LevelsInput): LevelsPlan {
     if (input.existing.some((m) => Math.abs((m.ref?.at.y ?? m.p.y) - level.y) < SAME_HEIGHT)) { already++; continue; }
     kept.push(level);
   }
-  // Highest first: a mark that stands too close under one already placed in a column takes the next column out.
+  // Highest first: a mark whose figure would reach the line of one already placed stands outside it, and of the lines out to it none crosses that figure.
   const placed: { column: number; y: number }[] = [];
   const columnOf = (y: number): number => {
-    for (let column = 0; ; column++) if (!placed.some((t) => t.column === column && Math.abs(t.y - y) < BAND * h)) return column;
+    for (let column = 0; ; column++) if (!placed.some((t) => t.column >= column && Math.abs(t.y - y) < BAND_UP * h)) return column;
   };
   const higherFirst = (p: { y: number }, q: { y: number }): number => (slope >= 0 ? q.y - p.y : p.y - q.y);
   // By the mark itself: two marks never share a column through a shared key.
@@ -148,9 +168,20 @@ export function planLevels(input: LevelsInput): LevelsPlan {
     placed.push({ column: c, y: level.y });
     column.set(level, c);
   }
+  const width = REACH_LEFT * h + reach;
+  const spots = kept.map((level) => ({ y: level.y, column: column.get(level) ?? 0 }));
+  const push = { left: pushOut('left', input, spots, width), right: pushOut('right', input, spots, width) };
+  const side = Math.abs(push.left - push.right) < 1e-9 ? roomier : push.left < push.right ? 'left' : 'right';
+  edge = side === 'right' ? b.x1 : b.x0;
+  const gap = LEVEL_OFFSET_MM * input.paperUnit + push[side];
+  // The symbol's long side and its label run toward paper right (drawing +x unless the view is mirrored): they face the building on the left of an unmirrored view and on the right of a mirrored one, and there they need the whole reach between mark and building.
+  const facing = (side === 'left') === ((input.screenRight ?? 1) === 1);
+  const away = facing ? reach : REACH_LEFT * h;
+  const x = side === 'right' ? b.x1 + gap + away : b.x0 - gap - away;
+  const pitch = (width + COLUMN_GAP * h) * (side === 'right' ? 1 : -1);
   const marks = kept.map((level): PlannedLevel => {
     const at: Pt = { x: edge, y: level.y };
-    return { key: level.key, shape: { type: 'level', p: { x: x + (column.get(level) ?? 0) * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true } };
+    return { key: level.key, shape: { type: 'level', p: { x: x + (column.get(level) ?? 0) * pitch, y: level.y }, value: heightAt(at), height: h, ref: { at }, showName: true, ...parapetOf(level.key, level.y) } };
   });
   return { marks, side, already };
 }

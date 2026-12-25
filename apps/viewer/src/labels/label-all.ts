@@ -8,7 +8,7 @@
  */
 
 import type { AnnotationType } from '@/catalogue/types';
-import { annotationScreenUp } from '@/drafting/annotation';
+import { annotationScreenRight, annotationScreenUp } from '@/drafting/annotation';
 import { textWidthEm } from '@/drafting/text-width';
 import type { DraftEntity, Pt } from '@/drafting/types';
 import { styledParams } from '@/project/drafting-standards';
@@ -25,7 +25,7 @@ export type { ElementReader, LabelPlacement };
 
 /** What the engine's labels need of the app: the elements `read` finds, the drawing's up, the browser's text measure, the project's styles, a fresh id. */
 export function labelEnv(read: ElementReader = labelElementByGlobalId): LabelEnv {
-  return { read, up: annotationScreenUp(), widthOf: textWidthEm, styled: styledParams, newId: () => freshProjectId('draft') };
+  return { read, up: annotationScreenUp(), right: annotationScreenRight(), widthOf: textWidthEm, styled: styledParams, newId: () => freshProjectId('draft') };
 }
 
 /** The elements of a view with their GlobalId and class; one a loaded model does not have is left out. */

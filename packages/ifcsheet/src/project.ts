@@ -40,6 +40,7 @@ export {
   type JoineryExportLabels, type ScheduleLabels, type ScheduleLayoutOptions,
 } from './joinery-schedule-layout.js';
 export { boxOptions, joineryPages, layoutJoineryOnSheet } from './joinery-schedule-place.js';
+export { bandFits, joineryScheduleSheets, paperHolding, wantsJoinerySchedule } from './joinery-schedule-sheet.js';
 export { entryViews, type EntryViewHooks } from './joinery-entry-views.js';
 export { roomInputsOf } from './room-finishes-read.js';
 export { takeoffElementsOf } from './material-takeoff-read.js';

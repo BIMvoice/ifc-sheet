@@ -79,10 +79,19 @@ export function textOverText({ texts }: SheetScene): FoundFault[] {
 }
 
 /** An annotation text over a dimension's line, extension line or tick that is another entity's. */
-export function textOverDimensionLine({ texts, strokes }: SheetScene): FoundFault[] {
+export function textOverDimensionLine(scene: SheetScene): FoundFault[] {
+  return textOverStrokes(scene, 'text-over-dimension-line', (s) => s.ref?.kind === 'dimension' && s.ref.part !== undefined);
+}
+
+/** An annotation text over the line, the triangle or the thin line to its point of a level mark that is another entity's. */
+export function textOverLevelLine(scene: SheetScene): FoundFault[] {
+  return textOverStrokes(scene, 'text-over-level-line', (s) => s.ref?.kind === 'level');
+}
+
+function textOverStrokes({ texts, strokes }: SheetScene, kind: FoundFault['kind'], of: (s: SheetStroke) => boolean): FoundFault[] {
   const index = new RectIndex<{ a: Point2D; b: Point2D; stroke: SheetStroke }>(5);
   for (const stroke of strokes) {
-    if (stroke.ref?.kind !== 'dimension' || stroke.ref.part === undefined) continue;
+    if (!of(stroke)) continue;
     for (const run of stroke.runs) for (let i = 0; i < Math.max(run.length - 1, 1); i++) {
       const [a, b] = [run[i], run[i + 1] ?? run[i]];
       index.add(boxOfPoints([a, b]), { a, b, stroke });
@@ -95,7 +104,7 @@ export function textOverDimensionLine({ texts, strokes }: SheetScene): FoundFaul
     index.query(e.box, (_, s) => {
       if (s.stroke.ref!.entity !== e.text.ref!.entity && !hit.has(s.stroke.ref!.entity) && segmentMeetsFrame(s.a, s.b, e.frame)) hit.set(s.stroke.ref!.entity, s.stroke);
     });
-    for (const stroke of hit.values()) out.push(found('text-over-dimension-line', e.box, [itemOfText(e.text), itemOfStroke(stroke)]));
+    for (const stroke of hit.values()) out.push(found(kind, e.box, [itemOfText(e.text), itemOfStroke(stroke)]));
   }
   return out;
 }

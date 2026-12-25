@@ -11,7 +11,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { applySetTemplate, elevationDefaults, midHeight, type SetTemplate } from '@bimvoice/ifcsheet';
+import { applySetTemplate, elevationDefaults, midHeight, sheetScales, type DrawingsPerSheet, type SetTemplate } from '@bimvoice/ifcsheet';
 import { createProposedSection } from '@/drafting/section-create';
 import { runAsOneUndoStep, runAsStartingState } from '@/drafting/draft-store';
 import type { AxisBounds } from '@/lib/section/section-distance';
@@ -89,7 +89,7 @@ export interface StartTemplate {
  * interior elevations, made first, do not count). Returns whether it did; a
  * project with set sheets is never touched.
  */
-export function startDrawingSet(meshes: MeshData[] | null, bounds: AxisBounds | null, template?: StartTemplate): boolean {
+export function startDrawingSet(meshes: MeshData[] | null, bounds: AxisBounds | null, template?: StartTemplate, perSheet?: DrawingsPerSheet): boolean {
   if (!bounds || useProjectStore.getState().sheets.some(isSetSheet)) return false;
   // A project still carrying the untouched English default name takes the active language's, once, as it is started.
   const { name, dirty } = useProjectStore.getState();
@@ -101,12 +101,12 @@ export function startDrawingSet(meshes: MeshData[] | null, bounds: AxisBounds | 
   let added = 0;
   const fresh = useProjectStore.getState().sheets.length === 0;
   runAsStartingState(() => {
-    const report = ensureDrawingSet(meshes, bounds, { onOpen: true, ...(template ? { setTemplate: template.rules } : {}) });
+    const report = ensureDrawingSet(meshes, bounds, { onOpen: true, ...(perSheet ? { perSheet } : {}), ...(template ? { setTemplate: template.rules } : {}) });
     added = report.sheetsAdded;
     template?.extras(report);
   });
   // The automatic set on an empty project is remembered, so a model that arrives after it lays it out again (`starting-set.ts`).
-  if (added > 0 && fresh && !template) rememberStartingSet(useProjectStore.getState());
+  if (added > 0 && fresh && !template) rememberStartingSet(useProjectStore.getState(), perSheet);
   else forgetStartingSet();
   return added > 0;
 }
@@ -126,7 +126,7 @@ export function restartDrawingSet(meshes: MeshData[] | null, bounds: AxisBounds 
   }
   // The views a project starts with for these levels (`syncProjectWithModels` on an empty project), then the start itself.
   runAsStartingState(() => useProjectStore.setState({ views: withDefaultTemplates([], defaultViews(now.levels), now.viewTemplates), sheets: [] }));
-  return startDrawingSet(meshes, bounds);
+  return startDrawingSet(meshes, bounds, undefined, set.perSheet);
 }
 
 // ---- Make the set whole (the one planner behind the Wall's start and DRAFTSET) ----
@@ -155,6 +155,8 @@ export interface EnsureOptions {
   onOpen?: boolean;
   /** Make the sheets by a set template's rules (#21) instead of the automatic grouping; the views are the same. */
   setTemplate?: SetTemplate;
+  /** How many drawings a sheet of a set made new holds; absent: two. */
+  perSheet?: DrawingsPerSheet;
 }
 
 /**
@@ -223,8 +225,13 @@ function ensurePlanScales(extent: AxisBounds, setTemplate?: SetTemplate): void {
   }
 }
 
+/** A section or an elevation with no scale of its own takes the one its sheet draws it at (`sheetScales`), unless something is drawn on it already. */
+function ensureSheetScales(): void {
+  for (const [id, scale] of sheetScales(state().views, state().sheets)) if (!state().drafts.some((d) => d.viewId === id)) updateProjectView(id, { scale });
+}
+
 /** Every drawing not on a sheet yet, hung where it belongs. */
-function ensureSheets(extent: AxisBounds, report: EnsureReport, setTemplate?: SetTemplate): void {
+function ensureSheets(extent: AxisBounds, report: EnsureReport, { setTemplate, perSheet }: EnsureOptions): void {
   const hung = new Set(state().sheets.flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const loose = state().views.filter((v) => !hung.has(v.id));
   const before = state().sheets;
@@ -234,7 +241,7 @@ function ensureSheets(extent: AxisBounds, report: EnsureReport, setTemplate?: Se
     // No set yet: lay it all out, beside any interior elevation sheets already there.
     const ruled = setTemplate ? applySetTemplate(setTemplate, { views: loose, extent, scheme: numberingScheme(), locale: getLocale() }) : null;
     report.notes.push(...(ruled?.notes ?? []));
-    const set = withoutClashes(before, ruled ? ruled.sheets : buildDrawingSet({ views: loose, extent, templates: seriesTemplates(), scheme: numberingScheme() }));
+    const set = withoutClashes(before, ruled ? ruled.sheets : buildDrawingSet({ views: loose, extent, templates: seriesTemplates(), scheme: numberingScheme(), perSheet }));
     if (set.length > 0) sheets = [...before, ...set];
   } else {
     for (const view of loose) {
@@ -264,7 +271,8 @@ export function ensureDrawingSet(meshes: MeshData[] | null, extent: AxisBounds, 
     ensureElevations(extent, report);
     ensurePlanScales(extent, options.setTemplate);
     ensureSections(meshes, extent, options, report);
-    ensureSheets(extent, report, options.setTemplate);
+    ensureSheets(extent, report, options);
+    ensureSheetScales();
     if (options.onOpen) ensureViewTemplates();
   });
   for (const group of groupsThatDoNotFit(state().views, extent)) report.notes.push({ key: 'draftSet.note.noFit', params: { kind: group } });

@@ -16,6 +16,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { generateDefaultSet, type DefaultSet } from '../default-set.js';
 import { tableMeasure } from '../dimall/measure.js';
 import { planParts } from '../dimall/parts.js';
+import { sectionInputsOf } from '../dimall/detail-inputs.js';
+import { levelMarkAt } from '../level-datum.js';
 import type { DraftEntity } from '../draft-types.js';
 import type { PlanProjectView, ProjectView } from '../document.js';
 import { generateViewDrawings, openModel, type OpenedModel } from '../headless.js';
@@ -65,8 +67,9 @@ describe.skipIf(missing !== null)('annotateViews on the views of AC20-FZK-Haus (
     readers = {
       draftsOf: (view) => kept.get(view.id) ?? [],
       dimall: (c) => ({
-        ...placement(c), placed: c.placed, parts: planParts(c.drawing, model.buildingMeshes), rooms: [], obstacles: [], newId: c.newId, book: styleBookOf(undefined, undefined),
+        ...placement(c), placed: c.placed, parts: planParts(c.drawing, model.buildingMeshes, { detail: c.view.kind === 'section' }), rooms: [], obstacles: [], newId: c.newId, book: styleBookOf(undefined, undefined),
         firstMm: undefined, settings: { textHeight: 0.25, textStyle: 'Standard', dimStyle: 'Standard' }, reader: { sectionLink: () => null, measure: tableMeasure }, rectsOf: () => [],
+        ...(c.view.kind === 'section' ? { section: sectionInputsOf(c.drawing.lines.map((l) => ({ a: l.line.start, b: l.line.end })), (p) => levelMarkAt(c.drawing.config.plane, p, model.coordinateInfo, set.levels), set.levels) } : {}),
       }),
       tagall: (c) => {
         const elements = c.view.kind === 'plan' ? viewElements(c.drawing) : [];
@@ -97,7 +100,7 @@ describe.skipIf(missing !== null)('annotateViews on the views of AC20-FZK-Haus (
   };
   const shapesOf = (viewId: string, drafts: Map<string, { add: DraftEntity[] }>) => (drafts.get(viewId)?.add ?? []).map((d) => d.shape.type);
 
-  it('puts tags and dimensions on plans and level marks on elevations and sections, each on its own kind of view', async () => {
+  it('puts tags and dimensions on plans, dimensions and level marks on sections, level marks alone on elevations, each on its own kind of view', async () => {
     const { drafts, summary } = await run();
     expect(summary.cancelled).toBe(false);
     expect(summary.views).toHaveLength(views.length);
@@ -108,7 +111,9 @@ describe.skipIf(missing !== null)('annotateViews on the views of AC20-FZK-Haus (
     expect(planShapes.length).toBeGreaterThan(planShapes.filter((s) => s === 'dimension').length);
     expect(planShapes).not.toContain('level');
     expect(cutShapes).toContain('level');
-    expect(cutShapes).not.toContain('dimension');
+    // A section carries its heights (`dimall/section-plan.ts`); an elevation has no dimensions.
+    expect(of('elevation').flatMap((v) => shapesOf(v.id, drafts))).not.toContain('dimension');
+    for (const v of of('section')) expect(shapesOf(v.id, drafts), v.id).toContain('dimension');
     expect(summary.added).toBe([...drafts.values()].reduce((n, d) => n + d.add.length, 0));
   });
 

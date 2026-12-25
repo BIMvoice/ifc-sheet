@@ -17,7 +17,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { useEffect, useMemo } from 'react';
 import { act } from 'react';
-import { captureSetTemplate, parseSetTemplate, serializeSetTemplate } from '@bimvoice/ifcsheet';
+import { captureSetTemplate, MARK_TYPE_ID, markIndex, parseSetTemplate, serializeSetTemplate } from '@bimvoice/ifcsheet';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { useDraftingProviders } from '@/components/viewer/drafting/useDraftingProviders';
@@ -34,6 +34,8 @@ import { armTemplate, useSetTemplates } from '@/set-template/store';
 import { startSet } from '@/set-template/start';
 import { cleanup, render } from '@/test/render.js';
 import { publishDrawingRuntime } from '@/lib/drawing/drawing-runtime';
+import { scheduleData } from '@/joinery/schedule-data';
+import { drawingRegisterRows } from '@/project/drawing-register';
 import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 import { useViewerStore } from '@/store';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
@@ -45,7 +47,7 @@ import { installedViewInputs } from '@/drafting/session-providers';
 
 const BLOC = fileURLToPath(new URL('../../public/samples/bloc-p4.ifc', import.meta.url));
 
-const COMMAND_LINE: Record<AnnotatedKind, readonly string[]> = { plan: ['TAGALL', 'DIMALL'], elevation: ['TAGALL', 'LEVELALL'], section: ['TAGALL', 'LEVELALL'] };
+const COMMAND_LINE: Record<AnnotatedKind, readonly string[]> = { plan: ['TAGALL', 'DIMALL'], elevation: ['TAGALL', 'LEVELALL'], section: ['TAGALL', 'DIMALL', 'LEVELALL'] };
 
 /** What drafts are, apart from their random ids: the shape, the layer and the parameters. */
 function signatureOf(drafts: readonly DraftEntity[]): string[] {
@@ -183,7 +185,7 @@ for (const [name, path] of [['the demo block (bloc-p4)', BLOC], ['AC20-FZK-Haus'
     assert.ok(views.some((v) => v.kind === 'plan' && contextForView(v, useViewDrawings.getState().byView[v.id].drawing!, () => {}).planObstacles().length > 0), 'a plan of this set draws symbols a tag keeps clear of');
   });
 
-  it('tags and dimensions every plan and level-marks every elevation and section', async () => {
+  it('tags and dimensions every plan, dimensions the sections, and level-marks every elevation and section', async () => {
     const views = await layOutSet();
     const summary = await wholeSet();
     for (const view of views) {
@@ -193,7 +195,9 @@ for (const [name, path] of [['the demo block (bloc-p4)', BLOC], ['AC20-FZK-Haus'
     }
     const planResults = summary.views.filter((v) => v.kind === 'plan').flatMap((v) => v.results.map((r) => r.command));
     assert.ok(planResults.includes('tagall') && planResults.includes('dimall'));
-    assert.ok(!summary.views.some((v) => v.kind !== 'plan' && v.results.some((r) => r.command === 'dimall')), 'DIMALL stays on plans');
+    assert.ok(!summary.views.some((v) => v.kind === 'elevation' && v.results.some((r) => r.command === 'dimall')), 'DIMALL stays off elevations');
+    // This fixture's Section B-B stands outside the building and cuts nothing.
+    assert.ok(summary.views.some((v) => v.kind === 'section' && v.results.some((r) => r.command === 'dimall' && r.outcome === 'added')), 'a section carries its heights');
     // A section tags its rooms (#677): the demo block and the house both have rooms the sections cut.
     assert.ok(summary.views.some((v) => v.kind === 'section' && v.results.some((r) => r.command === 'tagall' && r.outcome === 'added')), 'a section is tagged');
   });
@@ -210,6 +214,60 @@ for (const [name, path] of [['the demo block (bloc-p4)', BLOC], ['AC20-FZK-Haus'
     assert.equal(undoDrafts(), false, 'and there was only the one step');
     assert.equal(redoDrafts(), true);
     assert.equal(useProjectStore.getState().drafts.length, start.length + summary.added, 'Redo puts it all back');
+  });
+
+  it('adds the door and window schedule its marks are read in, once, on a sheet of its own, in the same undo step', async () => {
+    await layOutSet();
+    const { sheets, schedules } = useProjectStore.getState();
+    assert.equal(schedules?.length ?? 0, 0);
+    // A run on one plan, or one that marks no door or window, adds none.
+    assert.equal((await annotateSet({ choices: { plan: ['dimall'], elevation: [], section: [] }, mode: 'undoable' })).schedule, undefined);
+    assert.equal((await annotateSet({ choices: ALL_CHOICES, mode: 'undoable', viewIds: new Set([targetViews(ALL_CHOICES)[0].id]) })).schedule, undefined);
+    clearDraftHistory();
+    const summary = await wholeSet();
+    const [schedule, ...others] = useProjectStore.getState().schedules ?? [];
+    assert.deepEqual([schedule.kind, others.length], ['all', 0]);
+    const sheet = useProjectStore.getState().sheets.find((s) => s.viewports?.some((vp) => vp.viewId === schedule.id));
+    assert.deepEqual(summary.schedule, { number: 'A-601', name: schedule.name });
+    assert.equal(sheet?.number, 'A-601');
+    // Every mark on the drawings is in the schedule, but one the tool numbered itself. This fixture's plans leave the block's doors and windows out:
+    // its marks are compared in the engine (`annotate/schedule-sheets.bloc.test.ts`).
+    const marks = new Set(markIndex(scheduleData('all').entries, undefined).values());
+    const onPlans = useProjectStore.getState().drafts.flatMap((d) => (d.params.atype === MARK_TYPE_ID && !d.params.numbered && d.shape.type === 'text' ? [d.shape.text] : []));
+    assert.ok((path === BLOC || onPlans.length > 0) && onPlans.every((m) => marks.has(m)), `${[...new Set(onPlans)]} in ${[...marks]}`);
+    // One Undo takes the schedule and its sheet back with the annotations; Redo puts them back.
+    assert.equal(undoDrafts(), true);
+    assert.equal(useProjectStore.getState().schedules?.length ?? 0, 0);
+    assert.equal(useProjectStore.getState().sheets.length, sheets.length);
+    assert.equal(redoDrafts(), true);
+    assert.deepEqual(useProjectStore.getState().schedules?.map((s) => s.id), [schedule.id]);
+    // A second run adds none.
+    assert.equal((await wholeSet()).schedule, undefined);
+    assert.equal(useProjectStore.getState().schedules?.length, 1);
+  });
+
+  it('adds the drawing register when asked, a row for every sheet, in the same undo step; not unasked, and not for one plan', async () => {
+    await layOutSet();
+    const before = useProjectStore.getState().sheets.length;
+    const registers = () => (useProjectStore.getState().schedules ?? []).filter((s) => s.kind === 'register');
+    const asked = { choices: ALL_CHOICES, mode: 'undoable' as const, register: true };
+    assert.equal((await annotateSet({ ...asked, viewIds: new Set([targetViews(ALL_CHOICES)[0].id]) })).register, undefined);
+    clearDraftHistory();
+    assert.deepEqual((await annotateSet(asked)).register, { number: 'A-000', name: 'Drawing register', added: true });
+    const { sheets, schedules } = useProjectStore.getState();
+    const rows = drawingRegisterRows({ sheets, schedules });
+    assert.deepEqual([rows[0].number, rows.length, sheets.length], ['A-000', sheets.length, before + 2], 'the register and the door and window schedule');
+    assert.ok(rows.some((r) => r.number === 'A-601'));
+    assert.equal(undoDrafts(), true);
+    assert.deepEqual([registers().length, useProjectStore.getState().sheets.length, undoDrafts()], [0, before, false]);
+    assert.equal(redoDrafts(), true);
+    // Nothing is left to annotate and the register stands: the run says so and adds no second one. Asked for after the annotation, it is added alone.
+    assert.deepEqual((await annotateSet(asked)).register, { number: 'A-000', name: 'Drawing register', added: false });
+    assert.equal(registers().length, 1);
+    assert.equal(undoDrafts(), true);
+    assert.equal((await wholeSet()).register, undefined);
+    const late = await annotateSet(asked);
+    assert.deepEqual([late.added, late.register?.added, registers().length], [0, true, 1]);
   });
 
   it('leaves what the user drew between two views out of the step it records', async () => {

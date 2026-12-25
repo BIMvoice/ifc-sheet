@@ -1,3 +1,4 @@
+ElementWords: type (type-only)
 LEVEL_NAME_MAX: value
 LEVEL_NAME_TOLERANCE: value
 LEVEL_OFFSET_MM: value
@@ -11,6 +12,7 @@ LevelsPlan: type (type-only)
 NamedLevel: type (type-only)
 PlannedLevel: type (type-only)
 clippedName: value
+elementWords: value
 levelLabel: value
 levelMarkAt: value
 levelMarkFloor: value

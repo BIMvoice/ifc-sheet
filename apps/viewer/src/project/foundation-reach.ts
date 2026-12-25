@@ -4,12 +4,12 @@
 
 /**
  * The app's half of foundations on the lowest plan (#1031): the plans of the lowest level see down to the footings
- * below its floor, by the engine's rule (`foundationReach` in `@bimvoice/ifcsheet`), so the Wall's set and
+ * and the entrance steps below its floor, by the engine's rule (`foundationReach` in `@bimvoice/ifcsheet`), so the Wall's set and
  * `ifcsheet build` give a plan the same depth.
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
-import { foundationBottomOf, foundationReach } from '@bimvoice/ifcsheet';
+import { foundationBottomOf, foundationReach, stairRangesOf } from '@bimvoice/ifcsheet';
 import { buildingFraming } from './model-rooms';
 import { updateProjectView, useProjectStore } from './project-store';
 
@@ -23,5 +23,5 @@ import { updateProjectView, useProjectStore } from './project-store';
 export function ensureFoundationReach(meshes: MeshData[] | null): void {
   const { views, levels, includeFarElements } = useProjectStore.getState();
   const { framed } = buildingFraming(levels, meshes, includeFarElements === true);
-  for (const reach of foundationReach(views, levels, foundationBottomOf(framed))) updateProjectView(reach.viewId, { viewDepth: reach.viewDepth });
+  for (const reach of foundationReach(views, levels, foundationBottomOf(framed), stairRangesOf(framed))) updateProjectView(reach.viewId, { viewDepth: reach.viewDepth });
 }

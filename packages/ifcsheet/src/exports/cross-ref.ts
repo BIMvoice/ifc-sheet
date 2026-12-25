@@ -12,12 +12,13 @@ export { drawingNumbers, referenceLabel, sheetHolding, viewReference, type ViewR
 export { boxesOverlap, boxOfPoints, obstacleBoxes, type CrossRefBox } from '../cross-ref/boxes.js';
 export { ELEVATION_TEXT_MM, elevationMarkDrafts, elevationMarkPlan, markedElevation, type ElevationMarkInput } from '../cross-ref/elevation-marks.js';
 export { sectionReferenceDrafts, type SectionReferenceOptions } from '../cross-ref/section-marks.js';
-export { crossReferenceMarks, viewsNamedOnPlan, type PlanCrossRefs } from '../cross-ref/plan.js';
+export { crossReferenceMarks, sectionLineEnds, viewsNamedOnPlan, type PlanCrossRefs } from '../cross-ref/plan.js';
 export { REFERENCE_LAYER, withReferenceLayer } from '../cross-ref/reference-layer.js';
 export {
   CIRCLE_POLE, CIRCLE_R, DETAIL_LINK, DETAIL_PART, FLAG_PAD, FLAG_POINT, FLAG_POLE, SECTION_LINK, TRIANGLE_HALF_BASE, TRIANGLE_LEN,
   markHeadReach, placementOf, sectionLink, sectionNormal, symbolParts, withoutSectionLink, type SymbolPlacement,
 } from '../cross-ref/section-geometry.js';
+export { SECTION_LETTER_MM, sectionCutLines, sectionPartPen } from '../cross-ref/section-lines.js';
 export { sectionSymbolShapes, type TextBoxOf } from '../cross-ref/section-symbol.js';
 export { viewTitleLayout, type TitleClear, type ViewTitleLayout } from '../view-title.js';
 export { drawnPaperBox } from '../view-drawn-box.js';

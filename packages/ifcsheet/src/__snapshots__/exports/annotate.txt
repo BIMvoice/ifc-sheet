@@ -10,6 +10,7 @@ AnnotateView: type (type-only)
 AnnotateViewsInput: type (type-only)
 AnnotateViewsResult: type (type-only)
 AnnotatedKind: type (type-only)
+AnnotationLayoutInput: type (type-only)
 AnnotationOptions: type (type-only)
 AnnotationPreset: type (type-only)
 COMMAND_ORDER: value
@@ -17,10 +18,12 @@ CommandResult: type (type-only)
 DraftChange: type (type-only)
 DrawingResult: type (type-only)
 Outcome: type (type-only)
+PaperStep: type (type-only)
 ReadCall: type (type-only)
 ReasonKey: type (type-only)
 Said: type (type-only)
 SetSummary: type (type-only)
+TightSheet: type (type-only)
 ViewDrafts: type (type-only)
 ViewSummary: type (type-only)
 annotateViews: value
@@ -28,9 +31,12 @@ choicesFrom: value
 choicesOfTemplate: value
 commandsFor: value
 effectiveOptions: value
+frameOutline: value
 hasChoices: value
+paperBox: value
 readAnnotateSpec: value
 readAnnotationPresets: value
 runAnnotateCommand: value
+sheetsWithAnnotationRoom: value
 withPreset: value
 withoutPreset: value

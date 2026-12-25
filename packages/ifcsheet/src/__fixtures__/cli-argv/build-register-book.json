@@ -1,0 +1,16 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "x.pdf",
+  "--project",
+  "p.json",
+  "--book",
+  "B",
+  "--register"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build --register cannot be combined with --book, which prints the project's own sheets.\n"
+}

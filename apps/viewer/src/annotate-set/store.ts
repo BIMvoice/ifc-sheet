@@ -20,6 +20,8 @@ interface AnnotatePanelState {
   on: Record<AnnotateCommand, boolean>;
   /** Which labels TAGALL places (#497); defaults all. */
   tagParts: TagParts;
+  /** Add the drawing register with a run on the whole set; off until ticked. */
+  register: boolean;
   /** The run in progress; `waiting`: its view's drawing has been waited for a while, and the panel says it is being made (#869). */
   running: (AnnotateProgress & { waiting?: boolean }) | null;
   summary: SetSummary | null;
@@ -38,6 +40,7 @@ export const missingModel = (views: number): boolean => views > 0 && useViewerSt
 export const useAnnotatePanel = create<AnnotatePanelState>()(() => ({
   on: { tagall: true, dimall: true, levelall: true },
   tagParts: { ...ALL_TAG_PARTS },
+  register: false,
   running: null,
   summary: null,
   problem: null,
@@ -52,6 +55,8 @@ export function switchCommand(command: AnnotateCommand, on: boolean): void {
 export function switchTagPart(part: keyof TagParts, on: boolean): void {
   useAnnotatePanel.setState((s) => ({ tagParts: { ...s.tagParts, [part]: on } }));
 }
+
+export const switchRegister = (register: boolean): void => useAnnotatePanel.setState({ register });
 
 /** Switch the panel to a saved preset and run it on the set (one click, #497). Returns false for a preset that is not there. */
 export async function applyAnnotationPreset(id: string): Promise<boolean> {
@@ -84,7 +89,7 @@ export async function runAnnotateSet(scope?: AnnotateScope): Promise<void> {
       return;
     }
     const summary = await annotateSet({
-      choices, tagParts, viewIds, mode: 'undoable', signal: abort.signal,
+      choices, tagParts, viewIds, register: panel.register, mode: 'undoable', signal: abort.signal,
       onProgress: (running) => useAnnotatePanel.setState({ running }),
       onDrawingWait: (waiting) => useAnnotatePanel.setState((s) => (s.running ? { running: { ...s.running, waiting } } : s)),
     });

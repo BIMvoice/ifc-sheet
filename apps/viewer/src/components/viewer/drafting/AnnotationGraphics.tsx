@@ -16,7 +16,7 @@
  */
 
 import { memo, useId, useMemo } from 'react';
-import { alignFactor, arrowMark, asLineAlign, asTextAlign, dimLayoutOptions, wrapWidthOf, type LineAlign, flattenShape, layoutRuns, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
+import { arrowMark, frameOutline, paperBox, asLineAlign, asTextAlign, dimLayoutOptions, wrapWidthOf, type LineAlign, flattenShape, layoutRuns, leaderHeadLoops, leaderHeadSize, levelLabel, missingSymbolMark, placeSymbol, liveSymbol, withLevelName, type LeaderEnd, type LiveSymbolContext, type TextAlign } from '@bimvoice/ifcsheet';
 import { axisLayout, dimensionLayout, HATCH_UNIT_M, textLeader } from '@/drafting/annotation';
 import { witnessLine } from '@/drafting/level-mark';
 import { drawingToScreen, screenSigns, type SectionAxisName, type ViewTransform } from '@/drafting/frame';
@@ -86,8 +86,8 @@ interface LabelProps {
   wrap?: number;
   /** Baseline shift in the text's own frame, px (negative: up, toward the reader's "above"). */
   shift?: number;
-  /** Paper behind the text (a dimension value centred on its line). */
-  mask?: boolean;
+  /** Paper behind the text (a dimension value centred on its line), or inside its frame; `solid` hides it in the DXF too (a text that stands on a line of the drawing). */
+  mask?: boolean | 'solid';
   /** An outline round the text. */
   frame?: TextFrame;
 }
@@ -102,15 +102,16 @@ function Label({ at, text, px, deg, color, style, anchor = 'center', align = anc
   const size = Math.max(px, 1);
   const block = textBlock(text, size, frame, style, { anchor, align, ...(wrap === undefined ? {} : { width: wrap }) });
   const font = { fill: color, fontSize: size, fontFamily: fontFamily(style.font), fontWeight: style.bold ? 700 : 400, fontStyle: style.italic ? 'italic' : 'normal' } as const;
-  const width = block.box.x1 - block.box.x0;
+  const paper = paperBox(size, block.box.x0, block.box.x1, block.lines[0]?.y, block.lines.at(-1)?.y);
   const shape = block.frame;
   const stroke = { fill: 'none', stroke: color, strokeWidth: Math.max(size * 0.06, 0.5) };
   return (
     <g transform={`rotate(${deg.toFixed(2)} ${at.x} ${at.y}) translate(0 ${shift.toFixed(2)})`}>
-      {mask ? <rect x={at.x - alignFactor(anchor) * width - size * 0.2} y={at.y - size * 0.85} width={width + size * 0.4} height={size * 1.1} fill="#fff" /> : null}
-      {shape?.kind === 'rect' ? <rect x={at.x + shape.x} y={at.y + shape.y} width={shape.w} height={shape.h} rx={shape.radius} {...stroke} /> : null}
-      {shape?.kind === 'ellipse' ? <ellipse cx={at.x + shape.cx} cy={at.y + shape.cy} rx={shape.rx} ry={shape.ry} {...stroke} /> : null}
-      {shape?.kind === 'polygon' ? <polygon points={shape.points.map((p) => `${(at.x + p.x).toFixed(3)},${(at.y + p.y).toFixed(3)}`).join(' ')} {...stroke} /> : null}
+      {mask && !shape ? <path d={`M${at.x + paper.x0} ${at.y + paper.y0}H${at.x + paper.x1}V${at.y + paper.y1}H${at.x + paper.x0}Z`} data-dxf-fill={mask === 'solid' ? 'solid' : undefined} fill="#ffffff" stroke="none" /> : null}
+      {mask && shape ? <path d={`M${frameOutline(shape).map((p) => `${(at.x + p.x).toFixed(3)} ${(at.y + p.y).toFixed(3)}`).join('L')}Z`} data-dxf-fill="solid" {...stroke} fill="#ffffff" /> : null}
+      {!mask && shape?.kind === 'rect' ? <rect x={at.x + shape.x} y={at.y + shape.y} width={shape.w} height={shape.h} rx={shape.radius} {...stroke} /> : null}
+      {!mask && shape?.kind === 'ellipse' ? <ellipse cx={at.x + shape.cx} cy={at.y + shape.cy} rx={shape.rx} ry={shape.ry} {...stroke} /> : null}
+      {!mask && shape?.kind === 'polygon' ? <polygon points={shape.points.map((p) => `${(at.x + p.x).toFixed(3)},${(at.y + p.y).toFixed(3)}`).join(' ')} {...stroke} /> : null}
       {block.lines.map((line, i) => (line.words
         // A justified line (#978): each word set on its own where the line breaker spread it, as the PDF and the DXF set it.
         ? line.words.map((word, j) => (
@@ -218,8 +219,8 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
   const mm = (v: number) => v * paperUnit * t.scale;
   switch (shape.type) {
     case 'text': {
-      const line = textLeader(shape, up);
-      const label = <Label at={s(shape.p)} text={shape.text} px={px} deg={readableAngle(shape.rotation, axis)} color={textColor} style={look.text} anchor={shape.align ?? 'left'} align={asLineAlign(look.text.align) ?? 'left'} frame={shape.frame} wrap={wrapWidthOf(shape)} />;
+      const line = textLeader(shape, up, screenSigns(axis).kx);
+      const label = <Label at={s(shape.p)} text={shape.text} px={px} deg={readableAngle(shape.rotation, axis)} color={textColor} style={look.text} anchor={shape.align ?? 'left'} align={asLineAlign(look.text.align) ?? 'left'} frame={shape.frame} mask={shape.mask && 'solid'} wrap={wrapWidthOf(shape)} />;
       if (!line) return label;
       // The same line and head an element tag's leader has.
       const [from, tip] = [s(line.from), s(line.tip)];
@@ -325,7 +326,7 @@ export const AnnotationGraphics = memo(function AnnotationGraphics({
           {runs.arc ? <path d={polyline(runs.arc, t, axis, false, 4)} stroke={lineColor} strokeWidth={0.75 * k} fill="none" data-dxf-arc="true" /> : null}
           <path d={heads.filter((h) => !h.fill).map((h) => h.d).join('')} stroke={lineColor} strokeWidth={1.5 * k} fill="none" />
           <path d={heads.filter((h) => h.fill).map((h) => h.d).join('')} fill={lineColor} />
-          <Label at={s(layout.textAt)} text={layout.label} px={px} deg={readableAngle(layout.textAngle, axis)} color={selected ? '#2563eb' : look.text.color ?? dim.color ?? base} style={look.text} anchor={layout.textAlign ?? 'center'} shift={shift} mask={dim.placement === 'centered'} />
+          <Label at={s(layout.textAt)} text={layout.label} px={px} deg={readableAngle(layout.textAngle, axis)} color={selected ? '#2563eb' : look.text.color ?? dim.color ?? base} style={look.text} anchor={layout.textAlign ?? 'center'} shift={shift} mask={shape.type === 'dimension' && shape.mask ? 'solid' : dim.placement === 'centered'} />
         </g>
       );
     }

@@ -19,7 +19,9 @@ import { FORMAT_VERSION } from '@ifc-lite/cache';
 // IFC4x3 alignments: sectioned solids with IfcAxis2PlacementLinear positions,
 // gradient-curve elevation and dense arc/clothoid sampling changed the meshes of
 // alignment-based models (bridges were cached ~55 m low with no superstructure).
-const GEOMETRY_OUTPUT_REVISION = 5;
+// GPU instancing is off: an older entry holds repeated elements in shards the
+// drawings never read, so doors would stay missing from the plans.
+const GEOMETRY_OUTPUT_REVISION = 6;
 
 /**
  * Build the persisted geometry cache key for a loaded model.

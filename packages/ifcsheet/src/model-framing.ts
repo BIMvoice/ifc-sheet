@@ -12,7 +12,7 @@
 import type { MeshData } from '@ifc-lite/geometry';
 import { buildingRotationOf } from './building-axis.js';
 import type { ModelExtent } from './drawing-set.js';
-import { foundationBottomOf } from './foundation-plan.js';
+import { foundationBottomOf, stairRangesOf, type HeightRange } from './foundation-plan.js';
 import { frameEntities } from './framing.js';
 import { groundReachOf } from './ground-frame.js';
 import { apartFromBody, type MainBody } from './main-body.js';
@@ -27,6 +27,8 @@ export interface BuildingFrame {
   buildingMeshes: MeshData[];
   /** How far down the foundations among the framed meshes go (`foundationBottomOf`); absent when there are none. */
   foundationBottom?: number;
+  /** What the stairs and ramps among the framed meshes stand between (`stairRangesOf`); absent when there are none. */
+  stairRanges?: HeightRange[];
 }
 
 export interface BuildingFrameOptions {
@@ -57,5 +59,6 @@ export function buildingFrameOf(meshes: MeshData[], ids: readonly number[], opti
   const extent = squared && ground ? { ...squared, ground } : squared;
   // Over the meshes the extent is framed on: a stray footing the framing left out as far away decides no plan's depth. A main body has no lowest level whose plan would see down to them.
   const foundationBottom = body ? undefined : foundationBottomOf(framedMeshes);
-  return { extent, far, buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)), ...(foundationBottom !== undefined ? { foundationBottom } : {}) };
+  const stairRanges = body ? [] : stairRangesOf(framedMeshes);
+  return { extent, far, buildingMeshes: meshes.filter((m) => inBuilding.has(m.expressId)), ...(foundationBottom !== undefined ? { foundationBottom } : {}), ...(stairRanges.length ? { stairRanges } : {}) };
 }

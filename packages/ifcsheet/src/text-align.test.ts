@@ -230,7 +230,9 @@ describe('a dimension\'s figure along its line', () => {
 
   it('a figure moved by hand stays where it was put', () => {
     const moved = dim({ textAt: { x: 2, y: 3 } });
-    expect(print(moved, { 'o.figureAlign': 'right' })).toEqual(print(moved));
+    // All it prints is the same; only the drawing check's note of where it would go back to (`home`) follows the alignment.
+    const printed = (params?: Record<string, string>) => JSON.stringify(print(moved, params), (k, v: unknown) => (k === 'home' ? undefined : v));
+    expect(printed({ 'o.figureAlign': 'right' })).toEqual(printed());
     expect(dimensionLayout(moved as never, { figureAlign: 'left' }, { up: -1, right: 1 }).textAlign).toBeUndefined();
   });
 });

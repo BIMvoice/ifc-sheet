@@ -20,7 +20,7 @@ import type { Drawing2D, DrawingLine } from '@ifc-lite/drawing-2d';
 import { generateDefaultSet, type DefaultSet } from './default-set.js';
 import type { PlanProjectView, ProjectLevel, ProjectView } from './document.js';
 import { penGroups } from './drawing-pens.js';
-import { foundationBottomOf, foundationReach } from './foundation-plan.js';
+import { foundationBottomOf, foundationReach, stairRangesOf } from './foundation-plan.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
 import { storeyFloorsOf } from './plan-projection.js';
 import { HIDDEN_DASH_MM, PEN_TABLE, viewStyler } from './view-style.js';
@@ -105,6 +105,19 @@ describe('the lowest plan sees down to the foundations (#1031)', () => {
     expect(foundationBottomOf([mesh(5, 'IfcCaissonFoundation', [-9, -0.5]), mesh(6, 'IfcDeepFoundation', [-30, -0.25])])).toBe(-0.5);
     // A pile whose head stands above the floor takes no plan down.
     expect(foundationReach(views, levels, foundationBottomOf([mesh(7, 'IfcPile', [-15, 0.3])]))).toEqual([]);
+  });
+
+  it('sees down to the steps outside, by whole stairs, and not down a stair inside or a flight to a cellar', () => {
+    const reach = (...meshes: Parameters<typeof mesh>[]) => foundationReach(views, levels, undefined, stairRangesOf(meshes.map((m) => mesh(...m))));
+    // Two steps up to the door, each its own stair: to the underside of the lower.
+    expect(reach([1, 'IfcStair', [-0.45, -0.15]], [2, 'IfcStair', [-0.45, -0.3]])).toEqual([{ viewId: 'g', viewDepth: 1.66 }]);
+    expect(reach([1, 'IFCRAMP', [-0.3, 0]])).toEqual([{ viewId: 'g', viewDepth: 1.51 }]);
+    // A stair to the next floor whose first riser is cast into the slab, in two meshes.
+    expect(reach([1, 'IfcStairFlight', [-0.2, 0]], [1, 'IfcStairFlight', [0, 2.8]])).toEqual([]);
+    expect(reach([1, 'IfcStair', [-2.6, 0]])).toEqual([]);
+    expect(reach([1, 'IfcSlab', [-0.45, -0.1]])).toEqual([]);
+    // Footings and steps: the lower of the two.
+    expect(foundationReach(views, levels, -0.8, [{ bottom: -0.45, top: -0.15 }])).toEqual([{ viewId: 'g', viewDepth: 2.01 }]);
   });
 });
 

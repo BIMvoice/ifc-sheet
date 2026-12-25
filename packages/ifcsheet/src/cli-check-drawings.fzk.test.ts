@@ -16,7 +16,9 @@ import type { DrawingFault } from './drawing-check.js';
 
 const WASM = fileURLToPath(new URL('../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const MODELS = [
-  { name: 'AC20-FZK-Haus', file: fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)), sheets: 4, counts: { 'text-over-cut': 1, 'long-leader': 1 }, bySheet: { 'A-101': 2 } },
+  { name: 'AC20-FZK-Haus', file: fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)), sheets: 4, counts: {}, bySheet: {} },
+  // FZK had a text-over-cut too: "11.40" stood on the attic's roof wall, because `--annotate` did not give DIMALL the drawing's lines. And a long-leader:
+  // the "7.11" far along its line is back on it since a room's name steps aside for a dimension (`room-labels.ts`).
   { name: 'bloc-p4', file: fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url)), sheets: 6, counts: {}, bySheet: {} },
   // bloc-p4 had 8 text-over-cut on A-301: the section's room tags lay over cut walls and slabs, because TAGALL on a section knew no cut (#994 follow-up).
 ];
@@ -45,7 +47,7 @@ describe.skipIf(missing !== null)('ifcsheet check-drawings on the annotated samp
         for (const f of first.report.faults) per[f.sheet] = (per[f.sheet] ?? 0) + 1;
         expect(per).toEqual(bySheet);
         for (const f of first.report.faults) {
-          expect(f.safeFix).toBe(f.kind === 'long-leader');
+          expect(f.safeFix).toBe(false);
           expect(f.at.x).toBeGreaterThan(0);
           expect(f.items.length).toBeGreaterThan(0);
           expect(f.message.length).toBeGreaterThan(10);

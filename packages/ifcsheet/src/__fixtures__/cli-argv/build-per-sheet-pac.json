@@ -1,0 +1,14 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "s.pdf",
+  "--pac",
+  "--per-sheet",
+  "fit"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build --per-sheet is for the starting set; it cannot be combined with --pac, --template or --book.\n"
+}

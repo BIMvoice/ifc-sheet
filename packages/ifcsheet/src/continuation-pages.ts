@@ -10,11 +10,11 @@
  * cannot disagree on numbering, paper or removal.
  */
 
-import { registerHolders } from './drawing-register';
-import { paperLabel } from './paper';
-import { SET_PAPER } from './drawing-set';
-import { freshProjectId } from './view-defaults';
-import type { ProjectSheet } from './types';
+import type { ProjectSheet } from './document.js';
+import { SET_PAPER } from './drawing-set.js';
+import { paperLabel } from './paper.js';
+import { registerHolders } from './schedule-place.js';
+import { freshProjectId } from './view-defaults.js';
 
 /**
  * `sheets` with the document `docId` over exactly `pages` sheets: continuation

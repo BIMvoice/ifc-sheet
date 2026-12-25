@@ -45,6 +45,15 @@ export interface Prompt {
 /** What a click on the drawing means at the current step. */
 export type InputKind = 'point' | 'pick' | 'stroke';
 
+/** A line the drawing carries; `unseen` when the view does not show it (a hidden line, a space's). */
+export interface PlanLine {
+  a: Pt;
+  b: Pt;
+  unseen?: true;
+  /** A plan draws it dashed: an edge hidden or over the cut. */
+  dashed?: true;
+}
+
 export interface DraftContext {
   viewId: string;
   layerId: string;
@@ -82,7 +91,7 @@ export interface DraftContext {
   /** The rooms of the plan in front. */
   rooms(): RoomOfPlan[];
   /** Every line the plan's drawing carries (cut, projected and hidden), drawing space: what a dimension inside a room keeps its figure and its line off. Absent: none. */
-  planLines?(): { a: Pt; b: Pt }[];
+  planLines?(): PlanLine[];
   /** +1, or −1 when the drawing is mirrored on screen (a user CCW angle is CW in drawing space). */
   orientation: 1 | -1;
   settings: DraftSettings;

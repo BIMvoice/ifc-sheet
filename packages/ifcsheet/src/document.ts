@@ -323,6 +323,7 @@ export interface ProjectSheet {
   createdAt: number;
   paper?: Paper;
   orientation?: 'landscape' | 'portrait';
+  columns?: number; // drawings across the sheet when they stand in a grid (`sheet-grid.ts`); absent: in a row or a column
   /** Frame margins and title block position; absent: 10 mm all round, title block bottom right (`sheet-frame.ts`). */
   frame?: SheetFrame;
   /** The template the sheet was started from (a record of where it came from; the sheet's own paper and frame rule). */

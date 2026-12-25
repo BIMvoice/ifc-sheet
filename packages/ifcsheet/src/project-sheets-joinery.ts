@@ -81,19 +81,24 @@ export function joineryReads(source: JoineryProjectSource, model: Pick<OpenedMod
   };
 }
 
+/** The element views the cards of a schedule draw, at a scale. One memo for the build: two schedules of one scale cut a type's window once. */
+export function scheduleViewsOf(models: ScheduleModel[], model: Pick<OpenedModel, 'coordinateInfo'>): (data: ScheduleData, scale: number) => Promise<ReadonlyMap<string, ElementViews>> {
+  const bounds = model.coordinateInfo?.shiftedBounds;
+  const awayFrom = bounds ? { x: (bounds.min.x + bounds.max.x) / 2, z: (bounds.min.z + bounds.max.z) / 2 } : null;
+  const cache = new Map<string, Promise<ElementViews | null>>();
+  return (data, scale) => entryViews(data.entries, scale, models, { awayFrom: () => awayFrom, cacheOf: () => cache });
+}
+
 /**
  * The element views the cards of the placed joinery schedules draw: each type's first occurrence with body geometry, cut at the
  * schedule's scale (`entryViews`, the app's too). A type with none, or a model whose render frame is unknown (read without geometry),
  * draws the generated symbol, as in the app.
  */
 export async function joineryViewsOf(reads: JoineryReads, model: Pick<OpenedModel, 'coordinateInfo'>): Promise<JoineryViews> {
-  const bounds = model.coordinateInfo?.shiftedBounds;
-  const awayFrom = bounds ? { x: (bounds.min.x + bounds.max.x) / 2, z: (bounds.min.z + bounds.max.z) / 2 } : null;
-  // One memo for the build: two schedules of one scale cut a type's window once.
-  const cache = new Map<string, Promise<ElementViews | null>>();
+  const viewsOf = scheduleViewsOf(reads.models, model);
   const out = new Map<string, ReadonlyMap<string, ElementViews>>();
   for (const schedule of reads.placed()) {
-    out.set(schedule.id, await entryViews(reads.dataOf(schedule).entries, joineryScaleOf(schedule), reads.models, { awayFrom: () => awayFrom, cacheOf: () => cache }));
+    out.set(schedule.id, await viewsOf(reads.dataOf(schedule), joineryScaleOf(schedule)));
   }
   return out;
 }

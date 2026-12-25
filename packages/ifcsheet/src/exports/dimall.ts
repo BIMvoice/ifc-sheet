@@ -6,7 +6,7 @@
 
 export { DETAIL_SCALE_MAX, isDetailScale } from '../dimall/detail.js';
 export { DETAIL_FIRST_MM, type DetailInputs } from '../dimall/detail-plan.js';
-export { detailInputsOf } from '../dimall/detail-inputs.js';
+export { detailInputsOf, sectionInputsOf } from '../dimall/detail-inputs.js';
 export { planDimAll, type DimAllInputs, type DimAllKey, type DimAllMessage, type DimAllResult } from '../dimall/dimall.js';
 export { tableMeasure, type DimAllMeasure, type DraftReader, type RectsOf, type SectionLinkOf } from '../dimall/measure.js';
 export { dimensionDrafts, isDimAll, type DimensionTarget } from '../dimall/apply.js';

@@ -18,7 +18,7 @@ import type { DraftEntity } from '@/drafting/types';
 import { isParametricLabel, tagOverrideOf } from '@/drafting/tag-override';
 import { withAnnotationScreenUp } from '@/drafting/annotation';
 import { paperUnitOf } from '@/project/drafting-standards';
-import { viewScreenUp } from '@/project/view-screen-up';
+import { viewScreenFrame, viewScreenUp } from '@/project/view-screen-up';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { refreshCeilingTags } from '@/rcp/ceiling-tag-sync';
@@ -52,7 +52,7 @@ export function labelModelText(d: DraftEntity, types: readonly AnnotationType[],
 }
 
 /** `drafts` with every parametric label brought in line with its element and type; the same array when nothing changed. */
-export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationType[], element: (globalId: string) => LabelElement | null, locale: SheetLocale, paperUnit: (viewId: string) => number = () => 0.1, screenUp: (viewId: string) => 1 | -1 = () => -1): DraftEntity[] {
+export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationType[], element: (globalId: string) => LabelElement | null, locale: SheetLocale, paperUnit: (viewId: string) => number = () => 0.1, screenUp: (viewId: string) => 1 | -1 = () => -1, screenRight: (viewId: string) => 1 | -1 = () => 1): DraftEntity[] {
   let changed = false;
   const next = drafts.map((d) => {
     if (!isParametricLabel(d) || d.shape.type !== 'text') return d;
@@ -77,7 +77,7 @@ export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationTy
     }
     // Where the label is, and how big its text now makes it, decide whether it has a leader.
     // ...measured in the label's own view, not the one the session is in: opening a project must not move a leader (#297).
-    out = withAnnotationScreenUp(screenUp(d.viewId), () => settleLeader(out, spec.leader, paperUnit(d.viewId)));
+    out = withAnnotationScreenUp(screenUp(d.viewId), () => settleLeader(out, spec.leader, paperUnit(d.viewId)), screenRight(d.viewId));
     if (out !== d) changed = true;
     return out;
   });
@@ -86,9 +86,10 @@ export function settleLabels(drafts: DraftEntity[], types: readonly AnnotationTy
 
 export function refreshParametricLabels(locale: SheetLocale): void {
   const { drafts, annotationTypes } = useProjectStore.getState();
-  const labels = settleLabels(drafts, annotationTypes ?? [], labelElementByGlobalId, locale, (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId));
+  const rightOf = (viewId: string) => viewScreenFrame(viewId).right;
+  const labels = settleLabels(drafts, annotationTypes ?? [], labelElementByGlobalId, locale, (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId), rightOf);
   // A tag text whose type says when its leader shows (#1028) follows the same rule. A tag saved as a leader is left as it is.
-  const next = settleTagLeaders(labels, annotationTypes ?? [], (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId), withAnnotationScreenUp);
+  const next = settleTagLeaders(labels, annotationTypes ?? [], (viewId) => paperUnitOf(viewId), (viewId) => viewScreenUp(viewId), withAnnotationScreenUp, rightOf);
   if (next !== drafts) useProjectStore.setState({ drafts: next, dirty: true });
 }
 

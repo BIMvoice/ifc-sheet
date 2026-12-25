@@ -66,6 +66,8 @@ export interface CliValues {
   fix?: boolean;
   book?: string;
   status?: string;
+  register?: boolean;
+  'per-sheet'?: string;
   intervention?: string;
   'pac-mode'?: string;
   help?: boolean;

@@ -23,6 +23,10 @@ import { annotatePaletteRo } from '../catalogues/annotate-palette.ro';
 import { annotateRunRo } from '../catalogues/annotate-run.ro';
 import { annotateScopeRo } from '../catalogues/annotate-scope.ro';
 import { annotateSetRo } from '../catalogues/annotate-set.ro';
+import { annotatePaperRo } from '../catalogues/annotate-paper.ro';
+import { annotateRegisterRo } from '../catalogues/annotate-register.ro';
+import { drawingsPerSheetRo } from '../catalogues/drawings-per-sheet.ro';
+import { annotateScheduleRo } from '../catalogues/annotate-schedule.ro';
 import { annotateWaitRo } from '../catalogues/annotate-wait.ro';
 import { annotatedIfcRo } from '../catalogues/annotated-ifc.ro';
 import { annotationLabelFrameRo } from '../catalogues/annotation-label-frame.ro';
@@ -107,6 +111,10 @@ export const roAL = {
   ...axisChoicesRo,
   ...annotateScopeRo,
   ...annotateSetRo,
+  ...annotatePaperRo,
+  ...annotateRegisterRo,
+  ...drawingsPerSheetRo,
+  ...annotateScheduleRo,
   ...annotateWaitRo,
   ...annotatedIfcRo,
   ...annotationLabelFrameRo,

@@ -16,6 +16,8 @@ fieldPath: value
 formatValue: value
 framedClassOf: value
 growRect: value
+isDashedLine: value
+isSeenLine: value
 labelFrameOf: value
 labelTemplateFields: value
 layoutElementOf: value

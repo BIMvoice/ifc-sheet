@@ -17,9 +17,11 @@
  */
 
 import type { Pt } from '../draft-types.js';
-import { contentOf, facadeEnds, facadesOf, inFacade, type Facade, type FacadeContent } from './facades.js';
+import { breakEdges, contentOf, facadeEnds, facadesOf, inFacade, type Facade, type FacadeContent } from './facades.js';
+import { COATED, splitCoats } from './coats.js';
 import { closingBoxes, closingTolerance, filledGaps } from './close.js';
 import { freeLine, repeats, type Lane } from './lanes.js';
+import { linesAhead, pastLines } from './past-lines.js';
 import { wallGaps } from './layers.js';
 import { boxOf, outlinesOf, pointInRing, ringOfBox, rotate, type Box } from './outline.js';
 import { readPlan } from './read.js';
@@ -56,6 +58,8 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
   const empty: DimensionPlan = { strings: [], skippedFacades: 0, droppedStrings: 0, droppedOpenings: 0, angle: 0, outline: [] };
   const { angle, walls, wholeWalls, wallBoxes, offAxis, bridged, fillers } = readPlan(parts);
   const inexact = bridged.filter((o) => !o.exact);
+  // What a facade's strings measure are the walls: a coat of plaster on one shapes the outline and has no figure.
+  const { bare, coats } = splitCoats(wallBoxes);
   const leftOut = new Set<number>();
   // A plan that cuts only bare walls: two gable walls under a roof, with nothing cut between them. Each wall gets its own facades, and a face turned towards another wall is an inner face, not a facade. A plan with an enclosed mass is that mass; what stands apart from it (a boundary wall) is not the building.
   // A door or window in its gap is the wall to the outline: a door against a corner leaves the corner's gap at its frame. A wider gap that something else the plan cuts stands in and fills is closed as the walls' own, and a facade can end on it.
@@ -69,6 +73,7 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
   const first = (settings.firstMm ?? FIRST_MM) * settings.paperUnit, step = (settings.stepMm ?? STEP_MM) * settings.paperUnit;
   // What the view carries, in the frame of the walls: a string never stands over a tag or a note.
   const clear = (settings.clear ?? []).map((r) => boxOf([{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }].map((p) => rotate(p, -angle))));
+  const seen = (settings.lines ?? []).map((l) => ({ a: rotate(l.a, -angle), b: rotate(l.b, -angle) }));
   const facades: { f: Facade; c: FacadeContent; base: number; strings: PlannedString[]; blocked: boolean }[] = [];
   let skipped = 0, dropped = 0;
   for (const run of loops.flatMap((m) => facadesOf(m).map((f) => ({ ...f, mass: m })))) {
@@ -84,8 +89,8 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
       continue;
     }
     const f: Facade = { ...run, ...ends };
-    const c = contentOf(f, wallBoxes, bridged);
-    for (const o of inexact) if (Math.abs(inFacade(f, o.box).d1 - f.D) <= 0.03 && contentOf(f, wallBoxes, [{ ...o, exact: true }]).openings.length > 0) leftOut.add(o.part.id);
+    const c = contentOf(f, bare, bridged, coats);
+    for (const o of inexact) if (Math.abs(inFacade(f, o.box).d1 - f.D) <= 0.03 && contentOf(f, bare, [{ ...o, exact: true }], coats).openings.length > 0) leftOut.add(o.part.id);
     if (c.openings.length === 0 && c.crossFaces.length === 0) {
       skipped++;
       continue;
@@ -111,10 +116,16 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
     const taken = sides.get(side) ?? [];
     sides.set(side, taken);
     const at = (s: number): Pt => back({ x: f.u.x * s + f.n.x * f.D, y: f.u.y * s + f.n.y * f.D });
-    const sets: [StringKind, number[]][] = [['inner', [f.s0, f.s1, ...c.endFaces, ...c.crossFaces, ...c.openings]]];
-    if (c.crossAxes.length) sets.push(['middle', [f.s0, f.s1, ...c.crossAxes]]);
-    sets.push(['overall', [f.s0, f.s1]]);
+    // Recesses on one line behind a front that stands out between them: each is measured to its own corners. From the first recess to the last there is nothing to measure, and the front carries the axes and the whole length.
+    const recesses = !!f.breaks && facades.some((o) => o.f.n.x === f.n.x && o.f.n.y === f.n.y && o.f.D > f.D + SAME && o.f.s0 <= f.s0 && o.f.s1 >= f.s1);
+    const corners = recesses ? breakEdges(f, wallBoxes) : [];
+    // The bare face of a wall behind the coat a recess ends at is not a second corner.
+    const faces = c.crossFaces.filter((s) => !corners.some((e) => Math.abs(e - s) <= COATED));
+    const sets: [StringKind, number[]][] = [['inner', [f.s0, f.s1, ...c.endFaces, ...faces, ...c.openings, ...corners]]];
+    if (c.crossAxes.length && !recesses) sets.push(['middle', [f.s0, f.s1, ...c.crossAxes]]);
+    if (!recesses) sets.push(['overall', [f.s0, f.s1]]);
     let inside = -Infinity;
+    const ahead = linesAhead(seen, f, first + maxPush);
     sets.forEach(([kind, values], i) => {
       const along = distinct(values);
       if (along.length < 2) return;
@@ -126,7 +137,13 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
       const through = (o: number, ways?: readonly number[]) => loops.some((m) => runsThrough(m, f, along[0], along[along.length - 1], o, ways));
       const planned = Math.max(base + step * i, inside + step);
       // A wall apart from the building that the line would cross (a site wall round the plot): the string stands beyond it, and the ones after it further out. Too far beyond, it is left out and counted.
-      const clearFrom = (o: number) => clearOfWalls(walls, f, along[0], along[along.length - 1], o, step, base + step * i + maxPush + o - planned);
+      const pastWalls = (o: number) => clearOfWalls(walls, f, along[0], along[along.length - 1], o, step, base + step * i + maxPush + o - planned);
+      // Then past a balcony, a canopy or steps in front of the facade, where it can stand there.
+      const clearFrom = (o: number): number | null => {
+        const clearAt = pastWalls(o);
+        const past = clearAt === null ? null : pastLines(ahead, along[0], along[along.length - 1], clearAt, settings.textHeight * 1.5, first + maxPush + step * i);
+        return past !== null && past !== clearAt && !through(past) && pastWalls(past) === past ? past : clearAt;
+      };
       const alone = through(planned) ? null : clearFrom(planned);
       let offset = alone !== null && through(alone) ? null : alone;
       // Out past the strings of the side's other facades that it runs beside, and past any wall in the way there. The way to the line is tested where the string stands alone: further out only the line is.

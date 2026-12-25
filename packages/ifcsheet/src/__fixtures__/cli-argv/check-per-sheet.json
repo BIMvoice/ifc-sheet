@@ -1,0 +1,11 @@
+{
+ "argv": [
+  "check",
+  "m.ifc",
+  "--per-sheet",
+  "fit"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet check has no --per-sheet; it is an option of build and check-drawings.\n"
+}

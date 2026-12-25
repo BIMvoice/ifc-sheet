@@ -11,6 +11,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { axisLayout, dimensionLayout, entityBounds, entitySkeleton, formatLevel, mirrorEntity, nearestOnEntity, nextAxisLabel, rotateEntity, translateEntity } from './annotation.js';
 import { gripsOf, moveGrip } from './grips.js';
+import { textWidthEm } from './text-width.js';
 import { readDraft } from '@bimvoice/ifcsheet';
 import type { AnnotationShape, AxisShape } from './types.js';
 
@@ -70,6 +71,15 @@ describe('entity transforms', () => {
 });
 
 describe('picking annotations', () => {
+  it('a level mark is bounded with the words after its figure, so a sheet\'s frame does not cut them', () => {
+    const mark = { type: 'level' as const, p: { x: 0, y: 0 }, value: 15.05, height: 0.25, showName: true as const };
+    const figure = entityBounds(mark);
+    assert.ok(Math.abs(figure.max.x - 1.25) < 1e-9, 'the figure alone keeps its line');
+    const words = 0.25 * (1.3 + textWidthEm('+15.05 Top of parapet'));
+    assert.ok(entityBounds({ ...mark, parapet: 15.05 }).max.x >= words - 1e-9);
+    assert.ok(entityBounds({ ...mark, storeyName: 'Technical floor' }).max.x > figure.max.x + 0.5);
+  });
+
   it('a click inside a hatch hits it; bounds cover its loops', () => {
     const hatch: AnnotationShape = { type: 'hatch', loops: [[{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 3 }, { x: 0, y: 3 }]], pattern: 'LINES45', scale: 1, angle: 0 };
     assert.equal(nearestOnEntity(hatch, { x: 2, y: 1 }).dist, 0);
