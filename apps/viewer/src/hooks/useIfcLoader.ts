@@ -1323,16 +1323,11 @@ export function useIfcLoader() {
         // Issue #540: snapshot at load time so the WASM bridge applies
         // the flag before the first parseMeshes* call.
         mergeLayers: mergeLayersAtLoad,
-        // GPU instancing (#1912 step 2): enabled for every load, primary and
-        // federated. It used to be primary-only — the scene's instanced
-        // templates were untagged, so a federated model's opaque repeated
-        // occurrences would land in shards the federated path never consumed
-        // and silently dropped. `addInstancedShard` now takes an owning
-        // `modelIndex` (#2172) and the federated finalize branch below
-        // forwards its collected shards with that model's index + its
-        // express-id offset, so the shards this produces have somewhere to
-        // go.
-        enableInstancing: true,
+        // GPU instancing is off: an occurrence it takes into a shard is absent
+        // from `geometryResult.meshes`, the only geometry the drawings are cut
+        // from, so a door type used eight times or more went missing from the
+        // plans and sections. The command line draws from flat meshes too.
+        enableInstancing: false,
       });
       // Armed BEFORE init() so an engine-init failure still frees whatever the
       // partially-initialised bridge allocated (dispose() is a no-op when it
