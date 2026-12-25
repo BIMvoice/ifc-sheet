@@ -50,8 +50,8 @@ function readViewport(v: unknown, path: string): SheetViewport {
 }
 
 /** The optional sheet layout fields, read from `v` (already known to be an object). */
-export function readSheetLayout(v: Json, path: string): Pick<ProjectSheet, 'paper' | 'orientation' | 'frame' | 'templateId' | 'viewports' | 'titleBlock' | 'autoNumber' | 'numberOverride' | 'series' | 'revisionIds' | 'hiddenLayers' | 'titleBlockParams' | 'notes'> {
-  const out: Pick<ProjectSheet, 'paper' | 'orientation' | 'frame' | 'templateId' | 'viewports' | 'titleBlock' | 'autoNumber' | 'numberOverride' | 'series' | 'revisionIds' | 'hiddenLayers' | 'titleBlockParams' | 'notes'> = {};
+export function readSheetLayout(v: Json, path: string): Pick<ProjectSheet, 'paper' | 'orientation' | 'columns' | 'frame' | 'templateId' | 'viewports' | 'titleBlock' | 'autoNumber' | 'numberOverride' | 'series' | 'revisionIds' | 'hiddenLayers' | 'titleBlockParams' | 'notes'> {
+  const out: Pick<ProjectSheet, 'paper' | 'orientation' | 'columns' | 'frame' | 'templateId' | 'viewports' | 'titleBlock' | 'autoNumber' | 'numberOverride' | 'series' | 'revisionIds' | 'hiddenLayers' | 'titleBlockParams' | 'notes'> = {};
   if (v.autoNumber === true) out.autoNumber = true;
   if (v.numberOverride === true) out.numberOverride = true;
   // Saved before schemes: no series, no override mark. A number outside the old A-nnn series was typed by hand and keeps that protection.
@@ -64,6 +64,7 @@ export function readSheetLayout(v: Json, path: string): Pick<ProjectSheet, 'pape
   if (frame) out.frame = frame;
   if (isString(v.templateId)) out.templateId = v.templateId;
   if (v.orientation === 'portrait' || v.orientation === 'landscape') out.orientation = v.orientation;
+  if (isNumber(v.columns) && Number.isInteger(v.columns) && v.columns > 0) out.columns = v.columns;
   if (v.viewports !== undefined) {
     if (!Array.isArray(v.viewports)) fail(`${path}.viewports`, 'must be an array');
     out.viewports = v.viewports.map((vp, i) => readViewport(vp, `${path}.viewports/${i}`));

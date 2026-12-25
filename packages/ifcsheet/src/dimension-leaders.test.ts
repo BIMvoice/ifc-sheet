@@ -200,7 +200,8 @@ describe('the layout carries the arc it draws', () => {
  */
 describe('figures placed against the arc leaders they carry (#1018)', () => {
   const H = 0.25, GAP = 0.3, ASCENT = 0.72;
-  const s: FacadeString = { points: [0, 0.854, 1.142, 1.297, 1.929, 3.157, 4.145, 4.637], offset: 1, widths: [0.487, 0.624, 0.549, 0.464, 0.435, 0.427, 0.449] };
+  // Another string until a figure stood off the column of its neighbours: on the old one the arc and the straight leaders then went to places free for both.
+  const s: FacadeString = { points: [0, 0.242, 0.369, 1.045, 1.66, 1.968, 2.391, 3.603], offset: 1, widths: [0.597, 0.602, 0.572, 0.475, 0.422, 0.47, 0.435] };
   const o = { height: H, sigma: 1 as const, over: 0.15 };
   const glyphs = (i: number, p: FigurePlace) => {
     const u = (s.points[i] + s.points[i + 1]) / 2 + p.du, v = s.offset + p.lift * H + GAP * H;

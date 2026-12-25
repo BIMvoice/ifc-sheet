@@ -15,7 +15,7 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { awaitsPlanSlots, drawnBoundsOf, withPlanSlots, atBelowGround, atDetailLevel, boundsAbout, closedOutlines, resolveBelowGround, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf, withoutHiddenOnShapes } from '@bimvoice/ifcsheet';
+import { awaitsPlanSlots, drawnBoundsOf, withPlanSlots, atBelowGround, atDetailLevel, boundsAbout, closedOutlines, resolveBelowGround, withoutHiddenInWindows, boundsInRoom, drawingNumbers, elevationMarkPlan, markStyleOf, resolveDetailLevel, resolveViewGraphics, turnOf, withoutHiddenOnShapes, withLevelName } from '@bimvoice/ifcsheet';
 import { parsePat } from '@/drafting/hatch/pattern';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
@@ -32,7 +32,6 @@ import { isRasterView } from '@/project/axonometric';
 import { isAutosaveRasterRef } from '@/project/autosave-rasters';
 import { viewScreenUp } from '@/project/view-screen-up';
 import { crossReferenceBoxes } from '@/drafting/cross-ref-title-boxes';
-import { pastCropBoxes } from './detail-dimensions';
 import { fitWithCrossReferences, withCrossReferences, type PlanCrossRefInput } from '@/drafting/cross-ref-plan';
 import type { ProjectSheet, ProjectView, SheetViewport, ViewRaster } from '@/project/types';
 import { hiddenClasses, styledDrawing } from '@/project/view-graphics';
@@ -186,7 +185,10 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     const view = views.find((v) => v.id === viewId);
     const own = draftsOfView(viewId, drafts, draftLayers);
     // Read through the frame the drawings were cut in: a section's mark prints a height of the model, not of the meshes.
-    return view ? settleLevelDrafts(own, levelResolverFor(view, levels, drawingOf.get(viewId)?.config.plane, geometryResult?.coordinateInfo)) : own;
+    if (!view) return own;
+    // With the storey's name each mark prints, so the frame of the viewport holds the words too.
+    return settleLevelDrafts(own, levelResolverFor(view, levels, drawingOf.get(viewId)?.config.plane, geometryResult?.coordinateInfo))
+      .map((d) => { const shape = withLevelName(d.shape, view, levels); return shape === d.shape ? d : { ...d, shape }; });
   }, [views, drafts, draftLayers, levels, drawingOf, geometryResult]);
   const placedLegends = useSheetLegends(sheet);
   // A site plan's plot and footprint; its viewport fits and centres on the whole plot (`siteBounds`).
@@ -253,7 +255,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     drawing: siteDrawing(vp),
     drafts: draftsFor(vp),
     drawingNumber: numbers.get(vp.id),
-    markBoxes: [...crossReferenceBoxes(crossRefInput(vp)), ...pastCropBoxes(views.find((v) => v.id === vp.viewId), draftsFor(vp))],
+    markBoxes: crossReferenceBoxes(crossRefInput(vp)),
     overlays: styled.get(vp.viewId)?.overlays,
     site: vp.keyPlanOf ? undefined : sites.get(vp.viewId),
     styleOf,

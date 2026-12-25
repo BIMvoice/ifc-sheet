@@ -54,7 +54,8 @@ describe.skipIf(missing !== null)('door and window tags on the elevations and se
   /** The box of a tag's text and frame, in the frame its view is annotated in. */
   const boxOf = (d: DraftEntity, drawing: Drawing2D): Rect => {
     if (d.shape.type !== 'text') throw new Error('a tag is a text');
-    return textRectOf(d.shape, annotationFrameOf(AXIS_NAME[drawing.config.plane.axis]).up);
+    const { up, right } = annotationFrameOf(AXIS_NAME[drawing.config.plane.axis]);
+    return textRectOf(d.shape, up, undefined, right);
   };
 
   beforeAll(async () => {
@@ -118,7 +119,10 @@ describe.skipIf(missing !== null)('door and window tags on the elevations and se
         const name = `${view.name}: the tag "${d.shape.type === 'text' ? d.shape.text : ''}"`;
         const own = openings.find((e) => guidOf(e.renderId) === d.params.labelOf)!;
         const gap = rectRingGap(box, own.ring);
-        expect(gap, `${name} stands off its element`).toBeGreaterThan(0);
+        // Beside it, or wholly inside it where its room has no clear place beside it; never across its edge.
+        const door = ringBounds(own.ring);
+        const inside = box.x0 >= door.x0 && box.y0 >= door.y0 && box.x1 <= door.x1 && box.y1 <= door.y1;
+        expect(inside || gap > 0, `${name} stands off its element, or inside it`).toBe(true);
         expect(gap, `${name} stands beside its element`).toBeLessThan(reach);
         expect(box.x0 >= frame.x0 && box.y0 >= frame.y0 && box.x1 <= frame.x1 && box.y1 <= frame.y1, `${name} is inside the view`).toBe(true);
         expect(openings.filter((e) => e !== own && rectsOverlap(box, ringBounds(e.ring))).map((e) => classOf(e.renderId)), `${name} lies over no other door or window`).toEqual([]);

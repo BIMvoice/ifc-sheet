@@ -102,7 +102,7 @@ describe.skipIf(missing !== null)('ifcsheet_annotate over stdio on AC20-FZK-Haus
     expect(tool.inputSchema.additionalProperties).toBe(false);
   });
 
-  it('puts dimensions and tags on the plans and level marks on the elevations and sections, and a second call adds none', async () => {
+  it('puts dimensions and tags on the plans, heights and level marks on the sections, level marks on the elevations, and a second call adds none', async () => {
     const document_id = await generate();
     const first = await ok('ifcsheet_annotate', { document_id });
     expect(first.added).toBeGreaterThan(0);
@@ -112,7 +112,8 @@ describe.skipIf(missing !== null)('ifcsheet_annotate over stdio on AC20-FZK-Haus
     expect(kinds(first, 'plan').some((k) => k !== 'dimension')).toBe(true);
     expect(kinds(first, 'plan')).not.toContain('level');
     expect(total(first, 'elevation', 'level') + total(first, 'section', 'level')).toBeGreaterThan(0);
-    expect([...kinds(first, 'elevation'), ...kinds(first, 'section')]).not.toContain('dimension');
+    expect(kinds(first, 'elevation')).not.toContain('dimension');
+    expect(total(first, 'section', 'dimension')).toBeGreaterThan(0);
     expect(first.added).toBe(first.views.reduce((n: number, v: any) => n + v.commands.reduce((m: number, c: any) => m + c.added, 0), 0));
     // A command that adds nothing says why, as a key.
     for (const c of first.views.flatMap((v: any) => v.commands).filter((c: any) => c.outcome === 'skipped')) expect(c.messages[0].key).toMatch(/^(drafting|wall)\./);

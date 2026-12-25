@@ -162,7 +162,7 @@ The folder `issue/` holds the PDF, `dxf/` with a DXF per sheet, `register.csv` (
 | --- | --- |
 | `ifcsheet_open_model` | Opens an IFC. Gives a `model_id`, the storeys and the size of the building. |
 | `ifcsheet_check_readiness` | What the model lacks that the drawings read. Same report as `ifcsheet check`. |
-| `ifcsheet_generate_set` | The starting set. Gives a `document_id`. |
+| `ifcsheet_generate_set` | The starting set. Gives a `document_id`. With `drawings_per_sheet: "fit"`, as many drawings to a sheet as fit instead of two. |
 | `ifcsheet_apply_template` | A set made by the rules of a `.bvset` template. |
 | `ifcsheet_load_project` | A set from a saved `.ifclite-project.json`. |
 | `ifcsheet_list_sheets` | The sheets, their views and scales, the views not yet on a sheet. |

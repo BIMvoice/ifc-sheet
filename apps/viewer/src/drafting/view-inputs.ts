@@ -19,7 +19,7 @@
 import type { Drawing2D, SectionPlaneConfig } from '@ifc-lite/drawing-2d';
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
 import { levelMarkAt, levelMarkFloor, planParts } from '@bimvoice/ifcsheet';
-import { viewElements } from '@bimvoice/ifcsheet';
+import { isDashedLine, isSeenLine, viewElements, viewShowsHidden } from '@bimvoice/ifcsheet';
 import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import type { ProjectLevel, ProjectView } from '@/project/types';
 import { disciplineDraws, disciplineMeasures, drawingOf } from '@/project/discipline-drawing';
@@ -64,15 +64,15 @@ export function viewInputs({ view, drawing, entities, plane, levels, frame = cur
   };
   return {
     viewElements: () => { const d = drawn(); return d ? viewElements(d) : []; },
-    // A detail also reads the slabs and roofs its cut passes through (`planParts`, `detail`).
-    planParts: () => planParts(drawingOf(drawing, disciplineMeasures(view)), geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], { detail: view.detail !== undefined }),
+    // A detail or a section also reads the slabs and roofs its cut passes through (`planParts`, `detail`).
+    planParts: () => planParts(drawingOf(drawing, disciplineMeasures(view)), geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], { detail: view.detail !== undefined || view.kind === 'section' }),
     // The door leaves, swings and window frames this plan draws, which a tag keeps clear of (the same symbols the marks keep clear of).
     planObstacles: () => planSymbolObstacles(view, levels, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], useProjectStore.getState().symbolFlips),
     // The rooms of this plan, each space cut at the plan's height (read as the check reads them).
     // A section or an elevation shows the rooms its plane cuts, by their cut outlines (#677).
     rooms: () => (view.kind === 'plan' ? planRooms(view) : roomsOfCut(plane ?? drawing?.config.plane, drawing, geometryOfView(currentDrawingRuntime().geometryResult, view.graphics)?.meshes ?? [], renderIdGlobalId)),
     // Every line the drawing carries, hidden ones too: a figure inside a room keeps off them, and a dimension line does not run along one.
-    planLines: () => (drawn()?.lines ?? []).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })),
+    planLines: () => (drawn()?.lines ?? []).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y }, ...(isSeenLine(l) ? {} : { unseen: true as const }), ...(isDashedLine(l) && viewShowsHidden(view) ? { dashed: true as const } : {}) })),
     // Hatch boundaries: drafted closed shapes and the drawing's cut outlines.
     closedLoops: () => closedLoopsOf(entities, drawing),
     // The cut faces by element and material, for HATCH JOINED and MATERIAL (#985); read once per drawing.

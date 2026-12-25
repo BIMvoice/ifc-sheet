@@ -11,9 +11,10 @@ import { effectiveOptions, readAnnotationPresets, withoutPreset, withPreset, typ
 const options: AnnotationOptions = { on: { tagall: true, dimall: false, levelall: true }, tagParts: { doors: true, windows: false, rooms: false } as AnnotationOptions['tagParts'] };
 
 describe('annotate choices', () => {
-  it('runs TAGALL before DIMALL on a plan, LEVELALL on a section, nothing on a sheet', () => {
+  it('runs TAGALL before DIMALL on a plan, and before LEVELALL on a section, nothing on a sheet', () => {
     expect(commandsFor({ kind: 'plan' }, ALL_CHOICES)).toEqual(['tagall', 'dimall']);
-    expect(commandsFor({ kind: 'section' }, ALL_CHOICES)).toEqual(['tagall', 'levelall']);
+    expect(commandsFor({ kind: 'section' }, ALL_CHOICES)).toEqual(['tagall', 'dimall', 'levelall']);
+    expect(commandsFor({ kind: 'elevation' }, ALL_CHOICES)).toEqual(['tagall', 'levelall']);
     expect(commandsFor({ kind: 'detail' }, ALL_CHOICES)).toEqual([]);
     expect(choicesFrom({ tagall: false, dimall: true, levelall: false }).plan).toEqual(['dimall']);
   });

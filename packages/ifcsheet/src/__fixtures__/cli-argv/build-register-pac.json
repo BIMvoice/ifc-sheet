@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "build",
+  "m.ifc",
+  "--out",
+  "x.pdf",
+  "--pac",
+  "--register"
+ ],
+ "code": 2,
+ "stdout": "",
+ "stderr": "ifcsheet build --register cannot be combined with --pac, whose opis lists the sheets.\n"
+}

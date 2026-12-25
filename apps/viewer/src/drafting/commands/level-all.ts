@@ -12,9 +12,11 @@
 import { annotationScreenRight } from '@/drafting/annotation';
 import { textWidthEm } from '@/drafting/text-width';
 import { getLocale } from '@/i18n';
+import { labelElementByGlobalId } from '@/labels/label-element';
 import { rectsOf } from '@/labels/label-annotations';
-import { planLevelAll, type LevelAllInputs } from '@bimvoice/ifcsheet';
+import { elementWords, planLevelAll, type LevelAllInputs } from '@bimvoice/ifcsheet';
 import { paperUnitOf, styledParams } from '@/project/drafting-standards';
+import { renderIdGlobalId } from '@/project/element-guid';
 import { useProjectStore } from '@/project/project-store';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
@@ -30,6 +32,10 @@ export function levelAllInputs(ctx: DraftContext, newId: () => string): LevelAll
     existing: ctx.entities(),
     rectsOf,
     heightAt: (p) => ctx.levelAt(p),
+    describe: (renderId) => {
+      const guid = renderIdGlobalId(renderId);
+      return guid ? elementWords(labelElementByGlobalId(guid)) : null;
+    },
     // The figure and the storey's name are measured with the browser's font, the way the sheet prints them (#979).
     widthOf: textWidthEm,
     screenRight: annotationScreenRight(),

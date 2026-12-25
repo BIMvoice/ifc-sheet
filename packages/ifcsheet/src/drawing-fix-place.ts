@@ -5,7 +5,8 @@
 /**
  * Which fix a fault of the drawing check has that is safe to apply by itself (#994), found on the printed sheet (`drawing-fix.ts` applies
  * it to the drafts):
- * - a dimension figure moved so far from its line that the leader is too long goes back to its own place on the line;
+ * - a dimension figure moved so far from its line that the leader is too long goes back to its own place on the line, when no other text
+ *   stands there;
  * - a plain text printed over another text moves to the nearest free place on the paper: the engine's `freeSpot` (`free-spot.ts`, which
  *   places a site plan's north arrow and scale bar) over the candidate places round where the text is, nearest first, against every other
  *   text, every line the check judges, the title block, the other views' drawings, and the frame.
@@ -93,11 +94,20 @@ export function textMover(scene: SheetScene): (entity: string) => TextMove | nul
   };
 }
 
+/** Whether another text stands where the moved figure of the dimension `entity` belongs: going back there would print one over the other. */
+function homeTaken(entity: string, texts: SheetScene['texts']): boolean {
+  const figure = texts.find((e) => e.text.ref?.entity === entity && e.text.ref.home);
+  const by = figure?.text.ref?.home;
+  if (!figure || !by) return false;
+  const home = { x0: figure.box.x0 + by.x, y0: figure.box.y0 + by.y, x1: figure.box.x1 + by.x, y1: figure.box.y1 + by.y };
+  return texts.some((e) => e.text.ref?.entity !== entity && e.box.x0 < home.x1 && home.x0 < e.box.x1 && e.box.y0 < home.y1 && home.y0 < e.box.y1);
+}
+
 /** The safe fix of a fault the rules found, if it has one. */
-export function fixOf(fault: FoundFault, moveOf: (entity: string) => TextMove | null): DrawingFix | undefined {
+export function fixOf(fault: FoundFault, moveOf: (entity: string) => TextMove | null, texts: SheetScene['texts'] = []): DrawingFix | undefined {
   if (fault.kind === 'long-leader') {
     const item = fault.items[0];
-    return item?.shape === 'dimension' && item.part === 'figure' && item.entity ? { do: 'default-figure-place', entity: item.entity } : undefined;
+    return item?.shape === 'dimension' && item.part === 'figure' && item.entity && !homeTaken(item.entity, texts) ? { do: 'default-figure-place', entity: item.entity } : undefined;
   }
   if (fault.kind !== 'text-over-text') return undefined;
   const moves = fault.items.flatMap((i) => {

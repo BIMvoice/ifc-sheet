@@ -10,7 +10,7 @@
 
 import type { ArrowKind } from './draft-styles.js';
 import type { FigureLeader } from './figure-leader.js';
-import { naturalDecimals, unitFactor } from './draft-look.js';
+import { naturalDecimals, unitFactor, withoutNoise } from './draft-look.js';
 import type { AnnotationShape, AxisShape, Pt, TextAlign } from './draft-types.js';
 import { decimalsOf, lengthUnitOf, type SheetLocale } from './units-and-numbers.js';
 import { sheetLevel, sheetNumber } from './sheet-number.js';
@@ -44,7 +44,7 @@ const EXT_OVER = 0.15;
 export function formatLength(locale: SheetLocale, m: number): string {
   // Metres with two decimals unless the project names its length unit (#88): then that unit, with the places such a unit is drawn to.
   const unit = lengthUnitOf(locale, 'm');
-  return sheetNumber(locale, m * unitFactor(unit), decimalsOf(locale, 'length', naturalDecimals(unit)), { group: false });
+  return sheetNumber(locale, withoutNoise(m) * unitFactor(unit), decimalsOf(locale, 'length', naturalDecimals(unit)), { group: false });
 }
 
 /** `v` scaled to length 1; along x when it has none. */

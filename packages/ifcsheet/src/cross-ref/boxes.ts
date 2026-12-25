@@ -15,6 +15,8 @@ import type { ObstacleBox } from '../dimall/plan-obstacles.js';
 import { dimensionLayout } from '../dimension-figure.js';
 import { axisLayout } from '../dimension-layout.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
+import { textBoxOf, textLeaderOf } from '../text-leader.js';
+import { wrapWidthOf } from '../text-wrap.js';
 import { sectionLink } from './section-geometry.js';
 
 /** An axis-aligned box in drawing metres; `dashed`: part of a dashed overlay line (a roof edge, a grid line), which a line may run across. */
@@ -88,4 +90,26 @@ function dimensionBoxes(sh: Extract<DraftEntity['shape'], { type: 'dimension' | 
 /** The boxes of the dimensions among `drafts`: what an elevation mark keeps clear of, however far out the chains reach (`ElevationMarkInput.clearOf`). */
 export function dimensionObstacleBoxes(drafts: readonly DraftEntity[], m: DimAllMeasure, factor: number): CrossRefBox[] {
   return drafts.flatMap((d) => (d.shape.type === 'dimension' || d.shape.type === 'radial' || d.shape.type === 'angular' ? dimensionBoxes(d.shape, m, factor) : []));
+}
+
+/**
+ * The boxes of the texts among `drafts` a mark keeps clear of: tags, room names and notes with their frames, and their leaders a text
+ * height at a time, so the empty corner beside a slanting leader is not taken. `factor` as in `dimensionObstacleBoxes`.
+ */
+export function labelObstacleBoxes(drafts: readonly DraftEntity[], m: DimAllMeasure, factor: number): CrossRefBox[] {
+  const { up, right } = m.frame;
+  const alongLeader = (a: Pt, b: Pt, step: number): CrossRefBox[] => {
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+    const at = (i: number): Pt => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
+    return Array.from({ length: n }, (_, i) => boxOfPoints([at(i), at(i + 1)]));
+  };
+  return drafts.flatMap((d): CrossRefBox[] => {
+    if (d.shape.type !== 'text' || sectionLink(d)) return [];
+    const sh = { ...d.shape, height: d.shape.height * factor, ...(d.shape.width === undefined ? {} : { width: d.shape.width * factor }) };
+    const leader = textLeaderOf(sh, up, m.widthOf, right);
+    return [
+      boxOfPoints(textBoxOf(sh.p, sh.text, sh.height, sh.rotation, sh.frame, up, m.widthOf, sh.align, wrapWidthOf(sh), right)),
+      ...(leader ? alongLeader(leader.from, leader.tip, sh.height) : []),
+    ];
+  });
 }

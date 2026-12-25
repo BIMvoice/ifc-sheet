@@ -9,7 +9,7 @@
  * both end here, so the rule is the same.
  */
 
-import { annotationScreenUp, textBox } from '@/drafting/annotation';
+import { annotationScreenRight, annotationScreenUp, textBox } from '@/drafting/annotation';
 import { textWidthEm } from '@/drafting/text-width';
 import type { AnnotationShape, DraftEntity, Pt } from '@/drafting/types';
 import { refToRing, withLeaderOf, type LeaderMode, type LeaderRect as Rect } from '@bimvoice/ifcsheet';
@@ -18,14 +18,14 @@ type TextShape = Extract<AnnotationShape, { type: 'text' }>;
 
 /** The box a text and its frame fill, drawing coordinates. */
 export function textRect(shape: TextShape): Rect {
-  const pts = textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align);
+  const pts = textBox(shape.p, shape.text, shape.height, shape.rotation, shape.frame, shape.align, undefined, annotationScreenRight());
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
 /** `shape` with the leader the mode gives it to the element outline `ring`; `paperUnit` is drawing units per paper millimetre. */
 export function withLeader(shape: TextShape, ring: readonly Pt[] | null, mode: LeaderMode | undefined, paperUnit: number): TextShape {
-  return withLeaderOf(shape, ring, mode, paperUnit, annotationScreenUp(), textWidthEm);
+  return withLeaderOf(shape, ring, mode, paperUnit, annotationScreenUp(), textWidthEm, annotationScreenRight());
 }
 const same = (a: Pt | undefined, b: Pt | undefined): boolean => (a === undefined ? b === undefined : b !== undefined && Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9);
 

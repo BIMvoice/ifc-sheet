@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { EXIT, type CliIo } from './cli-command.js';
 import { CLI_COMMANDS } from './cli-commands/index.js';
 import { composeUsage } from './cli-usage.js';
+import { DRAWINGS_PER_SHEET } from './set-pack.js';
 import { COMMAND_LINE_STANDARD_IDS } from './standard-pack.js';
 
 export { EXIT, type CliIo } from './cli-command.js';
@@ -65,6 +66,8 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
         fix: { type: 'boolean' },
         book: { type: 'string' },
         status: { type: 'string' },
+        register: { type: 'boolean' },
+        'per-sheet': { type: 'string' },
         pac: { type: 'boolean' },
         intervention: { type: 'string' },
         'pac-mode': { type: 'string' },
@@ -105,6 +108,15 @@ export async function run(argv: readonly string[], io: CliIo = processIo): Promi
   }
   if (values.status !== undefined && command !== 'build') {
     io.stderr(`ifcsheet ${command} has no --status; it is an option of build.\n`);
+    return EXIT.usage;
+  }
+  if (values.register && command !== 'build') {
+    io.stderr(`ifcsheet ${command} has no --register; it is an option of build.\n`);
+    return EXIT.usage;
+  }
+  const perSheet = values['per-sheet'];
+  if (perSheet !== undefined && (command === 'build' || command === 'check-drawings' ? !DRAWINGS_PER_SHEET.some((c) => c === perSheet) : true)) {
+    io.stderr(command === 'build' || command === 'check-drawings' ? `ifcsheet ${command} --per-sheet is one of ${DRAWINGS_PER_SHEET.join(', ')}.\n` : `ifcsheet ${command} has no --per-sheet; it is an option of build and check-drawings.\n`);
     return EXIT.usage;
   }
   if (values['fail-on'] !== undefined && command !== 'check-drawings') {

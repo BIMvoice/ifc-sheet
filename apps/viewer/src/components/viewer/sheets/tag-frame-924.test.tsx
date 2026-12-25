@@ -118,6 +118,32 @@ describe('a door mark in a circle and a window mark in a hexagon on the sheet (#
   });
 });
 
+describe('a tag that hides the line behind it', () => {
+  afterEach(cleanup);
+  it('has white paper inside its frame on the sheet, solid in the DXF; the tag beside it has none', () => {
+    const masked = mark('m', 'window', 'W03', { x: 10, y: 10 }, 'box');
+    const { ui, layout } = bothSides([{ ...masked, shape: { ...masked.shape, mask: true } } as DraftEntity, mark('w', 'other', 'W04', { x: 20, y: 10 }, 'box')]);
+    const white = [...ui.querySelectorAll('path[data-dxf-fill="solid"][fill="#ffffff"]')];
+    assert.equal(white.length, 1);
+    assert.notEqual(white[0].getAttribute('stroke'), 'none');
+    assert.equal((layout.strokes ?? []).filter((s) => s.fill && s.colour === '#ffffff').length, 1);
+  });
+
+  it('has paper behind a plain name of two lines and behind a dimension\'s figure, the same on the sheet and in the engine', () => {
+    const name = mark('n', 'other', 'Lift\n2.68 m²', { x: 10, y: 10 }, 'box');
+    const { frame: _, ...plain } = name.shape as Extract<DraftEntity['shape'], { type: 'text' }>;
+    const figure = { ...name, id: 'f', shape: { type: 'dimension', variant: 'aligned', a: { x: 20, y: 10 }, b: { x: 24, y: 10 }, at: { x: 22, y: 11 }, height: 0.25, mask: true } } as DraftEntity;
+    const { ui, layout } = bothSides([{ ...name, shape: { ...plain, mask: true } } as DraftEntity, figure]);
+    const sizes = (boxes: number[][]) => boxes.map(([x0, y0, x1, y1]) => `${(x1 - x0).toFixed(1)} x ${(y1 - y0).toFixed(1)}`).sort();
+    const screen = [...ui.querySelectorAll('path[data-dxf-fill="solid"][fill="#ffffff"]')].map((e) => /^M(\S+) (\S+)H(\S+)V(\S+)H/.exec(e.getAttribute('d') ?? '')!.slice(1).map(Number));
+    const engine = (layout.strokes ?? []).filter((s) => s.fill && s.colour === '#ffffff').map((s) => { const xs = s.runs[0].map((p) => p.x), ys = s.runs[0].map((p) => p.y); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
+    assert.equal(screen.length, 2);
+    // The height is the text's; the width follows each side's own font measure.
+    assert.deepEqual(sizes(screen).map((x) => x.split(' x ')[1]), sizes(engine).map((x) => x.split(' x ')[1]));
+    screen.forEach(([x0, , x1]) => assert.ok(x1 - x0 > 4, 'as wide as the text'));
+  });
+});
+
 describe('labels take their type\'s door and window frames (#924)', () => {
   const element = (className: string, tag: string): LabelElement => ({ className: () => className, attribute: (n: string) => (n === 'Tag' ? tag : '') }) as unknown as LabelElement;
   const model: Record<string, LabelElement> = { door: element('IfcDoor', 'D01'), window: element('IfcWindow', 'W01') };

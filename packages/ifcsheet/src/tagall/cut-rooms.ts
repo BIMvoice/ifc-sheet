@@ -80,12 +80,14 @@ export function roomsOfCut(plane: SectionPlaneConfig | undefined, drawing: CutDr
   const seen = (drawing?.lines ?? []).filter((l) => !spaces.has(l.entityId)).map((l) => ({ a: l.line.start, b: l.line.end, box: { x0: Math.min(l.line.start.x, l.line.end.x), y0: Math.min(l.line.start.y, l.line.end.y), x1: Math.max(l.line.start.x, l.line.end.x), y1: Math.max(l.line.start.y, l.line.end.y) } }));
   const all = drawing ? seen.map((l) => ({ a: l.a, b: l.b })) : [];
   const extent = unionRect([...seen.map((l) => l.box), ...(drawing?.cutPolygons ?? []).filter((p) => p.ifcType !== 'IfcSpace' && p.polygon.outer.length >= 3).map((p) => ringBounds(p.polygon.outer))]);
-  const outside = extent ? { bounds: extent, lines: all } : undefined;
-  return [...spaces].sort((a, b) => a[0] - b[0]).flatMap(([renderId, parts]) => {
+  const cut = [...spaces].sort((a, b) => a[0] - b[0]).flatMap(([renderId, parts]) => {
     const guid = guidOf(renderId);
     const ring = guid ? cutOutline(plane, parts) : null;
-    if (!guid || !ring) return [];
+    return guid && ring ? [{ renderId, parts, guid, ring }] : [];
+  });
+  const outside = extent ? { bounds: extent, lines: all, rooms: cut.map((r) => r.ring) } : undefined;
+  return cut.map(({ renderId, parts, guid, ring }) => {
     const box = ringBounds(ring);
-    return [{ renderId, ring, at: 'cut' as const, guid, floorArea: spaceFloorArea(parts) ?? null, outside, preferClear: seen.filter((l) => near(l.box, box)).flatMap((l) => lineBoxes(l.a, l.b)) }];
+    return { renderId, ring, at: 'cut' as const, guid, floorArea: spaceFloorArea(parts) ?? null, outside, preferClear: seen.filter((l) => near(l.box, box)).flatMap((l) => lineBoxes(l.a, l.b)) };
   });
 }

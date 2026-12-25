@@ -37,12 +37,16 @@ export interface LabelPlacement {
   paperUnit: number;
   /** The language the label's numbers are written in. */
   locale: SheetLocale;
+  /** The text runs upward on screen, read from the right: a room tag in a shaft on a section. */
+  turned?: true;
 }
 
 export interface LabelEnv {
   read: ElementReader;
   /** The drawing's screen-up sign. */
   up: 1 | -1;
+  /** Which way drawing x runs on screen: -1 on a side view, which is mirrored; absent: 1. */
+  right?: 1 | -1;
   /** Measures a line of text in text heights; absent: the table. */
   widthOf?: WidthOf;
   /** The style ids (and an `o.height`) a new annotation takes. */
@@ -64,8 +68,9 @@ export function labelDraft(env: LabelEnv, type: AnnotationType, guid: string, ce
   if (!spec || text === null) return null;
   // A door's or a window's own frame where the type gives one (#924); `labelText` found the element.
   const frame = labelFrameOf(spec, () => env.read(guid)?.className() ?? '');
-  const plain = { type: 'text' as const, p: centredAnchor(centre, text, at.textHeight, frame, env.up, env.widthOf), text, height: at.textHeight, rotation: 0, ...(frame ? { frame } : {}), ...storedLeaderEnd(spec.leaderEnd) };
-  const shape = withLeaderOf(plain, ring ?? null, spec.leader, at.paperUnit, env.up, env.widthOf);
+  const rotation = at.turned ? (env.up * Math.PI) / 2 : 0;
+  const plain = { type: 'text' as const, p: centredAnchor(centre, text, at.textHeight, frame, env.up, env.widthOf, rotation, env.right), text, height: at.textHeight, rotation, ...(frame ? { frame } : {}), ...storedLeaderEnd(spec.leaderEnd) };
+  const shape = withLeaderOf(plain, ring ?? null, spec.leader, at.paperUnit, env.up, env.widthOf, env.right);
   const styled = env.styled(at.viewId, shape, { textStyle: at.textStyle, dimStyle: at.dimStyle });
   return makeDraft(shape, { id: env.newId(), viewId: at.viewId, layerId: at.layerId, params: { ...styled, labelOf: guid, atype: type.id, ...extras, ...(ring ? { labelRef: ringToRef(ring) } : {}) } });
 }

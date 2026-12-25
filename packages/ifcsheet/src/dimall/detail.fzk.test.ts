@@ -225,7 +225,13 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
 
   it('dimensions the 1:100 plans exactly as before the detail rule (byte for byte)', async () => {
     // Hashes of every draft the whole set's annotation drafts on the plan, taken on main before the detail rule was written, with the view's own (random) id left out.
-    const before: Record<string, [number, string]> = { Dachgeschoss: [9, 'bffd1362e3717fa6'], Erdgeschoss: [66, '060df7e38c76b1ff'] };
+    // Erdgeschoss was 060df7e38c76b1ff until the names of rooms 5 and 6 moved off section B's cut line (`moveOffLines`); its 66 dimensions are the same.
+    // Both changed again when the run gave DIMALL the drawing's lines: the attic's 11.40 left the roof wall and the room figures stand off the wall faces; as many dimensions as before.
+    // Both changed again when a window's tag came to stand beside the middle of the window instead of one jamb: compared draft by draft, only those tags moved, and one depth of a room that had kept off one stands elsewhere.
+    // Erdgeschoss was 3b5ce47c64710f76 until a room's line stood 3.5 mm off the wall beside it where it can: compared draft by draft, three room dimensions stand elsewhere with the same figures, nothing else moved.
+    // And 660377a78023a493 until a figure on a section's cut line got paper behind it (`over-lines.ts`): five did, nothing moved.
+    // And f0078831d3d667f8 until a moved figure kept out of the column of its neighbours and its leader off theirs: only short figures on the outer strings stand elsewhere, 0.30 past the ends of its strings among them.
+    const before: Record<string, [number, string]> = { Dachgeschoss: [9, '0ac88c9f578dcbb0'], Erdgeschoss: [66, '7188a9f8e90e9dac'] };
     for (const v of set.document.views.filter((x): x is PlanProjectView => x.kind === 'plan')) {
       const result = await run(set.document.views, v.id);
       const dims = dimsOf(result, v.id).length;

@@ -42,6 +42,22 @@ describe('planLevels', () => {
     // Room is the free width beside the building: the nearer neighbour on each side decides.
     assert.equal(planLevels({ ...base, taken: [{ x0: -3, y0: 1, x1: -1, y1: 2 }, note] }).side, 'right');
   });
+  it('stands clear of the dimension strings beside a section, on the side where it is nearest the building', () => {
+    // Three strings on the left from 0.8 m out, as DIMALL draws them, and a tag on the right that ends short of the marks: the left has "more room" but no place for them.
+    const strings = [0.8, 1.6, 2.4].map((out) => ({ x0: -out - 0.4, y0: -0.3, x1: -out + 0.1, y1: 7.4 }));
+    const tag = { x0: 12.2, y0: 1, x1: 13.1, y1: 1.6 };
+    const beside = planLevels({ ...base, taken: [...strings, tag] });
+    assert.equal(beside.side, 'right');
+    assert.deepEqual(beside.marks, planLevels({ ...base, taken: strings }).marks);
+    // Strings on both sides: the marks go outside the nearer ones, and nothing of a mark is on a string.
+    const both = planLevels({ ...base, taken: [...strings, ...strings.slice(0, 2).map((r) => ({ ...r, x0: 12 - r.x1, x1: 12 - r.x0 }))] });
+    assert.equal(both.side, 'right');
+    for (const { shape } of both.marks) assert.ok(shape.p.x - 0.25 > 12 + 2, `a mark at ${shape.p.x} on the strings`);
+    // On the left the name of the storey runs toward the building: its end is clear of the strings too.
+    const left = planLevels({ ...base, taken: [...strings, { x0: 12.1, y0: -0.3, x1: 18, y1: 7.4 }] });
+    assert.equal(left.side, 'left');
+    for (const { shape } of left.marks) assert.ok(shape.p.x + 5 * 0.25 < -2.8, `the name of a mark at ${shape.p.x} on the strings`);
+  });
   it('adds only what is missing the second time', () => {
     const first = planLevels(base);
     const again = planLevels({ ...base, existing: first.marks.map((m) => m.shape) });
@@ -59,6 +75,23 @@ describe('planLevels', () => {
     const plan = planLevels({ ...base, bounds: { x0: 0, y0: -1.8, x1: 12, y1: 5.9 }, heightAt: (p) => p.y + 1.5 });
     assert.deepEqual(plan.marks.map((m) => [Math.round(m.shape.p.y * 1e6) / 1e6, Math.round(m.shape.value * 1e6) / 1e6]), [[-1.5, 0], [1.6, 3.1], [5.9, 7.4]]);
     plan.marks.forEach((m) => assert.equal(m.shape.ref?.at.y, m.shape.p.y));
+  });
+  it('never runs a line through the figure of a mark below it, however close the levels stand', () => {
+    const h = base.textHeight;
+    for (const step of [0.2, 0.3, 0.4, 0.5, 0.55, 0.7]) for (const left of [false, true]) {
+      const levels = Array.from({ length: 6 }, (_, i) => ({ name: `L${i}`, elevation: 2 + i * step }));
+      const { marks } = planLevels({ ...base, levels, taken: left ? [{ x0: 12.1, y0: -0.3, x1: 30, y1: 7.4 }] : [] });
+      assert.equal(marks.length, 7);
+      for (const over of marks) for (const under of marks) {
+        if (over === under) continue;
+        // What a mark prints (`drawLevel`): its line five heights long, the thin line from the building to it, its figure from 1.15 to 2.15 heights over the line.
+        const [a, b] = [over.shape, under.shape];
+        const lineTo = [Math.min(a.p.x - h, a.ref!.at.x), Math.max(a.p.x + 5 * h, a.ref!.at.x)];
+        const figure = [b.p.x + 1.3 * h, b.p.x + 5 * h];
+        const crosses = a.p.y > b.p.y + 1.15 * h && a.p.y < b.p.y + 2.15 * h && lineTo[0] < figure[1] && lineTo[1] > figure[0];
+        assert.ok(!crosses, `the line of ${a.value} through the figure of ${b.value}, ${step} m apart, on the ${left ? 'left' : 'right'}`);
+      }
+    }
   });
   it('is the same every time', () => assert.deepEqual(planLevels(base), planLevels(base)));
 });

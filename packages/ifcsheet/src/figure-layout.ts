@@ -61,11 +61,18 @@ export interface FigureOptions {
   leader?: FigureLeader;
   /** Set: the extension lines run this far from the dimension line toward the face, not from the face (#976). */
   extLength?: number;
+  /** The figures and leaders of the other sides of the building that come near (`dimall/sides.ts`), in this facade's frame: kept clear of like this facade's own. */
+  standing?: FigureSpace;
 }
+
+/** What placed figures take: the space their glyphs fill, and the segments of each moved one's leader. */
+export interface FigureSpace { glyphs: FigureBox[]; leaders: { a: Pt; b: Pt }[][] }
 
 /** Lift above and below the line, in text heights: past the extension lines' overshoot on the outward side, short of the next string. */
 export const LIFT_UP = 1.3;
 export const LIFT_DOWN = -1.9;
+/** Above, a step farther out: clear of the column of figures that stand on the line itself. */
+const LIFT_FAR = 1.9;
 /** Gap between the line and the figure's baseline, and the height of the figure's glyphs, in text heights. */
 const GAP = 0.3;
 const ASCENT = 0.72;
@@ -83,9 +90,18 @@ const SLIDE = 0.25;
 const THIN = 0.04;
 /** How many figure widths past the end of a string a narrow span may send its figure. */
 const REACH = 3;
+/** A moved figure this close across the lines (text heights) to another reads as one column of figures with it, and a leader over another's leader leads the eye to the wrong span: such a place counts as `CROWDED` text heights farther. */
+const COLUMN = 0.8;
+const CROWDED = 5;
 const SHIFTS = 16;
 
 const hits = (a: FigureBox, b: FigureBox) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
+
+/** Whether two segments cross each other, not only touch at an end. */
+function segmentsCross(p: { a: Pt; b: Pt }, q: { a: Pt; b: Pt }): boolean {
+  const side = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  return side(p.a, p.b, q.a) * side(p.a, p.b, q.b) < 0 && side(q.a, q.b, p.a) * side(q.a, q.b, p.b) < 0;
+}
 
 /** The reading side ("up") of text along `along`, in drawing space, for a view whose screen has these signs. */
 export function figureUp(along: Pt, screenUp: 1 | -1, screenRight: 1 | -1): Pt {
@@ -103,7 +119,7 @@ function band(line: number, lift: number, o: FigureOptions): [number, number] {
 }
 
 /** The lines of a facade's strings: each dimension line and every extension line from the face to past its line. */
-function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBox[] {
+export function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBox[] {
   const t = THIN * o.height;
   return strings.flatMap((s) => {
     if (s.points.length < 2) return [];
@@ -117,6 +133,30 @@ function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBo
   });
 }
 
+/** What the glyphs of the figure of span `i` fill, `lift` and `du` from the middle of its line. */
+function glyphsAt(s: FacadeString, i: number, lift: number, du: number, o: FigureOptions): FigureBox {
+  const at = (s.points[i] + s.points[i + 1]) / 2 + du, half = s.widths[i] / 2;
+  const [v0, v1] = band(s.offset, lift, o);
+  return { u0: at - half, u1: at + half, v0, v1 };
+}
+
+/** The leader a moved figure carries, as `leaderOf` and the style's shape draw it, in the facade's frame: its segments. */
+function leaderAt(s: FacadeString, i: number, lift: number, du: number, o: FigureOptions): { a: Pt; b: Pt }[] {
+  const h = o.height, u = (s.points[i] + s.points[i + 1]) / 2, half = s.widths[i] / 2;
+  const end = lift * h + (lift < 0 ? (GAP + ASCENT) * h : 0);
+  const a = { x: u, y: s.offset }, b = { x: u + du + Math.max(-half, Math.min(half, -du)), y: s.offset + o.sigma * end };
+  return leaderSegments(leaderPieces(o.leader, a, b, { x: 1, y: 0 }));
+}
+
+/** What the figures of a facade take at the `places` they were given; a span whose figure is written elsewhere (no width) takes nothing. */
+export function figureSpace(strings: readonly FacadeString[], places: readonly (readonly FigurePlace[])[], o: FigureOptions): FigureSpace {
+  const spans = strings.flatMap((s, n) => places[n].flatMap((p, i) => (s.widths[i] > 0 ? [{ s, i, ...p }] : [])));
+  return {
+    glyphs: spans.map((p) => glyphsAt(p.s, p.i, p.lift, p.du, o)),
+    leaders: spans.filter((p) => p.lift !== 0 || p.du !== 0).map((p) => leaderAt(p.s, p.i, p.lift, p.du, o)),
+  };
+}
+
 /**
  * The places of every figure of a facade's strings, one entry per string, one per span. First the figures that fit on
  * their line at the middle of their span, of every string, then those that fit on it beside the middle, then the rest,
@@ -125,30 +165,20 @@ function lineBoxes(strings: readonly FacadeString[], o: FigureOptions): FigureBo
 export function layoutFacade(strings: readonly FacadeString[], o: FigureOptions): FigurePlace[][] {
   const h = o.height;
   const fixed = [...lineBoxes(strings, o), ...(o.obstacles ?? [])];
-  const placed: FigureBox[] = [];
+  const placed: FigureBox[] = [...(o.standing?.glyphs ?? [])];
   /** What the placed figures' glyphs fill, and the leaders of the moved ones. */
-  const glyphs: FigureBox[] = [], leaders: { a: Pt; b: Pt }[][] = [];
+  const glyphs: FigureBox[] = [...(o.standing?.glyphs ?? [])], leaders: { a: Pt; b: Pt }[][] = [...(o.standing?.leaders ?? [])];
   const free = (b: FigureBox) => !fixed.some((q) => hits(b, q)) && !placed.some((q) => hits(b, q));
   const boxOf = (s: FacadeString, i: number, lift: number, du: number, pad: number): FigureBox => {
-    const at = (s.points[i] + s.points[i + 1]) / 2 + du, half = s.widths[i] / 2 + pad * h;
-    const [v0, v1] = band(s.offset, lift, o);
-    return { u0: at - half, u1: at + half, v0: v0 - PAD_V * h, v1: v1 + PAD_V * h };
-  };
-  const glyphsOf = (s: FacadeString, i: number, lift: number, du: number): FigureBox => {
-    const b = boxOf(s, i, lift, du, 0);
-    return { ...b, v0: b.v0 + PAD_V * h, v1: b.v1 - PAD_V * h };
+    const b = glyphsAt(s, i, lift, du, o);
+    return { u0: b.u0 - pad * h, u1: b.u1 + pad * h, v0: b.v0 - PAD_V * h, v1: b.v1 + PAD_V * h };
   };
   const put = (s: FacadeString, i: number, lift: number, du: number, pad: number) => {
     placed.push(boxOf(s, i, lift, du, pad));
-    glyphs.push(glyphsOf(s, i, lift, du));
+    glyphs.push(glyphsAt(s, i, lift, du, o));
   };
-  /** The leader a moved figure carries, as `leaderOf` and the style's shape draw it, in the facade's frame: its segments. */
-  const leaderTo = (s: FacadeString, i: number, lift: number, du: number) => {
-    const u = (s.points[i] + s.points[i + 1]) / 2, half = s.widths[i] / 2;
-    const end = lift * h + (lift < 0 ? (GAP + ASCENT) * h : 0);
-    const a = { x: u, y: s.offset }, b = { x: u + du + Math.max(-half, Math.min(half, -du)), y: s.offset + o.sigma * end };
-    return leaderSegments(leaderPieces(o.leader, a, b, { x: 1, y: 0 }));
-  };
+  /** The glyphs' box up to the full height of the text. */
+  const overDigits = (b: FigureBox): FigureBox => (o.sigma > 0 ? { ...b, v1: b.v1 + (1 - ASCENT) * h } : { ...b, v0: b.v0 - (1 - ASCENT) * h });
   const crosses = (l: readonly { a: Pt; b: Pt }[], b: FigureBox) => l.some((g) => clipSegment(g.a, g.b, { x: b.u0, y: b.v0, w: b.u1 - b.u0, h: b.v1 - b.v0 }) !== null);
   const out: (FigurePlace | undefined)[][] = strings.map((s) => s.widths.map(() => undefined));
   /** Leave on the line, at the first of its `shifts` that is free, every figure still without a place. */
@@ -185,20 +215,30 @@ export function layoutFacade(strings: readonly FacadeString[], o: FigureOptions)
           endCandidates.push([0, at - mid]);
         }
       }
-      const candidates: [number, number][] = [...sides.map((l): [number, number] => [l, 0]), ...endCandidates];
-      for (let k = 1; k <= SHIFTS; k++) for (const sign of [1, -1]) for (const l of sides) candidates.push([l, (sign * k * step) / 2]);
-      // The free place whose leader is shortest (earlier candidates win a tie), of those where it runs through no figure and no leader runs through this one, when there is one.
-      const cost = ([lift, du]: [number, number]) => Math.hypot(du, lift * h);
+      const candidates: [number, number][] = [...sides.map((l): [number, number] => [l, 0]), [LIFT_FAR, 0], ...endCandidates];
+      for (let k = 1; k <= SHIFTS; k++) for (const sign of [1, -1]) for (const l of [...sides, LIFT_FAR]) candidates.push([l, (sign * k * step) / 2]);
+      // The free place whose leader is shortest (earlier candidates win a tie; a crowded one counts as farther), of those where it runs through no figure and no leader runs through this one, when there is one.
+      const crowded = ([lift, du]: [number, number]) => {
+        const b = glyphsAt(s, i, lift, du, o), own = leaderAt(s, i, lift, du, o);
+        return glyphs.some((q) => hits({ ...b, v0: b.v0 - COLUMN * h, v1: b.v1 + COLUMN * h }, q)) || leaders.some((l) => l.some((p) => own.some((q) => segmentsCross(p, q))));
+      };
+      const costs = new Map<[number, number], number>();
+      const cost = (c: [number, number]) => { let v = costs.get(c); if (v === undefined) costs.set(c, (v = Math.hypot(c[1], c[0] * h) + (crowded(c) ? CROWDED * h : 0))); return v; };
       const open = candidates.filter(([lift, du]) => free(boxOf(s, i, lift, du, PAD_U)));
       const apart = open.filter(([lift, du]) => {
-        const own = glyphsOf(s, i, lift, du), leader = leaderTo(s, i, lift, du);
+        const own = glyphsAt(s, i, lift, du, o), leader = leaderAt(s, i, lift, du, o);
         return !glyphs.some((q) => crosses(leader, q)) && !leaders.some((l) => crosses(l, own));
       });
-      const pick = (apart.length ? apart : open).reduce<[number, number] | undefined>((best, c) => (best === undefined || cost(c) < cost(best) - 1e-9 ? c : best), undefined);
+      // Better still, a leader not even in the room over the digits, where the eye reads it as striking the figure's top.
+      const roomy = apart.filter(([lift, du]) => {
+        const own = overDigits(glyphsAt(s, i, lift, du, o)), leader = leaderAt(s, i, lift, du, o);
+        return !glyphs.some((q) => crosses(leader, overDigits(q))) && !leaders.some((l) => crosses(l, own));
+      });
+      const pick = (roomy.length ? roomy : apart.length ? apart : open).reduce<[number, number] | undefined>((best, c) => (best === undefined || cost(c) < cost(best) - 1e-9 ? c : best), undefined);
       const [lift, du] = pick ?? [sides[0], 0];
       lifted++;
       put(s, i, lift, du, PAD_U);
-      leaders.push(leaderTo(s, i, lift, du));
+      leaders.push(leaderAt(s, i, lift, du, o));
       return { lift, du, clear: pick !== undefined };
     });
   });

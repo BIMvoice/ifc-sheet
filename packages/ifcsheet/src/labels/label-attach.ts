@@ -20,15 +20,15 @@ export type TextShape = Extract<AnnotationShape, { type: 'text' }>;
 export type WidthOf = (line: string, face?: TextFace) => number;
 
 /** The box a text and its frame fill, drawing coordinates; `up` is the drawing's screen-up sign. */
-export function textRectOf(shape: TextShape, up: 1 | -1, widthOf?: WidthOf): Rect {
-  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align);
+export function textRectOf(shape: TextShape, up: 1 | -1, widthOf?: WidthOf, right: 1 | -1 = 1): Rect {
+  const pts = textBoxOf(shape.p, shape.text, shape.height, shape.rotation, shape.frame, up, widthOf, shape.align, undefined, right);
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
 /** `shape` with the leader the mode gives it to the element outline `ring`; `paperUnit` is drawing units per paper millimetre. */
-export function withLeaderOf(shape: TextShape, ring: readonly Pt[] | null, mode: LeaderMode | undefined, paperUnit: number, up: 1 | -1, widthOf?: WidthOf): TextShape {
+export function withLeaderOf(shape: TextShape, ring: readonly Pt[] | null, mode: LeaderMode | undefined, paperUnit: number, up: 1 | -1, widthOf?: WidthOf, right: 1 | -1 = 1): TextShape {
   const { leader: _old, ...rest } = shape;
-  const tip = ring ? leaderTip(mode ?? DEFAULT_LEADER, textRectOf(shape, up, widthOf), ring, DISPLACED_MM * paperUnit) : undefined;
+  const tip = ring ? leaderTip(mode ?? DEFAULT_LEADER, textRectOf(shape, up, widthOf, right), ring, DISPLACED_MM * paperUnit) : undefined;
   return tip ? { ...rest, leader: tip } : rest;
 }

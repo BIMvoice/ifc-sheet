@@ -175,6 +175,7 @@ export function joinModels(host: ModelPart, linked: readonly ModelPart[]): Joine
     farElements,
     includeFarElements: host.model.includeFarElements,
     ...(frame.foundationBottom !== undefined ? { foundationBottom: frame.foundationBottom } : {}),
+    ...(frame.stairRanges ? { stairRanges: frame.stairRanges } : {}),
     proposalInput: host.model.proposalInput,
     dataStore: host.model.dataStore,
     ...(host.model.coordinateInfo ? { coordinateInfo: host.model.coordinateInfo } : {}),

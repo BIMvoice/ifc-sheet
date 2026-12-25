@@ -11,6 +11,7 @@ import type { PaperBox } from './title-clear.js';
 export const DRAWING_FAULT_KINDS = [
   'text-over-text',
   'text-over-dimension-line',
+  'text-over-level-line',
   'text-over-cut',
   'over-neighbour-drawing',
   'outside-frame',
@@ -82,6 +83,7 @@ export const DEFAULT_MIN_TEXT_MM = 1.8;
 export const SEVERITY_OF: Readonly<Record<DrawingFaultKind, DrawingSeverity>> = {
   'text-over-text': 'error',
   'text-over-dimension-line': 'error',
+  'text-over-level-line': 'error',
   'text-over-cut': 'warning',
   'over-neighbour-drawing': 'error',
   'outside-frame': 'error',

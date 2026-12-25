@@ -23,7 +23,7 @@ export {
   DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, LEVEL_MATCH_TOLERANCE_M, NEXT_FLOOR_CLEARANCE_M, defaultPlanCutHeight, defaultViews, elevationName, isPlanOf, levelFloorY, levelsFromStoreys, levelsWithoutPlan, namedStorey,
   planDepthBelowCut, planViewFor, resolveLevel, resolvePlanLevel, sameElevation, sameLevel, syncDefaultViews, uniqueViewName, type StoreyBuilding, type StoreyInput,
 } from '../view-defaults.js';
-export { foundationBottomOf, foundationReach, type FoundationReach } from '../foundation-plan.js';
+export { foundationBottomOf, foundationReach, stairRangesOf, type FoundationReach, type HeightRange } from '../foundation-plan.js';
 export { drawingWithoutFarOverhead, drawingWithoutLowerFloor, OVERHEAD_REACH_M, viewCutOptions, viewShowsHidden, viewShowsLowerFloor, type ViewCutOptions } from '../view-cut-options.js';
 export { roofIdsOf } from '../roof-overhead.js';
 export { drawingWithOverheadRoof } from '../roof-framing.js';
@@ -31,6 +31,8 @@ export { automaticDepthOfSpan, boundedProjectionBands, planLevelFloors, planProj
 export { DEPTH_MARGIN_M, ELEVATION_CLEARANCE_M, elevationDepth, elevationPlaneOffset, proposalDepth, type Extent3 } from '../set-defaults.js';
 export { CUT_OVERHANG_M, PROPOSAL_WALL_TYPES, SAME_CUT_M, SMALLEST_ROOM_M2, proposeSections, type Footprint, type ProposalInput, type RoomFootprint, type SectionProposal } from '../section-proposals.js';
 export { customPlaneCenter, sectionPlaneThrough, type WorldPoint } from '../section-plane.js';
+export { DRAWINGS_PER_SHEET, type DrawingsPerSheet } from '../set-pack.js';
+export { fitsOnSheet } from '../sheet-grid.js';
 export {
   PER_SHEET, SET_PAPER, SET_PAPERS, SET_SCALES, TARGET_SCALE, buildDrawingSet, choosePaper, detailedScaleThatFits, drawingArea, fitsScale, fittingScale,
   groundPlan, groupOfView, groupsThatDoNotFit, isSetSheet, overrun, placeViewports, scaleOn, sheetGroup, sheetSeries, viewCentre, viewExtent,

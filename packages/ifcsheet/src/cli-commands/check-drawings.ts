@@ -37,7 +37,7 @@ function text(file: string, faults: readonly DrawingFault[], sheets: number, lan
 export const checkDrawingsCommand: CliCommand = {
   name: 'check-drawings',
   usageRank: 250,
-  usage: `  ifcsheet check-drawings <model.ifc> [--project <file>] [--annotate[=<what>]] [--fail-on <error|warning>] [--fix] [--json] [--include-far-elements] [--locale <ro|en>]`,
+  usage: `  ifcsheet check-drawings <model.ifc> [--project <file>] [--annotate[=<what>]] [--per-sheet <two|fit>] [--fail-on <error|warning>] [--fix] [--json] [--include-far-elements] [--locale <ro|en>]`,
   helpRank: 250,
   help: `  check-drawings  The drafting faults on the printed sheets (not the model: that is check): a text over another text,
           over a dimension's line or over a cut face's outline, an annotation over the neighbouring view's drawing,
@@ -54,7 +54,7 @@ export const checkDrawingsCommand: CliCommand = {
       return EXIT.usage;
     }
     if (rest.length !== 1 || values.out || values.dxf || values.name || values.csv || values.detail || values.handover || values.pattern || values.template !== undefined || values.schedule !== undefined || values.ids !== undefined) {
-      io.stderr('ifcsheet check-drawings takes one model, --project, --annotate, --fail-on, --fix, --json, --include-far-elements and --locale only: ifcsheet check-drawings <model.ifc> [--project <file>] [--annotate[=<what>]] [--fail-on <error|warning>] [--fix] [--json]\n');
+      io.stderr('ifcsheet check-drawings takes one model, --project, --annotate, --per-sheet, --fail-on, --fix, --json, --include-far-elements and --locale only: ifcsheet check-drawings <model.ifc> [--project <file>] [--annotate[=<what>]] [--fail-on <error|warning>] [--fix] [--json]\n');
       return EXIT.usage;
     }
     const failOn = FAIL_ON.find((s) => s === values['fail-on']);
@@ -67,7 +67,7 @@ export const checkDrawingsCommand: CliCommand = {
       return EXIT.usage;
     }
     try {
-      const drawn = await drawnForCheck({ model: rest[0], ...(values.project !== undefined ? { project: values.project } : {}), ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.locale !== undefined ? { locale: values.locale } : {}), includeFarElements: values['include-far-elements'] === true }, io);
+      const drawn = await drawnForCheck({ model: rest[0], ...(values.project !== undefined ? { project: values.project } : {}), ...(values.annotate !== undefined ? { annotate: values.annotate } : {}), ...(values.locale !== undefined ? { locale: values.locale } : {}), ...(values['per-sheet'] === 'fit' ? { fit: true } : {}), includeFarElements: values['include-far-elements'] === true }, io);
       if (typeof drawn === 'number') return drawn;
       let faults = checkDrawings(drawn.sheets);
       let fixed: Awaited<ReturnType<typeof fixDrawings>> | undefined;

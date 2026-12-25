@@ -58,8 +58,8 @@ describe('DIMALL', () => {
     assert.equal(dims().length, 0);
   });
 
-  it('refuses a view that is not a plan', () => {
-    setWorkPlaneProvider(() => null, () => ({ ...view, kind: 'section' }) as unknown as ProjectView);
+  it('refuses an elevation, which it has nothing to measure on', () => {
+    setWorkPlaneProvider(() => null, () => ({ ...view, kind: 'elevation' }) as unknown as ProjectView);
     submitCommandLine('DIMALL', null);
     if (runningCommand()) pressEnter(); // DIMALL shows its strings faintly first; Enter places them.
     assert.equal(dims().length, 0);

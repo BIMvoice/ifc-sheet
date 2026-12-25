@@ -91,6 +91,12 @@ export const unitFactor = (unit: DraftLengthUnit): number => UNIT_PER_METRE[unit
 export const naturalDecimals = (unit: DraftLengthUnit): number => (unit === 'm' || unit === 'ft' || unit === 'ftUS' ? 2 : 0);
 
 /**
+ * A measured length without the noise of the model's 32-bit coordinates (a few thousandths of a millimetre some way from the
+ * origin): the same 0.375 wall came out 0.37499 on one side of a building and 0.37501 on the other, and printed 0.37 and 0.38.
+ */
+export const withoutNoise = (metres: number): number => Math.round(metres * 1e5) / 1e5;
+
+/**
  * A length in a dimension style's unit and precision (the value is metres). The project's "Units and numbers" (#88) overrides
  * the style's unit, and its length decimals the style's precision, when it sets them. A unit that differs from the style's
  * brings the natural decimals of that unit instead of the style's precision, which was written for the style's own unit
@@ -100,7 +106,7 @@ export function formatDimension(locale: SheetLocale, metres: number, style: Pick
   const unit = lengthUnitOf(locale, style.unit);
   const precision = decimalsOf(locale, 'length', unit === style.unit ? style.precision : naturalDecimals(unit));
   // Never grouped: on a dimension a dot or a comma means the decimal and nothing else.
-  return sheetNumber(locale, metres * unitFactor(unit), Math.max(0, Math.min(6, Math.round(precision))), { group: false });
+  return sheetNumber(locale, withoutNoise(metres) * unitFactor(unit), Math.max(0, Math.min(6, Math.round(precision))), { group: false });
 }
 
 /**

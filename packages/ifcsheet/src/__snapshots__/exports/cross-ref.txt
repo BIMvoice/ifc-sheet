@@ -10,6 +10,7 @@ FLAG_POINT: value
 FLAG_POLE: value
 PlanCrossRefs: type (type-only)
 REFERENCE_LAYER: value
+SECTION_LETTER_MM: value
 SECTION_LINK: value
 SectionReferenceOptions: type (type-only)
 SymbolPlacement: type (type-only)
@@ -35,8 +36,11 @@ markedElevation: value
 obstacleBoxes: value
 placementOf: value
 referenceLabel: value
+sectionCutLines: value
+sectionLineEnds: value
 sectionLink: value
 sectionNormal: value
+sectionPartPen: value
 sectionReferenceDrafts: value
 sectionSymbolShapes: value
 sheetHolding: value

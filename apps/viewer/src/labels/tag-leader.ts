@@ -27,7 +27,7 @@ import type { AnnotationType } from '@/catalogue/types';
 import type { AnnotationShape, DraftEntity, Pt } from '@/drafting/types';
 import { paperUnitOf } from '@/project/drafting-standards';
 import { centredAnchor, leaderTextRight, ringToRef, type LeaderMode } from '@bimvoice/ifcsheet';
-import { annotationScreenUp } from '@/drafting/annotation';
+import { annotationScreenRight, annotationScreenUp } from '@/drafting/annotation';
 import { textBlock } from '@/drafting/text-block';
 import { textWidthEm } from '@/drafting/text-width';
 import { settleLeader, withLeader } from './label-attach';
@@ -46,7 +46,7 @@ export const anchorRing = (p: Pt): Pt[] => [
 /** The shape of a tag at `to` for the element at `anchor` (outline `ring`; with none, the anchor itself): the leader as ever, or a text with the leader its mode gives it. */
 export function tagShape(anchor: Pt, ring: readonly Pt[] | null, to: Pt, text: string, height: number, mode: LeaderMode | undefined, viewId: string): AnnotationShape {
   if (!mode || mode === 'always') return { type: 'leader', pts: [anchor, to], text, height };
-  const plain = { type: 'text' as const, p: centredAnchor(to, text, height, undefined, annotationScreenUp(), textWidthEm), text, height, rotation: 0 };
+  const plain = { type: 'text' as const, p: centredAnchor(to, text, height, undefined, annotationScreenUp(), textWidthEm, 0, annotationScreenRight()), text, height, rotation: 0 };
   return withLeader(plain, ring ?? anchorRing(anchor), mode, paperUnitOf(viewId));
 }
 
@@ -81,13 +81,13 @@ export function leaderTagAsText(d: DraftEntity, mode: LeaderMode, paperUnit: num
  * nothing changed. A type that says nothing leaves its tags as they are, and a tag drawn as a leader is never touched
  * here: this runs when a project opens, and opening changes nothing the person drew.
  */
-export function settleTagLeaders(drafts: DraftEntity[], types: readonly AnnotationType[], paperUnit: (viewId: string) => number, screenUp: (viewId: string) => 1 | -1, run: <T>(up: 1 | -1, f: () => T) => T): DraftEntity[] {
+export function settleTagLeaders(drafts: DraftEntity[], types: readonly AnnotationType[], paperUnit: (viewId: string) => number, screenUp: (viewId: string) => 1 | -1, run: <T>(up: 1 | -1, f: () => T, right?: 1 | -1) => T, screenRight: (viewId: string) => 1 | -1 = () => 1): DraftEntity[] {
   let changed = false;
   const next = drafts.map((d) => {
     if (!isLeaderTagText(d)) return d;
     const mode = types.find((t) => t.id === d.params.atype)?.tagLeader;
     if (!mode) return d;
-    const out = run(screenUp(d.viewId), () => settleLeader(d, mode, paperUnit(d.viewId)));
+    const out = run(screenUp(d.viewId), () => settleLeader(d, mode, paperUnit(d.viewId)), screenRight(d.viewId));
     if (out !== d) changed = true;
     return out;
   });

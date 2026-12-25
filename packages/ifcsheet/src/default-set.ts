@@ -19,7 +19,7 @@
 import { hasDrawableGeometry } from './drawable.js';
 import { buildDrawingSet, groundPlan, groupsThatDoNotFit, type ModelExtent, type SetGroup } from './drawing-set.js';
 import type { ElevationProjectView, NumberingScheme, PlanProjectView, ProjectDocument, ProjectLevel, ProjectView, SectionProjectView, SheetTemplate, TemplateSeries } from './document.js';
-import { foundationReach } from './foundation-plan.js';
+import { foundationReach, type HeightRange } from './foundation-plan.js';
 import { freshProjectId } from './ids.js';
 import { midHeight } from './main-body.js';
 import { nameLanguageOf, nameOf, withNameLanguage } from './names.js';
@@ -27,10 +27,12 @@ import { DEFAULT_SCHEME } from './numbering.js';
 import { proposeSections, type ProposalInput, type SectionProposal } from './section-proposals.js';
 import { sectionPlaneThrough } from './section-plane.js';
 import { assignDefaultTemplates, defaultViewTemplates } from './view-templates.js';
+import type { DrawingsPerSheet } from './set-pack.js';
 import type { SetTemplate } from './set-template.js';
 import { applySetTemplate } from './set-template-apply.js';
 import type { TemplateNote, TemplateNoteKey } from './set-template-notes.js';
 import { elevationDepth, proposalDepth } from './set-defaults.js';
+import { sheetScales } from './sheet-scales.js';
 import { elevationDefaults } from './square-elevation.js';
 import { ELEVATION_DIRECTIONS, defaultPlanCutHeight, defaultViews, elevationName, levelFloorY, levelsFromStoreys, levelsWithoutPlan, resolvePlanLevel, uniqueViewName, type StoreyInput } from './view-defaults.js';
 
@@ -47,6 +49,8 @@ export interface SetModel {
   includeFarElements?: boolean;
   /** How far down the building's foundations take the lowest plans, in the levels' frame (`foundationBottomOf`: the footings' underside, a pile's head), metres; absent when it has none. */
   foundationBottom?: number;
+  /** What the building's stairs and ramps stand between (`stairRangesOf`), read as `foundationBottom` is: the lowest plans see down to the steps at an entrance. */
+  stairRanges?: HeightRange[];
   proposalInput(level: ProjectLevel): ProposalInput | null;
 }
 
@@ -59,6 +63,8 @@ export interface DefaultSetOptions {
   templates?: Partial<Record<TemplateSeries, SheetTemplate>>;
   /** The project's numbering (default: A-101 style). */
   scheme?: NumberingScheme;
+  /** How many drawings a sheet holds, two or as many as fit (`set-pack.ts`); absent: two. A set template's rules say it themselves. */
+  perSheet?: DrawingsPerSheet;
   /** A set template (#21): the sheets are made by its rules (`applySetTemplate`) instead of the automatic grouping; the views are the same. */
   setTemplate?: SetTemplate;
   /**
@@ -136,9 +142,9 @@ class Planner {
     }
   }
 
-  /** The plans of the lowest level see down to the footings below its floor (`foundationReach`, #1031); a plan with a depth of its own keeps it. */
-  foundations(bottom: number | undefined): void {
-    for (const reach of foundationReach(this.views, this.levels, bottom)) this.patch(reach.viewId, { viewDepth: reach.viewDepth });
+  /** The plans of the lowest level see down to the footings and the entrance steps below its floor (`foundationReach`, #1031); a plan with a depth of its own keeps it. */
+  foundations(bottom: number | undefined, stairs: readonly HeightRange[] | undefined): void {
+    for (const reach of foundationReach(this.views, this.levels, bottom, stairs)) this.patch(reach.viewId, { viewDepth: reach.viewDepth });
   }
 
   /**
@@ -184,6 +190,11 @@ class Planner {
     }
   }
 
+  /** Views given the scale their sheet draws them at (`sheetScales`). */
+  takeScales(scales: ReadonlyMap<string, number>): void {
+    for (const [id, scale] of scales) this.patch(id, { scale });
+  }
+
   /** The section the SECTION command would make along a proposal's line on `plan`. */
   private proposedSection(plan: PlanProjectView, proposal: SectionProposal): SectionProjectView | null {
     const y = levelFloorY(resolvePlanLevel(plan, this.levels) ?? plan.level) + plan.cutHeight;
@@ -224,7 +235,7 @@ function generateSet(model: SetModel, options: DefaultSetOptions): DefaultSet | 
   const levels = levelsFromStoreys(model.storeys);
   const planner = new Planner(levels, model.extent, now);
   planner.plans();
-  planner.foundations(model.foundationBottom);
+  planner.foundations(model.foundationBottom, model.stairRanges);
   planner.elevations();
   planner.sitePlan(options.setTemplate);
   planner.planScales(templates, options.setTemplate);
@@ -232,7 +243,8 @@ function generateSet(model: SetModel, options: DefaultSetOptions): DefaultSet | 
   const chosen = options.setTemplate?.numbering ?? options.scheme;
   const scheme = chosen ?? DEFAULT_SCHEME;
   const ruled = options.setTemplate ? applySetTemplate(options.setTemplate, { views: planner.views, extent: model.extent, now, scheme, ...(options.locale ? { locale: options.locale } : {}) }) : null;
-  const sheets = ruled ? ruled.sheets : buildDrawingSet({ views: planner.views, extent: model.extent, now, templates, scheme });
+  const sheets = ruled ? ruled.sheets : buildDrawingSet({ views: planner.views, extent: model.extent, now, templates, scheme, perSheet: options.perSheet });
+  planner.takeScales(sheetScales(planner.views, sheets));
   // The schedules a template carries are added by the app; the engine says so rather than leave them out silently.
   const schedules = (options.setTemplate?.schedules ?? []).map((r): TemplateNote => ({ key: 'setTemplate.note.schedule', params: { kind: r.kind, name: r.name } }));
   const notes = [...planner.notes, ...(ruled?.notes ?? []), ...schedules, ...groupsThatDoNotFit(planner.views, model.extent).map((kind: SetGroup): SetNote => ({ key: 'draftSet.note.noFit', params: { kind } }))];

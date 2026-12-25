@@ -38,6 +38,24 @@ function ViewBlock({ view }: { view: ViewSummary }) {
   );
 }
 
+/** The sheets put on a larger paper so their annotation fits. */
+export function PaperSteps({ papers }: { papers: SetSummary['papers'] }) {
+  const { t } = useTranslation();
+  return <>{papers?.map((p) => <span key={p.sheets.join()} data-testid="annotate-paper" className="mt-1 block text-xs text-amber-300">{t('wall.annotatePaper.larger', { sheets: p.sheets.join(', '), from: p.from, to: p.to })}</span>)}</>;
+}
+
+/** The door and window schedule's sheet the run added. */
+export function AddedSchedule({ schedule }: { schedule: SetSummary['schedule'] }) {
+  const { t } = useTranslation();
+  return schedule ? <span data-testid="annotate-schedule" className="mt-1 block text-xs text-emerald-300">{t('wall.annotateSchedule.added', { number: schedule.number, name: schedule.name })}</span> : null;
+}
+
+/** The drawing register's sheet: added, or the one the set had. */
+export function AddedRegister({ register }: { register: SetSummary['register'] }) {
+  const { t } = useTranslation();
+  return register ? <span data-testid="annotate-register" className="mt-1 block text-xs text-emerald-300">{t(register.added ? 'wall.annotateSchedule.added' : 'wall.annotateRegister.already', { number: register.number, name: register.name })}</span> : null;
+}
+
 export function AnnotateSummary({ summary }: { summary: SetSummary }) {
   const { t } = useTranslation();
   const done = summary.views.filter((v) => v.results.some((r) => r.added > 0)).length;
@@ -45,6 +63,9 @@ export function AnnotateSummary({ summary }: { summary: SetSummary }) {
     <section aria-live="polite" data-testid="annotate-summary">
       <p className="m-0 text-sm text-white">{t('wall.annotate.result.total', { added: summary.added, views: done, total: summary.total })}</p>
       {summary.cancelled ? <p className="m-0 mt-1 text-xs text-amber-300">{t('wall.annotateWait.stopped', { done: summary.views.length, total: summary.total })}</p> : null}
+      <PaperSteps papers={summary.papers} />
+      <AddedSchedule schedule={summary.schedule} />
+      <AddedRegister register={summary.register} />
       <ul className="m-0 mt-2 list-none divide-y divide-sky-300/10 p-0">
         {summary.views.map((v) => <ViewBlock key={v.viewId} view={v} />)}
       </ul>

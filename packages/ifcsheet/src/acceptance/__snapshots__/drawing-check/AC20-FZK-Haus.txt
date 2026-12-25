@@ -1,10 +1,5 @@
 # AC20-FZK-Haus (ArchiCAD 20, KIT): the drafting faults of its starting set, plain and annotated, and the safe fixes (drawing-check.acceptance.test.ts).
 # Written by the test, never by hand: IFCSHEET_DRAWING_CHECK_UPDATE=1 pnpm --filter @bimvoice/ifcsheet exec vitest run src/acceptance/drawing-check.acceptance.test.ts
 plain: 4 sheets, 0 faults (0 errors, 0 warnings)
-annotated: 4 sheets, 2 faults (0 errors, 2 warnings)
-annotated count text-over-cut 1
-annotated count long-leader 1
-annotated A-101 text-over-cut at 419, 141 mm: "11.40" / cut
-annotated A-101 long-leader 22.6 mm at 188, 184 mm: "7.11", safe fix
-fixed: 1 safe fixes applied, 0 taken back, 1 faults left
-fixed A-101 long-leader default-figure-place
+annotated: 4 sheets, 0 faults (0 errors, 0 warnings)
+fixed: 0 safe fixes applied, 0 taken back, 0 faults left

@@ -32,6 +32,7 @@ export const drawingCheckRo = {
   'drawingCheck.refused.changed': 'Desenele s-au schimbat în timp ce corectările erau verificate, așa că nu s-a aplicat niciuna. Verificați din nou desenele.',
   'drawingCheck.kind.text-over-text': 'Text peste text',
   'drawingCheck.kind.text-over-dimension-line': 'Text peste o linie de cotă',
+  'drawingCheck.kind.text-over-level-line': 'Text peste un semn de nivel',
   'drawingCheck.kind.text-over-cut': 'Text peste un contur tăiat',
   'drawingCheck.kind.over-neighbour-drawing': 'Peste alt desen',
   'drawingCheck.kind.outside-frame': 'În afara chenarului',

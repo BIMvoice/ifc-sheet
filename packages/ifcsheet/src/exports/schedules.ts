@@ -74,6 +74,7 @@ export { estimatedAreas, type EstimatedAreas } from '../room-estimates.js';
 export { readUrbanSettings } from '../urban-settings-read.js';
 export { RURAL_MAX_LEVELS, RURAL_MAX_SD, ruralReadiness, type RuralScope } from '../readiness.js';
 // The schedules a sheet prints beyond the lists, laid out for paper (#479): the drawing register, the room and area schedule, the bill of quantities.
+export { registerSheet, withRegisterPages } from '../register-sheet.js';
 export { REGISTER_MIN_TEXT_MM, layoutRegister, layoutRegisterPage, registerFit, registerTable, type RegisterFit, type RegisterLabels } from '../register-layout.js';
 export {
   SET_ORDER, drawingRegisterRows, holdsRegister, inSetOrder, notDrawingIds, registerFitOn, registerPaper, registerRow, registerRowCache, registerRowsBuilt, registerSheetFit, sharedRegisterRows,

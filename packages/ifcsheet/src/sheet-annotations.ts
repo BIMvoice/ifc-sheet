@@ -35,7 +35,8 @@ import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
 import { drawAxis, drawCurve, drawHatch, drawLeader, drawLevel, lines, type MarkContext } from './sheet-marks.js';
 import { drawSymbol } from './sheet-symbols.js';
-import { drawTextFrame, upOf } from './sheet-text-frame.js';
+import { figureWidthEm, tableWidthEm } from './text-advance.js';
+import { drawTextFrame, paperBox, pushTextMask, upOf } from './sheet-text-frame.js';
 import { liveSymbolContext, COORDINATE_LABELS, type SiteFrame } from './site-frame.js';
 import { withLevelName, type NamedLevel } from './level-names.js';
 import { findSymbol, type DraftSymbol } from './symbols.js';
@@ -165,9 +166,20 @@ export function viewportAnnotations(
       const px = sized.height * mmPerMetre;
       // Above the line in the text's own frame (screen-up for a level line, screen-left for an upright one); centred breaks the line under it.
       const shift = dim.placement === 'centered' ? px * 0.35 : dim.placement === 'below' ? dim.textGap + px * 0.8 : -dim.textGap;
+      const homeOf = ({ textAt: _moved, upright: _upright, ...own }: Extract<typeof sized, { type: 'dimension' }>, from: Pt): { home?: Point2D } => {
+        const place = dimensionLayout(own, dimLayoutOptions(dim, paperUnit, a.locale), { up: upOf(frame), right: frame.kx });
+        // A figure its style puts at an end of its line is anchored by that end, a moved one by its middle: no shift says where it would stand.
+        if (place.textAlign) return {};
+        const [p, q] = [at(from), at(place.textAt)];
+        return { home: { x: q.x - p.x, y: q.y - p.y } };
+      };
       // The leader of a figure moved off its line: the layout's lines past the extension lines and the dimension line.
       const leader = sized.type === 'dimension' ? layout.lines.slice(3).reduce((sum, l) => sum + Math.hypot(at(l.b).x - at(l.a).x, at(l.b).y - at(l.a).y), 0) : 0;
-      out.texts.push({ ...label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, layout.textAlign ?? 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)), ref: ref('figure', leader) });
+      if (sized.type === 'dimension' && sized.mask) {
+        const size = Math.max(px, 1), half = figureWidthEm(layout.label, look.text, tableWidthEm) * size / 2;
+        pushTextMask(mark, at(layout.textAt), readableAngle(layout.textAngle, frame), paperBox(size, -half, half, shift));
+      }
+      out.texts.push({ ...label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, layout.textAlign ?? 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)), ref: { ...ref('figure', leader), ...(leader > 0 && sized.type === 'dimension' ? homeOf(sized, layout.textAt) : {}) } });
     }
     if (box && out.texts.length > t0 && !(detailed && sized.type === 'dimension')) {
       const shown = out.texts.splice(t0).filter((t) => pointInBox(t.at, box));

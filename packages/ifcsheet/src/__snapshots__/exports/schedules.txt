@@ -358,6 +358,7 @@ registerPaper: value
 registerRow: value
 registerRowCache: value
 registerRowsBuilt: value
+registerSheet: value
 registerSheetFit: value
 registerTable: value
 removeTextRow: value
@@ -425,3 +426,4 @@ urbanTable: value
 withListClassification: value
 withListOverrides: value
 withOfficeClassification: value
+withRegisterPages: value

@@ -32,6 +32,7 @@ import { buildingFrameOf } from './model-framing.js';
 import { boxOfMeshes, mainBodyFrame, type MainBody } from './main-body.js';
 import { buildingRotationOf } from './building-axis.js';
 import { isPlaceholder, projectNameFromFile } from './title-block-sources.js';
+import type { HeightRange } from './foundation-plan.js';
 
 export interface OpenModelOptions {
   /**
@@ -87,6 +88,8 @@ export interface OpenedModel {
   includeFarElements: boolean;
   /** How far down the building's foundations take a plan (`foundationBottomOf`: the footings' underside, a pile's head), over the meshes the extent is framed on (`buildingMeshes` without `farElements`), in the meshes' frame, metres; absent when it has none. The plans of the set's lowest level see down to it (#1031). */
   foundationBottom?: number;
+  /** What the building's stairs and ramps stand between (`stairRangesOf`), read as `foundationBottom` is: the lowest plans see down to the steps at an entrance. */
+  stairRanges?: HeightRange[];
   /** The rooms and stairs of `level` and the building's footprint, for the proposed sections; `null` without an extent. */
   proposalInput(level: ProjectLevel): ProposalInput | null;
   /** The parsed model, for reads the engine does not make itself. */
@@ -301,7 +304,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
     whole: frame?.shiftedBounds ?? boxOfMeshes(meshes), offset: totalYupOffset(frame), rotation: buildingRotationOf(frame?.buildingRotation, meshes), includeFar: includeFarElements,
   }));
   // The extent, the building's meshes and the foundations' depth by the one rule several models joined are framed by too (`model-framing.ts`).
-  const { extent, far, buildingMeshes, foundationBottom } = buildingFrameOf(meshes, ids, { includeFar: includeFarElements, rotation: frame?.buildingRotation, isTerrain, ...(body ? { body } : {}) });
+  const { extent, far, buildingMeshes, foundationBottom, stairRanges } = buildingFrameOf(meshes, ids, { includeFar: includeFarElements, rotation: frame?.buildingRotation, isTerrain, ...(body ? { body } : {}) });
   const farElements = far.map((f): FarElementInfo => ({
     expressId: f.key,
     label: farElementLabel({ name: ds.entities.getName(f.key), type: ds.entities.getTypeName(f.key), globalId: ds.entities.getGlobalId(f.key) }),
@@ -320,6 +323,7 @@ export function modelOfStores(ds: IfcDataStore, meshes: MeshData[], frame: Geome
     farElements,
     includeFarElements,
     ...(foundationBottom !== undefined ? { foundationBottom } : {}),
+    ...(stairRanges ? { stairRanges } : {}),
     proposalInput: (level) => proposalInputOf(ds, meshes, extent, level),
     dataStore: ds,
     ...(frame ? { coordinateInfo: frame } : {}),

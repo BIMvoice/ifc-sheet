@@ -21,11 +21,12 @@ import { openingObstacles, type ObstacleBox } from '../dimall/plan-obstacles.js'
 import { gridAxesOfModel, gridObstacles, gridShapesOf } from '../grid-overlay.js';
 import { AXIS_NAME, annotationFrameOf } from '../drawing-frame.js';
 import { levelMarkAt } from '../level-datum.js';
+import { elementWords } from '../levelall/parapet.js';
 import { DEFAULT_VIEW_SCALE } from '../viewport-annotation.js';
 import { planOpeningSymbols } from '../plan-openings.js';
 import { resolveViewGraphics } from '../view-templates.js';
 import { tableMeasure, type DimAllMeasure } from '../dimall/measure.js';
-import { detailInputsOf } from '../dimall/detail-inputs.js';
+import { detailInputsOf, sectionInputsOf } from '../dimall/detail-inputs.js';
 import { planParts } from '../dimall/parts.js';
 import { DEFAULT_DIM_STYLE } from '../draft-styles.js';
 import { DEFAULT_TEXT_STYLE } from '../draft-look.js';
@@ -34,7 +35,8 @@ import { DEFAULT_DRAFT_LAYER } from '../default-draft-layer.js';
 import type { PlanProjectView, ProjectDocument, ProjectSheet, ProjectView } from '../document.js';
 import { freshProjectId } from '../ids.js';
 import type { LabelElement, QuantitySetLike } from '../labels/label-resolve.js';
-import { viewElements as viewElementsOf } from '../labels/view-elements.js';
+import { sectionCutLines } from '../cross-ref/section-lines.js';
+import { dashedLinesOf, isDashedLine, seenLinesOf, viewElements as viewElementsOf } from '../labels/view-elements.js';
 import { createHeadlessListProvider } from '../list-provider.js';
 import type { OpenedModel } from '../model.js';
 import { storeyFloorsOf } from '../plan-projection.js';
@@ -203,16 +205,28 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   };
   // A section or an elevation tags the rooms its plane cuts, as the app's `viewInputs` reads them (#677).
   const tagRoomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => (c.view.kind === 'plan' ? roomsOf(c) : roomsOfCut(c.drawing.config.plane, c.drawing, [...meshesOfView(model.meshes, viewOf(c), containers)], guidOf));
+  // The dashed lines of a plan and the cut lines its sheet will draw over it, which its tags and room figures keep off.
+  const cutLinesOf = (c: ReadCall<HeadlessView, Drawing2D>) => {
+    const plan = plans.get(c.view.id);
+    return plan ? sectionCutLines(plan, set.document.views, c.placed, c.drawing.config.plane, c.drawing.bounds) : [];
+  };
+  const acrossLinesOf = (c: ReadCall<HeadlessView, Drawing2D>) => [...dashedLinesOf(c.drawing), ...cutLinesOf(c)];
   const detailOf = (c: ReadCall<HeadlessView, Drawing2D>) => plans.get(c.view.id)?.detail;
   const detailViewOf = (c: ReadCall<HeadlessView, Drawing2D>) => set.document.views.find((v) => v.id === c.view.id)?.detail;
+  // The height a point of a section or an elevation stands for, as a level mark reads it.
+  const heightIn = (c: ReadCall<HeadlessView, Drawing2D>) => (p: { x: number; y: number }) => levelMarkAt(c.drawing.config.plane, p, model.coordinateInfo, set.levels);
   return {
     draftsOf: (view) => existing.filter((d) => d.viewId === view.id),
     dimall: (c) => ({
-      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers), { detail: !!detailViewOf(c) }), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
+      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers), { detail: !!detailViewOf(c) || c.view.kind === 'section' }), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       // A detail is dimensioned through what its cut passes through (`planDetailDimAll`): the crop, and on a section or elevation the floors.
-      ...(detailViewOf(c) ? { lines: c.drawing.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), detail: detailInputsOf(detailViewOf(c)!, c.view.kind, (p) => levelMarkAt(c.drawing.config.plane, p, model.coordinateInfo, set.levels), set.levels, measureOf(c.drawing).frame) } : {}),
+      ...(detailViewOf(c) ? { lines: c.drawing.lines.map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), detail: detailInputsOf(detailViewOf(c)!, c.view.kind, heightIn(c), set.levels, measureOf(c.drawing).frame) } : {
+        lines: c.drawing.lines.filter((l) => !isDashedLine(l)).map((l) => ({ a: { x: l.line.start.x, y: l.line.start.y }, b: { x: l.line.end.x, y: l.line.end.y } })), acrossLines: acrossLinesOf(c), cutLines: cutLinesOf(c),
+        // A whole section is dimensioned in heights beside the building (`planSectionDimAll`).
+        ...(c.view.kind === 'section' ? { section: sectionInputsOf(c.drawing.lines.map((l) => ({ a: l.line.start, b: l.line.end })), heightIn(c), set.levels, measureOf(c.drawing).frame) } : {}),
+      }),
     }),
     tagall: (c) => {
       const onPlan = c.view.kind === 'plan';
@@ -229,10 +243,10 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       for (const r of rooms) byGuid.set(r.guid, r.renderId);
       const [mark, room] = tagAllTypes ? [tagAllTypes.mark, tagAllTypes.room] : TAGALL_TYPES;
       return {
-        onPlan, elements, ...(onPlan ? {} : { cutElements: drawn.filter((e) => e.cut) }), targets, rooms, existing: c.placed, ...(onPlan ? {} : { setDrafts: [...existing, ...(c.addedBefore ?? [])] }), obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
+        onPlan, elements, ...(onPlan ? { acrossLines: acrossLinesOf(c) } : { cutElements: drawn.filter((e) => e.cut), seenLines: seenLinesOf(c.drawing) }), targets, rooms, existing: c.placed, ...(onPlan ? {} : { setDrafts: [...existing, ...(c.addedBefore ?? [])] }), obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
         // A detail tags only what its crop shows, as the app passes the view's own.
         ...(detailOf(c) ? { crop: detailOf(c) } : {}),
-        env: { read, up: measureOf(c.drawing).frame.up, styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId },
+        env: { read, ...measureOf(c.drawing).frame, styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId },
         reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       };
     },
@@ -241,7 +255,12 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       // A section's drawing y is measured from its plane's origin: its levels are read through the plane, as the app's `levelAt` reads them (#675),
       // and as heights above the project's ±0.00: the model's height (a model far from the origin is meshed less its RTC offset, Z
       // included) less the ground storey's floor below its Elevation (`levelMarkAt`), as a plan's mark reads its storey.
-      heightAt: (p) => levelMarkAt(c.drawing.config.plane, p, model.coordinateInfo, set.levels),
+      heightAt: heightIn(c),
+      describe: (renderId) => {
+        const guid = guidOf(renderId);
+        if (guid) byGuid.set(guid, renderId);
+        return guid ? elementWords(read(guid)) : null;
+      },
       styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId,
     }),
   };

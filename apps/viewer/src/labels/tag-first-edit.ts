@@ -41,7 +41,7 @@ export function withEditedTagsAsTheirType(before: readonly DraftEntity[], next: 
     if (!mode || mode === 'always') continue;
     // Measured in the tag's own view, as the sync that follows measures it, not the one the session is in.
     const frame = viewScreenFrame(d.viewId, state);
-    const text = withAnnotationScreenUp(frame.up, () => leaderTagAsText(d, mode, paperUnitOf(d.viewId, state), frame.right));
+    const text = withAnnotationScreenUp(frame.up, () => leaderTagAsText(d, mode, paperUnitOf(d.viewId, state), frame.right), frame.right);
     if (text) converted.set(d.id, text);
   }
   return converted.size === 0 ? next : next.map((d) => converted.get(d.id) ?? d);

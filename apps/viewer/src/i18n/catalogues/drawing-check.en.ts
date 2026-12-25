@@ -34,6 +34,7 @@ export const drawingCheckEn = {
   'drawingCheck.refused.changed': 'The drawings changed while the fixes were being checked, so none was applied. Check the drawings again.',
   'drawingCheck.kind.text-over-text': 'Text over text',
   'drawingCheck.kind.text-over-dimension-line': 'Text over a dimension line',
+  'drawingCheck.kind.text-over-level-line': 'Text over a level mark',
   'drawingCheck.kind.text-over-cut': 'Text over a cut outline',
   'drawingCheck.kind.over-neighbour-drawing': 'Over another drawing',
   'drawingCheck.kind.outside-frame': 'Outside the frame',

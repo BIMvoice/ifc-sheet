@@ -15,7 +15,7 @@
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
-import { graphicStandardOf, markStyleOf, placementOf, symbolParts, type MarkStyle, type SymbolPlacement } from '@bimvoice/ifcsheet';
+import { graphicStandardOf, markStyleOf, placementOf, sectionPartPen, symbolParts, type MarkStyle, type SymbolPlacement } from '@bimvoice/ifcsheet';
 import type { CustomSectionPlane } from '@/store/section-types';
 import { useProjectStore } from '@/project/project-store';
 import { viewPlaneConfig } from '@/project/view-plane-config';
@@ -70,8 +70,12 @@ export function redrawSymbol(parts: readonly DraftEntity[], placement: SymbolPla
   const first = parts[0];
   return shapes.map((shape, i) => {
     const same = parts[i]?.shape.type === shape.type ? parts[i] : undefined;
-    const kin = same ?? parts.find((p) => p.shape.type === shape.type) ?? first;
-    return { ...kin, id: same ? same.id : `${first.id}~m${i}`, shape };
+    const kin = parts.find((p) => p.shape.type === shape.type) ?? first;
+    if (same) return { ...same, shape };
+    // A part the old head did not have: its pen is its own, not the one of the part it is made from (the cut line's dashes).
+    const params = { ...kin.params };
+    for (const key of ['o.lineType', 'o.lineWeight']) delete params[key];
+    return { ...kin, id: `${first.id}~m${i}`, shape, params: { ...params, ...sectionPartPen(shape, i) } };
   });
 }
 

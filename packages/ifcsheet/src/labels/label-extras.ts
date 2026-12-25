@@ -16,6 +16,7 @@ import { resolveTemplate, type LabelElement } from './label-resolve.js';
 import type { ParsedTemplate } from './label-template.js';
 import type { MissingMode } from './label-resolve.js';
 import type { SheetLocale } from '../names.js';
+import { asReflowMode, reflowText, type ReflowMode } from './label-reflow.js';
 import { asCompactMode, compactTemplate, type CompactMode } from './label-compact.js';
 
 export interface LabelExtras {
@@ -23,6 +24,8 @@ export interface LabelExtras {
   computedArea?: number;
   /** A room tag cut down to fit its room (`label-compact.ts`): the template's lines without the name, or its number alone. */
   compact?: CompactMode;
+  /** A section's room tag broken onto more lines, or put on one, to stand in a narrow room (`label-reflow.ts`). */
+  reflow?: ReflowMode;
 }
 
 export const COMPUTED_SET = 'Computed';
@@ -33,6 +36,7 @@ export function extrasOf(params: Readonly<Record<string, DraftParamValue>>): Lab
     ...(typeof params.numbered === 'number' ? { numbered: params.numbered } : {}),
     ...(typeof params.computedArea === 'number' ? { computedArea: params.computedArea } : {}),
     ...(asCompactMode(params.compact) ? { compact: asCompactMode(params.compact) } : {}),
+    ...(asReflowMode(params.reflow) ? { reflow: asReflowMode(params.reflow) } : {}),
   };
 }
 
@@ -46,5 +50,6 @@ export function resolveWithExtras(template: ParsedTemplate, el: LabelElement, lo
   const text = resolveTemplate(shownTemplate, extras.computedArea === undefined ? el : withComputedArea(el, extras.computedArea), locale, missing);
   // A room without a number leaves its first line empty: a label does not start with a blank line.
   const shown = text.replace(/^\s*\n/, '');
-  return shown === '' && extras.numbered !== undefined ? String(extras.numbered) : shown;
+  if (shown === '' && extras.numbered !== undefined) return String(extras.numbered);
+  return extras.reflow ? reflowText(shown, extras.reflow) : shown;
 }

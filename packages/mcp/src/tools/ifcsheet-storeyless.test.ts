@@ -20,6 +20,16 @@ const text = readFileSync(WALLS, 'utf8');
 const context = () => ({ registry: new InMemoryModelRegistry(), config: {} }) as unknown as ToolContext;
 const generate = (ifc: string) => ifcsheetGenerateSet.handler({ ifc_base64: Buffer.from(ifc).toString('base64') }, context());
 
+const BLOC = fileURLToPath(new URL('../../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url));
+
+describe.skipIf(missing !== null)('ifcsheet_generate_set with drawings_per_sheet', () => {
+  it('gathers the drawings on fewer sheets when asked for as many as fit', async () => {
+    const result = await ifcsheetGenerateSet.handler({ ifc_base64: readFileSync(BLOC).toString('base64'), drawings_per_sheet: 'fit' }, context());
+    const { sheets } = result.structuredContent as { sheets: { number: string; viewports: unknown[] }[] };
+    expect(sheets.map((s) => [s.number, s.viewports.length])).toEqual([['A-101', 4], ['A-102', 1], ['A-201', 4], ['A-301', 2]]);
+  }, 240_000);
+});
+
 describe.skipIf(missing !== null)('ifcsheet_generate_set on a model with no storey', () => {
   it('lays out one plan at mid-height and says so', async () => {
     const result = await generate(text);

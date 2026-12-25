@@ -212,6 +212,7 @@ screenSigns: value
 serializePat: value
 setSymbolLibrary: value
 sheetDrawingArea: value
+sheetScales: value
 sheetsOfBook: value
 siteFrameOf: value
 storedAlign: value
@@ -238,6 +239,7 @@ unturnedPoint: value
 viewNormal: value
 viewportPaperUnit: value
 withBookPages: value
+withContinuationPages: value
 withSquareFrame: value
 withWrapWidth: value
 worldToDrawing: value

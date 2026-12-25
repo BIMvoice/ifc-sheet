@@ -8,13 +8,19 @@
  */
 
 import { GLYPH_ASCENT, GLYPH_DESCENT, textBlock } from '../text-block.js';
+import { textDown, textRun } from '../text-align.js';
 import type { TextFace } from '../text-advance.js';
 import type { DraftEntity, Pt, TextFrame } from '../draft-types.js';
 
 /** The anchor of a text (the baseline start of its first line) that centres the whole block on `centre`; `up` is the drawing's screen-up sign; `widthOf` measures a line (the app's font measurer; the table without one). */
-export function centredAnchor(centre: Pt, text: string, height: number, frame: TextFrame | undefined, up: 1 | -1, widthOf?: (line: string, face?: TextFace) => number): Pt {
+export function centredAnchor(centre: Pt, text: string, height: number, frame: TextFrame | undefined, up: 1 | -1, widthOf?: (line: string, face?: TextFace) => number, rotation = 0, right: 1 | -1 = 1): Pt {
   const { box, lines } = textBlock(text, height, frame, undefined, widthOf);
   const glyphTop = -GLYPH_ASCENT * height, glyphBottom = lines.at(-1)!.y + GLYPH_DESCENT * height;
+  if (rotation !== 0 || right < 0) {
+    const run = textRun(rotation, { up, right }), down = textDown(run, { up, right });
+    const along = (box.x1 - box.x0) / 2, below = (glyphTop + glyphBottom) / 2;
+    return { x: centre.x - run.x * along - down.x * below, y: centre.y - run.y * along - down.y * below };
+  }
   return { x: centre.x - (box.x1 - box.x0) / 2, y: centre.y + ((glyphTop + glyphBottom) / 2) * up };
 }
 

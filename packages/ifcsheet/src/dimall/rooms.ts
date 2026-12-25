@@ -20,6 +20,7 @@
  */
 
 import type { AnnotationShape, Pt } from '../draft-types.js';
+import { figureUp } from '../figure-layout.js';
 import { BoxGrid } from './box-grid.js';
 import { figureWidth, type DimAllMeasure } from './measure.js';
 import { boxOf, pointInRing, rotate, type Box } from './outline.js';
@@ -69,6 +70,12 @@ export interface RoomSettings {
   obstacles: readonly (Box & { crossable?: boolean })[];
   /** Every line the drawing carries (hidden ones too), drawing space: a figure keeps clear of all of them, and a dimension line never runs along one. */
   lines?: readonly { a: Pt; b: Pt }[];
+  /** The lines that run across the rooms (dashed ones, the sections' cut lines): a figure keeps clear of them where the room has such a place, else it stands as if they were not there; a dimension line never runs along one. */
+  acrossLines?: readonly { a: Pt; b: Pt }[];
+  /** The width a figure of so many metres prints at a text height, in the style's unit and face; absent: as `measure` has it. */
+  figureWidth?: (metres: number, height: number) => number;
+  /** The dimension style writes the figure above its line, so only that side of the line is kept free for it; absent: both sides. */
+  figureAbove?: boolean;
 }
 
 /** A side of the room's outline and the wall face found for it may differ by this (metres): spaces are drawn to the finish or to the axis. */
@@ -86,8 +93,10 @@ const MIN_SIDE = 0.8;
 const NEAR_OFF_AXIS = 0.3;
 /** A wall face shorter than this along the room (metres) is a post or a jamb, not a wall that bounds it. */
 const MIN_FACE = 0.4;
-/** How far either side of its line a figure reaches, in text heights (glyphs 0.3 to 1.02 above the line; the placement style may put them on either side). */
+/** How far from its line a figure reaches, in text heights (glyphs 0.3 to 1.02 above the line; a placement style other than above may put them on either side). */
 const FIGURE_BAND = 1.05;
+/** How far a line stands from the walls beside it where the room has such a place (metres): nearer, it reads as one more line of the wall. */
+const OFF_WALL = 0.35;
 
 const T = (p: Pt): Pt => ({ x: p.y, y: p.x });
 const tBox = (b: Box): Box => ({ x0: b.y0, y0: b.x0, x1: b.y1, y1: b.x1 });
@@ -116,7 +125,7 @@ interface Line { cross: number; lo: number; hi: number }
 function linesOf(ring: readonly Pt[], solids: readonly Box[]): Line[] {
   const b = boxOf(ring);
   const out: Line[] = [];
-  for (let y = b.y0 + INSET; y <= b.y1 - INSET + 1e-9; y += STEP) {
+  for (let y = b.y0 + INSET; y <= b.y1 - INSET + 1e-3; y += STEP) {
     for (const [lo, hi] of freeRuns(solids, y, [b.x0, b.x1])) {
       if (Math.abs(lo - b.x0) > SIDE_TOL || Math.abs(hi - b.x1) > SIDE_TOL) continue;
       // Both faces are walls with some length along the room, not a jamb or a post.
@@ -127,7 +136,9 @@ function linesOf(ring: readonly Pt[], solids: readonly Box[]): Line[] {
       if (inside) out.push({ cross: y, lo, hi });
     }
   }
-  return out.sort((p, q) => Math.min(p.cross - b.y0, b.y1 - p.cross) - Math.min(q.cross - b.y0, b.y1 - q.cross));
+  // Nearest the walls first, those too near one to be read apart from it last.
+  const order = (l: Line): number => { const d = Math.min(l.cross - b.y0, b.y1 - l.cross) - OFF_WALL; return d >= -1e-9 ? d : 1e3 - d; };
+  return out.sort((p, q) => order(p) - order(q));
 }
 
 /** How close (metres) a drawing line must lie to a dimension line, and how little of it must overlap, for the dimension to be drawn along it. */
@@ -160,10 +171,10 @@ function chainShape(l: Line, flip: boolean, back: (p: Pt) => Pt, height: number,
   return { type: 'dimension', variant: 'aligned', a: at(l.lo), b: at(l.hi), at: at(mid), height, ...(du === 0 ? {} : { textAt: at(mid + du) }) };
 }
 
-export function planRoomChains(parts: readonly PlanPart[], rooms: readonly RoomInput[], settings: RoomSettings): RoomPlan {
+export function planRoomChains(parts: readonly PlanPart[], rooms: readonly RoomInput[], settings: RoomSettings, read: ReturnType<typeof readPlan> = readPlan(parts)): RoomPlan {
   const out: RoomPlan = { chains: [], dropped: 0, outOfTries: 0, noRooms: rooms.length === 0, shapes: [] };
   if (rooms.length === 0) return out;
-  const { angle, wallBoxes, bridged, offAxis } = readPlan(parts);
+  const { angle, wallBoxes, bridged, offAxis } = read;
   const solids = [...wallBoxes, ...bridged.filter((o) => o.exact !== false).map((o) => o.box)];
   const solidsT = solids.map(tBox);
   const h = settings.textHeight, pad = 0.3 * h;
@@ -175,12 +186,16 @@ export function planRoomChains(parts: readonly PlanPart[], rooms: readonly RoomI
   const takenGrid = new BoxGrid<Box & { crossable?: boolean }>(cell);
   const take = (t: Box & { crossable?: boolean }) => takenGrid.add(t, t);
   taken.forEach(take);
-  const drawn = new BoxGrid<{ a: Pt; b: Pt; box: Box }>(cell);
-  for (const l of settings.lines ?? []) {
-    const r = { a: rotate(l.a, -angle), b: rotate(l.b, -angle) };
-    const box = segBox(r);
-    drawn.add(box, { ...r, box });
-  }
+  const gridOf = (lines: RoomSettings['lines'] = []) => {
+    const grid = new BoxGrid<{ a: Pt; b: Pt; box: Box }>(cell);
+    for (const l of lines) {
+      const r = { a: rotate(l.a, -angle), b: rotate(l.b, -angle) };
+      const box = segBox(r);
+      grid.add(box, { ...r, box });
+    }
+    return grid;
+  };
+  const drawn = gridOf(settings.lines), across = gridOf(settings.acrossLines);
   for (const room of [...rooms].sort((a, b) => a.id.localeCompare(b.id))) {
     const ring = room.ring.map((p) => rotate(p, -angle));
     const box = boxOf(ring);
@@ -196,11 +211,14 @@ export function planRoomChains(parts: readonly PlanPart[], rooms: readonly RoomI
       const lines = flip ? linesOf(ring.map(T), solidsT) : linesOf(ring, solids);
       let placed = false;
       const frameBox = flip ? tBox : (b: Box) => b;
+      // The side of its line the figure reads on (+1 toward the larger cross position), or 0 when it may be either.
+      const up = settings.figureAbove ? rotate(figureUp(back(flip ? { x: 0, y: 1 } : { x: 1, y: 0 }), settings.measure.frame.up, settings.measure.frame.right), -angle) : null;
+      const side = up ? Math.sign(flip ? up.x : up.y) : 0;
       // A figure stands at the middle of its line; where something stands there (a section's cut line through the room, say), it slides along its line, the nearest free place first, with the leader a moved figure carries.
       const widths = new Map<number, number>();
       const widthOf = (l: Line) => {
         const k = Math.round((l.hi - l.lo) * 1000);
-        if (!widths.has(k)) widths.set(k, figureWidth(settings.measure, chainShape(l, flip, back, h, 0), h));
+        if (!widths.has(k)) widths.set(k, settings.figureWidth?.(l.hi - l.lo, h) ?? figureWidth(settings.measure, chainShape(l, flip, back, h, 0), h));
         return widths.get(k) as number;
       };
       const reach = Math.max(0, ...lines.map((l) => (l.hi - l.lo) / 2 - widthOf(l) / 2 - h));
@@ -208,23 +226,23 @@ export function planRoomChains(parts: readonly PlanPart[], rooms: readonly RoomI
       const along = new Map<Line, boolean>();
       const alongOf = (l: Line, pa: Pt, pb: Pt): boolean => {
         let v = along.get(l);
-        if (v === undefined) along.set(l, (v = drawn.some(grown(segBox({ a: pa, b: pb }), ALONG_TOL), (ln) => isNear(ln) && runsAlong(pa, pb, ln))));
+        if (v === undefined) along.set(l, (v = [drawn, across].some((g) => g.some(grown(segBox({ a: pa, b: pb }), ALONG_TOL), (ln) => isNear(ln) && runsAlong(pa, pb, ln)))));
         return v;
       };
-      let tries = 0;
-      const tryPlace = (l: Line, du: number): boolean => {
+      let tries = 0, outOfTries = false;
+      const tryPlace = (l: Line, du: number, grids: readonly (typeof drawn)[]): boolean => {
         tries++;
         const width = widthOf(l);
         // The figure must sit between the faces, with a text height to spare each side for the ticks.
         if (width + 2 * h > l.hi - l.lo) return false;
-        // In the frame where the chain runs along x: the figure reads on one side of its line, whichever the placement style puts it on, so both are kept free; the line itself is thin.
+        // In the frame where the chain runs along x: the side of its line the figure reads on is kept free, both where the placement style may put it on either; the line itself is thin.
         const mid = (l.lo + l.hi) / 2 + du;
-        const figure: Box = { x0: mid - width / 2 - pad, x1: mid + width / 2 + pad, y0: l.cross - FIGURE_BAND * h - pad, y1: l.cross + FIGURE_BAND * h + pad };
+        const figure: Box = { x0: mid - width / 2 - pad, x1: mid + width / 2 + pad, y0: l.cross - (side > 0 ? pad / 2 : FIGURE_BAND * h + pad), y1: l.cross + (side < 0 ? pad / 2 : FIGURE_BAND * h + pad) };
         const line: Box = { x0: l.lo, x1: l.hi, y0: l.cross - 0.15 * h, y1: l.cross + 0.15 * h };
         // The line ends on the faces it measures: only the figure is tested against the walls.
         const [figureAt, lineAt] = [frameBox(figure), frameBox(line)];
         const [pa, pb] = [l.lo, l.hi].map((u) => (flip ? { x: l.cross, y: u } : { x: u, y: l.cross }));
-        if (drawn.some(figureAt, (ln) => meets(ln.box, figureAt) && isNear(ln) && segmentHitsRect(ln, figureAt, 0)) || alongOf(l, pa, pb)) return false;
+        if (grids.some((g) => g.some(figureAt, (ln) => meets(ln.box, figureAt) && isNear(ln) && segmentHitsRect(ln, figureAt, 0))) || alongOf(l, pa, pb)) return false;
         const both = union(figureAt, lineAt);
         if (solids.some((s) => overlaps(figureAt, s)) || takenGrid.some(both, (t) => meets(t, both) && (overlaps(figureAt, t) || (overlaps(lineAt, t) && !crosses(t, flip))))) return false;
         // A line may cross the other line of its room (the two cross, or meet at a corner); no line runs through a figure.
@@ -235,15 +253,21 @@ export function planRoomChains(parts: readonly PlanPart[], rooms: readonly RoomI
         out.shapes.push(chainShape(l, flip, back, h, du));
         return true;
       };
-      for (let k = 0; k <= Math.floor(reach / SLIDE + 1e-9) && !placed && tries < MAX_TRIES; k++) {
-        for (const sign of k === 0 ? [1] : [1, -1]) {
-          placed = lines.some((l) => tries < MAX_TRIES && tryPlace(l, sign * k * SLIDE));
-          if (placed || tries >= MAX_TRIES) break;
+      // Clear of the lines across the room too; with no such place, as if they were not there.
+      for (const grids of settings.acrossLines?.length ? [[drawn, across], [drawn]] : [[drawn]]) {
+        tries = 0;
+        for (let k = 0; k <= Math.floor(reach / SLIDE + 1e-9) && !placed && tries < MAX_TRIES; k++) {
+          for (const sign of k === 0 ? [1] : [1, -1]) {
+            placed = lines.some((l) => tries < MAX_TRIES && tryPlace(l, sign * k * SLIDE, grids));
+            if (placed || tries >= MAX_TRIES) break;
+          }
         }
+        if (placed) break;
+        outOfTries = tries >= MAX_TRIES;
       }
       if (!placed) {
         out.dropped++;
-        if (tries >= MAX_TRIES) out.outOfTries++;
+        if (outOfTries) out.outOfTries++;
       }
     }
   }

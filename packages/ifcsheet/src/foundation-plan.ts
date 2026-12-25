@@ -18,6 +18,10 @@
  * How far down: to the underside of the footings (`IfcFooting`: strip and pad footings, footing beams, pile caps), and
  * for a pile or another deep foundation to its head, never its toe. A plan shows a pile where it meets the building; a
  * depth to the toe of a 20 m pile would be a 20 m depth, and would draw whatever else lies under the floor that far down.
+ *
+ * The steps up to an entrance lie below that floor too, outside it, and no plan of the set drew them: the ground floor of a
+ * block showed the landing at its door and not the two steps to it. The lowest plans see down to them as they do to a footing
+ * (`stairRangesOf`): to the underside of a stair or a ramp that ends at the lowest floor or under it.
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
@@ -70,6 +74,36 @@ export function foundationBottomOf(meshes: readonly Pick<MeshData, 'expressId' |
   return Number.isFinite(bottom) ? bottom : undefined;
 }
 
+/** Stairs and ramps, upper-case, whole or by the flight. */
+const STAIR_CLASSES: ReadonlySet<string> = new Set(['IFCSTAIR', 'IFCSTAIRFLIGHT', 'IFCRAMP', 'IFCRAMPFLIGHT']);
+
+/** Steps that go further than this below the lowest floor (metres) lead down to something the model does not have, a cellar; they are not the way up from the ground. */
+const STEPS_MAX_DROP_M = 2;
+
+/** The heights an element stands between, metres. */
+export interface HeightRange {
+  bottom: number;
+  top: number;
+}
+
+/** What each stair or ramp among `meshes` stands between, in the meshes' frame (Y up, metres), whatever meshes it is made of. Read over the meshes `foundationBottomOf` reads. */
+export function stairRangesOf(meshes: readonly Pick<MeshData, 'expressId' | 'ifcType' | 'positions' | 'origin'>[] | null | undefined): HeightRange[] {
+  const ranges = new Map<number, HeightRange>();
+  for (const mesh of meshes ?? []) {
+    if (!STAIR_CLASSES.has(mesh.ifcType?.toUpperCase() ?? '')) continue;
+    const range = ranges.get(mesh.expressId) ?? { bottom: Infinity, top: -Infinity };
+    const oy = mesh.origin ? mesh.origin[1] : 0;
+    for (let i = 1; i < mesh.positions.length; i += 3) {
+      const y = mesh.positions[i] + oy;
+      if (!Number.isFinite(y)) continue;
+      range.bottom = Math.min(range.bottom, y);
+      range.top = Math.max(range.top, y);
+    }
+    ranges.set(mesh.expressId, range);
+  }
+  return [...ranges.values()].filter((r) => r.bottom <= r.top);
+}
+
 /** A plan that sees down to the foundations, and the depth below its cut it sees them with, metres. */
 export interface FoundationReach {
   viewId: string;
@@ -80,17 +114,21 @@ export interface FoundationReach {
 const isStoreyPlan = (v: ProjectView): v is PlanProjectView => v.kind === 'plan' && !v.site && !v.detail && !v.reflected && !v.discipline;
 
 /**
- * The plans of `views` that should see down to `bottom` (`foundationBottomOf`), and how deep each: every storey plan on
+ * The plans of `views` that should see down to the `foundations` (`foundationBottomOf`) and to the steps outside among the `stairs`
+ * (`stairRangesOf`), whichever lie lower, and how deep each: every storey plan on
  * the lowest level that has one (a second plan of the ground floor sees the footings as the first does), when the
  * foundations reach below its floor and it has no depth of its own. The depth is the plan's cut height plus the drop from
- * its floor to `bottom`, to the centimetre, and `FOUNDATION_MARGIN_M` more, so the underside is inside the range. Empty
- * when there are no foundations, none below the lowest floor, or every such plan decides its own depth.
+ * its floor to them, to the centimetre, and `FOUNDATION_MARGIN_M` more, so the underside is inside the range. Empty
+ * when there is neither, none below the lowest floor, or every such plan decides its own depth.
  */
-export function foundationReach(views: readonly ProjectView[], levels: readonly ProjectLevel[], bottom: number | undefined): FoundationReach[] {
-  if (bottom === undefined || !Number.isFinite(bottom)) return [];
+export function foundationReach(views: readonly ProjectView[], levels: readonly ProjectLevel[], foundations: number | undefined, stairs: readonly HeightRange[] = []): FoundationReach[] {
   const floorOf = (plan: PlanProjectView): number => levelFloorY(resolvePlanLevel(plan, levels) ?? plan.level);
   const plans = views.filter(isStoreyPlan);
   const lowest = Math.min(...plans.map(floorOf));
+  // The steps outside end at the lowest floor or under it; a stair inside the building goes up from it.
+  const steps = stairs.filter((r) => r.top <= lowest + FOUNDATION_MIN_DROP_M && lowest - r.bottom <= STEPS_MAX_DROP_M).map((r) => r.bottom);
+  const bottom = Math.min(...(foundations === undefined ? [] : [foundations]), ...steps);
+  if (!Number.isFinite(bottom)) return [];
   // In whole centimetres, so the depth a person reads is 2.01 and not 2.0100000000000002.
   const margin = Math.round(FOUNDATION_MARGIN_M * 100);
   const out: FoundationReach[] = [];

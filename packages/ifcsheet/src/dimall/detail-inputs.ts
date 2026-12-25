@@ -31,3 +31,16 @@ export function detailInputsOf(
   const datum = projectDatum(levels);
   return { ...inputs, up: slope > 0 ? 1 : -1, floors: levels.map((l) => (floorAboveDatum(l, datum) - at0) / slope) };
 }
+
+/** A whole section's inputs for DIMALL, the same way: its crop is the extent of the `lines` it draws; undefined when it draws none. */
+export function sectionInputsOf(
+  lines: readonly { a: Pt; b: Pt }[], heightAt: (p: Pt) => number, levels: Parameters<typeof detailInputsOf>[3], frame?: { up: 1 | -1; right: 1 | -1 },
+): DetailInputs | undefined {
+  if (lines.length === 0) return undefined;
+  const min = { x: Infinity, y: Infinity }, max = { x: -Infinity, y: -Infinity };
+  for (const l of lines) for (const p of [l.a, l.b]) {
+    min.x = Math.min(min.x, p.x); min.y = Math.min(min.y, p.y);
+    max.x = Math.max(max.x, p.x); max.y = Math.max(max.y, p.y);
+  }
+  return detailInputsOf({ min, max }, 'section', heightAt, levels, frame);
+}

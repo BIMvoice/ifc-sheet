@@ -14,10 +14,11 @@ import { dimStyleOf, type StyleBook } from '../draft-look.js';
 import { fixedExtension } from '../draft-styles.js';
 import type { FigureOptions } from '../figure-layout.js';
 import type { AnnotationShape, DraftEntity, Pt } from '../draft-types.js';
-import { figureUp, layoutFacade } from '../figure-layout.js';
+import { figureUp } from '../figure-layout.js';
 import { makeDraft } from '../make-draft.js';
 import { styledParamsIn } from '../style-fit.js';
 import { avoidBoxes, frameOf, pieceRects, symbolPieces, type SymbolPiece } from './avoid.js';
+import { layoutSides } from './sides.js';
 import { uprightPlaces } from './upright.js';
 import type { SheetLocale } from '../units-and-numbers.js';
 import { printedFigureWidth, type DraftReader } from './measure.js';
@@ -65,13 +66,13 @@ const sideOf = (s: PlannedString) => s.key.slice(s.key.indexOf(':') + 1, s.key.i
 /**
  * The dimensions of every string, one per span, each with its figure placed (`drafting/figure-layout.ts`):
  * the strings of a side are laid out together, so a figure keeps clear of the lines and figures of all of them, those of a
- * recess and those of the front it opens in alike.
+ * recess and those of the front it opens in alike, and clear of those of another side they cross (`sides.ts`).
  */
 function stringShapes(plan: DimensionPlan, height: number, avoid: readonly SymbolPiece[], widthOf: (metres: number, height: number) => number, style: Pick<FigureOptions, 'leader' | 'extLength'> = {}): Map<PlannedString, DimShape[]> {
   const out = new Map<PlannedString, DimShape[]>();
   const groups = new Map<string, PlannedString[]>();
   for (const s of plan.strings) groups.set(sideOf(s), [...(groups.get(sideOf(s)) ?? []), s]);
-  for (const group of groups.values()) {
+  const sides = [...groups.values()].map((group) => {
     const lineOf = (s: PlannedString) => frameOf(s).face + s.offset;
     group.sort((x, y) => lineOf(x) - lineOf(y));
     const frame = frameOf(group[0]);
@@ -88,10 +89,12 @@ function stringShapes(plan: DimensionPlan, height: number, avoid: readonly Symbo
     // The figures a short span cannot carry along its line are written upright beside it, and take no room on the line.
     const taken: Rect[] = [], blocks = group.some((s) => s.upright) ? pieceRects(avoid, height * 0.25) : [];
     const upright = group.map((s, i) => uprightPlaces(s, spans[i], height, figureUp({ x: 1, y: 0 }, plan.frame?.up ?? -1, plan.frame?.right ?? 1), widthOf, blocks, taken));
-    const places = layoutFacade(
-      group.map((s, i) => ({ points: s.points.map(u), face: faceOf(s), offset: faceOf(s) + s.offset, widths: spans[i].map((d, k) => (upright[i][k] ? 0 : widthOf(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y), height))) })),
-      { height, sigma: up.x * frame.outward.x + up.y * frame.outward.y > 0 ? 1 : -1, over: height * 0.6, obstacles: avoidBoxes(avoid, frame, height), ...style },
-    );
+    const strings = group.map((s, i) => ({ points: s.points.map(u), face: faceOf(s), offset: faceOf(s) + s.offset, widths: spans[i].map((d, k) => (upright[i][k] ? 0 : widthOf(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y), height))) }));
+    const options: FigureOptions = { height, sigma: up.x * frame.outward.x + up.y * frame.outward.y > 0 ? 1 : -1, over: height * 0.6, obstacles: avoidBoxes(avoid, frame, height), ...style };
+    return { group, spans, upright, up, frame, strings, options };
+  });
+  layoutSides(sides).forEach((places, n) => {
+    const { group, spans, upright, up, frame } = sides[n];
     group.forEach((s, i) => out.set(s, spans[i].map((d, k): DimShape => {
       const at = upright[i][k];
       if (at) return { ...d, textAt: at, upright: true };
@@ -99,7 +102,7 @@ function stringShapes(plan: DimensionPlan, height: number, avoid: readonly Symbo
       if (p.lift === 0 && p.du === 0) return d;
       return { ...d, textAt: { x: d.at.x + frame.along.x * p.du + up.x * p.lift * height, y: d.at.y + frame.along.y * p.du + up.y * p.lift * height } };
     })));
-  }
+  });
   return out;
 }
 

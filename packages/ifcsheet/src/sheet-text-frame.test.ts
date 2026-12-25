@@ -42,6 +42,14 @@ describe('a text\'s frame', () => {
     });
   });
 
+  it('a frame with a mask prints its inside white before its outline, to hide the line behind the tag', () => {
+    const [mask, frame, ...rest] = print(text({ frame: 'box', mask: true })).strokes;
+    expect(rest).toEqual([]);
+    expect(mask).toMatchObject({ colour: '#ffffff', fill: true, opacity: 1 });
+    expect(mask!.runs).toEqual(frame!.runs);
+    expect(frame!.fill).toBeUndefined();
+  });
+
   it('a frame turns with the text', () => {
     const [frame] = print(text({ frame: 'box', rotation: Math.PI / 2 })).strokes;
     // Turned a quarter, the text reads downward on a plan (y down): the frame's first corner (x0, y0) lands at (-y0, x0).

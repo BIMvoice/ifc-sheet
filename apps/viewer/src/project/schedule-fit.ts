@@ -6,24 +6,22 @@
  * Where a schedule sits on the paper (#186). Its viewport is a box the table
  * fits: a joinery schedule's bands break at the box's width, a column table's
  * (takeoff, finishes, types, urban) rows at its height, and what does not fit
- * the height continues on a continuation sheet (A-601.1…; `continuation-pages`),
+ * the height continues on a continuation sheet (A-601.1…; the engine's `continuation-pages`),
  * so a schedule never runs off the paper and is never shrunk to fit. One
  * path (`layoutOnSheet`) boxes, pages, clips and sizes every kind; only the
  * layout function differs. A viewport with no box (0 × 0, from before) takes
  * the sheet's drawing area. The register shrinks its rows instead (`registerFit`).
  */
 
-import { ISO_PAPERS } from './paper';
-import { withContinuationPages } from './continuation-pages';
 import { useProjectStore } from './project-store';
-import { layoutOnSheet, layoutTableOnSheet, registerHolders, scheduleBox, scheduleHomeBox, sheetDrawingArea } from '@bimvoice/ifcsheet';
+import { layoutOnSheet, layoutTableOnSheet, registerHolders, scheduleBox, scheduleHomeBox, withContinuationPages } from '@bimvoice/ifcsheet';
 import { boxOptions, joineryPages, layoutJoineryOnSheet as layoutOnJoinery } from '@bimvoice/ifcsheet/project';
 import { openingConvention } from '@/joinery/opening-convention';
 import { scheduleScaleOf, withScheduleScale } from './schedule-scale';
-import { scheduleMinBox, schedulePages, type ScheduleLayout } from '@/joinery/schedule-layout';
+import { schedulePages, type ScheduleLayout } from '@/joinery/schedule-layout';
 import type { ScheduleData } from '@/joinery/schedule-data';
 import type { Rect } from './sheet-frame';
-import type { Paper, ProjectSchedule, ProjectSheet, SheetViewport } from './types';
+import type { ProjectSchedule, SheetViewport } from './types';
 
 // Where a schedule sits on the paper is the engine's (`schedule-place.ts`), so `ifcsheet build` prints a placed schedule where the sheet shows it (#479).
 export { layoutOnSheet, layoutTableOnSheet, scheduleBox, scheduleHomeBox };
@@ -41,21 +39,8 @@ export function isJoinerySchedule(schedule: Pick<ProjectSchedule, 'kind'> | unde
 /** The layout options that wrap a table into `box` at `scale`: the engine's (`joinery-schedule-place.ts`), which the sheet's PDF wraps with too. */
 export { boxOptions };
 
-/** Whether one band of `data` at `scale` fits `box` whole. */
-export function bandFits(data: ScheduleData, scale: number, box: Rect): boolean {
-  const min = scheduleMinBox(data, { scale });
-  return min.width <= box.w && min.height <= box.h;
-}
-
-/** `paper` if one band of `data` fits its drawing area at `scale`, else the next larger ISO paper that holds it (the largest when none does). */
-export function paperHolding(sheet: ProjectSheet, data: ScheduleData, scale: number): Paper | undefined {
-  const base = sheet.paper;
-  if (typeof base !== 'string') return base;
-  for (let i = ISO_PAPERS.indexOf(base); i >= 0; i--) {
-    if (bandFits(data, scale, sheetDrawingArea({ ...sheet, paper: ISO_PAPERS[i] }))) return ISO_PAPERS[i];
-  }
-  return ISO_PAPERS[0];
-}
+/** The paper a joinery schedule's sheet takes: the engine's (`joinery-schedule-sheet.ts`), as `ifcsheet build --annotate` lays its own. */
+export { bandFits, paperHolding } from '@bimvoice/ifcsheet/project';
 
 /**
  * Put the schedule `scheduleId` over `pages` sheets, continuation sheets added or removed after its own, and

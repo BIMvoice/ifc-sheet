@@ -16,11 +16,11 @@ import type { BoqArticle } from './boq.js';
 import { boqResult } from './boq-result.js';
 import { boqSayFor } from './boq-words.js';
 import { layoutBoq } from './boq-layout.js';
-import { notDrawingIds, drawingRegisterRows, registerFitOn, registerPaper } from './drawing-register.js';
+import { notDrawingIds } from './drawing-register.js';
 import { siteFrameOf } from './site-frame.js';
 import { listScheduleTableOn } from './list-headless.js';
 import type { OpenedModel } from './model.js';
-import { layoutRegisterPage } from './register-layout.js';
+import { registerPager } from './register-sheet.js';
 import { finishLabelsOf, finishesSayFor } from './finishes-words.js';
 import { roomScheduleWords } from './room-schedule.js';
 import { layoutRoomSchedule } from './room-schedule-layout.js';
@@ -44,7 +44,7 @@ import type { SheetGraphicsOptions } from './set-sheets.js';
 import { sheetRoomsOf } from './sheet-rooms.js';
 import { sheetUrbanOf, urbanResultOf } from './sheet-urban.js';
 import { SCHEDULE_CONTINUED, type PlacedTable, type SchedulePager } from './sheet-schedules.js';
-import { registerLabelsOf, roomScheduleLabelsOf, sheetSayFor } from './sheet-words.js';
+import { roomScheduleLabelsOf, sheetSayFor } from './sheet-words.js';
 import type { ProjectSchedule } from './sub-reports.js';
 import type { SheetLocale } from './units-and-numbers.js';
 import type { UrbanSettings } from './urban-indicators.js';
@@ -108,18 +108,13 @@ export function projectSheetOptions(
   const byTypeCache = new Map<string, TypeQuantities>();
   // The joinery schedules' rows: read once per kind, and only when a sheet shows one. Their cards' views are cut by the caller (`projectSheetOptionsWithViews`).
   let joineryRead: JoineryReads | undefined;
-  const registerId = project.schedules.find((s) => s.kind === 'register')?.id;
-  const registerRows = (): ReturnType<typeof drawingRegisterRows> => drawingRegisterRows({
-    sheets: set.sheets, titleBlock: project.titleBlock, issues: set.issues, asIndicated: say('sheets.asIndicated'), schedules: project.schedules, revisions: set.revisions, drafts: set.drafts,
-  });
   for (const sheet of set.sheets) {
     for (const vp of sheet.viewports ?? []) {
       const schedule = project.schedules.find((s) => s.id === vp.viewId);
       if (!schedule || tables.has(schedule.id) || pages.has(schedule.id)) continue;
       if (schedule.kind === 'register') {
         // Shrunk to the register's own sheet's drawing area, then split into pages: a viewport shows its own (the app's `useSheetSchedules`).
-        const rows = registerRows();
-        pages.set(schedule.id, ({ sheets, sheet: on, vp: at }) => layoutRegisterPage(rows, registerLabelsOf(say, schedule.name), registerFitOn(rows.length, (registerId ? registerPaper(sheets, registerId) : null) ?? registerPaper([on], schedule.id)), at.page ?? 0));
+        pages.set(schedule.id, registerPager({ sheets: set.sheets, titleBlock: project.titleBlock, issues: set.issues, schedules: project.schedules, revisions: set.revisions, drafts: set.drafts }, schedule, language));
         continue;
       }
       if (schedule.kind === 'rooms') {

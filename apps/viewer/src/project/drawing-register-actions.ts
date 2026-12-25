@@ -4,13 +4,10 @@
 
 /** The drawing register on the set's sheets: its number, its sheet, its continuation pages (split from `drawing-set-actions.ts`, which re-exports these). */
 
-import { drawingArea, SET_PAPER } from './drawing-set';
 import { addSchedule } from '@/joinery/schedules';
-import { registerHolders, registerSheetFit } from './drawing-register';
-import { withContinuationPages } from './continuation-pages';
+import { registerSheet, withRegisterPages } from '@bimvoice/ifcsheet';
 import { DEFAULT_SCHEME, registerNumberIn } from './numbering';
 import { numberingScheme, useProjectStore } from './project-store';
-import { freshProjectId } from './view-defaults';
 import type { ProjectSheet } from './types';
 
 /** The register's number under the project's scheme: its slot before the general series (A-000, A00 in a sequential scheme) while free, else the first free number of the general series (`registerNumberIn`). */
@@ -29,11 +26,7 @@ export function addRegisterToSet(name: string): string {
   const placed = existing && sheets.find((sh) => (sh.viewports ?? []).some((vp) => vp.viewId === existing.id));
   if (placed) return placed.id;
   const scheduleId = existing?.id ?? addSchedule('register', name);
-  const area = drawingArea(SET_PAPER);
-  const sheet: ProjectSheet = {
-    id: freshProjectId('sheet'), number: registerNumber(sheets, numberingScheme()), series: 'general', name, createdAt: Date.now(), paper: SET_PAPER, orientation: 'landscape',
-    viewports: [{ id: freshProjectId('viewport'), viewId: scheduleId, x: area.x + area.w / 2, y: area.y + area.h / 2, scale: 1, width: 0, height: 0, center: null }],
-  };
+  const sheet = registerSheet({ sheets, scheduleId, name, scheme: numberingScheme() });
   useProjectStore.setState({ sheets: [...useProjectStore.getState().sheets, sheet], dirty: true });
   syncRegisterPages();
   return sheet.id;
@@ -51,17 +44,7 @@ export function syncRegisterPages(): void {
   const { sheets, schedules } = useProjectStore.getState();
   const register = schedules?.find((s) => s.kind === 'register');
   if (!register) return;
-  const holders = registerHolders(sheets, register.id);
-  if (!holders[0]) return;
-  const others = sheets.length - holders.length;
-  // Each continuation sheet is a row of the register too: settle on a count that holds itself.
-  let pages = 1;
-  for (let i = 0; i < 8; i++) {
-    const need = registerSheetFit(others + pages, sheets, register.id).pages;
-    if (need === pages) break;
-    pages = need;
-  }
-  const next = withContinuationPages(sheets, register.id, pages);
+  const next = withRegisterPages(sheets, register.id);
   if (next) useProjectStore.setState({ sheets: next, dirty: true });
 }
 

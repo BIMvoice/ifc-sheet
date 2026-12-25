@@ -18,7 +18,7 @@ export const annotateAllRo = {
   'drafting.cmd.ceilTag': 'CEILTAG',
   'drafting.cmd.levelAll': 'LEVELALL',
 
-  'drafting.msg.dimAllPlanOnly': 'DIMALL funcționează pe un plan.',
+  'drafting.msg.dimAllPlanOnly': 'DIMALL funcționează pe un plan sau pe o secțiune.',
   'drafting.msg.dimAllNotOnDetail': 'DIMALL funcționează pe un plan întreg: un detaliu arată doar o parte din clădire, deci marginile lui nu sunt fațade. Rulați-l pe planul de origine sau desenați detaliul la 1:50 sau mai fin, ca să cotați ce taie.',
   'drafting.msg.dimAllNone': 'Nimic de cotat: acest plan nu are pereți tăiați sau nicio fațadă cu un gol sau cu un perete transversal.',
   'drafting.msg.dimAllHave': 'Acest plan are deja toate șirurile de cote.',

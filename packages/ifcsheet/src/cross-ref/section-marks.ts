@@ -69,7 +69,15 @@ export interface SectionReferenceOptions {
 export function sectionReferenceDrafts(
   drafts: readonly DraftEntity[], views: readonly ProjectView[], sheets: readonly SheetLike[], options: SectionReferenceOptions,
 ): DraftEntity[] {
+  return placeSectionReferences(drafts, views, sheets, options).drafts;
+}
+
+/** `sectionReferenceDrafts`, and the sections with a reference no clear place was found for, which stands in its first place on whatever is there. */
+export function placeSectionReferences(
+  drafts: readonly DraftEntity[], views: readonly ProjectView[], sheets: readonly SheetLike[], options: SectionReferenceOptions,
+): { drafts: DraftEntity[]; crowded: Set<string> } {
   const { measure } = options;
+  const crowded = new Set<string>();
   const viewIds = new Set(views.map((v) => v.id));
   const out: DraftEntity[] = [];
   const normals = new Map<string, Pt | null>();
@@ -115,10 +123,11 @@ export function sectionReferenceDrafts(
       const box = boxAt(p);
       return blocked.every((t) => !boxesOverlap(box, t, margin));
     });
+    if (!best) crowded.add(id);
     const p = best?.p ?? home;
     taken.push(boxAt(p));
     out.push({ ...d, id: `${d.id}${XREF}`, params: { ...withoutSectionLink(d.params), [SECTION_REFERENCE]: id }, shape: { type: 'text', p, text: label, height, rotation: 0 } });
   }
-  return out;
+  return { drafts: out, crowded };
 }
 

@@ -10,7 +10,13 @@
  * (`types.mark`), placed by the same layout (`labels/label-layout.ts`): each takes the first place beside its element clear
  * of the other doors and windows, of what the view cuts, of the annotations already there and of the marks placed before
  * it. They go after the room tags of the same run and keep off them and their leaders, so the rooms of a section stand
- * where they stood. A door on a plan keeps its mark off its swing; seen from the side it has none to keep off.
+ * where they stood. A door or window seen in a room the view cuts has its mark in that room, beside it or inside its own
+ * outline, before any place in another room, where it would read as that room's (the demo's lift doors were tagged one floor
+ * down). It keeps off the lines the view draws where it can (a facade's storey and corner lines ran through the demo's tags).
+ * A tag with no place clear of the lines stands close to its window all the same and hides the line behind it (`mask`), rather than far
+ * off on a leader. A leader keeps off the names of the rooms; a door or window seen beyond the cut whose tag could reach it only across
+ * one (a sliver of a window behind a shaft its name fills) gets none on this view: the plan and the elevation have it.
+ * A door on a plan keeps its mark off its swing; seen from the side it has none to keep off.
  */
 
 import { pieceRects, symbolPieces } from '../dimall/avoid.js';
@@ -18,14 +24,17 @@ import type { DraftEntity, Pt } from '../draft-types.js';
 import { textRectOf } from '../labels/label-attach.js';
 import { labelDraft, labelSize } from '../labels/label-draft.js';
 import type { LabelExtras } from '../labels/label-extras.js';
-import { ringBounds, type Rect } from '../labels/label-geometry.js';
-import { layoutElementOf, layoutLabels, type LayoutElement } from '../labels/label-layout.js';
+import { pointInRing, rectAround, rectInsideRing, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { DEFAULT_LEADER, DISPLACED_MM, leaderTip } from '../labels/label-leader.js';
+import { candidateCentres, orientedBox } from '../labels/label-candidates.js';
+import { labelSpacing, layoutElementOf, layoutLabels, type LayoutElement, type LayoutItem } from '../labels/label-layout.js';
 import type { LabelTarget } from '../labels/label-place.js';
 import { readFieldValue } from '../labels/label-resolve.js';
 import { RectIndex } from '../labels/rect-index.js';
 import type { ViewElement } from '../labels/view-elements.js';
 import type { TagAllDrafts } from './plan.js';
-import { ALL_TAG_PARTS, MARK_TYPE_ID } from './types.js';
+import { linesThrough, segmentHitsRect } from './room-outside.js';
+import { ALL_TAG_PARTS, MARK_TYPE_ID, ROOM_TYPE_ID } from './types.js';
 
 /**
  * A door or window seen beyond the cut shows its face when what is seen of it is at least this wide and this high, metres;
@@ -33,6 +42,11 @@ import { ALL_TAG_PARTS, MARK_TYPE_ID } from './types.js';
  * taken for one seen edge-on and gets no mark; the Tag tool places it by hand.
  */
 export const SEEN_FACE_MIN = 0.2;
+
+/** What a leader costs a mark's place, in lines through the mark: close by over a line or two, hidden behind it, before clear of them on a leader. */
+const LEADER_COST = 4.5;
+/** ... and a leader over a room's name: any other place in the room first. */
+const NAME_COST = 1000;
 
 const MARK_REF = { kind: 'attribute', name: 'Mark' } as const;
 const isDoor = (className: string) => /^ifcdoor/i.test(className);
@@ -53,6 +67,21 @@ export function seenOpenings(targets: readonly LabelTarget[], cutElements: reado
     taken.add(t.guid);
     return true;
   });
+}
+
+/** Places inside an opening's outline for its mark (`w` by `h`): its middle, nearer the top and the foot, then the middle of each pane of a two-pane window; none when it is too big. */
+function insideOf(ring: readonly Pt[], w: number, h: number): Pt[] {
+  const b = ringBounds(ring), reach = (b.y1 - b.y0 - h) / 2;
+  if (w > b.x1 - b.x0 || reach < 0) return [];
+  const at = (side: number, k: number): Pt => ({ x: (b.x0 + b.x1) / 2 + (side * (b.x1 - b.x0)) / 4, y: (b.y0 + b.y1) / 2 + k * reach });
+  return [at(0, 0), at(0, 0.75), at(0, -0.75), at(-1, 0), at(1, 0)];
+}
+
+/** Where the mark of an opening seen in one of `rooms` belongs: in that room. */
+function homeOf(ring: readonly Pt[], w: number, h: number, rooms: TagAllDrafts['rooms']): Pick<LayoutItem, 'home'> {
+  const b = ringBounds(ring), c = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+  const room = rooms.find((r) => pointInRing(r.ring, c));
+  return !room ? {} : { home: (p) => rectInsideRing(rectAround(p, w, h), room.ring) };
 }
 
 /** A leader as boxes along it: a slanted one's own box would keep the marks out of half a room. */
@@ -103,9 +132,20 @@ export function seenMarkDrafts(input: TagAllDrafts, placedNow: readonly DraftEnt
     const el = env.read(t.guid);
     if (el && !hasValue(readFieldValue(MARK_REF, el).value)) extrasOf.set(t.guid, { numbered: numberOf.get(t.guid) ?? ++counter });
   }
+  const gapMm = input.types.mark.label?.gap, gap = labelSpacing(gapMm).gap * at.paperUnit;
+  // Close beside it on any side, the sides in one order for all (the windows of a column alike, on every floor), then inside it, then farther off.
+  const placesOf = (ring: readonly Pt[], w: number, h: number): Pt[] => [...candidateCentres({ box: orientedBox(ring), w, h, gap, away: { x: 0, y: 0 } }).slice(0, 8), ...insideOf(ring, w, h)];
+  // The names of the rooms: those of this run and those an earlier one left, so a second run decides as the first did.
+  const names = [...input.existing.filter((d) => d.params.atype === ROOM_TYPE_ID), ...placedNow].flatMap((d) => (d.shape.type === 'text' ? [textRectOf(d.shape, env.up, env.widthOf, env.right)] : []));
+  const mode = input.types.mark.label?.leader ?? DEFAULT_LEADER;
+  /** What the leader of a mark at `c` costs: nothing for none. */
+  const leaderCost = (ring: readonly Pt[], c: Pt, w: number, h: number): number => {
+    const tip = leaderTip(mode, rectAround(c, w, h), ring, DISPLACED_MM * at.paperUnit);
+    return !tip ? 0 : names.some((n) => segmentHitsRect(n, c, tip)) ? NAME_COST : LEADER_COST;
+  };
   const items = todo.flatMap((t) => {
     const size = labelSize(env, input.types.mark, t.guid, at.textHeight, at.locale, extrasOf.get(t.guid));
-    return size ? [{ id: String(t.renderId), ring: t.ring, ...size }] : [];
+    return size ? [{ id: String(t.renderId), ring: t.ring, ...size, preferred: placesOf(t.ring, size.w, size.h), ...homeOf(t.ring, size.w, size.h, input.rooms), cost: (c: Pt) => leaderCost(t.ring, c, size.w, size.h) }] : [];
   });
 
   // What a mark keeps clear of: the annotations on the view, the section symbols, and the tags of this run with their leaders.
@@ -114,7 +154,7 @@ export function seenMarkDrafts(input: TagAllDrafts, placedNow: readonly DraftEnt
   for (const r of pieceRects(symbolPieces(input.existing, input.reader), 0.2 * at.textHeight)) taken.add(r);
   for (const d of placedNow) {
     if (d.shape.type !== 'text') continue;
-    const box = textRectOf(d.shape, env.up, env.widthOf);
+    const box = textRectOf(d.shape, env.up, env.widthOf, env.right);
     taken.add(box);
     if (d.shape.leader) for (const r of leaderBoxes({ x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 }, d.shape.leader, at.textHeight)) taken.add(r);
   }
@@ -125,17 +165,21 @@ export function seenMarkDrafts(input: TagAllDrafts, placedNow: readonly DraftEnt
     ...cutElements.map(layoutElementOf),
     ...input.targets.filter((t) => isOpening(t.className) && !cutIds.has(t.renderId)).map((t): LayoutElement => ({ id: String(t.renderId), ring: t.ring })),
   ];
-  const gapMm = input.types.mark.label?.gap;
-  const spots = layoutLabels(items, { elements, annotations: taken, paperUnit: at.paperUnit, ...(gapMm === undefined ? {} : { gapMm }) });
+  const { seenLines } = input;
+  const spots = layoutLabels(items, { elements, annotations: taken, names, paperUnit: at.paperUnit, ...(gapMm === undefined ? {} : { gapMm }), ...(seenLines ? { linesIn: (box) => linesThrough(box, seenLines) } : {}) });
 
+  const sizeOf = new Map(items.map((i) => [i.id, i]));
   const inCrop = (p: Pt) => !input.crop || (p.x >= input.crop.min.x && p.x <= input.crop.max.x && p.y >= input.crop.min.y && p.y <= input.crop.max.y);
   for (const t of todo) {
     const spot = spots.get(String(t.renderId));
     if (!spot || !inCrop(spot.centre)) continue;
+    const size = sizeOf.get(String(t.renderId))!;
+    if (!cutIds.has(t.renderId) && leaderCost(t.ring, spot.centre, size.w, size.h) >= NAME_COST) continue;
     const extras = extrasOf.get(t.guid) ?? {};
     const draft = labelDraft(env, input.types.mark, t.guid, spot.centre, at, t.ring, extras);
     if (!draft) continue;
-    out.drafts.push(draft);
+    const struck = seenLines !== undefined && draft.shape.type === 'text' && draft.shape.frame !== undefined && linesThrough(rectAround(spot.centre, size.w, size.h), seenLines) > 0;
+    out.drafts.push(struck && draft.shape.type === 'text' ? { ...draft, shape: { ...draft.shape, mask: true } } : draft);
     out.marks++;
     if (extras.numbered !== undefined) out.numbered++;
   }

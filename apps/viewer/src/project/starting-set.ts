@@ -17,6 +17,7 @@
  * laid out in this session, so it is never laid out again; nor is a set made by a set template.
  */
 
+import type { DrawingsPerSheet } from '@bimvoice/ifcsheet';
 import type { ProjectState } from './project-store';
 
 /** What the arrival of a model changes on its own: the models, their levels, the views (checked apart), and the store's own flags. */
@@ -26,13 +27,15 @@ const FOLLOWS_THE_MODELS: ReadonlySet<string> = new Set<keyof ProjectState>(['mo
 export interface StartingSet {
   state: ProjectState;
   models: readonly string[];
+  /** How many drawings its sheets hold (`drawings-per-sheet.ts`). */
+  perSheet: DrawingsPerSheet;
 }
 
 let started: StartingSet | null = null;
 
 /** Remember `state` as the starting set just laid out. */
-export function rememberStartingSet(state: ProjectState): void {
-  started = { state, models: state.models.map((m) => m.key) };
+export function rememberStartingSet(state: ProjectState, perSheet: DrawingsPerSheet = 'two'): void {
+  started = { state, models: state.models.map((m) => m.key), perSheet };
 }
 
 /** Forget the starting set: the project now holds something else. */

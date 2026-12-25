@@ -20,6 +20,9 @@
           viewports where they were put, the dimensions and texts drawn on the views, the schedules placed: lists, rooms, bill of
           quantities, drawing register);
           a project with no sheet gets the starting set. Which one is printed is said on stderr.
-          With --annotate, the dimension strings, tags and level marks of "Annotate the set" are drafted on the views first (see Options).
+          With --annotate, the dimension strings, tags and level marks of "Annotate the set" are drafted on the views first (see Options),
+          and a set that marks its doors and windows and has no schedule of them gets one, on a sheet of its own (A-601); not with --pac, --template or --book.
+          With --register, the drawing register (number, title, scale, revision and date of every sheet) is added on a sheet of its
+          own ahead of the drawings (A-000); not with --pac, whose opis lists the sheets, nor with --book.
           With --label-preset, a label preset of the --project labels the elements its groups match on every plan, as
           LABELALL does in the app (a condition's value may hold * and ?: GE* takes every value that starts with GE).

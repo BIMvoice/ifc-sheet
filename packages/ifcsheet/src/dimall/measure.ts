@@ -10,6 +10,7 @@
 import type { AnnotationShape, DraftEntity, Pt, TextAlign, TextFrame } from '../draft-types.js';
 import { dimensionLayout, type ScreenFrame } from '../dimension-figure.js';
 import { formatDimension, lookOf, type StyleBook } from '../draft-look.js';
+import { figureUp } from '../figure-layout.js';
 import { figureWidthEm, tableWidthEm, type TextFace } from '../text-advance.js';
 import { textBlock } from '../text-block.js';
 import { textBoxOf, type Rect } from '../text-leader.js';
@@ -51,6 +52,13 @@ export function figureWidth(m: DimAllMeasure, shape: DimShape, height: number): 
 export function printedFigureWidth(m: DimAllMeasure, book: StyleBook, dimStyle: string, locale: SheetLocale): (metres: number, height: number) => number {
   const { text, dim } = lookOf(book, { dimStyle });
   return (metres, height) => figureWidthEm(formatDimension(locale, metres, dim), text, m.widthOf) * height;
+}
+
+/** The corners of a dimension's figure as it is drawn: centred on the layout's `textAt`, on the reading side of its line (0.3 to 1.02 text heights off it). */
+export function figureBoxIn(m: DimAllMeasure, layout: { label: string; textAt: Pt; textAngle: number }, height: number): Pt[] {
+  const along = { x: Math.cos(layout.textAngle), y: Math.sin(layout.textAngle) }, up = figureUp(along, m.frame.up, m.frame.right);
+  const w = textBlock(layout.label, height, undefined, undefined, m.widthOf).outer.x1 / 2;
+  return ([[-w, 0.3], [w, 0.3], [w, 1.02], [-w, 1.02]] as const).map(([s, t]) => ({ x: layout.textAt.x + along.x * s + up.x * t * height, y: layout.textAt.y + along.y * s + up.y * t * height }));
 }
 
 /** A text box's corners. */

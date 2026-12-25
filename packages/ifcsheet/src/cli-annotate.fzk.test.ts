@@ -8,12 +8,14 @@
  * of build only. The sheets handed to `exportPdf` are read, since that is what the PDF prints.
  */
 
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { EXIT, run } from './cli.js';
+import { drawingSetFromIfc } from './drawing-set-from-ifc.js';
+import { PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION } from './project-version.js';
 import type { SheetGraphic } from './headless.js';
 
 const printed = vi.hoisted(() => ({ sheets: [] as SheetGraphic[] }));
@@ -30,7 +32,7 @@ if (missing) console.warn(`[ifcsheet] skipping the --annotate test of the CLI: $
 const dir = mkdtempSync(join(tmpdir(), 'cli-annotate-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-interface Built { texts: string[]; dxfTexts: number; stderr: string }
+interface Built { texts: string[]; dxfTexts: number; stderr: string; numbers: string[] }
 let n = 0;
 /** `ifcsheet build` with `extra`: the texts of every sheet, how many TEXT and MTEXT entities the DXFs hold, and what was said on stderr. */
 async function build(...extra: string[]): Promise<Built> {
@@ -40,7 +42,7 @@ async function build(...extra: string[]): Promise<Built> {
   expect(code, err.join('')).toBe(EXIT.ok);
   // @source-text-assertion-ok asserts the CLI's own output (its stderr and the DXFs it wrote), not source text
   const dxfTexts = readdirSync(dxf).reduce((sum, f) => sum + (readFileSync(join(dxf, f), 'utf8').match(/^\s*M?TEXT\s*$/gm) ?? []).length, 0);
-  return { texts: printed.sheets.flatMap((s) => s.texts.map((t) => t.text)), dxfTexts, stderr: err.join('') };
+  return { texts: printed.sheets.flatMap((s) => s.texts.map((t) => t.text)), dxfTexts, stderr: err.join(''), numbers: printed.sheets.map((s) => s.number) };
 }
 // @source-text-assertion-ok asserts the CLI's own output (its stderr and the DXFs it wrote), not source text
 const figures = (texts: readonly string[]) => texts.filter((t) => /^\d+([.,]\d+)?$/.test(t.trim()));
@@ -65,6 +67,44 @@ describe.skipIf(missing !== null)('ifcsheet build --annotate on AC20-FZK-Haus (#
     expect(all.stderr).toMatch(/tagall \+\d+/);
     // @source-text-assertion-ok asserts the CLI's own output (its stderr and the DXFs it wrote), not source text
     expect(all.stderr).toMatch(/levelall \+\d+/);
+  }, 300_000);
+
+  it('adds the door and window schedule the marks are read in, but not to a set that marks none, or whose sheets follow rules of their own', async () => {
+    const all = await build('--annotate');
+    expect(all.numbers.at(-1)).toBe('A-601');
+    // @source-text-assertion-ok asserts the CLI's own output (the sheets it printed), not source text
+    expect(all.texts).toContain('Door and window schedule');
+    // @source-text-assertion-ok asserts the CLI's own output (its stderr and the DXFs it wrote), not source text
+    expect(all.stderr).toMatch(/added A-601 Door and window schedule/);
+    // @source-text-assertion-ok asserts the CLI's own output (the sheets it printed), not source text
+    expect((await build('--annotate=dimension')).numbers).not.toContain('A-601');
+    expect((await build('--annotate', '--pac')).numbers).toEqual((await build('--pac')).numbers);
+  }, 300_000);
+
+  it('--register puts the drawing register first, with a row for every sheet of the set, the schedule --annotate adds included', async () => {
+    const plain = await build();
+    const alone = await build('--register');
+    expect(alone.numbers).toEqual(['A-000', ...plain.numbers]);
+    const all = await build('--annotate', '--register');
+    expect(all.numbers).toEqual(['A-000', ...plain.numbers, 'A-601']);
+    const page = printed.sheets[0].texts.map((t) => t.text);
+    for (const number of all.numbers) expect(page.filter((t) => t === number).length, number).toBeGreaterThan(0);
+    // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
+    expect(all.stderr).toMatch(/added A-000 Drawing register/);
+  }, 300_000);
+
+  it('a project whose register is on a sheet keeps that one, and it lists the schedule sheet --annotate adds', async () => {
+    const { document } = await drawingSetFromIfc(new Uint8Array(readFileSync(FZK)));
+    const register = { id: 'sheet-register', number: 'R-001', name: 'Drawing register', createdAt: 0, paper: 'A3', orientation: 'landscape', viewports: [{ id: 'vp-register', viewId: 'register', x: 200, y: 140, scale: 1, width: 0, height: 0, center: null }] };
+    const file = join(dir, 'register.ifclite-project.json');
+    writeFileSync(file, JSON.stringify({ format: PROJECT_FILE_FORMAT, version: PROJECT_FILE_VERSION, name: 'Register', views: document.views, viewTemplates: document.viewTemplates, titleBlock: document.titleBlock, sheets: [...document.sheets, register], schedules: [{ id: 'register', name: 'Drawing register', kind: 'register', createdAt: 0 }] }));
+    const all = await build('--project', file, '--annotate', '--register');
+    expect(all.numbers).toEqual([...document.sheets.map((s) => s.number), 'R-001', 'A-601']);
+    const page = printed.sheets.find((s) => s.number === 'R-001')!.texts.map((t) => t.text);
+    // @source-text-assertion-ok the texts the printed register holds, not source text
+    expect(all.numbers.filter((number) => !page.includes(number))).toEqual([]);
+    // @source-text-assertion-ok asserts the CLI's own output (its stderr), not source text
+    expect(all.stderr).toMatch(/has its drawing register on a sheet already/);
   }, 300_000);
 
   it('refuses a --annotate it cannot read, and on any command but build', async () => {

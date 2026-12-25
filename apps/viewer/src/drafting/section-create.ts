@@ -10,7 +10,7 @@
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
-import { graphicStandardOf, markStyleOf, REFERENCE_LAYER, sectionPlaneThrough } from '@bimvoice/ifcsheet';
+import { graphicStandardOf, markStyleOf, REFERENCE_LAYER, SECTION_LETTER_MM, sectionPartPen, sectionPlaneThrough } from '@bimvoice/ifcsheet';
 import { addProjectView, useProjectStore } from '@/project/project-store';
 import { styledParams } from '@/project/drafting-standards';
 import { viewPlaneConfig } from '@/project/view-plane-config';
@@ -64,16 +64,14 @@ function makeSectionOnPlan(input: SectionOnPlan): string | null {
   const mark = sectionMarkOf(useProjectStore.getState().views.find((v) => v.id === viewId)?.name ?? name);
   const current = { textStyle: input.styles?.textStyle ?? 'standard', dimStyle: input.styles?.dimStyle ?? 'standard' };
   editDrafts({
-    add: sectionSymbolShapes(input.a, input.b, input.side, mark, input.textHeight, markStyleOf(graphicStandardOf(useProjectStore.getState().graphicStandard))).map((shape) => {
-      const params: Record<string, DraftParamValue> = { ...styledParams(input.planViewId, shape, current), sectionOf: viewId };
+    add: sectionSymbolShapes(input.a, input.b, input.side, mark, input.textHeight, markStyleOf(graphicStandardOf(useProjectStore.getState().graphicStandard))).map((shape, i) => {
+      // Each part in the pen the engine draws the section with on the other plans (`sectionPartPen`).
+      const params: Record<string, DraftParamValue> = { ...styledParams(input.planViewId, shape, current), ...sectionPartPen(shape, i), sectionOf: viewId };
       return newDraft(input.planViewId, input.layerId, shape, params);
     }),
   });
   return viewId;
 }
-
-/** The paper height of a section symbol's names, mm. */
-export const SYMBOL_TEXT_MM = 2.5;
 
 /** Make a proposed section on `plan`: the same section the SECTION command would make along its line. */
 export function createProposedSection(plan: PlanProjectView, levels: readonly ProjectLevel[], proposal: SectionProposal): string | null {
@@ -86,6 +84,6 @@ export function createProposedSection(plan: PlanProjectView, levels: readonly Pr
   if (!s.draftLayers.some((l) => l.id === REFERENCE_LAYER.id)) useProjectStore.setState({ draftLayers: [...s.draftLayers, { ...REFERENCE_LAYER }], dirty: true });
   return createSectionOnPlan({
     planViewId: plan.id, plan: config, a: at(proposal.a), b: at(proposal.b), side: at(proposal.side), layerId: REFERENCE_LAYER.id,
-    textHeight: (SYMBOL_TEXT_MM * (plan.scale ?? 100)) / 1000, through: proposal.label,
+    textHeight: (SECTION_LETTER_MM * (plan.scale ?? 100)) / 1000, through: proposal.label,
   });
 }

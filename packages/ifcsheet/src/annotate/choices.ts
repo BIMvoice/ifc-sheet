@@ -20,12 +20,12 @@ export type AnnotatedKind = 'plan' | 'elevation' | 'section';
 export type AnnotateChoices = Record<AnnotatedKind, readonly AnnotateCommand[]>;
 
 /** Every command on every kind it is made for: what "Annotate the set" starts with. */
-export const ALL_CHOICES: AnnotateChoices = { plan: ['tagall', 'dimall'], elevation: ['tagall', 'levelall'], section: ['tagall', 'levelall'] };
+export const ALL_CHOICES: AnnotateChoices = { plan: ['tagall', 'dimall'], elevation: ['tagall', 'levelall'], section: ['tagall', 'dimall', 'levelall'] };
 
 /** TAGALL before DIMALL, as one types them: DIMALL keeps its strings clear of the tags already there. */
 export const COMMAND_ORDER: readonly AnnotateCommand[] = ['tagall', 'dimall', 'levelall'];
 
-/** The choice with these three switches: TAGALL and DIMALL for plans, LEVELALL for elevations and sections. */
+/** The choice with these three switches: TAGALL for every kind, DIMALL for plans and sections, LEVELALL for elevations and sections. */
 export function choicesFrom(on: Record<AnnotateCommand, boolean>): AnnotateChoices {
   const pick = (kind: AnnotatedKind) => ALL_CHOICES[kind].filter((c) => on[c]);
   return { plan: pick('plan'), elevation: pick('elevation'), section: pick('section') };

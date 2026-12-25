@@ -6,7 +6,8 @@
  * The storey name a level mark prints beside its figure (#979): "+2,70 Dachgeschoss". The name is read from the model's storeys when the
  * mark is drawn, never saved with it, so a storey renamed in the model is renamed on the drawing the next time the model loads. A mark
  * on a plan names its storey by the reference; a mark on a section or elevation by its height: the storey whose floor stands there. A
- * mark at no storey's height (the top of the building, a hand mark between floors) prints the figure alone.
+ * mark at no storey's height (a ridge, a hand mark between floors) prints the figure alone, and one LEVELALL set at the top of a parapet
+ * says so.
  *
  * One module for the sheet (`sheet-marks.ts`), the app's screen and DXF (`AnnotationGraphics.tsx`) and the placement of LEVELALL, so they
  * print the same words.
@@ -16,8 +17,8 @@ import type { ProjectLevel, ProjectView } from './document.js';
 import { formatLevel } from './dimension-layout.js';
 import type { LevelMarkShape } from './draft-types.js';
 import { floorAboveDatum, projectDatum } from './level-datum.js';
-import type { SheetLocale } from './units-and-numbers.js';
 import { isUnnamedLevelName } from './names.js';
+import { intlLocaleOf, type SheetLocale } from './units-and-numbers.js';
 
 /** The storeys of the project, as far as a name needs them. */
 export type NamedLevel = Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'> & Partial<Pick<ProjectLevel, 'storeyGlobalIds' | 'storeyName'>>;
@@ -62,7 +63,13 @@ export function printsLevelName(shape: Pick<LevelMarkShape, 'showName'>, view: P
 export function withLevelName<T extends { type: string }>(shape: T, view: Pick<ProjectView, 'levelNames'> | undefined, levels: readonly NamedLevel[] | undefined): T {
   if (shape.type !== 'level') return shape;
   const mark = shape as unknown as LevelMarkShape;
-  const stored = levels && printsLevelName(mark, view) ? storeyNameOf(mark, levels) : null;
+  const prints = printsLevelName(mark, view);
+  // A view without names has no word for the parapet either.
+  if (!prints && mark.parapet !== undefined) {
+    const { parapet: _hidden, ...figure } = mark;
+    return withLevelName(figure as unknown as T, view, levels);
+  }
+  const stored = levels && prints ? storeyNameOf(mark, levels) : null;
   // A level the model gives no name is named by its height, which the mark prints already.
   const name = levels?.some((l) => l.name === stored && isUnnamedLevelName(l.name, l.elevation)) ? null : stored;
   if (name === null) {
@@ -79,8 +86,12 @@ export function clippedName(name: string): string {
   return one.length > LEVEL_NAME_MAX ? `${one.slice(0, LEVEL_NAME_MAX - 1).trimEnd()}…` : one;
 }
 
-/** What a level mark prints: its figure, and after it the name of its storey when it has one. */
-export function levelLabel(locale: SheetLocale, shape: Pick<LevelMarkShape, 'value' | 'storeyName'>): string {
+/** The word for the top of the parapet, in the language the sheet's figures are written in: Romanian or English, as the schedules' words (`joinery-words.ts`). */
+const parapetWord = (locale: SheetLocale): string => (/^ro\b/i.test(intlLocaleOf(locale)) ? 'Atic' : 'Top of parapet');
+
+/** What a level mark prints: its figure, and after it the name of its storey, or that it is the top of the parapet. */
+export function levelLabel(locale: SheetLocale, shape: Pick<LevelMarkShape, 'value' | 'storeyName' | 'parapet'>): string {
   const figure = formatLevel(locale, shape.value);
-  return shape.storeyName ? `${figure} ${clippedName(shape.storeyName)}` : figure;
+  if (shape.storeyName) return `${figure} ${clippedName(shape.storeyName)}`;
+  return shape.parapet !== undefined && Math.abs(shape.parapet - shape.value) <= LEVEL_NAME_TOLERANCE ? `${figure} ${parapetWord(locale)}` : figure;
 }

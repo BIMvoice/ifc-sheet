@@ -52,6 +52,11 @@ describe('safe fixes of the drawing check', () => {
     expect(fix.by.y * -10).toBeCloseTo(fix.byMm.y, 2);
     const far = sheet([{ ...text({ x: 100, y: 100 }, '7.11', ref('d', 'dimension', { part: 'figure', leaderMm: 22.6 })) }]);
     expect(checkDrawings([far])[0]).toMatchObject({ kind: 'long-leader', safeFix: true, fix: { do: 'default-figure-place', entity: 'd' } });
+    // With another text where the figure belongs, going back would print one over the other: listed, not fixable by itself.
+    const away = ref('d', 'dimension', { part: 'figure', leaderMm: 22.6, home: { x: -22, y: 0 } });
+    const taken = (at: { x: number; y: number }) => checkDrawings([sheet([text({ x: 100, y: 100 }, '7.11', away), text(at, '11.19 m²', ref('tag', 'text', { paper: PAPER }))])]);
+    expect(taken({ x: 78, y: 101 })).toMatchObject([{ kind: 'long-leader', safeFix: false }]);
+    expect(taken({ x: 78, y: 120 })).toMatchObject([{ kind: 'long-leader', safeFix: true }]);
   });
 
   it('applies the move to the draft, and the redrawn sheet is clean', () => {

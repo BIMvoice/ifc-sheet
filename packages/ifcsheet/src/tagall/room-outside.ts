@@ -4,20 +4,25 @@
 
 /**
  * Where a section's room tag goes when no place inside the room is clear of the lines the drawing shows (#677): outside the
- * room, in the nearest free space, with a short leader into the room. Above the room's cut and inside the drawing first, else
+ * room, in the nearest free space that is no other room's, with a short leader into the room. Above the room's cut and inside the drawing first, else
  * just outside the drawing's bounds on the nearer side. The tag crosses no line; the leader crosses only the lines that
  * bound the room (it has to enter it) and ends at a point inside the room's cut that no line touches. Pure and deterministic.
  */
 
 import type { Pt } from '../draft-types.js';
-import { nearestOnRing, pointInRing, rectAround, ringBounds, type Rect } from '../labels/label-geometry.js';
+import { nearestOnRing, pointInRing, rectAround, rectHitsRing, ringBounds, type Rect } from '../labels/label-geometry.js';
 import { RectIndex } from '../labels/rect-index.js';
 
 /** A drawing's visible lines and the box that holds the drawing. */
 export interface OutsideScene {
   bounds: Rect;
   lines: readonly { a: Pt; b: Pt }[];
+  /** The outlines of all the rooms the view cuts: a tag outside its own room stands in none of them, where it would name that one. */
+  rooms?: readonly (readonly Pt[])[];
 }
+
+/** Whether a tag's box lies in one of the rooms the view cuts, the one it names not asked. */
+export const inOtherRoom = (r: Rect, own: readonly Pt[], rooms: OutsideScene['rooms']): boolean => (rooms ?? []).some((ring) => ring !== own && rectHitsRing(r, ring));
 
 /** How far from the room's outline a line may be crossed by the leader and still be one of the lines that bound the room: the wall or slab it enters through, metres. */
 export const ENTRY_BAND = 0.35;
@@ -61,6 +66,13 @@ function nearLines(lines: OutsideScene['lines'], r: Rect, visit: (l: OutsideScen
   gridOf(lines).query(growBox(r), (_, i) => visit(lines[i]) === true);
 }
 const growBox = (r: Rect): Rect => ({ x0: r.x0 - 1e-6, y0: r.y0 - 1e-6, x1: r.x1 + 1e-6, y1: r.y1 + 1e-6 });
+
+/** How many of `lines` run through the box. */
+export const linesThrough = (r: Rect, lines: OutsideScene['lines']): number => {
+  let n = 0;
+  nearLines(lines, r, (l) => { if (segmentHitsRect(r, l.a, l.b)) n++; });
+  return n;
+};
 
 export const crosses = (r: Rect, lines: OutsideScene['lines']): boolean => {
   let hit = false;
@@ -112,7 +124,7 @@ export function roomLabelOutside(ring: readonly Pt[], w: number, h: number, scen
   const step = Math.max(0.2, h / 3);
   const free = (c: Pt): boolean => {
     const r = rectAround(c, w + gap, h + gap);
-    return !crosses(r, scene.lines) && !annotations.any(r);
+    return !crosses(r, scene.lines) && !annotations.any(r) && !inOtherRoom(rectAround(c, w, h), ring, scene.rooms);
   };
   const place = (c: Pt): OutsidePlace | null => {
     if (!free(c)) return null;

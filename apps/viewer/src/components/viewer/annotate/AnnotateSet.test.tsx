@@ -32,7 +32,7 @@ const box = (ui: HTMLElement, text: string) => [...ui.querySelectorAll('label')]
 beforeEach(() => {
   resetProject();
   act(() => setLocale('en'));
-  useAnnotatePanel.setState({ on: { tagall: true, dimall: true, levelall: true }, running: null, summary: null, problem: null });
+  useAnnotatePanel.setState({ on: { tagall: true, dimall: true, levelall: true }, register: false, running: null, summary: null, problem: null });
   // A model is loaded: the views' drawings come from it.
   useViewerStore.setState({ models: new Map([['m', {} as never]]) });
   useWallNav.setState({ stepped: null, focus: null, visit: 0, panel: null });
@@ -50,6 +50,21 @@ describe('Annotate the set', () => {
     open(ui);
     assert.equal(useWallNav.getState().panel, 'annotate');
     for (const text of ['TAGALL', 'DIMALL', 'LEVELALL']) assert.equal(box(ui, text).checked, true, text);
+  });
+
+  it('offers the drawing register, off until ticked, for a run on the whole set only', async () => {
+    const views = useProjectStore.getState().views.filter((v) => v.kind !== '3d');
+    useViewDrawings.setState({ byView: Object.fromEntries(views.map((v) => [v.id, { drawing: null, status: 'error' as const, progress: 0, phase: '', error: 'no geometry' }])) });
+    const ui = render(<AnnotateSet />);
+    open(ui);
+    const tick = () => box(ui, 'drawing register');
+    assert.deepEqual([tick().checked, tick().disabled], [false, false]);
+    click(box(ui, 'Chosen drawings'));
+    assert.equal(tick().disabled, true);
+    click(box(ui, 'The whole set'));
+    click(tick());
+    await act(async () => { click(runButton(ui)); await new Promise((r) => setTimeout(r, 100)); });
+    assert.match(ui.querySelector('[data-testid="annotate-register"]')?.textContent ?? '', /Added sheet A-000/);
   });
 
   it('says to choose a command when none is on, and will not run', () => {

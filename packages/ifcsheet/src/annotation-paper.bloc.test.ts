@@ -65,7 +65,10 @@ describe.skipIf(missing !== null)('annotation larger than the paper on bloc-p4',
       return printed.sheets;
     };
     plain = await build('plain');
-    sheets = await build('annotated', '--annotate');
+    // The set's own sheets: the annotated build prints the door and window schedule after them (`joinery-schedule-sheet.ts`).
+    const annotated = await build('annotated', '--annotate');
+    expect(annotated.map((s) => s.number)).toEqual([...plain.map((s) => s.number), 'A-601']);
+    sheets = annotated.slice(0, -1);
     model = await openModel(new Uint8Array(readFileSync(BLOC)));
     set = generateDefaultSet(model, {})!;
     done = await annotate({});
@@ -125,8 +128,10 @@ describe.skipIf(missing !== null)('annotation larger than the paper on bloc-p4',
       expect(sheet(number).viewports.length, text).toBeGreaterThanOrEqual(Number(drawing));
     }
     const pages = (name: string) => readFileSync(join(dir, `${name}.pdf`), 'latin1').split(/\/Type\s*\/Page\b/).length - 1;
-    expect(pages('annotated')).toBe(pages('plain'));
-    expect(readdirSync(join(dir, 'annotated')).sort()).toEqual(readdirSync(join(dir, 'plain')).sort());
+    expect(pages('annotated')).toBe(pages('plain') + 1);
+    // @source-text-assertion-ok the names of the DXF files written, not source text
+    const files = (name: string) => readdirSync(join(dir, name)).filter((f) => !f.startsWith('A-601')).sort();
+    expect(files('annotated')).toEqual(files('plain'));
   });
 
   it('a second run changes nothing, and tags first with dimensions after end as one run does', async () => {

@@ -55,12 +55,14 @@ export type DraftShape =
  * Annotation shapes (phase 4d): drawn on a view like geometry, but read as
  * notation. Text heights are model metres (2.5 mm on paper at 1:100 is
  * 0.25). A dimension measures between its points; `at` places its line.
- * A text with a `width` (model metres, like its height) wraps its words in it (#978).
+ * A text with a `width` (model metres, like its height) wraps its words in it (#978). One with a `mask` has paper inside its frame
+ * (behind its lines without one), which hides the lines behind it: a tag with no place clear of them. A dimension's `mask` is the same
+ * behind its figure.
  */
 export type AnnotationShape =
-  | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'>; align?: Exclude<TextAlign, 'left'>; width?: number }
+  | { type: 'text'; p: Pt; text: string; height: number; rotation: number; frame?: TextFrame; leader?: Pt; leaderEnd?: Exclude<LeaderEnd, 'arrow'>; align?: Exclude<TextAlign, 'left'>; width?: number; mask?: true }
   | { type: 'leader'; pts: Pt[]; text: string; height: number; leaderEnd?: Exclude<LeaderEnd, 'arrow'> }
-  | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt; upright?: true }
+  | { type: 'dimension'; variant: 'aligned' | 'linear'; a: Pt; b: Pt; at: Pt; height: number; text?: string; textAt?: Pt; upright?: true; mask?: true }
   | { type: 'radial'; c: Pt; r: number; at: Pt; diameter: boolean; height: number }
   | { type: 'angular'; c: Pt; a: Pt; b: Pt; at: Pt; height: number }
   | LevelMarkShape
@@ -87,7 +89,8 @@ export interface HatchShape {
  * A level mark. `showName` is saved: the mark prints the name of the storey at its height beside the figure (#979), as every mark the tool
  * places does and a hand mark snapped to a storey height; a mark without it prints the figure alone, as it did when it was saved, unless its
  * view switches names on (`ProjectViewBase.levelNames`). `storeyName` is never saved: the name read from the model at print, so a renamed
- * storey follows on reload (`level-names.ts`).
+ * storey follows on reload (`level-names.ts`). `parapet` is saved: the height (as `value`) at which the mark stands for the top of the
+ * parapet, which it says beside its figure as long as it reads that height; dragged to another, it prints the figure alone.
  */
 export interface LevelMarkShape {
   type: 'level';
@@ -97,6 +100,7 @@ export interface LevelMarkShape {
   ref?: LevelRef;
   showName?: true;
   storeyName?: string;
+  parapet?: number;
 }
 
 /**

@@ -46,6 +46,16 @@ export function frameOutline(shape: FrameShape): Pt[] {
   return [...out, out[0]];
 }
 
+/** Paper behind a text, which hides the lines it stands on: a masking fill, as a drafted one (`sheet-marks.ts`). `box` is in the text's own frame, turned by `deg` about `origin`. */
+export function pushTextMask(c: MarkContext, origin: Point2D, deg: number, box: { x0: number; y0: number; x1: number; y1: number }): void {
+  const r = (deg * Math.PI) / 180, [cos, sin] = [Math.cos(r), Math.sin(r)];
+  const ring = [[box.x0, box.y0], [box.x1, box.y0], [box.x1, box.y1], [box.x0, box.y1], [box.x0, box.y0]].map(([x, y]) => ({ x: origin.x + x * cos - y * sin, y: origin.y + x * sin + y * cos }));
+  c.out.strokes.push({ colour: '#ffffff', width: 0, runs: c.clip(ring), fill: true, region: true, opacity: 1 });
+}
+
+/** The box of paper behind a plain text of `size` whose lines' baselines run from `first` to `last`, `x0` to `x1` wide. */
+export const paperBox = (size: number, x0: number, x1: number, first = 0, last = first) => ({ x0: x0 - size * 0.2, x1: x1 + size * 0.2, y0: first - size * 0.85, y1: last + size * 0.25 });
+
 /**
  * The frame and leader of `shape` (a text already scaled to the viewport, `sized`), drawn into `c.out`. `deg` is the text's angle on the
  * paper (`readableAngle`), `face` its text style, `colour` the colour of the text.
@@ -59,9 +69,13 @@ export function drawTextFrame(shape: Extract<AnnotationShape, { type: 'text' }>,
     const r = (readableAngle(shape.rotation, c.frame) * Math.PI) / 180;
     const [cos, sin] = [Math.cos(r), Math.sin(r)];
     const onPaper = (p: Pt): Point2D => ({ x: origin.x + p.x * cos - p.y * sin, y: origin.y + p.x * sin + p.y * cos });
-    c.out.strokes.push({ colour: textColour, width: Math.max(size * 0.06, 0.5), runs: c.clip(frameOutline(block.frame).map(onPaper)) });
+    const outline = c.clip(frameOutline(block.frame).map(onPaper));
+    // A masking fill, as a drafted one (`sheet-marks.ts`): the paper behind the text hides the line it stands on.
+    if (shape.mask) c.out.strokes.push({ colour: '#ffffff', width: 0, runs: outline, fill: true, region: true, opacity: 1 });
+    c.out.strokes.push({ colour: textColour, width: Math.max(size * 0.06, 0.5), runs: outline });
   }
-  const line = textLeaderOf(shape, upOf(c.frame));
+  if (!block.frame && shape.mask) pushTextMask(c, origin, readableAngle(shape.rotation, c.frame), paperBox(size, block.box.x0, block.box.x1, block.lines[0]?.y, block.lines.at(-1)?.y));
+  const line = textLeaderOf(shape, upOf(c.frame), undefined, c.frame.kx < 0 ? -1 : 1);
   if (!line) return;
   const [from, tip] = [c.at(line.from), c.at(line.tip)];
   c.out.strokes.push({ colour: c.colour, width: K, runs: c.clip([from, tip]) });

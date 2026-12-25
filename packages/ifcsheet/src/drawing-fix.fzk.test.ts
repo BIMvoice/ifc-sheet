@@ -3,14 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The safe fixes of the drawing check on the annotated AC20-FZK-Haus (#994): check, fix, check. The figure "7.11" that `--annotate` leaves
- * 22.6 mm from its line goes back to its place; the figure "11.40" over a roof-plan wall outline has no safe fix and stays listed; and the
- * second check holds no fault the first did not.
+ * The safe fixes of the drawing check on the annotated AC20-FZK-Haus (#994) with two figures dragged (`annotated-faults.fixture.ts`): check,
+ * fix, check. The figure dragged far from its line goes back to its place; the one over a wall outline and "7.11", whose place a room name
+ * takes, have no safe fix and stay listed; and the second check holds no fault the first did not.
  */
 
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DRAGGED_FAULTS, DRAGGED_LEFT, dragFigures } from './annotated-faults.fixture.js';
 import { drawnForCheck, type DrawnForCheck } from './cli-check-drawings.js';
 import { checkDrawings, countFaults } from './drawing-check.js';
 import { fixDrawings, newFaults, type FixDrawingsResult } from './drawing-fix.js';
@@ -26,22 +27,23 @@ describe.skipIf(missing !== null)('the safe fixes of the drawing check on the an
   beforeAll(async () => {
     const first = await drawnForCheck({ model: FZK, annotate: 'all', includeFarElements: false }, { stdout: () => undefined, stderr: () => undefined });
     if (typeof first === 'number') throw new Error(`the drawing failed with ${first}`);
-    drawn = first;
+    const drafts = dragFigures(first.drafts);
+    drawn = { ...first, drafts, sheets: await first.redraw(drafts) };
     result = await fixDrawings({ drafts: drawn.drafts, sheets: drawn.sheets, redraw: drawn.redraw });
   }, 300_000);
 
   it('marks the far figure as safely fixable and the figure over the wall outline as not', () => {
-    const [far] = result.before.filter((f) => f.kind === 'long-leader');
+    const far = result.before.filter((f) => f.kind === 'long-leader').sort((a, b) => a.value! - b.value!);
     const [cut] = result.before.filter((f) => f.kind === 'text-over-cut');
-    expect(far).toMatchObject({ safeFix: true, fix: { do: 'default-figure-place' } });
+    expect(far.map((f) => [f.items[0].text, f.safeFix, f.fix?.do])).toEqual([['5.45', true, 'default-figure-place']]);
     expect(cut.safeFix).toBe(false);
   });
 
   it('puts the figure back: the second check lists the faults of the first but the fixed one, and no new one', async () => {
     expect(result.changes.map((c) => [c.kind, c.do])).toEqual([['long-leader', 'default-figure-place']]);
     expect(result.reverted).toEqual([]);
-    expect(countFaults(result.before).byKind).toEqual({ 'text-over-cut': 1, 'long-leader': 1 });
-    expect(countFaults(result.after).byKind).toEqual({ 'text-over-cut': 1 });
+    expect(countFaults(result.before).byKind).toEqual(DRAGGED_FAULTS);
+    expect(countFaults(result.after).byKind).toEqual(DRAGGED_LEFT);
     expect(newFaults(result.before, result.after)).toEqual([]);
     // What the result says is what the drawing holds: the fixed drafts, drawn again, check to the same list.
     expect(checkDrawings(await drawn.redraw(result.drafts)).map((f) => f.kind)).toEqual(['text-over-cut']);

@@ -81,6 +81,9 @@ describe('room tags on sections (#677), on AC20-FZK-Haus', { skip: planModelMiss
   after(() => publishDrawingRuntime(null));
   beforeEach(() => useProjectStore.setState({ drafts: [] }));
 
+  /** What a tag says, wherever its lines break: in a narrow room they break elsewhere than on the plan, or run on. */
+  const words = (text: string) => text.replace(/\s+/g, ' ');
+
   it('tags every room the section cuts, with the name and area of the plan\'s tag, inside the room\'s cut outline', () => {
     for (const plan of plans) runCommandOnView(plan, drawings.get(plan.id)!, 'tagall');
     // A plan's tag cut down to fit its room (`compact`: FZK's Galerie on the attic plan) leaves the name out; a section has room for the whole tag.
@@ -98,8 +101,8 @@ describe('room tags on sections (#677), on AC20-FZK-Haus', { skip: planModelMiss
       for (const tag of tags) {
         const guid = String(tag.params.labelOf);
         const planTag = onPlan.get(guid);
-        if (planTag?.compact) assert.ok(planTag.text.split('\n').every((line) => textOf(tag).split('\n').includes(line)), `${section.name}: the tag of ${guid} says what the plan's compact tag says, and its name`);
-        else assert.equal(textOf(tag), planTag?.text, `${section.name}: the tag of ${guid} reads as it does on the plan`);
+        if (planTag?.compact) assert.ok(planTag.text.split('\n').every((line) => words(textOf(tag)).includes(line)), `${section.name}: the tag of ${guid} says what the plan's compact tag says, and its name`);
+        else assert.equal(words(textOf(tag)), words(planTag?.text ?? ''), `${section.name}: the tag of ${guid} reads as it does on the plan`);
         const ring = drawing.cutPolygons.filter((p) => p.ifcType === 'IfcSpace' && renderIdGlobalId(p.entityId) === guid).map((p) => p.polygon.outer).sort((a, b) => ringBounds(b).x1 - ringBounds(b).x0 - (ringBounds(a).x1 - ringBounds(a).x0))[0];
         // Inside the room's cut outline, or, with no clear place there, outside it with a leader that ends inside it.
         const led = tag.shape.type === 'text' ? tag.shape.leader : undefined;
@@ -185,6 +188,6 @@ describe('room tags on sections (#677), on AC20-FZK-Haus', { skip: planModelMiss
       return el ? { ...el, attribute: (n) => (n === 'LongName' || n === 'Name' ? 'Renamed room' : el.attribute(n)) } : null;
     }, 'en');
     assert.ok(renamed.some((d) => d.params.atype === ROOM_TYPE_ID), 'the section has room tags');
-    assert.ok(renamed.filter((d) => d.params.atype === ROOM_TYPE_ID).every((d) => textOf(d).includes('Renamed room')), 'every room tag reads the new name');
+    assert.ok(renamed.filter((d) => d.params.atype === ROOM_TYPE_ID).every((d) => words(textOf(d)).includes('Renamed room')), 'every room tag reads the new name');
   });
 });

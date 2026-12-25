@@ -9,7 +9,6 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { cleanup, render } from '@/test/render.js';
 import type { DraftEntity } from '@/drafting/types';
 import type { ProjectSheet, ProjectView } from '@/project/types';
-import { pastCropBoxes } from './detail-dimensions';
 import { SheetPaper } from './SheetPaper';
 
 /**
@@ -36,7 +35,7 @@ const sheet: ProjectSheet = { id: 's1', number: 'D-001', name: 'Details', create
 describe('a detail\'s dimensions on the sheet', () => {
   it('print past the crop, outside the viewport\'s clip, and the title stands clear of them; a drafted line stays clipped', () => {
     const drafts = [chain, line];
-    const ui = render(<SheetPaper sheet={sheet} projectName="House" content={() => ({ view: detail, drawing, drafts, drawingNumber: '1', markBoxes: pastCropBoxes(detail, drafts) })} layers={[{ id: 'l', name: 'Drafting', color: '#000', visible: true, locked: false } as never]} extraPatterns={[]} selectedViewportId={null} pxPerMm={1} />);
+    const ui = render(<SheetPaper sheet={sheet} projectName="House" content={() => ({ view: detail, drawing, drafts, drawingNumber: '1' })} layers={[{ id: 'l', name: 'Drafting', color: '#000', visible: true, locked: false } as never]} extraPatterns={[]} selectedViewportId={null} pxPerMm={1} />);
     const clipped = ui.querySelector('[data-viewport-id="vp"] > g[clip-path]');
     assert.ok(clipped, 'the viewport clips its drawing');
     const viewport = ui.querySelector('[data-viewport-id="vp"]')!;

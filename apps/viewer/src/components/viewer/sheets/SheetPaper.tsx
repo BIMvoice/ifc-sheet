@@ -65,6 +65,7 @@ import type { CivilLayout } from '@/civil/civil-drawings';
 import { useLiveSymbolContext, useSiteFrame } from '@/siteplan/site-frame';
 import { coordinateLabels } from '@/siteplan/site-symbols';
 import { useSheetLocale } from '@/project/units-and-numbers';
+import { useDraftPaperBoxes } from './draft-boxes';
 import { ViewportMarks, viewportMarkShapes, viewportTitleBox } from './ViewportMarks';
 import { keyPlanHighlight, viewportExtent, type Rect } from '@/siteplan/key-plan';
 import { KeyPlanHighlight, SiteOverlay } from '../siteplan/SiteGraphics';
@@ -187,6 +188,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   // The north arrow and scale bar the viewport asks for, the engine's shapes (`viewport-marks.ts`): the arrow in the drawing's corner, the bar on its title's line; a site plan's in a free spot clear of its plot and footprint (`site-marks.ts`, #430), as the PDF and DXF place them.
   const north = useSiteFrame().north;
   const sheetLocale = useSheetLocale();
+  const draftBoxes = useDraftPaperBoxes({ drafts, factor, toPaper: (p) => drawingToScreen(p, t, axis), clip, shows: (d) => !keyPlan && layerColor.get(d.layerId) !== null, pastCrop: (d) => printsPastCrop(view, d) });
   const siteLabels = content.site ? coordinateLabels(drafts, factor, t, axis, live, layerColor) : undefined;
   const titleText = keyPlan ? tr('site.keyPlan.label') : hasTrueScale(view) ? tr('sheets.viewportLabel', { name: view?.name ?? '?', scale: vp.scale }) : tr('sheets.viewportLabelNoScale', { name: view?.name ?? '?' });
   // The title stands under what is drawn and under the marks that stand there, as the engine's PDF places it (`viewTitleLayout`, `viewportTitleBox`).
@@ -204,7 +206,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
   );
   const whole = symbolsClipped(view) ? [] : overlays.filter((o) => o.layer === 'SYMBOLS');
   const overhangs = whole.flatMap((o) => symbolOverhangs(o.shapes.map((s) => { const f = flattenShape(s); return (f.closed ? [...f.pts, f.pts[0]] : f.pts).map((p) => drawingToScreen(p, t, axis)); }), { x: left, y: top, w: box.width, h: box.height }));
-  const markBoxes = [...(content.markBoxes ?? []).map((b) => paperBox(drawingToScreen(b.min, t, axis), drawingToScreen(b.max, t, axis))), ...overhangs];
+  const markBoxes = [...(content.markBoxes ?? []).map((b) => paperBox(drawingToScreen(b.min, t, axis), drawingToScreen(b.max, t, axis))), ...overhangs, ...draftBoxes];
   const draftNode = (e: DraftEntity) => {
     const color = layerColor.get(e.layerId);
     return color === null ? null : isGeometry(e.shape)

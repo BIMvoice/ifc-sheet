@@ -18,6 +18,7 @@ import { dimensionLayout } from './dimension-figure.js';
 import type { AnnotationShape, DraftEntity, Pt } from './draft-types.js';
 import { figureUp } from './figure-layout.js';
 import { openModel } from './headless.js';
+import { tableWidthEm } from './text-advance.js';
 import { textBlock } from './text-block.js';
 
 const BLOC = fileURLToPath(new URL('../../../apps/viewer/public/samples/bloc-p4.ifc', import.meta.url));
@@ -51,17 +52,29 @@ function printed(d: DraftEntity): { figure: Box; lines: Box[] } {
 // reversed and shuffled). On every plan the room at x 2.8 to 9.7 m gains its width, and its length line stands 0.25 m further in. On the
 // Etaj plans the 2.32 m width moves from the room at x 20 to 22.3 m to the one at x 0.35 to 2.67 m; on Parter the first has its length
 // instead, and the room at x 0.7 m gains its length. No figure lies on another. Before: Parter 158, each Etaj 156.
-const PLANS = { Parter: 160, 'Etaj 1': 157, 'Etaj 2': 157, 'Etaj 3': 157, 'Etaj 4': 157 };
+// Etaj 4 had 157 until room names moved off the roof's dashed outline (`moveOffLines`): the names of four bathrooms and a bedroom left
+// space for five room dimensions that did not fit before, and two others no longer fit.
+// Parter had 160 until a room's figure kept off the drawing's lines here as in the app: the 1.95 m depth of the bathroom at x 0.35 to 2.67 m,
+// whose figure would touch the wall finish, is not drawn.
+// Parter 159, Etaj 1 to 3 157 and Etaj 4 160 until the strings stopped measuring the plaster on the walls (`coats.ts`) and the length from
+// one balcony recess to another: 26 figures fewer on Parter, 23 on each Etaj, all outside the building.
+// Parter 133 and Etaj 1 to 3 134 until the tag of the east bedroom's window went outside its wall (`window-sides.ts`): its 4.43 m depth has space now.
+// Then 134, 135, 135, 135 and 137: the kitchens and a bedroom had no depth and the same bathroom had other dimensions on every floor, until a room's name could step aside (`room-labels.ts`).
+const PLANS = { Parter: 146, 'Etaj 1': 146, 'Etaj 2': 146, 'Etaj 3': 146, 'Etaj 4': 146 };
 
 describe.skipIf(missing !== null)('the dimension figures of the annotated plans of bloc-p4', () => {
   const plans = new Map<string, DraftEntity[]>();
+  const names = new Map<string, DraftEntity[]>();
   const plan = (name: string): DraftEntity[] => plans.get(name) ?? [];
 
   beforeAll(async () => {
     const model = await openModel(new Uint8Array(readFileSync(BLOC)));
     const set = generateDefaultSet(model, {})!;
     const done = await annotateSetHeadless({ model, set, choices: ALL_CHOICES });
-    for (const v of set.document.views) if (v.kind === 'plan') plans.set(v.name, done.all.filter((d) => d.viewId === v.id && d.shape.type === 'dimension'));
+    for (const v of set.document.views) if (v.kind === 'plan') {
+      plans.set(v.name, done.all.filter((d) => d.viewId === v.id && d.shape.type === 'dimension'));
+      names.set(v.name, done.all.filter((d) => d.viewId === v.id && d.params.atype === 'tagall-room'));
+    }
   }, 300_000);
 
   it.each(Object.entries(PLANS))('%s: no figure lies on another figure or on the line of another dimension', (name, count) => {
@@ -75,11 +88,61 @@ describe.skipIf(missing !== null)('the dimension figures of the annotated plans 
     expect(hits).toEqual([]);
   });
 
-  it('the strings of the recess stand inside those of the front, 8 mm apart on paper, and measure what they measured', () => {
+  it('the string of the recesses stands inside those of the front, at least 8 mm apart on paper, and measures each recess alone', () => {
     const of = (kind: string, face: string) => plan('Parter').filter((d) => String(d.params.dimAll).startsWith(`${kind}:0,1@${face}|`)).map((d) => d.shape as Dim);
-    const lines = ['-0.80', '0.02'].flatMap((face) => ['inner', 'middle', 'overall'].map((kind) => of(kind, face)[0].at.y.toFixed(2)));
-    expect(lines).toEqual(['1.20', '2.00', '2.80', '3.60', '4.40', '5.20']);
-    const [total] = of('overall', '-0.80');
-    expect(Math.abs(total.a.x - total.b.x)).toBeCloseTo(14.6, 6);
+    const lines = [of('inner', '-0.80'), ...['inner', 'middle', 'overall'].map((kind) => of(kind, '0.02'))].map((s) => s[0].at.y.toFixed(2));
+    // 1.20 until the strings stood beyond the balconies (`past-lines.ts`), which the first one ran across.
+    expect(lines).toEqual(['1.90', '2.70', '3.50', '4.30']);
+    // 14.60 from the first recess to the last ran past two kitchens and measured nothing: the front has the axes and the whole length.
+    expect([...of('middle', '-0.80'), ...of('overall', '-0.80')]).toEqual([]);
+    expect(of('overall', '0.02').map((d) => Math.abs(d.a.x - d.b.x).toFixed(2))).toEqual(['22.70']);
+  });
+
+  it('the same rooms carry the same dimensions on every floor, a kitchen its width and its depth', () => {
+    // By the two faces a room dimension runs between, which do not depend on the floor's own GlobalIds.
+    const rooms = (name: string) => plan(name).flatMap((d) => { const m = /^room:.*:([xy]\|.*)$/.exec(String(d.params.dimAll)); return m ? [m[1]] : []; }).sort();
+    // The lift's and the stairwell's rooms are the same on the ground floor too.
+    for (const name of Object.keys(PLANS)) expect(rooms(name), name).toEqual(rooms('Parter'));
+    expect(rooms('Parter').filter((r) => { const [dir, from, to] = r.split('|'); return dir === 'y' && Number(to) - Number(from) === 460; })).toHaveLength(4);
+  });
+
+  it('no line of a room dimension runs through the name of a room as the PDF prints it', () => {
+    const hits: string[] = [];
+    for (const [name, dims] of plans) for (const d of names.get(name) ?? []) {
+      const s = d.shape as Extract<AnnotationShape, { type: 'text' }>;
+      // The PDF's face runs up to 6 % wider than the table the engine measures by.
+      const rows = s.text.split('\n'), w = Math.max(...rows.map((r) => tableWidthEm(r))) * s.height * 1.06;
+      const text = { x0: s.p.x, x1: s.p.x + w, y0: s.p.y - s.height, y1: s.p.y };
+      for (const dim of dims.filter((x) => String(x.params.dimAll).startsWith('room:'))) {
+        const line = printed(dim).lines[2];
+        if (line.x1 > text.x0 && line.x0 < text.x1 && line.y1 > text.y0 && line.y0 < text.y1) hits.push(`${name}: ${line.what} through ${rows[0]}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('the lift, which both section lines cross, and the width of the entrance have paper behind them', () => {
+    const lift = (names.get('Parter') ?? []).find((d) => d.shape.type === 'text' && d.shape.text.startsWith('Lift'));
+    expect(lift?.shape).toMatchObject({ mask: true });
+    const masked = plan('Parter').filter((d) => (d.shape as Dim).mask).map((d) => printed(d).figure.what.split(' ')[0]);
+    expect(masked).toContain('1.00');
+    // Only what a line runs through: the figures beside the lines print as before.
+    expect(masked.length).toBeLessThan(10);
+  });
+
+  it.each(Object.keys(PLANS))('%s: no figure of a string stands in one column with another, and no leader crosses another', (name) => {
+    const strings = plan(name).filter((d) => !String(d.params.dimAll).startsWith('room:'));
+    const figures = strings.map((d) => printed(d).figure), hits: string[] = [];
+    // Side by side across the lines, closer than 0.8 of the text height: "0.23" beside "0.75" read as one column.
+    figures.forEach((f, i) => figures.slice(i + 1).forEach((g) => {
+      const near = 0.8 * (f.d.shape as Dim).height - 1e-6, upright = f.y1 - f.y0 > f.x1 - f.x0;
+      if (upright !== g.y1 - g.y0 > g.x1 - g.x0) return;
+      const [x, y] = upright ? [near, 0] : [0, near];
+      if (meet({ ...f, x0: f.x0 - x, x1: f.x1 + x, y0: f.y0 - y, y1: f.y1 + y }, g)) hits.push(`${f.what} beside ${g.what}`);
+    }));
+    const leaders = strings.flatMap((d) => dimensionLayout(d.shape as Dim, {}, { up: -1, right: 1 }).lines.slice(3));
+    const side = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    leaders.forEach((l, i) => leaders.slice(i + 1).forEach((m) => { if (side(l.a, l.b, m.a) * side(l.a, l.b, m.b) < 0 && side(m.a, m.b, l.a) * side(m.a, m.b, l.b) < 0) hits.push(`leaders cross at ${l.a.x.toFixed(2)}, ${l.a.y.toFixed(2)}`); }));
+    expect(hits).toEqual([]);
   });
 });

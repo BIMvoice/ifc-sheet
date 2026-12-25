@@ -15,6 +15,7 @@ import type { ProjectLevel } from '../document.js';
 import { ringBounds } from '../labels/label-geometry.js';
 import { makeDraft } from '../make-draft.js';
 import type { SheetLocale } from '../units-and-numbers.js';
+import { parapetAtTop, type ElementWords } from './parapet.js';
 import { planLevels, type LevelShape } from './plan.js';
 
 type Rect = { x0: number; y0: number; x1: number; y1: number };
@@ -23,7 +24,9 @@ export interface LevelAllInputs {
   /** What the view is: only a section or an elevation has level marks (a plan, or no view, gets a message). */
   kind: 'plan' | 'section' | 'elevation' | null;
   /** The model elements the view shows, by outline. */
-  elements: readonly { ring: readonly Pt[] }[];
+  elements: readonly { ring: readonly Pt[]; renderId?: number }[];
+  /** What the model says of an element, for the word at the top of the building (`parapetAtTop`); absent: the figure alone. */
+  describe?: (renderId: number) => ElementWords | null;
   levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'>[];
   /** The drafts already on the view. */
   existing: readonly DraftEntity[];
@@ -76,6 +79,7 @@ export function planLevelAll(inputs: LevelAllInputs): LevelAllResult {
     heightAt: inputs.heightAt,
     textHeight: at.textHeight,
     paperUnit: at.paperUnit,
+    parapet: parapetAtTop(inputs.elements.map((e, i) => ({ renderId: e.renderId, top: rings[i].y1 })), bounds.y1, inputs.describe),
     ...(inputs.widthOf ? { widthOf: inputs.widthOf } : {}),
     ...(inputs.screenRight ? { screenRight: inputs.screenRight } : {}),
     ...(inputs.locale ? { locale: inputs.locale } : {}),

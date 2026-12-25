@@ -14,7 +14,7 @@
 
 import type { DraftEntity, EntityShape } from '../draft-types.js';
 import { tagAllDrafts, type TagAllDrafts } from './plan.js';
-import { seenMarkDrafts } from './seen-marks.js';
+import { seenMarkDrafts, seenOpenings } from './seen-marks.js';
 import type { TagAllSummary } from './types.js';
 
 export type TagAllInputs = TagAllDrafts & {
@@ -52,6 +52,7 @@ export function planTagAll(inputs: TagAllInputs): TagAllResult {
   const { drafts, summary } = tagAllDrafts({
     ...inputs,
     targets: onPlan ? inputs.targets : [],
+    ...(onPlan ? {} : { openings: seenOpenings(inputs.targets, inputs.cutElements).map((t) => t.ring) }),
     parts: onPlan ? inputs.parts : { doors: false, windows: false, rooms: inputs.parts?.rooms ?? true },
     obstacles: onPlan ? inputs.obstacles : [],
   });

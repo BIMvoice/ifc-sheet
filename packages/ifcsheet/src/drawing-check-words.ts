@@ -11,6 +11,7 @@ import type { DrawingFault, DrawingFaultItem, DrawingFaultKind } from './drawing
 const EN: Record<DrawingFaultKind, string> = {
   'text-over-text': '{a} is printed over {b}.',
   'text-over-dimension-line': '{a} is printed over a line of another dimension.',
+  'text-over-level-line': '{a} is printed over the line of a level mark.',
   'text-over-cut': '{a} is printed over the outline of a cut face.',
   'over-neighbour-drawing': '{a} is printed over the drawing of another view.',
   'outside-frame': '{a} is printed outside the frame of the sheet.',
@@ -23,6 +24,7 @@ const EN: Record<DrawingFaultKind, string> = {
 const RO: Record<DrawingFaultKind, string> = {
   'text-over-text': '{a} este tipărit peste {b}.',
   'text-over-dimension-line': '{a} este tipărit peste o linie a altei cote.',
+  'text-over-level-line': '{a} este tipărit peste linia unui semn de nivel.',
   'text-over-cut': '{a} este tipărit peste conturul unei fețe tăiate.',
   'over-neighbour-drawing': '{a} este tipărit peste desenul altei vederi.',
   'outside-frame': '{a} este tipărit în afara chenarului planșei.',

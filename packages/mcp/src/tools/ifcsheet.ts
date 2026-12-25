@@ -137,6 +137,7 @@ export const ifcsheetGenerateSet: Tool = {
       model_id: { type: 'string', description: 'The model_id returned by ifcsheet_open_model. Give this or ifc_base64.' },
       ifc_base64: { type: 'string', description: 'The .ifc file\'s bytes, base64: opens the model and lays out its set in this one call (the way to use the hosted endpoint, which keeps nothing between requests). Give this or model_id.' },
       name: { type: 'string', description: 'Project name printed in the title blocks. Default: the model\'s project name.' },
+      drawings_per_sheet: { enum: ['two', 'fit'], description: 'How many drawings a sheet holds: "two" (default), or "fit", as many as stand clear of each other at the same scale with room for their annotation, on paper up to A1.' },
     },
     additionalProperties: false,
   },
@@ -146,7 +147,7 @@ export const ifcsheetGenerateSet: Tool = {
     }
     const entry = input.ifc_base64 !== undefined ? await openEntry(input, ctx) : getSheetModel(ctx, input.model_id as string);
     const { generateDefaultSet, nothingToDraw, setStartNotes } = await import('@bimvoice/ifcsheet');
-    const set = generateDefaultSet(entry.model, typeof input.name === 'string' ? { name: input.name } : {});
+    const set = generateDefaultSet(entry.model, { ...(typeof input.name === 'string' ? { name: input.name } : {}), ...(input.drawings_per_sheet === 'fit' ? { perSheet: 'fit' } : {}) });
     if (!set) {
       throw new ToolExecutionError({
         code: ToolErrorCode.UNSUPPORTED_OPERATION,
