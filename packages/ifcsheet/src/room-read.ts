@@ -16,6 +16,7 @@ import type { MeshData } from '@ifc-lite/geometry';
 import { extractAllEntityAttributes, extractProjectUnits, extractQuantitiesOnDemand, ProjectUnits, type IfcDataStore } from '@ifc-lite/parser';
 import { meshFootprintArea, meshFootprintPerimeter, roomArea, spaceRole, type SpaceRole } from './room-areas.js';
 import type { RoomRecord, ScheduleLevelInfo } from './room-schedule.js';
+import { namedStorey } from './view-defaults.js';
 
 export interface RoomsRead {
   levels: ScheduleLevelInfo[];
@@ -55,7 +56,10 @@ export function readRooms(ds: IfcDataStore, meshes: readonly MeshData[] = []): R
   const empty: RoomsRead = { levels: [], rooms: [], leftOut: { external: 0, gfa: 0, parents: 0 } };
   if (!hierarchy) return empty;
   const storeyIds = [...hierarchy.byStorey.keys()];
-  const levels = storeyIds.map((id): ScheduleLevelInfo => ({ name: ds.entities.getName(id) || `Storey #${id}`, elevation: hierarchy.storeyElevations.get(id) ?? null }));
+  const levels = storeyIds.map((id): ScheduleLevelInfo => {
+    const elevation = hierarchy.storeyElevations.get(id);
+    return { name: namedStorey(ds.entities.getName(id), elevation ?? 0).name, elevation: elevation ?? null };
+  });
   const scale = areaScaleOf(ds.source?.length > 0 ? extractProjectUnits(ds.source, ds.entityIndex) : ProjectUnits.empty());
   const meshesOf = new Map<number, MeshData[]>();
   const spaces = spacesUnder(hierarchy.project, null);

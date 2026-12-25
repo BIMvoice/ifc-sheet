@@ -18,5 +18,5 @@ export const sheetStatusEn = {
   'sheetStatus.own': 'Other…',
   'sheetStatus.ownText': 'Status text',
   'sheetStatus.inList': 'Status',
-  'sheetStatus.hint': 'Printed beside the title block, on screen and in every file, and on the PDF\'s drawing list. It stays until you change it.',
+  'sheetStatus.hint': 'Printed beside the title block, on screen and in every file, and in the drawing list. It stays until you change it.',
 } as const satisfies Record<string, TranslationValue>;

@@ -30,7 +30,7 @@ export interface IssueInput {
   listFirst: boolean;
   /** What the scale column says of a sheet with several scales (translated by the caller). */
   asIndicated?: string;
-  /** The status every sheet prints (`ProjectDocument.sheetStatus`): the PDF's drawing list page says it too. */
+  /** The status every sheet prints (`ProjectDocument.sheetStatus`): the drawing list and the record of the issue say it too. */
   status?: string;
 }
 
@@ -102,7 +102,7 @@ export function planIssue(
 /** The record kept with the project. */
 export function issueRecord(plan: IssuePlan, id: string, createdAt: number, model?: IssuedModel): ProjectIssue {
   const changes = changeRecord(plan.changes);
-  return { id, name: plan.name, date: plan.date, createdAt, sheets: plan.sheets.map((s) => s.row), ...(changes ? { changes } : {}), ...(model ? { model } : {}) };
+  return { id, name: plan.name, date: plan.date, createdAt, sheets: plan.sheets.map((s) => s.row), ...(plan.status ? { status: plan.status } : {}), ...(changes ? { changes } : {}), ...(model ? { model } : {}) };
 }
 
 /** The number in a default issue name (`Issue 3`, `Emitere 3`), read against the template of every language; null for a name typed by hand. */

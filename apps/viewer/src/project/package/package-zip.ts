@@ -52,15 +52,23 @@ export function setZipWorkerFactoryForTests(factory: (() => ZipWorker) | null): 
   return () => { makeWorker = before; };
 }
 
+/** How long the worker may take: far more than a slow computer needs (1.4 s for 56 MB on ours), so only a worker that will never answer runs out. */
+export const zipTimeLimitMs = (files: PackageFiles): number => {
+  let bytes = 0;
+  for (const part of files.values()) bytes += part.byteLength;
+  return 30_000 + Math.ceil(bytes / 1e6) * 500;
+};
+
 /**
  * The same bytes as {@link zipPackage}, made in a worker so the page stays
  * responsive. Where no worker can run (Node, where the tests drive this), or
- * the worker fails, it zips here: a recovery copy that blocks for a moment is
- * better than none.
+ * the worker fails or does not answer in time, it zips here: a recovery copy
+ * that blocks for a moment is better than none, and the next copy waits for
+ * this one to end.
  */
 export function zipPackageOffThread(files: PackageFiles): Promise<Uint8Array> {
   if (!makeWorker) return Promise.resolve(zipPackage(files));
-  return new Promise<Uint8Array>((resolve) => {
+  return new Promise<Uint8Array>((resolve, reject) => {
     let worker: ZipWorker;
     try {
       worker = makeWorker!();
@@ -70,14 +78,24 @@ export function zipPackageOffThread(files: PackageFiles): Promise<Uint8Array> {
       return;
     }
     const finish = (fallback: boolean, bytes?: Uint8Array, why?: unknown) => {
+      clearTimeout(limit);
       worker.onmessage = null;
       worker.onerror = null;
       worker.terminate();
       if (fallback) console.warn('[project] zip worker failed, zipping on the page', why);
-      resolve(bytes ?? zipPackage(files));
+      try {
+        resolve(bytes ?? zipPackage(files));
+      } catch (err) {
+        reject(err); // thrown in a callback, it would reach nobody and the copy would never end
+      }
     };
+    const limit = setTimeout(() => finish(true, undefined, 'no answer in time'), zipTimeLimitMs(files));
     worker.onmessage = ({ data }) => ('bytes' in data ? finish(false, data.bytes) : finish(true, undefined, data.error));
     worker.onerror = (event) => finish(true, undefined, event.message);
-    worker.postMessage({ entries: [...files] });
+    try {
+      worker.postMessage({ entries: [...files] });
+    } catch (err) {
+      finish(true, undefined, err); // no memory for the worker's copy of the model
+    }
   });
 }

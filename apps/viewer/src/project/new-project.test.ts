@@ -6,6 +6,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { withNameLanguage } from '@bimvoice/ifcsheet/names';
 import { defaultNewProjectSpec, generateLevels, newProjectFile, validateNewProject } from './new-project.js';
 
 describe('generateLevels', () => {
@@ -16,6 +17,15 @@ describe('generateLevels', () => {
       { name: 'Ground Floor', elevation: 0 },
       { name: 'Basement 1', elevation: -3.2 },
     ]);
+  });
+});
+
+describe('a new project in Romanian', () => {
+  it('names its levels, site and building in Romanian', () => {
+    const { spec, levels } = withNameLanguage('ro', () => ({ spec: defaultNewProjectSpec(), levels: generateLevels(2, 1, 3) }));
+    assert.deepEqual([spec.projectName, spec.siteName, spec.buildingName], ['Proiect nou', 'Teren', 'Clădire']);
+    assert.deepEqual(levels.map((l) => l.name), ['Etaj 1', 'Parter', 'Subsol 1']);
+    assert.deepEqual(spec.levels.map((l) => l.name), ['Etaj 1', 'Parter']);
   });
 });
 

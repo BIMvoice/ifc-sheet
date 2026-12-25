@@ -6,6 +6,6 @@
 
 export {
   DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, LEVEL_MATCH_TOLERANCE_M, NEXT_FLOOR_CLEARANCE_M, defaultPlanCutHeight, defaultViews, elevationName, isPlanOf, levelFloorY, levelsFromStoreys,
-  levelsWithoutPlan, planDepthBelowCut, planViewFor, resolveLevel, resolvePlanLevel, sameElevation, sameLevel, syncDefaultViews, uniqueViewName, freshProjectId,
+  levelsWithoutPlan, namedStorey, planDepthBelowCut, planViewFor, resolveLevel, resolvePlanLevel, sameElevation, sameLevel, syncDefaultViews, uniqueViewName, freshProjectId,
 } from '@bimvoice/ifcsheet';
 export type { StoreyBuilding, StoreyInput } from '@bimvoice/ifcsheet';

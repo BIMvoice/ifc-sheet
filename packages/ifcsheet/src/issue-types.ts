@@ -31,6 +31,8 @@ export interface ProjectIssue {
   date: string;
   createdAt: number;
   sheets: IssuedSheet[];
+  /** The status the sheets printed (`ProjectDocument.sheetStatus`). Absent when they printed none, and in records from before it was kept. */
+  status?: string;
   /** What differed from the issue before it, as it was when this one went out. Absent for a first issue and when that issue could not be compared. */
   changes?: IssueChangeRecord;
   /** The model as issued (`issue/model-state.ts`). Absent when no model was loaded, and in records from before it was kept: model changes since such an issue cannot be listed. */

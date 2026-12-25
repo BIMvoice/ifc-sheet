@@ -22,7 +22,7 @@ const dimension = (id: string, viewId: string): DraftEntity => ({ id, viewId, la
 const documents = [{ id: 'v1', createdAt: 1 }, { id: 'v2', createdAt: 1 }, { id: 'v3', createdAt: 1 }];
 const sources = (drafts: DraftEntity[] = [], revisions: never[] | { id: string; code: string; date: string; description: string; by: string }[] = []) => ({ documents, drafts, views: [], sheets: [], revisions });
 const input = { name: 'Issue', date: '2026-10-25', listFirst: true };
-const labels = { title: 'Drawing list', issue: 'Issue', date: 'Date', sheet: 'Sheet', sheetTitle: 'Title', scale: 'Scale', paper: 'Paper', revision: 'Revision', landscape: 'landscape', portrait: 'portrait', drawingList: 'drawing list' };
+const labels = { title: 'Drawing list', issue: 'Issue', date: 'Date', sheet: 'Sheet', sheetTitle: 'Title', scale: 'Scale', paper: 'Paper', revision: 'Revision', landscape: 'landscape', portrait: 'portrait', drawingList: 'drawing list', status: 'Status' };
 const change = { change: 'Change', new: 'New', changed: 'Changed', removed: 'Removed' };
 const SET = [sheet('s1', 'A-101', 'v1'), sheet('s2', 'A-102', 'v2'), sheet('s3', 'A-103', 'v3')];
 
