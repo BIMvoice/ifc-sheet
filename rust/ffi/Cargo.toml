@@ -27,7 +27,7 @@ mimalloc = ["dep:mimalloc"]
 # Native global allocator (see the `mimalloc` feature). Optional so a consumer
 # can opt back out with `--no-default-features`. Never reaches wasm (this crate
 # is a native cdylib only).
-mimalloc = { version = "0.1", optional = true }
+mimalloc = { version = "3.7", optional = true }
 # Carry an explicit `version` alongside `path` so the crate is publishable to
 # crates.io: `cargo publish` strips the path and keeps the version requirement.
 # A path-only dep fails publish ("dependency does not specify a version").
