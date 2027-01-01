@@ -12,7 +12,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Drawing2D, DrawingLine, DrawingPolygon } from '@ifc-lite/drawing-2d';
 import { IfcParser, type IfcDataStore } from '@ifc-lite/parser';
-import { boundsKept, disciplineOmits, drawingWithout } from './discipline-plan.js';
+import { boundsKept, disciplineOmits, drawingWithout, factsOf } from './discipline-plan.js';
 import { storeFactsReader } from './discipline-store-facts.js';
 import type { DisciplineId, PlanProjectView } from './document.js';
 
@@ -66,6 +66,20 @@ describe('the facts of a parsed file, asked by a discipline plan', () => {
     const upper = { name: 'Level 2', elevation: 3, storeyGlobalIds: [] };
     const other = disciplineOmits({ ...planOf('structural'), level: upper }, [LEVEL, upper], storeFactsReader(store))!;
     expect(other(20)).toBe(true);
+  });
+
+  it('reads no property sets of what its storey or its class already leaves out: that is most of a large model', () => {
+    const upper = { name: 'Level 2', elevation: 3, storeyGlobalIds: [] };
+    const read: string[] = [];
+    const facts = (className: string, storey: number) => factsOf({
+      className: () => className, attribute: () => '', typePropertySets: () => [],
+      propertySets: () => { read.push(`${className} ${storey}`); return []; },
+    }, storey, '', null);
+    const elements = [facts('IfcWall', 0), facts('IfcWall', 3), facts('IfcColumn', 3), facts('IfcDoor', 3)];
+    const other = disciplineOmits({ ...planOf('structural'), level: upper }, [LEVEL, upper], (id) => elements[id])!;
+    expect(elements.map((_e, id) => other(id))).toEqual([true, true, false, true]);
+    other(1);
+    expect(read).toEqual(['IfcWall 3', 'IfcColumn 3']);
   });
 
   it('a roof plan keeps the roof slab and the window in its opening, and leaves the walls out', () => {

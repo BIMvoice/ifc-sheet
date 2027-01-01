@@ -44,6 +44,11 @@ export interface GeneratorOptions extends ExteriorViewOptions {
    * can sit behind other geometry and must print dashed.
    */
   extraLines?: DrawingLine[];
+  /**
+   * Express ids of elements that are cut and projected as the rest but hide nothing: neither their bodies nor their cut
+   * faces occlude a line. For a caller that leaves them out of the finished drawing (a discipline plan).
+   */
+  seeThrough?: readonly number[];
   /** Progress callback */
   onProgress?: (stage: string, progress: number) => void;
   /**

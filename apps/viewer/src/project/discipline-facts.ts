@@ -10,7 +10,7 @@
  */
 
 import { RelationshipType } from '@ifc-lite/data';
-import { disciplineOmits, readDisciplineFacts, rememberedFacts, type DisciplineFacts, type FactsSource } from '@bimvoice/ifcsheet';
+import { disciplineOmits, leftOutIds, readDisciplineFacts, rememberedFacts, type DisciplineFacts, type FactsSource } from '@bimvoice/ifcsheet';
 import { labelElementOf } from '@/labels/label-element';
 import { useViewerStore } from '@/store';
 import { useProjectStore } from './project-store';
@@ -62,6 +62,14 @@ export function hostOfFilling(renderId: number): { renderId: number; className: 
   if (host === undefined) return null;
   // A model's renderer ids are its express ids moved by one offset.
   return { renderId: renderId - ref.expressId + host, className: source.element(host)?.className() ?? '' };
+}
+
+const NONE: readonly number[] = [];
+
+/** The elements of `meshes` a discipline plan leaves out, by renderer id: they hide nothing in it (the generator's `seeThrough`). Empty for any other view. */
+export function disciplineLeftOut(view: ProjectView | undefined, meshes: readonly { expressId: number }[] | undefined): readonly number[] {
+  const omits = disciplineOmits(view, useProjectStore.getState().levels, factsReader());
+  return omits && meshes ? leftOutIds(meshes, omits) : NONE;
 }
 
 /**

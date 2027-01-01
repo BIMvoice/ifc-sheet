@@ -31,7 +31,7 @@ import { predefinedTypeReader } from './terrain.js';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
-import { disciplineOmits, drawingWithout } from './discipline-plan.js';
+import { disciplineOmits, drawingWithout, leftOutIds } from './discipline-plan.js';
 import type { DisciplineFacts } from './discipline-rule.js';
 import { storeFactsReader } from './discipline-store-facts.js';
 import { drawnBoundsOf, type DrawnBounds } from './plan-slots.js';
@@ -209,9 +209,11 @@ export async function generateViewDrawings(
         const viewSite = view.kind === 'plan' ? meshesOfView(site, view.graphics, containers) : [];
         const cutFrom = grounded ? [...viewMeshes, ...viewTerrain] : viewSite.length > 0 ? inElementOrder([...viewMeshes, ...viewSite]) : viewMeshes;
         const outlineProvider = cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined;
+        // A discipline plan draws only what its discipline keeps: the rest is cut too, so the plan keeps its place, but hides nothing.
+        const omits = disciplineOmits(view, levels, factsOf);
         const cutDrawing = await generator.generate(cutFrom, config, {
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
-          outlineProvider,
+          outlineProvider, seeThrough: leftOutIds(cutFrom, omits),
         });
         // A roof above the cut is drawn by its whole footprint and without its framing, as the app draws it (`roof-framing.ts`).
         const raw = view.kind === 'plan' ? drawingWithOverheadRoof(cutDrawing, viewMeshes, config.plane, isRoof ?? roofTest(dataStore), outlineProvider) : cutDrawing;
@@ -225,8 +227,7 @@ export async function generateViewDrawings(
         const kept = viewShowsHidden(view) ? generated : { ...generated, lines: generated.lines.filter((l) => !leftOutWithoutHidden(l)) };
         // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
         const whole = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
-        // A discipline plan draws only what its discipline keeps, taken from the finished plan as the app takes it (`viewOmits`).
-        const omits = disciplineOmits(view, levels, factsOf);
+        // What the discipline leaves out is taken from the finished plan, as the app takes it (`viewOmits`).
         if (omits) wholes?.set(view.id, drawnBoundsOf(whole));
         const drawing = omits ? drawingWithout(whole, omits) : whole;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
