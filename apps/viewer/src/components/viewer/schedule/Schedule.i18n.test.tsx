@@ -103,7 +103,13 @@ function visibleStrings(container: HTMLElement): Set<string> {
   // document so a Tooltip nested inside an already-open portal still gets
   // its trigger focused.
   for (const el of document.body.querySelectorAll<HTMLElement>('button, input, [tabindex]')) {
-    act(() => el.focus());
+    // Focus arrives by Tab, as it does for a keyboard user. Radix Tooltip 1.5.2
+    // leaves a tooltip closed when a script moves the focus after a pointer
+    // press, and a press is how the popovers here are opened.
+    act(() => {
+      document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      el.focus();
+    });
     addReadable(document.body, out);
     act(() => el.blur());
   }
