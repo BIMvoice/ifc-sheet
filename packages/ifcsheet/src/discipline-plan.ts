@@ -13,6 +13,8 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { disciplineKeeps, type DisciplineModel, type DisciplineFacts } from './discipline-rule.js';
 import type { PlanProjectView, ProjectLevel, ProjectView } from './document.js';
 import type { LabelElement } from './labels/label-resolve.js';
+import { elementShown } from './element-graphics.js';
+import { drawnBySymbol } from './plan-openings.js';
 import { resolvePlanLevel } from './view-defaults.js';
 
 /** What the facts are read from of an element: a `LabelElement`, or as much of one. */
@@ -70,6 +72,12 @@ export function factsOf(el: FactsElement, storeyElevation: number | null, aggreg
   };
 }
 
+/** The element whose opening `id` fills (a door's or a window's wall, a skylight's roof); undefined when the model names none. */
+export function hostOfFilling(source: Pick<FactsSource, 'relatingOf'>, id: number): number | undefined {
+  const opening = source.relatingOf(id, RelationshipType.FillsElement);
+  return opening === undefined ? undefined : source.relatingOf(opening, RelationshipType.VoidsElement);
+}
+
 /** The facts of the element `id` of `source`; null for an id that is no element of it. */
 export function readDisciplineFacts(source: FactsSource, id: number): DisciplineFacts | null {
   let at = id;
@@ -82,9 +90,7 @@ export function readDisciplineFacts(source: FactsSource, id: number): Discipline
     el = source.element(at);
   }
   if (!el) return null;
-  // The element an opening cuts, for what fills one (a window in a roof).
-  const opening = source.relatingOf(at, RelationshipType.FillsElement);
-  const hostId = opening === undefined ? undefined : source.relatingOf(opening, RelationshipType.VoidsElement);
+  const hostId = hostOfFilling(source, at);
   const host = hostId === undefined ? null : source.element(hostId);
   const aggregateEl = aggregate === undefined ? null : source.element(aggregate);
   return factsOf(el, source.storeyElevationOf(at), aggregateEl?.className() ?? '', host && { className: host.className(), predefinedType: host.attribute('PredefinedType') });
@@ -124,6 +130,39 @@ export function disciplineOmits(view: ProjectView | undefined, levels: readonly 
  */
 export function leftOutIds(meshes: readonly { expressId: number }[], omits: ((entityId: number) => boolean) | undefined): number[] {
   return omits ? [...new Set(meshes.map((m) => m.expressId))].filter(omits) : [];
+}
+
+/** Whether a view draws an element, by its id in the drawing and its class. */
+export type DrawsElement = (id: number, ifcType: string | undefined) => boolean;
+
+/** What a discipline plan is painted with: what its discipline keeps (`omits`) less what the view hides by category or one by one. What tags, labels and dimensions the plan reads this. */
+export function disciplineDrawn(view: ProjectView, omits: Omits | undefined, guidOf: (id: number) => string | null | undefined): DrawsElement {
+  const known = new Map<number, boolean>();
+  return (id, ifcType) => {
+    let draws = known.get(id);
+    if (draws === undefined) known.set(id, (draws = !omits?.(id, ifcType) && elementShown(view.graphics, guidOf(id), ifcType)));
+    return draws;
+  };
+}
+
+/**
+ * What DIMALL reads of a discipline plan: what it draws, and the doors and windows of the walls it draws. The plan shows the gap
+ * such a door or window leaves in its wall, and DIMALL measures the wall's ends there and closes the building's outline across it;
+ * without them a wall with openings is separate pieces and gets no dimension. One whose model names no wall is kept: DIMALL
+ * reads it only when it fills a gap between drawn walls.
+ */
+export function disciplineMeasured(draws: DrawsElement, hostOf: (id: number) => { id: number; className: string } | null): DrawsElement {
+  return (id, ifcType) => {
+    if (!drawnBySymbol(ifcType)) return draws(id, ifcType);
+    const host = hostOf(id);
+    return host === null || draws(host.id, host.className);
+  };
+}
+
+/** `drawing` with only the elements `draws` keeps. */
+export function drawingWith(drawing: Drawing2D, draws: DrawsElement): Drawing2D {
+  const kept = (e: { entityId: number; ifcType?: string }) => draws(e.entityId, e.ifcType);
+  return { ...drawing, cutPolygons: drawing.cutPolygons.filter(kept), projectionPolygons: drawing.projectionPolygons.filter(kept), lines: drawing.lines.filter(kept) };
 }
 
 type Omits = (entityId: number, ifcType: string | undefined) => boolean;

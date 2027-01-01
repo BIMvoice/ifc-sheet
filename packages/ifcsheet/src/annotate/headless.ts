@@ -42,6 +42,8 @@ import type { OpenedModel } from '../model.js';
 import { storeyFloorsOf } from '../plan-projection.js';
 import type { SheetAnnotations } from '../sheet-annotations.js';
 import { paperUnitFor, styledParamsIn, styleBookOf } from '../style-fit.js';
+import { drawingWith } from '../discipline-plan.js';
+import { disciplineReader } from '../discipline-store-facts.js';
 import { containerIndexOf, meshesOfView } from '../container-index.js';
 import { roomsOfCut } from '../tagall/cut-rooms.js';
 import { roomsOfPlan } from '../tagall/rooms.js';
@@ -152,8 +154,11 @@ function elementReader(dataStore: NonNullable<AnnotateModel['dataStore']>, rende
   };
 }
 
-/** What the commands read from a view of `model`: its drawing's parts and elements, the plan's rooms, the labels of the elements. */
-export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document' | 'levels'>, existing: readonly DraftEntity[], joinery: HeadlessAnnotateInput['joinery'], tagAllTypes?: HeadlessAnnotateInput['tagAllTypes'], modelName?: string): AnnotateReaders<HeadlessView, Drawing2D> {
+/**
+ * What the commands read from a view of `model`: its drawing's parts and elements, the plan's rooms, the labels of the elements.
+ * `wholes`: each discipline plan before its elements were left out (`generateViewDrawings`), where DIMALL finds the openings of its walls.
+ */
+export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document' | 'levels'>, existing: readonly DraftEntity[], joinery: HeadlessAnnotateInput['joinery'], tagAllTypes?: HeadlessAnnotateInput['tagAllTypes'], modelName?: string, wholes?: ReadonlyMap<string, Drawing2D>): AnnotateReaders<HeadlessView, Drawing2D> {
   const book = styleBookOf(undefined, undefined);
   const current = { textStyle: DEFAULT_TEXT_STYLE.id, dimStyle: DEFAULT_DIM_STYLE.id };
   const ds = model.dataStore;
@@ -199,9 +204,19 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     obstacleMemo.set(c.view.id, boxes);
     return boxes;
   };
+  const disciplines = ds ? disciplineReader(ds, set.levels, guidOf) : undefined;
   const roomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => {
     const plan = plans.get(c.view.id);
-    return plan && ds ? roomsOfPlan(plan, set.levels, { meshes: [...meshesOfView(model.meshes, viewOf(c), containers)] }, guidOf, c.drawing.config.plane) : [];
+    if (!plan || !ds) return [];
+    const draws = disciplines?.draws(plan);
+    const rooms = roomsOfPlan(plan, set.levels, { meshes: [...meshesOfView(model.meshes, viewOf(c), containers)] }, guidOf, c.drawing.config.plane);
+    return draws ? rooms.filter((r) => draws(r.renderId, 'IfcSpace')) : rooms;
+  };
+  // A discipline plan is read as it is painted (`disciplineDrawn`), and its walls with the doors and windows in them (`disciplineMeasured`), as the app's `viewInputs` reads them.
+  const measuredOf = (c: ReadCall<HeadlessView, Drawing2D>): Drawing2D => {
+    const whole = wholes?.get(c.view.id), plan = plans.get(c.view.id);
+    const measures = whole && plan ? disciplines?.measures(plan) : undefined;
+    return whole && measures ? drawingWith(whole, measures) : c.drawing;
   };
   // A section or an elevation tags the rooms its plane cuts, as the app's `viewInputs` reads them (#677).
   const tagRoomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => (c.view.kind === 'plan' ? roomsOf(c) : roomsOfCut(c.drawing.config.plane, c.drawing, [...meshesOfView(model.meshes, viewOf(c), containers)], guidOf));
@@ -218,7 +233,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   return {
     draftsOf: (view) => existing.filter((d) => d.viewId === view.id),
     dimall: (c) => ({
-      ...placement(c), placed: c.placed, parts: planParts(c.drawing, meshesOfView(model.buildingMeshes, viewOf(c), containers), { detail: !!detailViewOf(c) || c.view.kind === 'section' }), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
+      ...placement(c), placed: c.placed, parts: planParts(measuredOf(c), meshesOfView(model.buildingMeshes, viewOf(c), containers), { detail: !!detailViewOf(c) || c.view.kind === 'section' }), rooms: roomsOf(c), obstacles: obstaclesOf(c), newId: c.newId, book, locale: c.locale,
       firstMm: undefined, settings: { textHeight: placement(c).textHeight, textStyle: current.textStyle, dimStyle: current.dimStyle },
       reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       // A detail is dimensioned through what its cut passes through (`planDetailDimAll`): the crop, and on a section or elevation the floors.
@@ -281,11 +296,12 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const ids = new Set(all.map((v) => v.id));
   const beside = new Set(set.document.sheets.filter((s) => s.viewports?.some((vp) => ids.has(vp.viewId))).flatMap((s) => (s.viewports ?? []).map((vp) => vp.viewId)));
   const drawn = set.document.views.filter((v) => ids.has(v.id) || beside.has(v.id));
+  const wholes = new Map<string, Drawing2D>();
   const drawings = model.extent && views.length > 0
-    ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore, undefined, siteMeshesOf(model.meshes))
+    ? await generateViewDrawings(drawn, model.buildingMeshes, set.levels, model.extent, undefined, undefined, storeyFloorsOf(model.buildingMeshes, model.dataStore?.spatialHierarchy), terrainMeshesOf(model.meshes, model.dataStore), model.dataStore, undefined, siteMeshesOf(model.meshes), undefined, (view, whole) => wholes.set(view.id, whole))
     : new Map<string, Drawing2D>();
   const result = await annotateViews<HeadlessView, Drawing2D>({
-    views, choices, ...(input.tagParts || input.labelPreset ? { presets: { ...(input.tagParts ? { tagParts: input.tagParts } : {}), ...(input.labelPreset ? { labelPreset: input.labelPreset } : {}) } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes, input.modelName),
+    views, choices, ...(input.tagParts || input.labelPreset ? { presets: { ...(input.tagParts ? { tagParts: input.tagParts } : {}), ...(input.labelPreset ? { labelPreset: input.labelPreset } : {}) } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes, input.modelName, wholes),
     drawingOf: async (view) => {
       const drawing = drawings.get(view.id);
       return drawing ? { drawing } : { drawing: null, error: 'the view has nothing to draw' };

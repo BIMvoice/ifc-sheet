@@ -9,8 +9,7 @@
  * provider, so an edited LoadBearing reads as it will export). And the view's omit predicate that `styledDrawing` takes.
  */
 
-import { RelationshipType } from '@ifc-lite/data';
-import { disciplineOmits, leftOutIds, readDisciplineFacts, rememberedFacts, type DisciplineFacts, type FactsSource } from '@bimvoice/ifcsheet';
+import { disciplineOmits, hostOfFilling as hostIn, leftOutIds, readDisciplineFacts, rememberedFacts, type DisciplineFacts, type FactsSource } from '@bimvoice/ifcsheet';
 import { labelElementOf } from '@/labels/label-element';
 import { useViewerStore } from '@/store';
 import { useProjectStore } from './project-store';
@@ -53,15 +52,14 @@ function factsReader(): (renderId: number) => DisciplineFacts | null {
 }
 
 /** The element whose opening the drawn element `renderId` fills (a door's or window's wall, a skylight's roof), by renderer id, with its class; null when the model names none. */
-export function hostOfFilling(renderId: number): { renderId: number; className: string } | null {
+export function hostOfFilling(renderId: number): { id: number; className: string } | null {
   const ref = useViewerStore.getState().resolveGlobalIdFromModels(renderId);
   if (!ref) return null;
   const source = sessionSource(ref.modelId);
-  const opening = source.relatingOf(ref.expressId, RelationshipType.FillsElement);
-  const host = opening === undefined ? undefined : source.relatingOf(opening, RelationshipType.VoidsElement);
+  const host = hostIn(source, ref.expressId);
   if (host === undefined) return null;
   // A model's renderer ids are its express ids moved by one offset.
-  return { renderId: renderId - ref.expressId + host, className: source.element(host)?.className() ?? '' };
+  return { id: renderId - ref.expressId + host, className: source.element(host)?.className() ?? '' };
 }
 
 const NONE: readonly number[] = [];
