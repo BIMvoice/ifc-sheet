@@ -14,7 +14,7 @@ import { field } from './BlockEditor.parts';
 
 /** The source selection affects new insertions; each inserted path keeps its own source (#6485). */
 export function FieldPicker({ bindings, onInsert }: { bindings: BindingContext; onInsert: (path: string) => void }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [modelId, setModelId] = useState('');
   const selected = useViewerStore((s) => s.selectedEntityIds);
   const source = bindings.models.find((model) => model.id === modelId);
@@ -26,7 +26,7 @@ export function FieldPicker({ bindings, onInsert }: { bindings: BindingContext; 
   const ambiguous = source !== undefined && (nameCounts.get(source.name) ?? 0) > 1;
   const options = useMemo(() => {
     const context = source ? { ...bindings, models: [source], activeModelId: source.id } : bindings;
-    const options = [...FIELD_SUGGESTIONS];
+    const options = FIELD_SUGGESTIONS.map(({ path, labelKey }) => ({ path, label: t(labelKey) }));
     const active = context.models.find((model) => model.id === context.activeModelId) ?? context.models[0];
     const storeys = active ? spatialBindingNodes(active, 'IfcBuildingStorey') : [];
     const names = storeys.map(({ expressId }) => active?.view ? effectiveAttribute(active, expressId, 'Name') : active?.store.entities.getName(expressId));
@@ -37,17 +37,17 @@ export function FieldPicker({ bindings, onInsert }: { bindings: BindingContext; 
       if (!name) continue;
       const duplicate = (storeyNameCounts.get(name) ?? 0) > 1;
       const selector = duplicate ? String(index + 1) : `"${name}"`;
-      options.push({ path: `IfcBuildingStorey[${selector}].Elevation`, label: `Storey "${name}"${duplicate ? ` (${index + 1})` : ''} elevation` });
+      options.push({ path: `IfcBuildingStorey[${selector}].Elevation`, label: t('documentStart.field.storeyElevation', { name: duplicate ? `${name} (${index + 1})` : name }) });
     }
     const first = selected.values().next().value;
     const ref = first === undefined ? null : resolveEntityRef(first);
     const guid = first === undefined ? null : resolveGlobalId(first);
     if (guid && (!source || ref?.modelId === source.id)) {
-      for (const attr of ['Name', 'Type', 'Description', 'ObjectType', 'Tag', 'Storey']) options.push({ path: `Element[${guid}].${attr}`, label: `Selected element · ${attr}` });
-      for (const option of elementPropertyPaths(guid, context)) options.push({ path: option.path, label: `Selected element · ${option.label}` });
+      for (const attr of ['Name', 'Type', 'Description', 'ObjectType', 'Tag', 'Storey']) options.push({ path: `Element[${guid}].${attr}`, label: t('documentStart.field.selected', { field: attr }) });
+      for (const option of elementPropertyPaths(guid, context)) options.push({ path: option.path, label: t('documentStart.field.selected', { field: option.label }) });
     }
     return source ? options.map((option) => ({ ...option, path: modelBindingPath(source.name, option.path) })) : options;
-  }, [bindings, source, selected]);
+  }, [bindings, source, selected, locale, t]);
   return (
     <>
       <label className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-muted-foreground">

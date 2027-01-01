@@ -16,6 +16,7 @@ import type { ReportPageSetup } from '@ifc-lite/charts';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/toast';
+import { resolve } from '@/i18n/registry';
 import { useTranslation } from '@/i18n';
 import { localeCount } from '@/i18n/intlFormat';
 import { trackExportCompleted } from '@/lib/analytics';
@@ -23,7 +24,7 @@ import { useViewerStore } from '@/store';
 import { downloadBlob, sanitizeFilename } from '@/lib/export/download';
 import { blankDocument, DOCUMENT_PRESETS } from '@/lib/document/presets';
 import { copyDocumentBlock, freshBlockId, freshListCopyId } from '@/lib/document/persistence';
-import { LIST_PRESETS } from '@/lib/lists';
+import { useListPresets } from '../lists/useListPresets';
 import { newChartSpec } from '@/lib/charts/presets';
 import { largestBucketIds } from '@/lib/charts/buckets';
 import { listCopyForDocument, TABLE_ROWS_DEFAULT, type DocumentBlock, type DocumentSpec } from '@/lib/document/types';
@@ -50,7 +51,7 @@ export function ensureActiveDocument(): void {
   // Wait for hydration, then keep editing usable even when storage is refused.
   if (live.documentsStorage.phase === 'loading') return;
   if (live.documents.length === 0) {
-    const seeded = blankDocument();
+    const seeded = blankDocument(resolve);
     void live.upsertDocument(seeded);
     live.setActiveDocumentId(seeded.id);
   } else if (!live.activeDocumentId || !live.documents.some((d) => d.id === live.activeDocumentId)) {
@@ -60,6 +61,7 @@ export function ensureActiveDocument(): void {
 
 export function DocumentPanel({ pdfSeams }: DocumentPanelProps) {
   const { t, locale } = useTranslation();
+  const presets = useListPresets();
   const documents = useViewerStore((s) => s.documents);
   const storage = useViewerStore((s) => s.documentsStorage);
   useEffect(() => { void useViewerStore.getState().initializeDocuments(); }, []);
@@ -111,7 +113,7 @@ export function DocumentPanel({ pdfSeams }: DocumentPanelProps) {
     const id = freshBlockId();
     // A table starts as a copy of the first saved list, else the first preset (#5142). The copy cannot
     // keep a selection snapshot (see `ListTableSource.list`); say so when one is dropped.
-    const seedList = listDefinitions[0] ?? LIST_PRESETS[0];
+    const seedList = listDefinitions[0] ?? presets[0];
     if (kind === 'table' && seedList.expressIdsByModel) toast.info(t('document.block.tableSelectionDropped'));
     const block: DocumentBlock = kind === 'text' ? { kind, id, text: '', style: 'body' }
       : kind === 'table' ? { kind, id, source: { kind: 'list', list: listCopyForDocument(seedList, freshListCopyId()), fromListId: seedList.id }, maxRows: TABLE_ROWS_DEFAULT }
@@ -192,9 +194,9 @@ export function DocumentPanel({ pdfSeams }: DocumentPanelProps) {
           className={select}
           value={activeDocumentId ?? ''}
           onChange={(e) => {
-            const preset = DOCUMENT_PRESETS.find((p) => `preset:${p.name}` === e.target.value);
+            const preset = DOCUMENT_PRESETS.find((p) => `preset:${p.id}` === e.target.value);
             if (preset) {
-              const created = preset.create();
+              const created = preset.create(t);
               upsert(created);
               setActiveDocumentId(created.id);
             } else {
@@ -204,8 +206,8 @@ export function DocumentPanel({ pdfSeams }: DocumentPanelProps) {
           aria-label={t('document.panel.selectAriaLabel')}
         >
           {documents.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          <optgroup label="New from preset">
-            {DOCUMENT_PRESETS.map((p) => <option key={p.name} value={`preset:${p.name}`}>{p.name}</option>)}
+          <optgroup label={t('documentStart.newFrom')}>
+            {DOCUMENT_PRESETS.map((p) => <option key={p.id} value={`preset:${p.id}`}>{t(p.nameKey)}</option>)}
           </optgroup>
         </select>
         <DocumentMenu document={document} onUpsert={upsert} onDelete={remove} onActivate={setActiveDocumentId} />
@@ -244,8 +246,8 @@ export function DocumentPanel({ pdfSeams }: DocumentPanelProps) {
       </div>
 
       {document && (
-        <div className="flex min-h-0 flex-1">
-          <div className="flex w-[420px] shrink-0 flex-col gap-2 overflow-y-auto overflow-x-hidden border-r border-border p-2" data-document-blocks>
+        <div className="flex min-h-0 flex-1 max-sm:flex-col max-sm:overflow-y-auto">
+          <div className="flex w-[420px] shrink-0 flex-col gap-2 overflow-y-auto overflow-x-hidden border-r border-border p-2 max-sm:w-full max-sm:overflow-visible max-sm:border-b max-sm:border-r-0" data-document-blocks>
             <PageHeadingEditor document={document} onChange={update} />
             {document.aiReport && <AiReportRefresh key={document.id} document={document} onChange={update} />}
             {document.blocks.map((block, index) => (
@@ -273,7 +275,7 @@ export function DocumentPanel({ pdfSeams }: DocumentPanelProps) {
             ))}
             {document.blocks.length === 0 && <div className="p-2 text-muted-foreground">{t('document.panel.emptyBlocks')}</div>}
           </div>
-          <div className="min-w-0 flex-1 overflow-auto bg-muted/40">
+          <div className="min-w-0 flex-1 overflow-auto bg-muted/40 max-sm:flex-none">
             <DocumentPreview document={document} labels={data.labels} bindings={data.bindings} aggregations={data.aggregations} chartMessages={data.chartMessages} topics={data.topics} tables={data.tables} selectedBlockId={selectedBlockId} onSelectBlock={setSelectedBlockId} />
           </div>
         </div>

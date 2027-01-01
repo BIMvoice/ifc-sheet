@@ -21,12 +21,14 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ListDefinition } from '@ifc-lite/lists';
+import { useTranslation } from '@/i18n';
 import { useViewerStore } from '@/store';
 import type { DocumentSpec, ListTableSource, TableBlock, ValidationTableSource } from '@/lib/document/types';
 import type { TableState } from '@/lib/document/resolve-table';
 import { resolveComparisonTableState } from '@/lib/document/resolve-comparison-table';
 import { resolveValidationTableState } from '@/lib/document/resolve-validation-table';
 import { prepareListTable } from '@/lib/document/prepare-list-table';
+import { listColumnLabel } from '../lists/column-label';
 import { useListProviders } from '../lists/useListProviders';
 import { listFingerprint } from '@/lib/document/list-fingerprint';
 
@@ -73,6 +75,7 @@ const nextFrame = (fn: () => void): (() => void) => {
 };
 
 export function useDocumentTables(document: DocumentSpec | null): ReadonlyMap<string, TableState> {
+  const { t, locale } = useTranslation();
   const providers = useListProviders();
   const { pairs, hasData } = providers;
   // The run reads the LATEST providers/units (a geometry batch rebuilds them without changing rows).
@@ -106,6 +109,7 @@ export function useDocumentTables(document: DocumentSpec | null): ReadonlyMap<st
     pairs.length,
     ...pairs.flatMap((p) => [p.modelId, p.store]),
     unitDisplayOverrides, modelTags, modelTagAssignments, mutationVersion, zoneSets, zoneAssignments, zoneApportionment,
+    locale, // the built-in columns are named in the language of the app
   ]);
   // Providers are rebuilt on every geometry batch; only a list reading world coordinates cares.
   const geometryVersion = useVersionOf(pairs);
@@ -152,7 +156,8 @@ export function useDocumentTables(document: DocumentSpec | null): ReadonlyMap<st
           // exactly as the Lists panel builds it for its own export.
           const live = providersRef.current;
           const storeState = useViewerStore.getState();
-          state = await prepareListTable(list, live.pairs, live.modelUnits, storeState, { signal: controller.signal });
+          const named = { ...list, columns: list.columns.map((c) => ({ ...c, label: listColumnLabel(c, t) })) };
+          state = await prepareListTable(named, live.pairs, live.modelUnits, storeState, { signal: controller.signal });
           if (cancelled) return;
         } catch (err) {
           if (cancelled) return;
@@ -169,7 +174,7 @@ export function useDocumentTables(document: DocumentSpec | null): ReadonlyMap<st
     };
     runAt(0);
     return () => { cancelled = true; controller.abort(); cancelFrame?.(); };
-  }, [dataKey, wantedList, fingerprints, blocks, hasData]);
+  }, [dataKey, wantedList, fingerprints, blocks, hasData, t]);
 
   return useMemo(() => {
     const out = new Map<string, TableState>();
