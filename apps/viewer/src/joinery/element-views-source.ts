@@ -12,6 +12,7 @@
  */
 
 import { entryViews as engineEntryViews, type ElementViews, type ScheduleModel } from '@bimvoice/ifcsheet/project';
+import { pageTurn } from '@/lib/page-turn';
 import { useViewerStore } from '@/store';
 import type { ScheduleData, ScheduleEntry } from './schedule-data';
 import { loadedScheduleModels } from './schedule-models';
@@ -47,6 +48,8 @@ export function entryViews(
       if (!m || m.stamp !== stamp) { m = { stamp, byKey: new Map() }; memo.set(geometry, m); }
       return m.byKey;
     },
+    // A turn before each view: nothing the cutting awaits leaves the microtask queue, so the views of every type on a sheet were one long task.
+    pause: pageTurn,
     fallback: warnFallback,
     failed: (entry, message) => console.warn(`[joinery] ${entry.mark} ${entry.name}: the views failed (${message})`),
   });

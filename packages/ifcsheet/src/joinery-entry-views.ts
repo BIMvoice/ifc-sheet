@@ -22,6 +22,8 @@ export interface EntryViewHooks {
   fallback?: (entry: ScheduleEntry, why: string) => void;
   /** The cut of an occurrence threw: the next occurrence's views are not tried, the entry falls back. */
   failed?: (entry: ScheduleEntry, message: string) => void;
+  /** Awaited before each view is cut (`ElementViewOptions.pause`), so a page answers between them; absent: none. */
+  pause?: () => Promise<void>;
 }
 
 /** The views of every entry that has body geometry, by entry key. */
@@ -40,7 +42,7 @@ export async function entryViews(entries: readonly ScheduleEntry[], scale: numbe
       const key = `${o.expressId}:${scale}`;
       let pending = cache.get(key);
       if (!pending) {
-        pending = elementViews(meshes, { awayFrom, scale }).catch((err: unknown) => {
+        pending = elementViews(meshes, { awayFrom, scale, pause: hooks.pause }).catch((err: unknown) => {
           hooks.failed?.(entry, err instanceof Error ? err.message : String(err));
           return null;
         });

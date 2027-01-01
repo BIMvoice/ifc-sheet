@@ -18,6 +18,7 @@ import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSectionConfig, type Drawing2D } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
+import { countingTurns } from '@/test/counting-turns';
 import { __setGenerationWorkerFactoryForTest, generateDrawing, type DrawingRequest, type GenerationWorker } from './client';
 import { __setMainThreadRunnerForTest, mainThreadDrawingsWaiting, subscribeMainThreadDrawings } from './main-thread-fallback';
 import type { GenerationRequest } from './drawing-generation.worker';
@@ -121,6 +122,20 @@ describe('views that fall back are drawn one at a time, the page turning between
     assert.equal(Math.max(...waiting), 5, 'all five were counted as waiting on the main thread');
     assert.equal(mainThreadDrawingsWaiting(), 0, 'and none is once they are drawn');
     assert.equal(waiting.at(-1), 0);
+    warn.mock.restore();
+  });
+
+  it('in a tab in the background the turn is no timer, which the browser holds back to one a second', async () => {
+    const warn = mock.method(console, 'warn', () => {});
+    install((worker) => worker.onerror?.({ type: 'error', message: 'boom' }));
+    __setMainThreadRunnerForTest(async () => EMPTY);
+    const before = globalThis.document;
+    Object.assign(globalThis, { document: { hidden: true } });
+    try {
+      const { result, turns } = await countingTurns(() => Promise.all(ALL.slice(0, 5).map((m) => generateDrawing(request([m]), undefined))));
+      assert.equal(result.length, 5);
+      assert.equal(turns, 5, 'each view waits for a message');
+    } finally { Object.assign(globalThis, { document: before }); }
     warn.mock.restore();
   });
 

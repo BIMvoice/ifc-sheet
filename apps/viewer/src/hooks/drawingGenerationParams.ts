@@ -61,4 +61,6 @@ export interface UseDrawingGenerationParams {
   setDrawingError: (e: string | null) => void; /** false: a project view's own generator, without the shared drawing's global side effects. */ primary?: boolean;
   /** true (IfcSheet's project views): a plan does not cut or project a terrain, as the engine's does not (#683); sections and elevations keep it for the ground drawing (`drawingWithGround` in `@bimvoice/ifcsheet`). The generic 2D panel leaves it. */
   terrainApart?: boolean;
+  /** Elements that are cut but hide nothing, by renderer id: those a discipline plan leaves out (`disciplineLeftOut`). Its identity regenerates the drawing. */
+  seeThroughIds?: readonly number[];
 }

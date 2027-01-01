@@ -47,6 +47,7 @@ import { hiddenLineBounds, isPlanTerrain, terrainOutlineLines } from './terrain-
 import { projectionBandPieces, clipMeshToProjectionWindow, type ProjectionBandPiece } from './projection-clip.js';
 import { removeCoveredOverhead } from './projection-overlap.js';
 import { dropInsideCutFaces } from './cut-face-occlusion.js';
+import { hidingOnly } from './see-through.js';
 import { dropOutlierProjectionLines } from './projection-outliers.js';
 import { boundsEmpty, boundsExtendLine } from './math.js';
 import { inElementOrder } from './element-order.js';
@@ -276,25 +277,24 @@ export class Drawing2DGenerator {
         ? bandsWithEdgeTolerance(config).below
         : Math.max(config.projectionDepth, config.projectionBelowDepth ?? config.projectionDepth,
           config.projectionAboveDepth ?? config.projectionDepth);
+      const hiding = hidingOnly(meshes, opts.seeThrough, (m) => m.expressId);
       const occluders = config.clipProjectionBands
-        ? meshes.map((mesh) => { tick?.(); return bodies ? bodies.occluderOf(mesh, occluderDepth) : clipMeshToProjectionWindow(mesh, config.plane, 0, occluderDepth); })
+        ? hiding.map((mesh) => { tick?.(); return bodies ? bodies.occluderOf(mesh, occluderDepth) : clipMeshToProjectionWindow(mesh, config.plane, 0, occluderDepth); })
           .filter((mesh): mesh is MeshData => mesh !== null)
-        : meshes;
+        : hiding;
       this.hiddenLineClassifier.buildDepthBuffer(opts.extraOccluders?.length ? [...occluders, ...opts.extraOccluders] : occluders, config.plane, occluderDepth, bounds, opts.hiddenLineEdgeTolerancePx ?? 0, tick);
 
       // Occlusion only DOWNGRADES visible → hidden; it can never reveal an
-      // already-dashed OVERHEAD line. So classify the visible (below-cut)
-      // projection lines and pass overhead lines through unchanged — otherwise
-      // an unoccluded overhead beam would be re-marked 'visible' (solid).
+      // already-dashed OVERHEAD line. So classify the visible (below-cut) projection lines and pass overhead
+      // lines through unchanged: otherwise an unoccluded overhead beam would be re-marked 'visible' (solid).
       //
-      // The split is by SOURCE (`classifiable` vs the cutter's own
-      // `cutLines`), not by category: `extraLines` carry `category: 'cut'`
-      // yet must be classified. Filtering `allLines` on `category !== 'cut'`
+      // The split is by SOURCE (`classifiable` vs the cutter's own `cutLines`), not by
+      // category: `extraLines` carry `category: 'cut'` yet must be classified. Filtering `allLines` on `category !== 'cut'`
       // would both skip them AND drop them from the recombination below.
       const toClassify = classifiable.filter((l) => l.visibility === 'visible');
       const passthrough = classifiable.filter((l) => l.visibility !== 'visible');
       // A cut face hides what lies behind it, though it is not in the depth buffer: the pieces inside one are left out (#749).
-      const classified = dropInsideCutFaces(this.hiddenLineClassifier.applyVisibility(refineOutlineDepths(toClassify, bounds, (l) => this.hiddenLineClassifier.coveredByItself(l), tick, (l, floor) => this.hiddenLineClassifier.hiddenAtOrBehind(l, floor)), tick), cutPolygons, undefined, tick);
+      const classified = dropInsideCutFaces(this.hiddenLineClassifier.applyVisibility(refineOutlineDepths(toClassify, bounds, (l) => this.hiddenLineClassifier.coveredByItself(l), tick, (l, floor) => this.hiddenLineClassifier.hiddenAtOrBehind(l, floor)), tick), hidingOnly(cutPolygons, opts.seeThrough, (p) => p.entityId), undefined, tick);
       // SDK hidden-output filtering applies to occlusion results. Existing
       // overhead outlines keep their dashed convention even with HLR off.
       const classifiedLines = config.clipProjectionBands && !opts.includeHiddenLines

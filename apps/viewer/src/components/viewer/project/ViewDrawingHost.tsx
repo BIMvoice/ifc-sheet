@@ -25,6 +25,7 @@ import { useProjectStore } from '@/project/project-store';
 import { phaseHiddenIds, phaseViewOf } from '@/project/phase-view';
 import { containerHiddenIds } from '@/project/view-containers';
 import { sectionPlaneForView } from '@/project/view-plane';
+import { disciplineLeftOut } from '@/project/discipline-facts';
 import { drawingShownBy } from '@/project/view-shown';
 import { followHatchesOnDrawing } from '@/drafting/hatch/follow-cut-hatches';
 import { dropViewDrawing, generatesFromModel, patchViewDrawing, planeKey, useViewDrawings, viewDisplayOverrides } from '@/project/view-drawings';
@@ -103,6 +104,14 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
   // A discipline plan is framed on what its filter keeps (#257); `drawingShownBy` is the one place that says how.
   const discipline = view.kind === 'plan' ? view.discipline : undefined;
   const disciplineLevel = view.kind === 'plan' ? view.level.elevation : undefined;
+  // What the discipline leaves out is cut (the plan keeps its place) but hides nothing of what the plan draws.
+  const leftOut = useMemo(() => disciplineLeftOut(view, geometryResult?.meshes),
+    // `view` is read by its discipline and its level; an edited LoadBearing or storey (mutationVersion) changes what is left out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [geometryResult, discipline, disciplineLevel, levels, mutationVersion, models]);
+  // The same elements keep their list, so an edit that leaves nothing else out does not draw the plan again.
+  const seeThrough = useRef(leftOut);
+  if (seeThrough.current.length !== leftOut.length || seeThrough.current.some((id, i) => id !== leftOut[i])) seeThrough.current = leftOut;
   const shownOf = useCallback((d: Drawing2D) => drawingShownBy(view, d, levels),
     // `view` is read through `drawingShownBy`; it is re-read when one of the parts of it that decide the drawing changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,6 +153,7 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
     setDrawingError,
     primary: false,
     terrainApart: true,
+    seeThroughIds: seeThrough.current,
   });
 
   // An empty model (no geometry, no bounds) is not an error: the view is a bare work plane.

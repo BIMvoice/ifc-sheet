@@ -109,7 +109,7 @@ export function useDrawingGeneration({
   setDrawing,
   setDrawingStatus,
   setDrawingProgress,
-  setDrawingError, primary = true, terrainApart = false,
+  setDrawingError, primary = true, terrainApart = false, seeThroughIds,
 }: UseDrawingGenerationParams): UseDrawingGenerationResult {
 
   // The legacy primary path can publish only `loading: false` when it finishes
@@ -529,7 +529,7 @@ export function useDrawingGeneration({
         meshes: meshesToProcess,
         config,
         // The engine's sheets cut with the same settings (`viewCutOptions`, #627).
-        options: viewCutOptions(projectionOn, typeof meshOutline2dFn === 'function'),
+        options: { ...viewCutOptions(projectionOn, typeof meshOutline2dFn === 'function'), ...(seeThroughIds?.length ? { seeThrough: seeThroughIds } : {}) },
         profiles: projectionOn ? projectionProfiles : undefined,
         onProgress: progressCallback,
       }, meshOutline2dFn);
@@ -826,7 +826,7 @@ export function useDrawingGeneration({
     setDrawing,
     setDrawingStatus,
     setDrawingProgress,
-    setDrawingError, primary, terrainApart,
+    setDrawingError, primary, terrainApart, seeThroughIds,
   ]);
 
   // All entry points share one queue; superseded cuts cannot publish over newer inputs (#3921).
@@ -931,7 +931,7 @@ export function useDrawingGeneration({
       sectionPlane.custom]);
     const inputs = [geometryResult, geometryResult?.meshes.length, ifcDataStore,
       displayOptions, typeVisibility, combinedHiddenIds, combinedIsolatedIds,
-      computedIsolatedIds, models, drawingRtcContextKey];
+      computedIsolatedIds, models, drawingRtcContextKey, seeThroughIds];
     const changed = inputs.some((value, index) => value !== previousInputs.current[index]);
     const planeChanged = plane !== previousPlane.current;
     const activated = drawingActive && !wasActive.current;

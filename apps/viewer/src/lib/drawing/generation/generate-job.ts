@@ -23,6 +23,8 @@ export interface GenerateJobOptions {
   mergeLines: boolean;
   /** Project non-extruded geometry through the winding-robust `meshOutline2d` binding. */
   outline: boolean;
+  /** Elements that hide nothing (`GeneratorOptions.seeThrough`): those a discipline plan leaves out. */
+  seeThrough?: readonly number[];
 }
 
 /** A 3D view drawn as an axonometric instead of a cut on a plane (#97): plain data, so it can cross to a worker. */
@@ -61,7 +63,7 @@ export async function runGenerateJob(
   onTick?: () => void,
 ): Promise<Drawing2D> {
   if (job.axonometric) return drawAxonometricView(job.meshes, job.axonometric.view, job.axonometric.levels, onProgress, onTick);
-  const { includeHiddenLines, includeProjection, includeEdges, mergeLines, outline } = job.options;
+  const { includeHiddenLines, includeProjection, includeEdges, mergeLines, outline, seeThrough } = job.options;
   const generator = new Drawing2DGenerator();
   try {
     await generator.initialize();
@@ -70,6 +72,7 @@ export async function runGenerateJob(
       includeProjection,
       includeEdges,
       mergeLines,
+      seeThrough,
       outlineProvider: outline && outlineFn ? createMeshOutlineProvider(outlineFn) : undefined,
       onProgress,
       onTick,

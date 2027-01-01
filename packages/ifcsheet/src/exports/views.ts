@@ -44,7 +44,7 @@ export {
 export { containerHiddenMeshIds, containerIndexOf, meshesOfView, type ContainerIndex } from '../container-index.js';
 // What a structural, foundation or roof plan draws: the one rule, and the one walk that reads what it asks of an element, for the app and the engine
 export { disciplineKeeps, type DisciplineFacts, type DisciplineModel } from '../discipline-rule.js';
-export { boundsKept, disciplineOmits, factsOf, loadBearingOf, readDisciplineFacts, rememberedFacts, type FactsSource } from '../discipline-plan.js';
+export { boundsKept, disciplineOmits, factsOf, leftOutIds, loadBearingOf, readDisciplineFacts, rememberedFacts, type FactsSource } from '../discipline-plan.js';
 // The style of every face and line of a view (#34): one styler and one pen table for the drafting view, the sheets and every export
 export {
   CENTRE_DASH_MM, DASH_MM, DEFAULT_FACE_FILL, DEFAULT_INK, DEFAULT_VIEW_PRESET, HIDDEN_DASH_MM, PEN_TABLE, elementProperties, presetRules, rulesReadProperties, viewOverrideRules, viewStyler,

@@ -7,25 +7,9 @@
  * while it runs, and the marks a measure reads to say which piece a long task belonged to.
  */
 
-/** Gives the page a turn of the event loop. */
-export type Turn = () => Promise<void>;
+import { pageTurn, type Turn } from '@/lib/page-turn';
 
-/**
- * A turn of the event loop. A message, not a timer: timers set one from another wait 4 ms each, which over the
- * hundreds of slices of a large set is seconds of doing nothing.
- */
-export const pageTurn: Turn = () => new Promise<void>((resolve) => {
-  if (typeof MessageChannel === 'undefined') {
-    setTimeout(resolve, 0);
-    return;
-  }
-  const channel = new MessageChannel();
-  channel.port1.onmessage = () => {
-    channel.port1.close();
-    resolve();
-  };
-  channel.port2.postMessage(null);
-});
+export { pageTurn, type Turn };
 
 /** A turn only when the last one was over `ms` ago: for work whose pieces differ a thousandfold in size. */
 export function breather(ms = 50, turn: Turn = pageTurn): Turn {

@@ -159,6 +159,7 @@ joinLikeCuts: value
 joinLikeHatches: value
 layerOrder: value
 layoutContourLabels: value
+leftOutIds: value
 leftOutWithoutHidden: value
 likeCutKey: value
 likeHatchKeys: value
