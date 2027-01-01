@@ -125,6 +125,9 @@ import { wallUnreadableRo } from '../catalogues/wall-unreadable.ro';
 import { whatChangedRo } from '../catalogues/whatchanged.ro';
 import { selectMatchRo } from '../catalogues/select-match.ro';
 import { whatsNewRo } from '../catalogues/whats-new.ro';
+import { measurePanelRo } from '../catalogues/measure-panel.ro';
+import { modelTreeRo } from '../catalogues/model-tree.ro';
+import { propertiesSelectionRo } from '../catalogues/properties-selection.ro';
 
 /** The catalogues whose file starts with `m` to `z` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const roMZ = {
@@ -251,4 +254,7 @@ export const roMZ = {
   ...savedFileLineRo,
   ...wallUnreadableRo,
   ...planSlotsRo,
+  ...measurePanelRo,
+  ...modelTreeRo,
+  ...propertiesSelectionRo,
 } as const;

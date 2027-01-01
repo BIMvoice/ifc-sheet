@@ -1,0 +1,122 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * The panels a phone opens first, in Romanian: the model tree, Measurements and Properties were in English inside. The real
+ * panels are mounted on the committed FZK house, and nothing they show or name may be the English of a key that is in scope
+ * (`ro-scope/phone-panels.ts`).
+ */
+
+import '@/test/setup-dom.js';
+import { installLayout } from '@/test/dom-layout.js';
+installLayout();
+
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { act } from 'react';
+import { IfcParser, type IfcDataStore } from '@ifc-lite/parser';
+import { HierarchyPanel } from '@/components/viewer/HierarchyPanel';
+import { MeasurementsPanel } from '@/components/viewer/MeasurementsPanel';
+import { PropertiesPanel } from '@/components/viewer/PropertiesPanel';
+import { SourceHostProvider } from '@/services/sources/SourceHostProvider';
+import { useViewerStore } from '@/store';
+import { cleanup, click, render } from '@/test/render';
+import { checkCatalogue } from './catalogue-problems';
+import { en } from './en';
+import ro from './locales/ro';
+import { registerLocale, setLocale } from './registry';
+import { prefixes } from './ro-scope/phone-panels';
+import type { TranslationValue } from './types';
+
+const english = en as Readonly<Record<string, TranslationValue>>;
+const words = (catalogue: Readonly<Record<string, TranslationValue>>, key: string): string => (typeof catalogue[key] === 'string' ? (catalogue[key] as string).trim() : '');
+/** The Romanian the app speaks: a word that is the Romanian of some key ("Material", "Zone") is not evidence of English. */
+const SPOKEN = new Set(Object.values(ro as Readonly<Record<string, TranslationValue>>).filter((v): v is string => typeof v === 'string').map((v) => v.trim()));
+const ENGLISH = new Set(Object.keys(english)
+  .filter((key) => prefixes.some((p) => key.startsWith(p)))
+  .map((key) => words(english, key))
+  .filter((text) => /[A-Za-z]{2}/.test(text) && !text.includes('{') && !SPOKEN.has(text)));
+
+/** The name of a quantity of the house's walls, shown as the file writes it. */
+ENGLISH.delete('Length');
+
+/** What `root` shows, names or explains that is the English of a key in scope. */
+function englishIn(root: ParentNode): string[] {
+  const out: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    for (const node of el.childNodes) if (node.nodeType === 3) out.push(node.textContent?.trim() ?? '');
+    for (const name of ['aria-label', 'title', 'placeholder']) out.push(el.getAttribute(name)?.trim() ?? '');
+  }
+  return [...new Set(out.filter((text) => ENGLISH.has(text)))];
+}
+
+const tab = (root: ParentNode, name: string): Element => {
+  const found = [...root.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === name);
+  assert.ok(found, `no tab "${name}": ${[...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent).join(' | ')}`);
+  return found;
+};
+
+const initial = useViewerStore.getState();
+let house: IfcDataStore;
+before(async () => {
+  registerLocale('ro', checkCatalogue(ro).catalogue);
+  const bytes = new Uint8Array(readFileSync(new URL('../test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url)));
+  house = await new IfcParser().parseColumnar(bytes.slice().buffer);
+});
+beforeEach(() => act(() => {
+  setLocale('ro');
+  const model = { id: 'm', name: 'Casa', ifcDataStore: house, geometryResult: null, visible: true, idOffset: 0, maxExpressId: 1_000_000, loadedAt: 1 };
+  useViewerStore.setState({ models: new Map([['m', model]]) as never, activeModelId: 'm', ifcDataStore: house });
+}));
+afterEach(() => { cleanup(); act(() => useViewerStore.setState(initial, true)); });
+after(() => act(() => setLocale('en')));
+
+describe('the panels of a phone in Romanian', () => {
+  it('the model tree, in each of its groupings', () => {
+    const ui = render(<SourceHostProvider><HierarchyPanel /></SourceHostProvider>);
+    assert.ok(ui.querySelector('input[placeholder="Căutare…"]'), 'the search field');
+    assert.deepEqual(englishIn(document.body), []);
+    for (const mode of ['ifc-type', 'type', 'material', 'groups'] as const) {
+      act(() => useViewerStore.setState({ hierarchyMode: mode } as never));
+      assert.deepEqual(englishIn(document.body), [], mode);
+    }
+  });
+
+  it('Properties: the model with its place on the map, a wall, two elements, and no model', () => {
+    const walls = house.entityIndex.byType.get('IFCWALLSTANDARDCASE') ?? [];
+    assert.ok(walls.length > 1, 'the house has walls');
+    const ui = render(<PropertiesPanel />);
+    // With one model open and nothing selected the panel shows the model itself: what a phone sees first.
+    assert.match(ui.textContent ?? '', /Nivelurile clădirii.*Sistemul de coordonate proiectat.*Loc/);
+    assert.deepEqual(englishIn(ui), [], 'the model');
+
+    act(() => useViewerStore.setState({ selectedEntity: { modelId: 'm', expressId: walls[0] }, selectedEntityId: walls[0] }));
+    assert.match(ui.textContent ?? '', /Proprietățile elementului:|Atribute/);
+    assert.deepEqual(englishIn(ui), []);
+    assert.match(ui.textContent ?? '', /Relațiile din fișier \(\d+\)/);
+    act(() => useViewerStore.setState({ propertiesActiveTab: 'quantities' } as never));
+    assert.deepEqual(englishIn(ui), [], 'quantities');
+
+    act(() => useViewerStore.setState({ selectedEntitiesSet: new Set(walls.slice(0, 2).map((id) => `m:${id}`)), selectedEntityIds: new Set(walls.slice(0, 2)) }));
+    assert.match(ui.textContent ?? '', /2 elemente/);
+    assert.deepEqual(englishIn(ui), [], 'two elements');
+
+    act(() => useViewerStore.setState({ selectedEntity: null, selectedEntityId: null, selectedEntities: [], selectedEntitiesSet: new Set(), selectedEntityIds: new Set(), models: new Map(), ifcDataStore: null }));
+    assert.match(ui.textContent ?? '', /Nimic selectat/);
+    assert.deepEqual(englishIn(ui), [], 'no model');
+  });
+
+  it('Measurements: the list, the point and the quantities', () => {
+    const at = (x: number, y: number, z: number) => ({ x, y, z, screenX: x, screenY: y });
+    act(() => useViewerStore.setState({ activeTool: 'measure', measurements: [1, 2].map((n) => ({ id: `m${n}`, start: at(0, 0, 0), end: at(n, 0, 0), distance: n })) } as never));
+    const ui = render(<MeasurementsPanel />);
+    assert.match(ui.textContent ?? '', /Total \(acum\)/);
+    assert.deepEqual(englishIn(ui), []);
+    for (const name of ['Punct', 'Cant.', 'Sursă']) {
+      click(tab(ui, name));
+      assert.deepEqual(englishIn(ui), [], name);
+    }
+  });
+});

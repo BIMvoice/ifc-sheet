@@ -129,11 +129,14 @@ Command names typed by the user (CHECKSET, ISSUE, WHATCHANGED, DRAFTSET, LINE, T
 | Model tag | Etichetă de model | Organisation only, never written to the IFC |
 | Share (the collaboration session) / invite link | Partajare / link de invitație | Roles: Vizualizare, Comentariu, Editare |
 | Panel group (Author, Check, Coordinate, Quantify, Site, Automate) | Autor, Verificare, Coordonare, Cantități, Amplasament, Automatizare | `shellChrome.panelGroups.*` |
+| Model tree (Hierarchy panel) / isolate / solo storey | Ierarhie / Izolează / Doar acest nivel | `hierarchy.*`; the storey views are „Suprapuse”, „Un nivel”, „Desfăcute” |
+| Mesh (what the quantities are computed from) | Rețea | `measure.quantities.*`; net / gross stand in parentheses after the quantity, „Arie (net)” |
+| Coordinate reference system (CRS) / map conversion | Sistem de coordonate / conversie de coordonate | `properties.georef.*`; attribute names (Eastings, Scale, OrthogonalHeight) stay as IFC writes them |
 | Validation verdict: pass / fail / not checked | Admis / Respins / Neverificat | Manual validation checklists; an IDS result is "Reușite / Eșuate" |
 
 ## Not translated yet
 
-The 3D viewer around the Wall (ribbon, panels, dialogs; the face covers it and makes it inert, so only what `IfcSheetShell` keeps is translated: the command palette, the Settings dialog, the feedback dialog and a drawing's annotation bar, and the export dialogs its palette opens: IFC, GLB, KMZ, USD, energy model, the to-scale PDF, the anonymized subset, the review before the modified IFC and the Cesium ion upload), the drafting tools' panels
+The 3D viewer around the Wall (ribbon, dialogs and most panels; the model tree, Measurements and, of Properties, everything but LandXML, profile editing, task editing and raw STEP are Romanian; the face covers it and makes it inert, so only what `IfcSheetShell` keeps is translated: the command palette, the Settings dialog, the feedback dialog and a drawing's annotation bar, and the export dialogs its palette opens: IFC, GLB, KMZ, USD, energy model, the to-scale PDF, the anonymized subset, the review before the modified IFC and the Cesium ion upload), the drafting tools' panels
 and ribbon labels (`drafting.tool.*`, `drafting.props.*`; the command line and its messages are Romanian since #314), the sheet PDF setup and title-block dialogs (`sheetsPdf.sheetSetup.*`, `sheetsPdf.titleBlock.*`) and the
 annotation types, symbols, library and CAD layers tabs of the drafting standards stay English (its layers, text style, dimension style tabs, line types editor and per-element line overrides are Romanian since #513); a missing key falls back to English one by one.
 The "Detail marks" drafting layer name, the sheet name of a new blank schedule
