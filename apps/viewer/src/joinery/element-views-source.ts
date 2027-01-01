@@ -25,6 +25,12 @@ function warnFallback(entry: ScheduleEntry, why: string): void {
   console.warn(`[joinery] ${entry.mark} ${entry.name}: ${why}; its card draws the generated symbol instead of the model's views.`);
 }
 
+/**
+ * A turn of the event loop before each view. Without it the views of every type on a sheet were one long task: nothing they
+ * await ever leaves the microtask queue, and the page stood still for the sum of them.
+ */
+const betweenViews = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 interface Memo { stamp: string; byKey: Map<string, Promise<ElementViews | null>> }
 const memo = new WeakMap<object, Memo>();
 
@@ -47,6 +53,7 @@ export function entryViews(
       if (!m || m.stamp !== stamp) { m = { stamp, byKey: new Map() }; memo.set(geometry, m); }
       return m.byKey;
     },
+    pause: betweenViews,
     fallback: warnFallback,
     failed: (entry, message) => console.warn(`[joinery] ${entry.mark} ${entry.name}: the views failed (${message})`),
   });

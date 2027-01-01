@@ -53,6 +53,8 @@ export interface ElementViewOptions {
   scale?: number;
   /** Hidden edges in the front view. Default off. */
   hidden?: boolean;
+  /** Awaited before each of the three cuts, each one piece of work: a page gives its event loop a turn here. Default none. */
+  pause?: () => Promise<void>;
 }
 
 interface Frame { ox: number; oy: number; oz: number; ux: number; uz: number; nx: number; nz: number; width: number; depth: number; height: number }
@@ -135,6 +137,7 @@ export async function elementViews(meshes: readonly MeshData[], options: Element
   const at = (d: Vec3, k: number): Vec3 => ({ x: o.x + d.x * k, y: o.y + d.y * k, z: o.z + d.z * k });
   const spacing = (options.scale ?? 50) / 1000;
   const run = async (config: SectionConfig, keepHidden: boolean, edges: boolean): Promise<ElementView> => {
+    await options.pause?.();
     const drawing = await generator.generate([...meshes], config, { useGPU: false, includeHiddenLines: keepHidden, includeProjection: true, includeEdges: true, mergeLines: true, includeFeatureEdges: edges });
     const hatch = hatcher.generateHatches(drawing.cutPolygons, 100, () => ({ type: 'diagonal', spacing }))
       .flatMap((r) => r.lines.map((h): DrawingLine => ({ line: h.line, category: 'annotation', visibility: 'visible', entityId: h.entityId, ifcType: h.ifcType, modelIndex: h.modelIndex, depth: 0 })));

@@ -8,7 +8,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { DraftEntity } from '@/drafting/types';
 import type { ProjectView, ViewRaster } from '@/project/types';
 import type { PlanOverlay } from '@/project/plan-overlays';
-import type { ScheduleLayout } from '@/joinery/schedule-layout';
+import type { PlacedSchedule } from '../joinery/ScheduleGraphic';
 import type { CivilLayout } from '@/civil/civil-drawings';
 import type { LegendLayout } from '@/legend/legend-layout';
 import type { SiteContent } from '../siteplan/useSheetSite';
@@ -25,7 +25,7 @@ export interface ViewportContent {
   /** A plan's symbols and roof lines by pen, drawing units. */
   overlays?: PlanOverlay[];
   /** A joinery schedule placed here instead of a view (paper millimetres). */
-  schedule?: ScheduleLayout;
+  schedule?: PlacedSchedule;
   /** A road drawing (profile / cross sections) placed here instead of a view (paper millimetres). */
   civil?: CivilLayout;
   /** A legend placed here instead of a view (paper millimetres). */

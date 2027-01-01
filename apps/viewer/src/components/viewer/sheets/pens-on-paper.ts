@@ -9,6 +9,9 @@
  * screen and the print of a stepped-into sheet (`whenPensDrawn`), the print preview, a comment's picture for BCF
  * (`review/snapshot.ts`) and the issue (`issue/capture.ts`).
  *
+ * A door or window schedule whose cards still wait for the views cut from the model is marked `data-views-pending`
+ * (`useElementViews.ts`) and waited for the same way; those are cut on the page already, so there is nothing to merge.
+ *
  * With none waiting, the usual case, there is nothing to wait for. Otherwise the worker is given `workerMs` (none, for a
  * button the person just pressed), then the page merges what is still out (`mergePendingNow`) and the paper is given `hereMs`
  * to draw from it. A paper that still has a viewport waiting after that is not read: the file would lack that view's lines.
@@ -35,10 +38,10 @@ interface PensOnPaperOptions {
   signal?: AbortSignal;
 }
 
-/** Whether a viewport of the paper still waits for its view's lines. A paper that is not there has none waiting. */
+/** Whether a viewport of the paper still waits for its view's lines, or a schedule for its views. A paper that is not there has none waiting. */
 export function pensPending(paper: Paper): boolean {
   const svg = typeof paper === 'function' ? paper() : paper;
-  return svg !== null && svg.querySelector('[data-pens-pending]') !== null;
+  return svg !== null && svg.querySelector('[data-pens-pending], [data-views-pending]') !== null;
 }
 
 /** Waits `ms`, or less when `signal` is aborted. */

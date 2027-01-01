@@ -17,7 +17,8 @@ const NONE: ReadonlyMap<string, Views> = new Map();
 /**
  * The views of each requested schedule's entries (by schedule id, then entry
  * key), cut from the models' geometry after the first paint: empty until then,
- * and again until a changed request has been cut. Pass a memoised `requests`.
+ * and again until a changed request has been cut. A schedule with no entry here is still being cut; one whose cutting failed
+ * has an empty one. Pass a memoised `requests`.
  */
 export function useElementViews(requests: readonly ViewRequest[]): ReadonlyMap<string, Views> {
   const [state, setState] = useState<{ requests: readonly ViewRequest[]; views: ReadonlyMap<string, Views> } | null>(null);
@@ -27,7 +28,10 @@ export function useElementViews(requests: readonly ViewRequest[]): ReadonlyMap<s
     let live = true;
     Promise.all(requests.map(async (r) => [r.id, await entryViews(r.data, r.scale)] as const))
       .then((rows) => { if (live) setState({ requests, views: new Map(rows) }); })
-      .catch((err: unknown) => console.warn('[joinery] the views failed:', err));
+      .catch((err: unknown) => {
+        console.warn('[joinery] the views failed:', err);
+        if (live) setState({ requests, views: new Map(requests.map((r) => [r.id, new Map()])) });
+      });
     return () => { live = false; };
     // mutationVersion: an edit to the models re-cuts (the source memo is keyed on it).
   }, [requests, mutationVersion]);

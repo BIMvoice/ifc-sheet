@@ -148,8 +148,11 @@ export function useScheduleLayout(schedule: ProjectSchedule | undefined): { data
   return useMemo(() => (data ? { data, layout: layoutSchedule(data, labels, { scale, views }), views } : null), [data, labels, scale, views, convention]);
 }
 
+/** A schedule as the paper draws it. `viewsPending`: the views of its doors and windows are still being cut, so its cards do not show them yet. */
+export type PlacedSchedule = ScheduleLayout & { viewsPending?: true };
+
 /** The layouts of the schedules placed on `sheet`, by schedule id. */
-export function useSheetSchedules(sheet: ProjectSheet): Map<string, ScheduleLayout> {
+export function useSheetSchedules(sheet: ProjectSheet): Map<string, PlacedSchedule> {
   const schedules = useProjectStore((s) => s.schedules);
   const joineryOverrides = useProjectStore((s) => s.joineryOverrides);
   const sheets = useProjectStore((s) => s.sheets);
@@ -200,7 +203,7 @@ export function useSheetSchedules(sheet: ProjectSheet): Map<string, ScheduleLayo
   }, [heldKey, schedules, joineryOverrides, mutationVersion, models, catalogue, mapping]);
   const joineryViews = useElementViews(joinery);
   const { layouts, loaded } = useMemo(() => {
-    const out = new Map<string, ScheduleLayout>();
+    const out = new Map<string, PlacedSchedule>();
     // The schedules whose data is there: before the models load a table is empty, and that is not a reason to drop its sheets.
     const loaded = new Set<string>();
     // The takeoff parses materials on demand: read once per change, and only when a sheet shows one.
@@ -214,10 +217,10 @@ export function useSheetSchedules(sheet: ProjectSheet): Map<string, ScheduleLayo
       if (!read) byTypeCache.set(key, (read = typeQuantitiesOf(choice)));
       return read;
     };
-    const layoutJoinery = (schedule: ProjectSchedule, vp: SheetViewport): ScheduleLayout => layoutJoineryOnSheet({
+    const layoutJoinery = (schedule: ProjectSchedule, vp: SheetViewport): PlacedSchedule => ({ ...layoutJoineryOnSheet({
       data: joinery.find((r) => r.id === schedule.id)?.data ?? scheduleDataOf(schedule), labels: { ...labels, title: schedule.name }, scale: schedule.scale ?? 50,
       views: joineryViews.get(schedule.id), continued, sheets, sheet, vp,
-    });
+    }), ...(joinery.some((r) => r.id === schedule.id) && !joineryViews.has(schedule.id) ? { viewsPending: true as const } : {}) });
     for (const vp of sheet.viewports ?? []) {
       const schedule = schedules?.find((s) => s.id === vp.viewId);
       // The bill of quantities and the schedules from the Lists engine lay themselves out (`useTableSheetLayouts`).
