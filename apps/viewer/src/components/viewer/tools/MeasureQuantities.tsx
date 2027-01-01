@@ -525,7 +525,7 @@ export function MeasureQuantities() {
               className="flex items-baseline gap-2 whitespace-nowrap"
               title={r.provenance.join('\n')}
             >
-              <span className="w-[5.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
+              <span className="w-[7.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
                 {QUANTITY_TYPE_LABEL_KEY[r.quantityType] ? t(QUANTITY_TYPE_LABEL_KEY[r.quantityType]) : r.quantityType}{' '}
                 {BASIS_LABEL_KEY[r.basis] ? t(BASIS_LABEL_KEY[r.basis]!) : ''}
               </span>
@@ -546,7 +546,7 @@ export function MeasureQuantities() {
               className="flex items-baseline gap-2 whitespace-nowrap"
               title={t('measure.quantities.volumeMeshTitle')}
             >
-              <span className="w-[5.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
+              <span className="w-[7.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
                 {t('measure.quantities.volumeMeshLabel')}
               </span>
               <span className="font-mono text-2xs tabular-nums">{render(geometry.total, 2)}</span>
@@ -563,7 +563,7 @@ export function MeasureQuantities() {
               className="flex items-baseline gap-2 whitespace-nowrap"
               title={t('measure.quantities.areaMeshTitle')}
             >
-              <span className="w-[5.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
+              <span className="w-[7.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
                 {t('measure.quantities.areaMeshLabel')}
               </span>
               <span className="font-mono text-2xs tabular-nums">{render(meshArea.total, 1)}</span>
@@ -587,7 +587,7 @@ export function MeasureQuantities() {
               className="flex items-baseline gap-2 whitespace-nowrap"
               title={[t(DERIVED_WEIGHT_TITLE_KEY[r.basis as Exclude<WeightBasis, 'declared'>]), ...r.provenance].join('\n')}
             >
-              <span className="w-[5.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
+              <span className="w-[7.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
                 {t(DERIVED_WEIGHT_LABEL_KEY[r.basis as Exclude<WeightBasis, 'declared'>])}
               </span>
               <span className="font-mono text-2xs tabular-nums">

@@ -99,6 +99,7 @@ import { labelPresetsMatchRo } from '../catalogues/labelpresets-match.ro';
 import { labelAllTypeRo } from '../catalogues/label-all-type.ro';
 import { levelNamesRo } from '../catalogues/level-names.ro';
 import { listScheduleRo } from '../catalogues/list-schedule.ro';
+import { georeferencePanelRo } from '../catalogues/georeference-panel.ro';
 
 /** The catalogues whose file starts with `a` to `l` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const roAL = {
@@ -199,4 +200,5 @@ export const roAL = {
   ...afterReloadRo,
   ...autosaveFullRo,
   ...belowGroundRo,
+  ...georeferencePanelRo,
 } as const;
