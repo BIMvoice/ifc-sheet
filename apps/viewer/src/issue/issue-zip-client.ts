@@ -20,9 +20,9 @@
  * says so in the console. A Cancel ends the worker and the wait at once with an `AbortError`, and nothing is written.
  */
 
-import type { IfcSourceTransfer } from '@ifc-lite/parser';
-import { abortError, isAbort, stopIfAborted } from './turns';
-import { zipIssueFiles, type BlockedSource, type IssueZip, type IssueZipRequest, type IssueZipWorker, type ZipContent, type ZipDate, type ZipFile, type ZipLevel } from './issue-zip';
+import { askWorker, handedOver } from './off-thread';
+import { isAbort, stopIfAborted } from './turns';
+import { zipIssueFiles, type IssueZip, type IssueZipRequest, type IssueZipWorker, type ZipContent, type ZipDate, type ZipFile, type ZipLevel } from './issue-zip';
 
 /** The ZIP as the page asks for it: the files, each its bytes or a model's IFC as the model holds it, and the date they carry. */
 export interface PageZip {
@@ -74,66 +74,25 @@ const onThePage = (zip: PageZip): IssueZip => ({
   files: zip.files.map(([name, content, level]): ZipFile => [name, content instanceof Uint8Array ? content : content.materialize(), level]),
 });
 
-/** What a file holds, as it can cross to a worker: bytes, or the parser's description of a model's IFC (`toTransferable`). */
-const described = (content: ZipContent): Uint8Array | IfcSourceTransfer => (content instanceof Uint8Array ? content : content.toTransferable());
-
-/**
- * A copy of what a file holds, to give away, and the buffers it is given away in: its bytes, or a model's compressed
- * blocks, never inflated here. The model's own arrays are never in the list: transferred, they would be gone from it.
- */
-function handedOver(content: ZipContent): { content: Uint8Array | BlockedSource; buffers: ArrayBuffer[] } {
-  const d = described(content);
-  if (d instanceof Uint8Array || d.kind === 'contiguous') {
-    const copy = (d instanceof Uint8Array ? d : d.bytes).slice();
-    return { content: copy, buffers: [copy.buffer as ArrayBuffer] };
-  }
-  const copy: BlockedSource = { ...d, blocks: d.blocks.slice(), index: d.index.slice(), storedMask: d.storedMask.slice() };
-  return { content: copy, buffers: [copy.blocks.buffer as ArrayBuffer, copy.index.buffer as ArrayBuffer, copy.storedMask.buffer as ArrayBuffer] };
-}
-
-/**
- * The ZIP from `worker`. Every way this ends, the worker is ended with it: with the ZIP; rejected when it fails, answers
- * with an error, or stays silent past its bound; rejected with an `AbortError` the moment `signal` is aborted.
- */
-function fromWorker(worker: IssueZipWorker, zip: PageZip, signal: AbortSignal | undefined): Promise<Uint8Array> {
-  return new Promise<Uint8Array>((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let over = false;
-    const settle = (end: () => void) => {
-      if (over) return;
-      over = true;
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', cancel);
-      worker.onmessage = null;
-      worker.onerror = null;
-      worker.terminate();
-      end();
-    };
-    const fail = (why: Error) => settle(() => reject(why));
-    const cancel = () => fail(abortError());
-    const silentFor = (ms: number, what: string) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fail(new Error(`The worker that writes the issue's ZIP ${what} in ${ms} ms.`)), ms);
-    };
-    // A model's IFC counts whole, however it is held: the worker inflates it and deflates all of it.
-    const megabytes = zip.files.reduce((n, [, content]) => n + content.byteLength, 0) / MB;
-    signal?.addEventListener('abort', cancel, { once: true });
-    worker.onmessage = ({ data }) => {
-      if ('started' in data) return silentFor(timeoutMs + Math.ceil(megabytes * msPerMb), 'did not finish');
-      if ('error' in data) return fail(new Error(data.error));
-      settle(() => resolve(data.zip));
-    };
-    worker.onerror = (event) => fail(new Error(event.message ?? 'The worker that writes the issue\'s ZIP failed.'));
-    silentFor(timeoutMs, 'did not start');
-    try {
+/** The ZIP from `worker`, which is ended with the wait however it ends (`askWorker`). */
+async function fromWorker(worker: IssueZipWorker, zip: PageZip, signal: AbortSignal | undefined): Promise<Uint8Array> {
+  // A model's IFC counts whole, however it is held: the worker inflates it and deflates all of it.
+  const megabytes = zip.files.reduce((n, [, content]) => n + content.byteLength, 0) / MB;
+  const made = await askWorker(worker, {
+    does: 'writes the issue\'s ZIP',
+    startMs: timeoutMs,
+    workMs: timeoutMs + Math.ceil(megabytes * msPerMb),
+    signal,
+    request: () => {
       // A copy of each file, given away: the page keeps its own, and a transfer copies nothing more.
       const given = zip.files.map(([name, content, level]) => ({ name, level, ...handedOver(content) }));
-      const request: IssueZipRequest = { date: zip.date, files: given.map((g): IssueZipRequest['files'][number] => [g.name, g.content, g.level]) };
-      worker.postMessage(request, given.flatMap((g) => g.buffers));
-    } catch (err) {
-      fail(err instanceof Error ? err : new Error(String(err)));
-    }
+      return {
+        message: { date: zip.date, files: given.map((g): IssueZipRequest['files'][number] => [g.name, g.content, g.level]) },
+        buffers: given.flatMap((g) => g.buffers),
+      };
+    },
   });
+  return made.zip;
 }
 
 /**
