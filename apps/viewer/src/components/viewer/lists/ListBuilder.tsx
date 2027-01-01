@@ -43,7 +43,7 @@ import { ListModelTagScopeEditor } from './ListModelTagScopeEditor';
 import { FilterGroupEditor, type FilterGroupEditorState } from '../FilterGroupEditor';
 import { UnreadableListFilters } from './ListBuilder.unreadableFilters';
 import { ListValueOptionsContext, groupsNeedListValues, useListValueOptions } from './use-list-value-options';
-import { RULE_KIND_LABEL } from '../filter-rule-labels';
+import { RULE_KIND_LABEL } from '../filter-rule-labels'; import { listColumnLabel } from './column-label';
 
 /** Every rule kind, including the List-value rule only a list can evaluate (#6190). */
 const LIST_FILTER_KINDS = new Set(Object.keys(RULE_KIND_LABEL) as FilterRule['kind'][]);
@@ -366,14 +366,14 @@ export function ListBuilder({ providers, stores, modelIds, initial, onSave, onCa
             ) : (
               <>
                 <div className="flex flex-wrap gap-1.5">
-                  {scopeTypes.map(({ type, label, count }) => (
+                  {scopeTypes.map(({ type, label, labelKey, count }) => (
                     <Chip
                       key={type}
                       selected={selectedTypes.has(type)}
                       onClick={() => toggleType(type)}
                       trailing={formatLocaleCount(count, locale)}
                     >
-                      {label}
+                      {labelKey ? t(labelKey) : label}
                     </Chip>
                   ))}
                 </div>
@@ -486,7 +486,7 @@ function SelectedColumns({
               <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
               <span className="w-4 shrink-0 text-right tabular-nums text-muted-foreground">{idx + 1}</span>
               <span className="flex-1 truncate font-medium">
-                {col.label ?? col.propertyName}
+                {listColumnLabel(col, t)}
                 {col.psetName && <span className="ml-1 font-normal text-muted-foreground">· {col.psetName}</span>}
               </span>
               <ColSourceTag col={col} />
@@ -557,16 +557,16 @@ const SOURCE_TAG: Record<ColumnDefinition['source'], string> = {
 };
 
 /** `spatial`/`zone` tags reflect level/mode; everything else uses the flat per-source tag. */
-function colSourceTag(col: ColumnDefinition): string {
-  if (col.source === 'spatial') return (col.propertyName || 'Storey').toLowerCase();
+function colSourceTag(col: ColumnDefinition, t: ReturnType<typeof useTranslation>['t']): string {
+  if (col.source === 'spatial') return listColumnLabel({ source: 'spatial', propertyName: col.propertyName || 'Storey' }, t).toLowerCase();
   if (col.source === 'zone') return (col.propertyName || 'Zone').toLowerCase();
-  return SOURCE_TAG[col.source];
+  return col.source === 'model' ? t('lists.builder.source.model').toLowerCase() : SOURCE_TAG[col.source];
 }
 
 function ColSourceTag({ col }: { col: ColumnDefinition }) {
-  return (
+  const { t } = useTranslation(); return (
     <span className="shrink-0 rounded bg-muted px-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-      {colSourceTag(col)}
+      {colSourceTag(col, t)}
     </span>
   );
 }
@@ -587,7 +587,7 @@ interface ColumnPickerProps {
 }
 
 function ColumnPicker({ discovered, zoneSets, selectedIds, onAdd, onToggle, isDuplicate }: ColumnPickerProps) {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const { t } = useTranslation(); const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleSection = (id: string) =>
     setExpanded(prev => {
       const next = new Set(prev);
@@ -644,7 +644,7 @@ function ColumnPicker({ discovered, zoneSets, selectedIds, onAdd, onToggle, isDu
               onClick={() => onToggle({ id, source, psetName, propertyName, label })}
             >
               {selected && <Check className="h-3 w-3" />}
-              {label}
+              {listColumnLabel({ source, propertyName, label }, t)}
             </Chip>
           );
         })}
@@ -677,7 +677,7 @@ function ColumnPicker({ discovered, zoneSets, selectedIds, onAdd, onToggle, isDu
             <PickerGroup
               key={`qset-${qsetName}`}
               title={qsetName}
-              badge="Qty"
+              badge="Qto"
               expanded={expanded.has(`qset-${qsetName}`)}
               onToggle={() => toggleSection(`qset-${qsetName}`)}
             >
@@ -961,7 +961,7 @@ function GroupingBody({
               {columns
                 .filter((c) => c.id === id || !groupByColumnIds.includes(c.id))
                 .map((c) => (
-                  <option key={c.id} value={c.id}>{c.label ?? c.propertyName}</option>
+                  <option key={c.id} value={c.id}>{listColumnLabel(c, t)}</option>
                 ))}
             </select>
           </label>
@@ -979,7 +979,7 @@ function GroupingBody({
         <div className="flex flex-wrap gap-1.5">
           {columns.map((c) => (
             <Chip key={c.id} selected={sumColumnIds.has(c.id)} onClick={() => onToggleSum(c.id)}>
-              <span className="font-mono">{t('lists.builder.sumIcon')}</span> {c.label ?? c.propertyName}
+              <span className="font-mono">{t('lists.builder.sumIcon')}</span> {listColumnLabel(c, t)}
             </Chip>
           ))}
         </div>

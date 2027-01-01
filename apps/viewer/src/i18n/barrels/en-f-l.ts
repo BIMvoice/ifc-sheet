@@ -49,6 +49,10 @@ import { labelPresetsMatchEn } from '../catalogues/labelpresets-match.en';
 import { labelAllTypeEn } from '../catalogues/label-all-type.en';
 import { listScheduleEn } from '../catalogues/list-schedule.en';
 import { listsEn } from '../catalogues/lists.en';
+import { filterRuleKindsEn } from '../catalogues/filter-rule-kinds.en';
+import { listColumnsEn } from '../catalogues/list-columns.en';
+import { listScopeEn } from '../catalogues/list-scope.en';
+import { listPresetsEn } from '../catalogues/list-presets.en';
 import { levelNamesEn } from '../catalogues/level-names.en';
 
 /** The catalogues whose file starts with `f` to `l` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
@@ -100,5 +104,9 @@ export const enFL = {
   ...labelPresetsMatchEn,
   ...labelAllTypeEn,
   ...listsEn,
+  ...listPresetsEn,
+  ...listColumnsEn,
+  ...listScopeEn,
+  ...filterRuleKindsEn,
   ...keptWorkEn,
 } as const;

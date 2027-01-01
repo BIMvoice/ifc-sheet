@@ -100,6 +100,14 @@ import { labelAllTypeRo } from '../catalogues/label-all-type.ro';
 import { levelNamesRo } from '../catalogues/level-names.ro';
 import { listScheduleRo } from '../catalogues/list-schedule.ro';
 import { georeferencePanelRo } from '../catalogues/georeference-panel.ro';
+import { changesPanelRo } from '../catalogues/changes-panel.ro';
+import { landXmlSourceRo } from '../catalogues/landxml-source.ro';
+import { listBuilderRo } from '../catalogues/list-builder.ro';
+import { filterEditorRo } from '../catalogues/filter-editor.ro';
+import { listColumnsRo } from '../catalogues/list-columns.ro';
+import { listScopeRo } from '../catalogues/list-scope.ro';
+import { listPresetsRo } from '../catalogues/list-presets.ro';
+import { listsPanelRo } from '../catalogues/lists-panel.ro';
 
 /** The catalogues whose file starts with `a` to `l` (#144): a sub-barrel keeps the barrel under the module-size limit, and adding a catalogue touches one of them. Static imports, so `TranslationKey` sees every key. */
 export const roAL = {
@@ -201,4 +209,12 @@ export const roAL = {
   ...autosaveFullRo,
   ...belowGroundRo,
   ...georeferencePanelRo,
+  ...changesPanelRo,
+  ...landXmlSourceRo,
+  ...listBuilderRo,
+  ...listPresetsRo,
+  ...listColumnsRo,
+  ...listScopeRo,
+  ...filterEditorRo,
+  ...listsPanelRo,
 } as const;

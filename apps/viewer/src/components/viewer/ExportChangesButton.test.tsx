@@ -16,7 +16,7 @@ import { posthog } from '@/lib/analytics';
 import { downloadedNames, clearDownloads } from '@/test/download-capture';
 import { waitFor } from '@/test/render';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { registerLocale, setLocale } from '@/i18n/registry';
+import { registerLocale, resolve as say, setLocale } from '@/i18n/registry';
 import { checkCatalogue } from '@/i18n/catalogue-problems';
 import ro from '@/i18n/locales/ro';
 import { ExportChangesButton } from './ExportChangesButton.js';
@@ -75,7 +75,7 @@ function renderButton(surface: 'classic' | 'ribbon' | 'palette' = 'ribbon'): HTM
 
 /** The toolbar trigger — distinguishable from the dialog's own "Export" button by its badge text. */
 function findToolbarButton(container: HTMLElement): HTMLButtonElement {
-  const btn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Export modified IFC'));
+  const btn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(say('exportChangesButton.buttonLabel')));
   assert.ok(btn, 'toolbar "Export modified IFC" button must render');
   return btn;
 }
@@ -83,7 +83,7 @@ function findToolbarButton(container: HTMLElement): HTMLButtonElement {
 /** The dialog's confirm button — Radix portals it into `document.body`. */
 function findDialogExportButton(): HTMLButtonElement {
   const btn = [...document.body.querySelectorAll('button')].find(
-    (b) => b.textContent?.includes('Export') && !b.textContent?.includes('Export modified IFC'),
+    (b) => b.textContent?.includes('Export') && !b.textContent?.includes(say('exportChangesButton.buttonLabel')),
   );
   assert.ok(btn, 'the dialog Export (confirm) button must render once the review is open');
   return btn;

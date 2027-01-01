@@ -28,7 +28,7 @@ import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { columnToAutoColor } from '@/lib/lists/columnToAutoColor';
 import { AUTO_COLOR_FROM_LIST_ID } from '@/store/slices/lensSlice';
-import { useTranslation } from '@/i18n/useTranslation'; import { ColumnHeaderMenu } from './ColumnHeaderMenu'; import { formatLocaleCount } from './formatLocaleCount';
+import { useTranslation } from '@/i18n/useTranslation'; import { ColumnHeaderMenu } from './ColumnHeaderMenu'; import { listColumnLabel } from './column-label'; import { formatLocaleCount } from './formatLocaleCount';
 import { ListGroupingBar } from './ListGroupingBar';
 import { ListScheduleTable } from './ListScheduleTable';
 import { ListGroupHeaderRow } from './ListGroupHeaderRow';
@@ -118,15 +118,15 @@ export function ListResultsTable({ result, listName, grouping, onGroupingChange,
   const groupChips = useMemo(
     () => groupColumnIds.map((id) => {
       const c = columns.find((c) => c.id === id);
-      return { id, label: c ? (c.label ?? c.propertyName) : id };
+      return { id, label: c ? listColumnLabel(c, t) : id };
     }),
-    [groupColumnIds, columns]);
+    [groupColumnIds, columns, locale, t]);
   const sumChips = useMemo(
     () => sumColumnIds.map((id) => {
       const c = columns.find((c) => c.id === id);
-      return { id, label: c ? (c.label ?? c.propertyName) : id };
+      return { id, label: c ? listColumnLabel(c, t) : id };
     }),
-    [sumColumnIds, columns]);
+    [sumColumnIds, columns, locale, t]);
   const showSumRow = sumColumnIds.length > 0;
 
   // Result presentation (issue #1790 round 2): `schedule` swaps the nested
@@ -172,8 +172,8 @@ export function ListResultsTable({ result, listName, grouping, onGroupingChange,
   }, [isGrouped, displayRows, columns, groupColumnIds, sumColumnIds, expandedGroups, sortCol, sortDir]);
 
   const columnWidths = useMemo(
-    () => columns.map((c, i) => widthOverrides[c.id] ?? autoColumnWidth(c.label ?? c.propertyName, result.rows, i)),
-    [columns, widthOverrides, result.rows]);
+    () => columns.map((c, i) => widthOverrides[c.id] ?? autoColumnWidth(listColumnLabel(c, t), result.rows, i)),
+    [columns, widthOverrides, result.rows, locale, t]);
   const totalWidth = useMemo(() => columnWidths.reduce((a, b) => a + b, 0), [columnWidths]);
 
   const virtualizer = useVirtualizer({
@@ -199,9 +199,9 @@ export function ListResultsTable({ result, listName, grouping, onGroupingChange,
   }, []);
 
   const handleColorByColumn = useCallback((col: ColumnDefinition, colIdx: number) => {
-    activateAutoColorFromColumn(columnToAutoColor(col), col.label ?? col.propertyName);
+    activateAutoColorFromColumn(columnToAutoColor(col), listColumnLabel(col, t));
     setColorByColIdx(colIdx);
-  }, [activateAutoColorFromColumn]);
+  }, [activateAutoColorFromColumn, t]);
 
   // Toggling a column in/out of the grouping: a second (third, …) column adds
   // a nesting level (multi-criteria grouping, issue #1790). `columnId` is kept
@@ -363,7 +363,7 @@ export function ListResultsTable({ result, listName, grouping, onGroupingChange,
                         {groupLevel + 1}
                       </span>
                     )}
-                    <span className="truncate">{col.label ?? col.propertyName}{unit ? ` (${unit})` : ''}</span>
+                    <span className="truncate">{listColumnLabel(col, t)}{unit ? ` (${unit})` : ''}</span>
                     {summed && <span className="text-primary">{t('lists.resultsTable.sumIcon')}</span>}
                     {sortCol === colIdx && (sortDir === 'asc' ? <ArrowUp className="h-3 w-3 shrink-0" /> : <ArrowDown className="h-3 w-3 shrink-0" />)}
                   </button>
@@ -383,7 +383,7 @@ export function ListResultsTable({ result, listName, grouping, onGroupingChange,
                   <ColumnResizeHandle
                     columnId={col.id}
                     width={columnWidths[colIdx]}
-                    title={`${col.label ?? col.propertyName}: ${t('lists.resultsTable.dragToResizeTitle')}`}
+                    title={`${listColumnLabel(col, t)}: ${t('lists.resultsTable.dragToResizeTitle')}`}
                     setWidthOverrides={setWidthOverrides}
                   />
                 </div>

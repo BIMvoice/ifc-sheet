@@ -24,6 +24,7 @@
 import { IfcTypeEnum, IfcTypeEnumFromString } from '@ifc-lite/data';
 import type { EntityTable } from '@ifc-lite/data';
 import { normalizeIfcTypeName, type IfcDataStore } from '@ifc-lite/parser';
+import { listScopeEn } from '@/i18n/catalogues/list-scope.en';
 import { iterateEffectiveEntityIds, type MutablePropertyView } from '@ifc-lite/mutations';
 
 /** One selectable scope class: an IFC type present in the model, with count. */
@@ -31,6 +32,8 @@ export interface ScopeTypeOption {
   type: IfcTypeEnum;
   /** Friendly label (curated plural where known, else the IFC class name). */
   label: string;
+  /** The catalogue key of the friendly label, for showing it in the language of the app; absent where the label is the IFC class name. */
+  labelKey?: keyof typeof listScopeEn;
   /** Total instances across all provided stores. */
   count: number;
 }
@@ -41,31 +44,31 @@ export interface ScopeTypeOption {
  * from this map fall back to their canonical `IfcClassName` (e.g.
  * "IfcDuctSegment") — unknown to the curator, but never hidden.
  */
-const SCOPE_TYPE_LABELS: Partial<Record<IfcTypeEnum, string>> = {
-  [IfcTypeEnum.IfcWall]: 'Walls',
-  [IfcTypeEnum.IfcWallStandardCase]: 'Walls (Standard)',
-  [IfcTypeEnum.IfcDoor]: 'Doors',
-  [IfcTypeEnum.IfcWindow]: 'Windows',
-  [IfcTypeEnum.IfcSlab]: 'Slabs',
-  [IfcTypeEnum.IfcColumn]: 'Columns',
-  [IfcTypeEnum.IfcBeam]: 'Beams',
-  [IfcTypeEnum.IfcStair]: 'Stairs',
-  [IfcTypeEnum.IfcRamp]: 'Ramps',
-  [IfcTypeEnum.IfcRoof]: 'Roofs',
-  [IfcTypeEnum.IfcCovering]: 'Coverings',
-  [IfcTypeEnum.IfcCurtainWall]: 'Curtain Walls',
-  [IfcTypeEnum.IfcRailing]: 'Railings',
-  [IfcTypeEnum.IfcSpace]: 'Spaces',
-  [IfcTypeEnum.IfcSpatialZone]: 'Spatial Zones',
-  [IfcTypeEnum.IfcZone]: 'Zones',
-  [IfcTypeEnum.IfcSystem]: 'Systems',
-  [IfcTypeEnum.IfcDistributionSystem]: 'Distribution Systems',
-  [IfcTypeEnum.IfcBuildingStorey]: 'Storeys',
-  [IfcTypeEnum.IfcDistributionElement]: 'MEP Distribution',
-  [IfcTypeEnum.IfcFlowTerminal]: 'MEP Terminals',
-  [IfcTypeEnum.IfcFlowSegment]: 'MEP Segments',
-  [IfcTypeEnum.IfcFlowFitting]: 'MEP Fittings',
-};
+const SCOPE_TYPE_KEYS = {
+  [IfcTypeEnum.IfcWall]: 'lists.scope.IfcWall',
+  [IfcTypeEnum.IfcWallStandardCase]: 'lists.scope.IfcWallStandardCase',
+  [IfcTypeEnum.IfcDoor]: 'lists.scope.IfcDoor',
+  [IfcTypeEnum.IfcWindow]: 'lists.scope.IfcWindow',
+  [IfcTypeEnum.IfcSlab]: 'lists.scope.IfcSlab',
+  [IfcTypeEnum.IfcColumn]: 'lists.scope.IfcColumn',
+  [IfcTypeEnum.IfcBeam]: 'lists.scope.IfcBeam',
+  [IfcTypeEnum.IfcStair]: 'lists.scope.IfcStair',
+  [IfcTypeEnum.IfcRamp]: 'lists.scope.IfcRamp',
+  [IfcTypeEnum.IfcRoof]: 'lists.scope.IfcRoof',
+  [IfcTypeEnum.IfcCovering]: 'lists.scope.IfcCovering',
+  [IfcTypeEnum.IfcCurtainWall]: 'lists.scope.IfcCurtainWall',
+  [IfcTypeEnum.IfcRailing]: 'lists.scope.IfcRailing',
+  [IfcTypeEnum.IfcSpace]: 'lists.scope.IfcSpace',
+  [IfcTypeEnum.IfcSpatialZone]: 'lists.scope.IfcSpatialZone',
+  [IfcTypeEnum.IfcZone]: 'lists.scope.IfcZone',
+  [IfcTypeEnum.IfcSystem]: 'lists.scope.IfcSystem',
+  [IfcTypeEnum.IfcDistributionSystem]: 'lists.scope.IfcDistributionSystem',
+  [IfcTypeEnum.IfcBuildingStorey]: 'lists.scope.IfcBuildingStorey',
+  [IfcTypeEnum.IfcDistributionElement]: 'lists.scope.IfcDistributionElement',
+  [IfcTypeEnum.IfcFlowTerminal]: 'lists.scope.IfcFlowTerminal',
+  [IfcTypeEnum.IfcFlowSegment]: 'lists.scope.IfcFlowSegment',
+  [IfcTypeEnum.IfcFlowFitting]: 'lists.scope.IfcFlowFitting',
+} as const satisfies Partial<Record<IfcTypeEnum, keyof typeof listScopeEn>>;
 
 /**
  * Preferred ordering for the familiar classes, so the common chips keep their
@@ -137,13 +140,14 @@ export interface ScopeTypeStoreWithView {
  * order first, then alphabetically by label for any remaining classes.
  */
 export function collectScopeTypes(stores: readonly (ScopeTypeStore | ScopeTypeStoreWithView)[]): ScopeTypeOption[] {
-  const byEnum = new Map<IfcTypeEnum, { label: string; count: number }>();
+  const byEnum = new Map<IfcTypeEnum, { label: string; labelKey?: keyof typeof listScopeEn; count: number }>();
   const add = (type: IfcTypeEnum, name: string, count: number): void => {
     if (!isScopeTargetType(type, name)) return;
-    const label = SCOPE_TYPE_LABELS[type] ?? name;
+    const labelKey = (SCOPE_TYPE_KEYS as Partial<Record<IfcTypeEnum, keyof typeof listScopeEn>>)[type];
+    const label = labelKey ? listScopeEn[labelKey] : name;
     const entry = byEnum.get(type);
     if (entry) entry.count += count;
-    else byEnum.set(type, { label, count });
+    else byEnum.set(type, { label, count, ...(labelKey ? { labelKey } : {}) });
   };
 
   for (const input of stores) {
@@ -179,7 +183,7 @@ export function collectScopeTypes(stores: readonly (ScopeTypeStore | ScopeTypeSt
   const orderIndex = new Map<IfcTypeEnum, number>();
   SCOPE_TYPE_ORDER.forEach((t, i) => orderIndex.set(t, i));
 
-  return Array.from(byEnum, ([type, { label, count }]) => ({ type, label, count })).sort((a, b) => {
+  return Array.from(byEnum, ([type, named]) => ({ type, ...named })).sort((a, b) => {
     const ai = orderIndex.get(a.type) ?? Number.MAX_SAFE_INTEGER;
     const bi = orderIndex.get(b.type) ?? Number.MAX_SAFE_INTEGER;
     if (ai !== bi) return ai - bi;

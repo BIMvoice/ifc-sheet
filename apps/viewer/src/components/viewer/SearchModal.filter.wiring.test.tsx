@@ -77,7 +77,7 @@ function seedStore() {
   );
   useViewerStore.setState({
     ...seeded,
-    searchFilter: { groups: [{ rules: [{ field: 'Name', op: 'contains', value: 'Wall' }], combinator: 'AND' }], limit: 500 } as never,
+    searchFilter: { groups: [{ rules: [Rule.name('contains', 'Wall')], combinator: 'AND' }], limit: 500 } as never,
     searchFilterResult: RESULT as never,
     searchFilterRunning: false,
     searchFilterError: null,
@@ -252,7 +252,7 @@ function seedIsolateStore(options: {
   framedIds = [];
   useViewerStore.setState({
     ...seeded,
-    searchFilter: { groups: [{ rules: [{ field: 'Name', op: 'contains', value: 'Wall' }], combinator: 'AND' }], limit: 500 } as never,
+    searchFilter: { groups: [{ rules: [Rule.name('contains', 'Wall')], combinator: 'AND' }], limit: 500 } as never,
     searchFilterResult: { columns: options.columns, rows: options.rows, truncated: false } as never,
     searchFilterRunning: false,
     searchFilterError: null,
