@@ -56,12 +56,13 @@ export function loadBearingOf(el: Pick<FactsElement, 'propertySets' | 'typePrope
   return null;
 }
 
-/** The facts of the element `el` reads; the relations come in from the model. */
+/** The facts of the element `el` reads; the relations come in from the model. Its property sets are read once the rule asks for LoadBearing: most elements are out by their storey or class. */
 export function factsOf(el: FactsElement, storeyElevation: number | null, aggregateClass: string, host: { className: string; predefinedType: string } | null): DisciplineFacts {
+  let loadBearing: boolean | null | undefined;
   return {
     className: el.className().toUpperCase(),
     predefinedType: el.attribute('PredefinedType').toUpperCase(),
-    loadBearing: loadBearingOf(el),
+    get loadBearing() { return loadBearing === undefined ? (loadBearing = loadBearingOf(el)) : loadBearing; },
     storeyElevation,
     aggregateClass: aggregateClass.toUpperCase(),
     hostClass: host?.className.toUpperCase() ?? '',
@@ -115,6 +116,14 @@ export function disciplineOmits(view: ProjectView | undefined, levels: readonly 
     const facts = factsAt(entityId);
     return facts !== null && !disciplineKeeps(discipline, facts, model);
   };
+}
+
+/**
+ * The elements of `meshes` that `omits` leaves out, by express id, for the generator's `seeThrough`: what a discipline plan does
+ * not draw hides nothing of what it draws. Empty for a view that leaves nothing out.
+ */
+export function leftOutIds(meshes: readonly { expressId: number }[], omits: ((entityId: number) => boolean) | undefined): number[] {
+  return omits ? [...new Set(meshes.map((m) => m.expressId))].filter(omits) : [];
 }
 
 type Omits = (entityId: number, ifcType: string | undefined) => boolean;

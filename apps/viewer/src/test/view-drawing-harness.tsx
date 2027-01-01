@@ -29,6 +29,7 @@ import { planLevelFloors } from '@bimvoice/ifcsheet';
 import { sectionPlaneForView, type ViewSectionPlane } from '@/project/view-plane';
 import { drawingRotationOf } from '@/project/building-rotation';
 import { viewDisplayOverrides } from '@/project/view-drawings';
+import { disciplineLeftOut } from '@/project/discipline-facts';
 import { drawingShownBy } from '@/project/view-shown';
 import type { ProjectLevel, ProjectView } from '@/project/types';
 
@@ -80,6 +81,7 @@ export async function viewDrawing(view: Exclude<ProjectView, { kind: '3d' }>, ge
   const plane = { ...resolved, ...planeOverride };
   const { showConstructionProjection, constructionProjectionDepth, overheadHeight } = viewDisplayOverrides(view);
   const displayOptions = { ...getDefaultDrawing2DState().drawing2DDisplayOptions, useSymbolicRepresentations: false, showConstructionProjection, constructionProjectionDepth, overheadHeight, levelFloors: planLevelFloors(view, levels) };
+  const seeThroughIds = disciplineLeftOut(view, geometry.meshes);
   let drawing: Drawing2D | null = null;
   let run: (() => Promise<void>) | null = null;
   function Harness(): null {
@@ -87,7 +89,7 @@ export async function viewDrawing(view: Exclude<ProjectView, { kind: '3d' }>, ge
       activeTool: 'select', geometryResult: geometry, ifcDataStore: dataStore ?? (spatialHierarchy ? { source: undefined as never, spatialHierarchy } : null), sectionPlane: plane!, displayOptions,
       typeVisibility, combinedHiddenIds: new Set<number>(), combinedIsolatedIds: null, computedIsolatedIds: null,
       models: new Map([['m0', { id: 'm0', visible: true }]]), panelVisible: false, drawing: null,
-      setDrawing: (d) => { drawing = d; }, setDrawingStatus: () => {}, setDrawingProgress: () => {}, setDrawingError: () => {}, primary: false, terrainApart: true,
+      setDrawing: (d) => { drawing = d; }, setDrawingStatus: () => {}, setDrawingProgress: () => {}, setDrawingError: () => {}, primary: false, terrainApart: true, seeThroughIds,
     });
     run = generateDrawing;
     return null;

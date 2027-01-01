@@ -27,7 +27,7 @@ import { styledDrawing } from '@/project/view-graphics';
 import { renderIdGlobalId } from '@/project/element-guid';
 import { withoutHiddenElements } from '@/project/view-element-filter';
 import { partHostType } from '@/project/part-host';
-import { viewOmits } from '@/project/discipline-facts';
+import { disciplineLeftOut, viewOmits } from '@/project/discipline-facts';
 import { containerHiddenIds } from '@/project/view-containers';
 import { drawnBySymbol } from '@/project/view-symbols';
 import type { ProjectLevel, ProjectView } from '@/project/types';
@@ -133,7 +133,7 @@ export async function loadPlanModel(path: string, options: { geometryHashes?: bo
     config.plane.flipped = resolved.flipped;
     const hiddenByContainer = options?.containers === 'ignore' ? null : containerHiddenIds(geometry.meshes, view.graphics);
     const meshes = hiddenByContainer ? geometry.meshes.filter((mesh) => !hiddenByContainer.has(mesh.expressId)) : geometry.meshes;
-    return generator.generate(meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true });
+    return generator.generate(meshes, config, { includeHiddenLines: true, includeProjection: true, includeEdges: true, mergeLines: true, seeThrough: disciplineLeftOut(view, meshes) });
   };
   const drawnIds = (drawing: Drawing2D) => new Set<number>([...drawing.cutPolygons.map((p) => p.entityId), ...drawing.lines.map((l) => l.entityId)]);
   const drawnNames = (drawing: Drawing2D) => new Set([...drawnIds(drawing)].map(nameOf).filter(Boolean));
