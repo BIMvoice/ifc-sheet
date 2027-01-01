@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The panels a phone opens first, in Romanian: the model tree, Measurements and Properties were in English inside. The real
- * panels are mounted on the committed FZK house, and nothing they show or name may be the English of a key that is in scope
+ * The panels of a phone, in Romanian: the model tree, Measurements, Properties, Changes, Lists and Presentation were in
+ * English inside. The real panels are mounted on the committed FZK house, and nothing they show or name may be the English of a key that is in scope
  * (`ro-scope/phone-panels.ts`).
  */
 
@@ -17,12 +17,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { IfcParser, type IfcDataStore } from '@ifc-lite/parser';
+import { PropertyValueType } from '@ifc-lite/data';
+import { MutablePropertyView } from '@ifc-lite/mutations';
+import { ChangesPanel } from '@/components/viewer/ChangesPanel';
 import { HierarchyPanel } from '@/components/viewer/HierarchyPanel';
+import { ListPanel } from '@/components/viewer/lists/ListPanel';
 import { MeasurementsPanel } from '@/components/viewer/MeasurementsPanel';
+import { PresentationPanel } from '@/components/viewer/presentation/PresentationPanel';
 import { PropertiesPanel } from '@/components/viewer/PropertiesPanel';
+import { Rule } from '@ifc-lite/rules';
+import { LIST_PRESETS } from '@/lib/lists';
 import { SourceHostProvider } from '@/services/sources/SourceHostProvider';
 import { useViewerStore } from '@/store';
-import { cleanup, click, render } from '@/test/render';
+import { advance, cleanup, click, render } from '@/test/render';
 import { checkCatalogue } from './catalogue-problems';
 import { en } from './en';
 import ro from './locales/ro';
@@ -41,6 +48,8 @@ const ENGLISH = new Set(Object.keys(english)
 
 /** The name of a quantity of the house's walls, shown as the file writes it. */
 ENGLISH.delete('Length');
+/** Attributes an element has in the IFC, shown by their name there. */
+for (const attribute of ['Name', 'Description', 'Tag', 'GlobalId', 'ObjectType']) ENGLISH.delete(attribute);
 
 /** What `root` shows, names or explains that is the English of a key in scope. */
 function englishIn(root: ParentNode): string[] {
@@ -99,6 +108,10 @@ describe('the panels of a phone in Romanian', () => {
     act(() => useViewerStore.setState({ propertiesActiveTab: 'quantities' } as never));
     assert.deepEqual(englishIn(ui), [], 'quantities');
 
+    act(() => useViewerStore.setState({ propertiesActiveTab: 'raw-step' } as never));
+    assert.match(ui.textContent ?? '', /Valori STEP: numere/);
+    assert.deepEqual(englishIn(ui), [], 'raw STEP');
+
     act(() => useViewerStore.setState({ selectedEntitiesSet: new Set(walls.slice(0, 2).map((id) => `m:${id}`)), selectedEntityIds: new Set(walls.slice(0, 2)) }));
     assert.match(ui.textContent ?? '', /2 elemente/);
     assert.deepEqual(englishIn(ui), [], 'two elements');
@@ -118,5 +131,56 @@ describe('the panels of a phone in Romanian', () => {
       click(tab(ui, name));
       assert.deepEqual(englishIn(ui), [], name);
     }
+  });
+
+  it('Changes: no edits, and an edit that can be reverted', () => {
+    const wall = house.entityIndex.byType.get('IFCWALLSTANDARDCASE')![0];
+    const ui = render(<ChangesPanel onClose={() => {}} />);
+    assert.match(ui.textContent ?? '', /Nicio modificare înregistrată/);
+    assert.deepEqual(englishIn(ui), []);
+    act(() => {
+      useViewerStore.setState({ mutationViews: new Map([['m', new MutablePropertyView(house.properties, 'm')]]), undoStacks: new Map(), editEnabled: true, collabRoomId: null } as never);
+      useViewerStore.getState().setProperty('m', wall, 'Pset_WallCommon', 'Status', 'nou', PropertyValueType.Label);
+    });
+    assert.match(ui.textContent ?? '', /1 modificare/);
+    assert.match(ui.textContent ?? '', /Retrage/);
+    assert.deepEqual(englishIn(ui), []);
+  });
+
+  it('Lists: the library, the builder and the results of a list', async () => {
+    const ui = render(<ListPanel />);
+    assert.match(ui.textContent ?? '', /Liste/);
+    assert.deepEqual(englishIn(ui), [], 'the library');
+    // The lists the app brings along are named in code, so each is asked for by what the package calls it.
+    for (const { name, description } of LIST_PRESETS) {
+      assert.ok(Object.values(english).includes(name) && Object.values(english).includes(description ?? ''), `${name} has its words in the catalogue`);
+      assert.ok(!ui.textContent?.includes(name), `${name} is in Romanian`);
+    }
+    const walls = LIST_PRESETS.find((d) => d.name === 'Wall Schedule');
+    assert.ok(walls, 'the wall template');
+    act(() => useViewerStore.getState().setPendingListDraft({
+      ...walls, id: 'pereti', name: 'Pereți', groups: [{ combinator: 'AND', rules: [Rule.name('contains', 'Wand'), Rule.storey([], 'in'), Rule.property('Pset_WallCommon', 'IsExternal', 'isSet', ''), Rule.material('contains', '')] }],
+    }));
+    await advance(0);
+    assert.match(ui.textContent ?? '', /Coloane/);
+    assert.deepEqual(englishIn(ui), [], 'the builder');
+    const run = [...ui.querySelectorAll('button')].find((b) => b.textContent?.trim() === words(ro, 'lists.builder.run'));
+    assert.ok(run, `a run button: ${[...ui.querySelectorAll('button')].map((b) => b.textContent).join(' | ')}`);
+    click(run);
+    for (let i = 0; i < 50 && !useViewerStore.getState().listResult; i++) await advance(20);
+    assert.ok(useViewerStore.getState().listResult, 'the list ran');
+    assert.match(ui.textContent ?? '', /Rezultate/);
+    assert.deepEqual(englishIn(ui), [], 'the results');
+  });
+
+  it('Presentation: no saved views, and one that is active', () => {
+    const ui = render(<PresentationPanel />);
+    assert.match(ui.textContent ?? '', /Salvați aici vederi ale colecției/);
+    assert.deepEqual(englishIn(ui), []);
+    const view = { id: 'v', name: 'Parter', entityRefs: ['m:1', 'm:2'], thumbnailDataUrl: null, transitionMs: 800, viewpoint: null, section: null, source: 'manual', createdAt: 1, updatedAt: 1 };
+    act(() => useViewerStore.setState({ basketViews: [view], activeBasketViewId: 'v', pinboardEntities: new Set(['m:1', 'm:2']) } as never));
+    assert.match(ui.textContent ?? '', /2 obiecte/);
+    assert.match(ui.textContent ?? '', /Activă/);
+    assert.deepEqual(englishIn(ui), []);
   });
 });

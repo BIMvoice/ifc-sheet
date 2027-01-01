@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { LIST_PRESETS } from '@/lib/lists';
+import { useListPresets } from './useListPresets';
 import type { ListDefinition } from '@/lib/lists';
 import { useTranslation } from '@/i18n/useTranslation';
 
@@ -47,6 +47,7 @@ export function ListLibrary({
   onImport,
 }: ListLibraryProps) {
   const { t } = useTranslation();
+  const presets = useListPresets();
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Actions */}
@@ -101,7 +102,7 @@ export function ListLibrary({
             {t('lists.library.templates')}
           </span>
           <div className="mt-1 space-y-1">
-            {LIST_PRESETS.map(preset => (
+            {presets.map(preset => (
               <ListItem
                 key={preset.id}
                 definition={preset}

@@ -89,7 +89,7 @@ export function AddRuleMenu({
         <DropdownMenuSeparator />
         {kinds.map((k) => (
           <DropdownMenuItem key={k} onSelect={() => onAdd(k)}>
-            {RULE_KIND_LABEL[k]}
+            {t(`filterRuleControls.kind.${k}`)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
