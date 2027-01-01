@@ -19,6 +19,7 @@
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { MeshOutline2dFn } from '@/hooks/meshOutlineProvider';
+import { pageTurn } from '@/lib/page-turn';
 import { runGenerateJob, type GenerateJob, type ProgressFn } from './generate-job';
 
 type Runner = typeof runGenerateJob;
@@ -27,9 +28,10 @@ type Runner = typeof runGenerateJob;
  * A turn of the event loop as an ordinary task. Not `scheduler.yield()`: its
  * continuation runs ahead of other tasks, so the next view would start before
  * React commits the drawing just made and the sheets would still appear all
- * at the end.
+ * at the end. In a tab in the background nothing is shown and a timer is held
+ * back to one a second or a minute, so the turn is a message there.
  */
-const betweenViews = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const betweenViews = (): Promise<void> => (typeof document !== 'undefined' && document.hidden ? pageTurn() : new Promise((resolve) => setTimeout(resolve, 0)));
 
 let runner: Runner = runGenerateJob;
 let queue: Promise<void> = Promise.resolve();

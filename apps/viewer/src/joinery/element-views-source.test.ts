@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import type { MeshData } from '@ifc-lite/geometry';
 import { useViewerStore } from '@/store';
 import type { ScheduleModel } from '@bimvoice/ifcsheet/project';
+import { countingTurns } from '@/test/counting-turns';
 import { entryViews } from './element-views-source';
 import { loadedScheduleModels } from './schedule-models';
 import type { ScheduleData, ScheduleEntry } from './schedule-data';
@@ -74,6 +75,21 @@ describe('the cache of a schedule\'s views', () => {
     assert.ok(edited);
     assert.notEqual(edited, first, 'an edit rebuilds: the views were cut again');
     assert.equal((await entryViews(data, 50, models)).get('w'), edited, 'and the new ones are kept');
+  });
+
+  it('cuts many types without waiting on timers, which a browser holds back to one a second in a background tab', async () => {
+    const many = Array.from({ length: 30 }, (_, i): ScheduleEntry => ({ ...entry, key: `w${i}`, mark: `W${i}`, occurrences: [{ ...entry.occurrences[0], expressId: 100 + i }] }));
+    const each: ScheduleModel[] = [{ ...models[0], meshesOf: () => [BOX] }];
+    useViewerStore.setState({ models: new Map([['b', { id: 'b', idOffset: 0, geometryResult } as never]]), mutationVersion: 9 });
+    const real = globalThis.setTimeout;
+    let timers = 0;
+    globalThis.setTimeout = ((run: () => void, ms = 0, ...rest: []) => { timers++; return real(run, Math.max(ms, 1000), ...rest); }) as typeof setTimeout;
+    try {
+      const { result: views, turns } = await countingTurns(() => entryViews({ levels: [], entries: many }, 50, each));
+      assert.equal(views.size, 30);
+      assert.equal(timers, 0, 'no timer stands between two views');
+      assert.equal(turns, 90, 'the front, the plan and the section of each type still wait for a turn');
+    } finally { globalThis.setTimeout = real; }
   });
 });
 

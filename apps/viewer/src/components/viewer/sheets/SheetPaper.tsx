@@ -55,8 +55,7 @@ import { matrixText, printedUnderlays, underlayMatrix } from '@/underlay/underla
 import { DxfUnderlayTexts } from '@/underlay/DxfUnderlayTexts';
 import { DXF_UNDERLAY_PEN_MM, dxfUnderlayRuns, printedDxfUnderlays } from '@bimvoice/ifcsheet/underlay';
 import { symbolsOffLines } from '@/project/plan-overlays';
-import type { ScheduleLayout } from '@/joinery/schedule-layout';
-import { ScheduleGraphic } from '../joinery/ScheduleGraphic';
+import { ScheduleGraphic, type PlacedSchedule } from '../joinery/ScheduleGraphic';
 import { CellMarks } from './CellMarks';
 import { CivilDrawingGraphic } from '../civil/CivilDrawingGraphic';
 import { LegendGraphic } from '../legend/LegendGraphic';
@@ -260,11 +259,11 @@ function CivilViewport({ vp, layout, selected }: { vp: SheetViewport; layout: Ci
  * A schedule placed on the sheet. One wrapped to its viewport's box (`layout.fit`, the joinery lists) is drawn at the box's top
  * left and clipped to it, so nothing of it lies outside what the viewport gives it; another is centred on the viewport point.
  */
-function ScheduleViewport({ vp, layout, selected }: { vp: SheetViewport; layout: ScheduleLayout; selected: boolean }) {
+function ScheduleViewport({ vp, layout, selected }: { vp: SheetViewport; layout: PlacedSchedule; selected: boolean }) {
   const clipId = useId();
   const box = layout.fit?.box ?? { x: vp.x - layout.width / 2, y: vp.y - layout.height / 2, w: layout.width, h: layout.height };
   return (
-    <g data-viewport-id={vp.id}>
+    <g data-viewport-id={vp.id} data-views-pending={layout.viewsPending}>
       {layout.fit ? <clipPath id={clipId}><rect x={box.x} y={box.y} width={box.w} height={box.h} /></clipPath> : null}
       <g clipPath={layout.fit ? `url(#${clipId})` : undefined}><ScheduleGraphic layout={layout} x={box.x} y={box.y} /><CellMarks layout={layout} scheduleId={vp.viewId} x={box.x} y={box.y} /></g>
       {selected ? (
