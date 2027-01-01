@@ -8,15 +8,16 @@
  */
 
 import type { IfcDataStore } from '@ifc-lite/parser';
-import { readDisciplineFacts, rememberedFacts, type FactsSource } from './discipline-plan.js';
+import { disciplineDrawn, disciplineMeasured, disciplineOmits, hostOfFilling, readDisciplineFacts, rememberedFacts, type DrawsElement, type FactsSource } from './discipline-plan.js';
 import type { DisciplineFacts } from './discipline-rule.js';
+import type { PlanProjectView, ProjectLevel } from './document.js';
 import { createHeadlessListProvider } from './list-provider.js';
 
-/** The facts of the elements of `store`, by express id. */
-export function storeFactsReader(store: IfcDataStore): (id: number) => DisciplineFacts | null {
+/** `store` as the facts are read from it, by express id. */
+export function storeFactsSource(store: IfcDataStore): FactsSource {
   const provider = createHeadlessListProvider(store);
   const hierarchy = store.spatialHierarchy;
-  const source: FactsSource = {
+  return {
     element: (id) => (id < 0 ? null : {
       className: () => provider.getEntityTypeName(id),
       attribute: () => provider.getEntityPredefinedType?.(id) ?? '',
@@ -29,5 +30,30 @@ export function storeFactsReader(store: IfcDataStore): (id: number) => Disciplin
       return storey === undefined || !hierarchy?.byStorey.has(storey) ? null : hierarchy.storeyElevations.get(storey) ?? 0;
     },
   };
+}
+
+/** The facts of the elements of `store`, by express id. */
+export function storeFactsReader(store: IfcDataStore): (id: number) => DisciplineFacts | null {
+  const source = storeFactsSource(store);
   return rememberedFacts((id) => readDisciplineFacts(source, id));
+}
+
+/** What a discipline plan of `store` draws, and what DIMALL measures of it; undefined for a plan of no discipline, whose whole drawing is read. */
+export function disciplineReader(store: IfcDataStore, levels: readonly ProjectLevel[], guidOf: (id: number) => string | null): Record<'draws' | 'measures', (view: PlanProjectView) => DrawsElement | undefined> {
+  const source = storeFactsSource(store);
+  const facts = rememberedFacts((id) => readDisciplineFacts(source, id));
+  const draws = (view: PlanProjectView) => {
+    const omits = disciplineOmits(view, levels, facts);
+    return omits && disciplineDrawn(view, omits, guidOf);
+  };
+  return {
+    draws,
+    measures: (view) => {
+      const drawn = draws(view);
+      return drawn && disciplineMeasured(drawn, (id) => {
+        const host = hostOfFilling(source, id);
+        return host === undefined ? null : { id: host, className: source.element(host)?.className() ?? '' };
+      });
+    },
+  };
 }

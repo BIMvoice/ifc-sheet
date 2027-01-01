@@ -166,8 +166,8 @@ export async function generateViewDrawings(
   site: readonly MeshData[] = [],
   /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers, the roofs and a discipline plan's facts read in each model, in place of `dataStore`'s. */
   reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null },
-  /** Filled with what each discipline plan drew before its elements were left out: a sheet's slot is sized to that, as the app's is. */
-  wholes?: Map<string, DrawnBounds | null>,
+  /** Given each discipline plan as it was before its elements were left out: a sheet's slot is sized to that, as the app's is, and DIMALL reads the openings of its walls there. */
+  onWhole?: (view: ProjectView, whole: Drawing2D) => void,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
   if (meshes.length === 0) return out;
@@ -228,7 +228,7 @@ export async function generateViewDrawings(
         // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
         const whole = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
         // What the discipline leaves out is taken from the finished plan, as the app takes it (`viewOmits`).
-        if (omits) wholes?.set(view.id, drawnBoundsOf(whole));
+        if (omits) onWhole?.(view, whole);
         const drawing = omits ? drawingWithout(whole, omits) : whole;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
         out.set(view.id, drawing);

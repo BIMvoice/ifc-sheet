@@ -39,6 +39,7 @@ DisciplineFacts: type (type-only)
 DisciplineId: type (type-only)
 DisciplineModel: type (type-only)
 DraftingProjectView: type (type-only)
+DrawsElement: type (type-only)
 EARTH_TONE: value
 ElementGraphics: type (type-only)
 ElementLineStyle: type (type-only)
@@ -134,8 +135,11 @@ contourLines: value
 coverLinesOf: value
 defaultDetailLevel: value
 defaultViewTemplates: value
+disciplineDrawn: value
 disciplineKeeps: value
+disciplineMeasured: value
 disciplineOmits: value
+drawingWith: value
 drawingWithGround: value
 elementProperties: value
 elementShown: value
@@ -150,6 +154,7 @@ hiddenClassesOf: value
 hiddenElementIds: value
 hiddenLineElement: value
 hiddenLineEntry: value
+hostOfFilling: value
 inDrawOrder: value
 inheritOldCoverings: value
 isTerrainMesh: value
