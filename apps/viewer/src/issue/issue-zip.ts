@@ -16,8 +16,9 @@
  * and the worker inflates them with the parser's own reader (`sourceBytesFromTransferable`), the same bytes.
  */
 
-import { sourceBytesFromTransferable, type IfcSourceBytes, type IfcSourceTransfer } from '@ifc-lite/parser';
+import { sourceBytesFromTransferable, type IfcSourceBytes } from '@ifc-lite/parser';
 import { zipSync, type Zippable } from 'fflate';
+import type { BlockedSource, RequestWorker, WorkerReply } from './off-thread';
 
 /** How hard a file is deflated: fflate's default when absent, 0 to store one that is compressed already (a picture). */
 export type ZipLevel = 0 | 6;
@@ -40,9 +41,6 @@ export interface IssueZip {
 /** What a file holds on the page: its bytes, or a model's IFC as the model holds it, resident or in blocks, read whole only where the ZIP is written. */
 export type ZipContent = Uint8Array | IfcSourceBytes;
 
-/** A model's IFC held compressed in blocks, as the parser describes it to a worker (`IfcSourceBytes.toTransferable`). */
-export type BlockedSource = Extract<IfcSourceTransfer, { kind: 'blocked' }>;
-
 /** What the worker is handed: each file's bytes, or a model's IFC as its compressed blocks, for the worker to inflate. */
 export interface IssueZipRequest {
   files: [name: string, content: Uint8Array | BlockedSource, level?: ZipLevel][];
@@ -50,7 +48,7 @@ export interface IssueZipRequest {
 }
 
 /** What the worker says: that it has the files and is at work, then the ZIP or what went wrong. */
-export type IssueZipReply = { started: true } | { zip: Uint8Array } | { error: string };
+export type IssueZipReply = WorkerReply<{ zip: Uint8Array }>;
 
 /**
  * The time every file of the ZIP carries: noon of the issue's date, read where the archive is opened (a ZIP holds a
@@ -88,9 +86,4 @@ export function answerZipRequest(request: IssueZipRequest): IssueZipReply {
 }
 
 /** The worker as the page uses it; a test installs an in-process one. */
-export interface IssueZipWorker {
-  postMessage(message: IssueZipRequest, transfer: Transferable[]): void;
-  onmessage: ((event: { data: IssueZipReply }) => void) | null;
-  onerror: ((event: { message?: string }) => void) | null;
-  terminate(): void;
-}
+export type IssueZipWorker = RequestWorker<IssueZipRequest, { zip: Uint8Array }>;

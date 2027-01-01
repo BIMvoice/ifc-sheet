@@ -4,7 +4,7 @@
 
 /**
  * EXPORT IFC WITH ANNOTATIONS (#82): a copy of each open IFC, as loaded, with the drawing set's annotations written into it by the
- * engine (`@bimvoice/ifcsheet/annotated-ifc`). The copy is made from the bytes the model was opened from (like the handover's IFC,
+ * engine (`@bimvoice/ifcsheet/annotated-ifc`), in a worker (`annotated-ifc-client.ts`). The copy is made from the bytes the model was opened from (like the handover's IFC,
  * not the edited export), so it carries the annotations and nothing the person has not exported on purpose; the file that was opened
  * is never written. The names and numbers it says are catalogue keys, worded by the panel.
  */
@@ -17,9 +17,11 @@ import type { TranslationKey } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
 import { useViewerStore } from '@/store';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
+import { annotateOffThread } from './annotated-ifc-client';
 import { collectAnnotations } from './annotated-ifc-collect';
 import { annotatedZip, svgBytes, withSvgs } from './annotated-ifc-svg';
 import { failureLine } from './capture';
+import { phase } from './turns';
 
 export interface AnnotatedIfcFile { name: string; bytes: Uint8Array }
 
@@ -41,17 +43,20 @@ export async function runAnnotatedIfc(): Promise<AnnotatedIfcRun> {
 
   const project = useProjectStore.getState();
   const frame = renderFrameWorldOffset(federationFrameInfo(viewer.models.values(), viewer.geometryResult));
+  const collecting = phase('ifc-collect');
   const collected = collectAnnotations({ ...project, bounds: mergedSectionBounds(viewer.models, viewer.geometryResult) }, frame, getLocale());
+  collecting();
   for (const l of collected.leftOut) say('annotatedIfc.msg.viewLeftOut', { view: l.name, kind: resolve(`annotatedIfc.kind.${l.kind}` as TranslationKey) });
   if (collected.hatches > 0) say('annotatedIfc.msg.hatches', { count: collected.hatches });
   if (collected.views.length === 0) { say('annotatedIfc.msg.nothing'); return { files: [], support: [], lines, done: false }; }
 
-  const { buildAnnotatedIfc } = await import('@bimvoice/ifcsheet/annotated-ifc');
   // The sheets the views stand on are drawn once, for the SVGs their drawings and layouts name; a sheet that cannot be drawn is said.
   const onSheets = project.sheets.filter((s) => (s.viewports ?? []).length > 0);
   const drawn = onSheets.length > 0 ? await (await import('./capture')).captureSheets(onSheets) : null;
   for (const f of drawn?.failed ?? []) { const l = failureLine(f); say(l.key, l.params); }
+  const cropping = phase('ifc-svgs');
   const set = withSvgs(collected, project.sheets, drawn?.svgs ?? new Map());
+  cropping();
   const files: AnnotatedIfcFile[] = [];
   const support = new Map<string, AnnotatedIfcFile>();
   const written = new Set<string>();
@@ -63,12 +68,14 @@ export async function runAnnotatedIfc(): Promise<AnnotatedIfcRun> {
     let name = `${stem} annotated.ifc`;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${stem} annotated (${n}).ifc`;
     let result: AnnotatedIfcResult;
+    const writing = phase('ifc-write', model.name);
     try {
-      // materialize(): the bytes as loaded; the engine parses a copy of them and never writes to them.
-      result = await buildAnnotatedIfc({ source: model.ifcDataStore!.source.materialize(), views: set.views, sheets: set.sheets, marks: collected.marks, leftOut: [], fileName: name });
+      result = await annotateOffThread(model.ifcDataStore!.source, { views: set.views, sheets: set.sheets, marks: collected.marks, leftOut: [], fileName: name });
     } catch (error) {
       say('annotatedIfc.msg.failed', { model: model.name, reason: error instanceof Error ? error.message : String(error) });
       continue;
+    } finally {
+      writing();
     }
     for (const a of result.annotations) written.add(a.viewId);
     for (const d of result.drawings) written.add(d.viewId);
