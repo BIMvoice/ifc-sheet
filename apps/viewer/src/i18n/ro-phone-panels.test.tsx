@@ -244,6 +244,10 @@ describe('the panels of a phone in Romanian', () => {
       const locale = ui.textContent?.includes(words(ro, 'lists.builder.run')) ? ro as Readonly<Record<string, TranslationValue>> : english;
       click(buttonOf(ui, words(locale, 'lists.builder.run')));
       for (let i = 0; i < 50 && !useViewerStore.getState().listResult; i++) await advance(20);
+      // The house has no geometry here, so nothing of it is visible in 3D: list every object.
+      const all = ui.querySelector(`[aria-label="${words(locale, 'lists.resultsTable.showingVisibleOnly')}"]`);
+      assert.ok(all, 'the switch between visible and all');
+      click(all);
       const trigger = ui.querySelector<HTMLElement>(`[aria-label="${words(locale, 'lists.resultsTable.exportAriaLabel')}"]`);
       assert.ok(trigger, 'the export button');
       openMenu(trigger);
