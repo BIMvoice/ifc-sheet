@@ -71,7 +71,9 @@ describe('"Annotate the set" on the discipline plans of FZK-Haus, app against en
     const id = addProjectView(make());
     const view = useProjectStore.getState().views.find((v) => v.id === id) as AnnotatableView;
     const document = { ...engineDocument, views: [structuredClone(view)], sheets: [] } as typeof engineDocument;
-    const drawing = drawingShownBy(view, await viewDrawing(view, geometry, undefined, undefined, {}, engine.dataStore, app.levels), app.levels);
+    const cut = await viewDrawing(view, geometry, undefined, undefined, {}, engine.dataStore, app.levels);
+    assert.ok(cut, 'the app drew the plan');
+    const drawing = drawingShownBy(view, cut, app.levels);
     assert.ok(drawing);
     runCommandOnView(view, drawing, 'tagall');
     runCommandOnView(view, drawing, 'dimall');
