@@ -34,7 +34,6 @@ import { roofTest } from './roof-overhead.js';
 import { disciplineOmits, drawingWithout, leftOutIds } from './discipline-plan.js';
 import type { DisciplineFacts } from './discipline-rule.js';
 import { storeFactsReader } from './discipline-store-facts.js';
-import { drawnBoundsOf, type DrawnBounds } from './plan-slots.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
