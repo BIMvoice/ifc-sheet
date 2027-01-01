@@ -24,6 +24,7 @@
  * worker computes on the same values the main thread would.
  */
 
+import { pageTurn } from '@/lib/page-turn';
 import type { MeshData } from '@ifc-lite/geometry';
 
 /** Fields per mesh in {@link PackedMeshes.ranges}: position start / length, index start / length. */
@@ -61,7 +62,7 @@ export function packTransferables(pack: PackedMeshes): ArrayBuffer[] {
 export function yieldToEventLoop(): Promise<void> {
   const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   if (typeof scheduler?.yield === 'function') return scheduler.yield();
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return pageTurn();
 }
 
 /** Floats copied between yields: about 16 MB of positions. */

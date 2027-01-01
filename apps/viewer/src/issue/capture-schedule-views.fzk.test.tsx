@@ -11,6 +11,7 @@ import '@/test/setup-dom.js';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
+import { countingTurns } from '@/test/counting-turns';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import { hangSchedule } from '@/project/drawing-set-actions';
 import { useViewerStore } from '@/store';
@@ -23,21 +24,18 @@ import { captureSheets } from './capture.js';
 /** Forgets the views cut so far: the memo lives as long as the models are unedited. */
 const edited = () => useViewerStore.setState({ mutationVersion: useViewerStore.getState().mutationVersion + 1 });
 const realTimeout = globalThis.setTimeout;
+const RealChannel = globalThis.MessageChannel;
 
 describe('the views of a window schedule on AC20-FZK-Haus', { skip: planModelMissing(FZK_HAUS) }, () => {
   before(async () => { await loadPlanModel(FZK_HAUS); });
   beforeEach(() => { resetProject(); invalidateJoineryReads(); edited(); });
-  afterEach(() => { globalThis.setTimeout = realTimeout; });
+  afterEach(() => { globalThis.setTimeout = realTimeout; globalThis.MessageChannel = RealChannel; });
 
   it('are cut with a turn of the event loop before each', async () => {
     const data = scheduleData('window');
-    let turns = 0, done = false;
-    const count = () => { if (done) return; turns++; setImmediate(count); };
-    setImmediate(count);
-    const views = await entryViews(data, 50);
-    done = true;
+    const { result: views, turns } = await countingTurns(() => entryViews(data, 50));
     assert.ok(views.size >= 2, 'the house has two window types');
-    assert.ok(turns >= 3, `${turns} turns while the front, the plan and the section of each were cut`);
+    assert.equal(turns, 3 * views.size, `${turns} turns while the front, the plan and the section of each were cut`);
   });
 
   it('are on the sheet an issue reads, also when they take longer than the sheet takes to settle', async () => {
@@ -46,10 +44,12 @@ describe('the views of a window schedule on AC20-FZK-Haus', { skip: planModelMis
     const sheet = useProjectStore.getState().sheets.find((s) => (s.viewports ?? []).some((v) => v.viewId === id))!;
     const strokes = (svg: string | undefined) => (svg ?? '').split('<path').length + (svg ?? '').split('<line').length;
 
-    // Each view comes a second late: after the paper is up and its 0.7 s settle is over.
+    // Each view comes a second late: after the paper is up and its 0.7 s settle is over. Without messages a turn is a 0 ms timer.
+    Reflect.deleteProperty(globalThis, 'MessageChannel');
     globalThis.setTimeout = ((run: () => void, ms?: number, ...rest: []) => realTimeout(run, ms === 0 ? 1000 : ms, ...rest)) as typeof setTimeout;
     const late = await captureSheets([sheet]);
     globalThis.setTimeout = realTimeout;
+    globalThis.MessageChannel = RealChannel;
     assert.deepEqual(late.failed, []);
 
     const ready = await captureSheets([sheet]);
