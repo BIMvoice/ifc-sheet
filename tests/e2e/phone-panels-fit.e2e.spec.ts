@@ -44,4 +44,15 @@ test('Document: a block is edited within the screen, and its page is below it', 
   const preview = (await blocks.locator('xpath=following-sibling::div').boundingBox())!;
   expect(preview.width).toBeGreaterThan(300);
   expect(preview.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
+  // A page wider than the screen is scrolled to, from its left edge on.
+  const paper = (await page.locator('[data-document-preview-paper]').first().boundingBox())!;
+  expect(paper.x).toBeGreaterThanOrEqual(preview.x);
+
+  await page.getByRole('button', { name: 'Add block' }).click();
+  await page.getByRole('menuitem', { name: /^Table/ }).click();
+  const table = page.locator('[data-table-block-editor]');
+  const title = (await table.locator('[data-block-title-editor]').boundingBox())!;
+  const caption = (await table.getByRole('textbox', { name: 'Table caption' }).boundingBox())!;
+  expect(caption.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+  expect((await table.locator('select').nth(1).boundingBox())!.width).toBeGreaterThan(80);
 });

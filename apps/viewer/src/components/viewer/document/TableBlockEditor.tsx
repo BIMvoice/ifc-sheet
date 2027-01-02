@@ -102,7 +102,7 @@ function ListSourceEditor({ block, source, onChange }: { block: TableBlock; sour
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex min-w-0 flex-1 items-center gap-1 text-muted-foreground">{t('document.block.kindTable')}
+        <label className="inline-flex min-w-0 basis-48 grow items-center gap-1 text-muted-foreground">{t('document.block.kindTable')}
           <select
             className={`${field} min-w-0 flex-1`}
             value=""
