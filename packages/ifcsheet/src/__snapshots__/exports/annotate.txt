@@ -23,6 +23,7 @@ ReadCall: type (type-only)
 ReasonKey: type (type-only)
 Said: type (type-only)
 SetSummary: type (type-only)
+SheetContinued: type (type-only)
 TightSheet: type (type-only)
 ViewDrafts: type (type-only)
 ViewSummary: type (type-only)
@@ -38,5 +39,6 @@ readAnnotateSpec: value
 readAnnotationPresets: value
 runAnnotateCommand: value
 sheetsWithAnnotationRoom: value
+withNextSheets: value
 withPreset: value
 withoutPreset: value

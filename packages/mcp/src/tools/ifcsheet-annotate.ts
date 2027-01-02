@@ -94,7 +94,7 @@ export const ifcsheetAnnotate: Tool = {
     return okResult(
       dryPrefix(dry, `${dry ? 'Would add' : 'Added'} ${summary.added} drafted item${summary.added === 1 ? '' : 's'} on ${views.length - left} view${views.length - left === 1 ? '' : 's'}${left > 0 ? `; ${left} left out (no drawing)` : ''}.${summary.added === 0 ? ' The views already have what the commands draw, or have nothing for them.' : ''}`),
       { document_id: entry.id, dry_run: dry, ...(spec.preset ? { preset: spec.preset } : {}), added: summary.added, views,
-        ...(label?.ok ? { label_preset: { name: label.choice.preset.name, labels_placed: presetLabelsAdded(label.choice, existing, result.all), label_types_missing: label.missing } } : {}), ...(result.papers.length > 0 ? { larger_papers: result.papers } : {}), ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
+        ...(label?.ok ? { label_preset: { name: label.choice.preset.name, labels_placed: presetLabelsAdded(label.choice, existing, result.all), label_types_missing: label.missing } } : {}), ...(result.papers.length > 0 ? { larger_papers: result.papers } : {}), ...(result.continued.length > 0 ? { continued_sheets: result.continued } : {}), ...(result.tight.length > 0 ? { tight_sheets: result.tight } : {}) },
     );
   },
 };

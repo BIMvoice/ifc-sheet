@@ -19,6 +19,9 @@ import { clearDraftHistory, undoDrafts } from '@/drafting/draft-store';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { modelLevels } from '@/project/model-levels';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
+import { placeViewports } from '@bimvoice/ifcsheet';
+import { interiorElevationSheet, interiorElevationViews } from '@/project/interior-elevations';
+import { roomGeometry } from '@/project/interior-room';
 import { publishSetExtent } from '@/project/set-extent';
 import { startSet } from '@/set-template/start';
 import { cleanup } from '@/test/render.js';
@@ -99,6 +102,27 @@ describe('room on the sheets for the annotation, on the demo block', { skip: pla
     const mine = places().find((p) => p.startsWith('A-301'));
     await annotate();
     assert.equal(places().find((p) => p.startsWith('A-301')), mine);
+  });
+
+  it('puts the interior elevations that do not fit the paper of their sheet on the next one, in the same undo step', async () => {
+    const state = useProjectStore.getState;
+    const meshes = [...useViewerStore.getState().models.values()].flatMap((m) => m.geometryResult?.meshes ?? []);
+    const spaces = [...new Set(meshes.filter((m) => m.ifcType?.toUpperCase() === 'IFCSPACE').map((m) => m.expressId))];
+    const room = spaces.map((id) => roomGeometry(meshes, id)).find((g) => g !== null);
+    assert.ok(room, `a room of the model, of ${spaces.length}`);
+    const views = interiorElevationViews({ guid: 'room', label: 'Room', ...room });
+    const sheet = interiorElevationSheet('Room', views, state().sheets);
+    useProjectStore.setState((s) => ({ views: [...s.views, ...views.map((v) => ({ ...v, createdAt: 0 }))], sheets: [...s.sheets, { ...sheet, paper: 'A3' }] }));
+    useProjectStore.setState((s) => ({ sheets: s.sheets.map((o) => (o.id === sheet.id ? { ...o, viewports: placeViewports(views, views.map(({ interior: { crop } }) => ({ w: crop.max.x - crop.min.x, h: crop.max.y - crop.min.y })), 50, 'A3') } : o)) }));
+    const laid = places();
+    const { continued } = await annotate();
+    const interiors = () => sheets().filter((s) => s.number.startsWith('A-4'));
+    assert.ok(interiors().length > 1, places().join(' | '));
+    assert.deepEqual(continued?.find((c) => c.sheet === 'A-401')?.on, interiors().slice(1).map((s) => s.number));
+    assert.deepEqual(interiors().flatMap((s) => s.viewports!.map((vp) => vp.viewId)), views.map((v) => v.id), 'every wall once, in order');
+    assert.deepEqual([...new Set(interiors().map((s) => `${s.paper} ${s.name}`))], [`A3 ${sheet.name}`]);
+    assert.ok(undoDrafts());
+    assert.deepEqual(places(), laid, 'one Undo takes the next sheets back too');
   });
 
   it('keeps the paper when only some views are annotated: the sheets of a group stay on one paper', async () => {

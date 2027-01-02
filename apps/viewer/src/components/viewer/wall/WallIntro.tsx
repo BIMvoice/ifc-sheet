@@ -26,7 +26,7 @@ import { WALL_SKIN } from '../sheets/set-skin';
 import { WallSheet } from './WallSheet';
 import { useIssue } from '../sheets/useIssue';
 import { AnnotateProblem } from '../annotate/AnnotateProblem';
-import { AddedRegister, AddedSchedule, PaperSteps } from '../annotate/AnnotateSummary';
+import { AddedRegister, AddedSchedule, NextSheets, PaperSteps } from '../annotate/AnnotateSummary';
 import { runAnnotateSet, useAnnotatePanel } from '@/annotate-set/store';
 import { startWallFill } from '@/wall/wall-fill';
 
@@ -58,7 +58,7 @@ function IntroActions() {
       <div className="mt-2"><IssueProgressLine progress={progress} onCancel={cancel} className="text-xs text-sky-200" buttonClassName={quiet} /></div>
       <output className="mt-2 block text-xs leading-relaxed text-sky-200">
         {running ? t('wall.annotate.progress', { done: Math.min(running.done + 1, running.total), total: running.total, name: running.viewName }) : problem ? <AnnotateProblem problem={problem} /> : summary ? (added > 0 ? t('wall.introActions.annotated', { count: added, views }) : t('wall.introActions.nothing')) : null}
-        {running || problem ? null : <><PaperSteps papers={summary?.papers} /><AddedSchedule schedule={summary?.schedule} /><AddedRegister register={summary?.register} /></>}
+        {running || problem ? null : <><PaperSteps papers={summary?.papers} /><NextSheets continued={summary?.continued} /><AddedSchedule schedule={summary?.schedule} /><AddedRegister register={summary?.register} /></>}
         {lines.map((l, i) => <span key={i} className="block">{l}</span>)}
       </output>
     </div>

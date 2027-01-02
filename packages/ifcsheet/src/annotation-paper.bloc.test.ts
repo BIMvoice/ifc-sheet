@@ -146,11 +146,25 @@ describe.skipIf(missing !== null)('annotation larger than the paper on bloc-p4',
     expect(places(rest)).toEqual(places(done));
   }, 600_000);
 
-  it('a paper somebody chose is kept: a project\'s set and a set template\'s say the sheet is tight, and a sheet arranged by hand is not touched', async () => {
+  it('a paper somebody chose is kept: the plan that does not fit goes on a next sheet of the series, and a sheet arranged by hand is not touched', async () => {
     const project = await annotate({ paperChosen: undefined });
-    expect(project.sheets.map((s) => s.paper)).toEqual(set.document.sheets.map((s) => s.paper));
-    expect(project.tight.map((t) => t.sheet)).toEqual(['A-101', 'A-102']);
-    expect(project.papers).toEqual([]);
+    expect(new Set(project.sheets.map((s) => s.paper))).toEqual(new Set(set.document.sheets.map((s) => s.paper)));
+    expect([project.tight, project.papers]).toEqual([[], []]);
+    expect(project.continued).toEqual([
+      { sheet: 'A-101', on: ['A-104'], tight: expect.objectContaining({ direction: 'across' }) }, { sheet: 'A-102', on: ['A-105'], tight: expect.objectContaining({ direction: 'across' }) },
+    ]);
+    // Every drawing is printed once, at its scale, and the plans' sheets stand together.
+    const numbers = set.document.sheets.map((s) => s.number), plans = PLANS.length;
+    expect(numbers.slice(0, plans)).toEqual(PLANS);
+    expect(project.sheets.map((s) => s.number)).toEqual([...numbers.slice(0, plans), 'A-104', 'A-105', ...numbers.slice(plans)]);
+    const shown = (sheets: typeof project.sheets) => sheets.flatMap((s) => s.viewports!.map((v) => `${v.viewId} ${v.scale}`)).sort();
+    expect(shown(project.sheets)).toEqual(shown(set.document.sheets));
+    const again = await annotate({ paperChosen: undefined, document: { ...set.document, sheets: project.sheets } }, project.all);
+    expect([again.sheets, again.continued]).toEqual([project.sheets, []]);
+    // A book's, a permit's and a template's sheets are what their rules say: the run tells that they are tight.
+    const ruled = await annotateSetHeadless({ model, set: { ...set, paperChosen: undefined }, choices: ALL_CHOICES, keepSheets: true });
+    expect(ruled.sheets.map((s) => s.number)).toEqual(numbers);
+    expect(ruled.tight.map((t) => t.sheet)).toEqual(['A-101', 'A-102']);
     const template = captureSetTemplate({ name: 'Office', sheets: set.document.sheets, views: set.document.views });
     expect(generateDefaultSet(model, { setTemplate: template })!.paperChosen).toBeUndefined();
     const arranged = { ...set.document, sheets: set.document.sheets.map((s) => (s.number === 'A-101' ? { ...s, viewports: s.viewports!.map((v) => ({ ...v, y: v.y + 7 })) } : s)) };

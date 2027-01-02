@@ -24,7 +24,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { DraftEntity } from '@/drafting/types';
 import { useProjectStore } from '@/project/project-store';
 import { freshProjectId } from '@/project/view-defaults';
-import { annotateViews, type AnnotateProgress, type PaperStep, type SetSummary as EngineSummary, type TagParts, type ViewSummary } from '@bimvoice/ifcsheet';
+import { annotateViews, type AnnotateProgress, type PaperStep, type SheetContinued, type SetSummary as EngineSummary, type TagParts, type ViewSummary } from '@bimvoice/ifcsheet';
 import { commandsFor, type AnnotateChoices } from './choices';
 import { demandDrawings, waitForDrawing, type DrawingResult } from './drawing-demand';
 import { appReaders, type AnnotatableView } from './run-view';
@@ -33,8 +33,8 @@ import { addAskedRegister, addMissingSchedule } from './schedule-sheet';
 import { makeRoomOnSheets, sheetsOf } from './sheet-room';
 
 export type { AnnotateProgress, ViewSummary };
-/** What the run did to each view, the sheets it put on a larger paper to hold it, the door and window schedule's sheet it added, and the drawing register's when one was asked for (`added` false: the set had it). */
-export type SetSummary = EngineSummary & { papers?: PaperStep[]; schedule?: { number: string; name: string }; register?: { number: string; name: string; added: boolean } };
+/** What the run did to each view, the sheets it put on a larger paper to hold it or went on with over next sheets, the door and window schedule's sheet it added, and the drawing register's when one was asked for (`added` false: the set had it). */
+export type SetSummary = EngineSummary & { papers?: PaperStep[]; continued?: SheetContinued[]; schedule?: { number: string; name: string }; register?: { number: string; name: string; added: boolean } };
 
 export interface AnnotateRun {
   choices: AnnotateChoices;
@@ -142,10 +142,10 @@ export async function annotateSet(run: AnnotateRun): Promise<SetSummary> {
       ask(view);
       await drawingOf(view, run.signal);
     }
-    let papers: PaperStep[] = [];
+    let room: ReturnType<typeof makeRoomOnSheets> = { papers: [], continued: [] };
     let schedule: SetSummary['schedule'] | null = null;
-    draft(() => { clearSectionHeads(drawings); papers = makeRoomOnSheets({ drawings, before, mayChangePaper: run.mode === 'undoable' && !run.viewIds }); if (wholeSet && !run.signal?.aborted) schedule = addMissingSchedule(run); });
-    return { ...summary, ...(papers.length > 0 ? { papers } : {}), ...(schedule ? { schedule } : {}), ...askedRegister() };
+    draft(() => { clearSectionHeads(drawings); room = makeRoomOnSheets({ drawings, before, wholeSet: run.mode === 'undoable' && !run.viewIds }); if (wholeSet && !run.signal?.aborted) schedule = addMissingSchedule(run); });
+    return { ...summary, ...(room.papers.length > 0 ? { papers: room.papers } : {}), ...(room.continued.length > 0 ? { continued: room.continued } : {}), ...(schedule ? { schedule } : {}), ...askedRegister() };
   } finally {
     for (const release of releases.values()) release();
     span?.close();

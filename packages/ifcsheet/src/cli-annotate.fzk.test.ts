@@ -99,7 +99,10 @@ describe.skipIf(missing !== null)('ifcsheet build --annotate on AC20-FZK-Haus (#
     const file = join(dir, 'register.ifclite-project.json');
     writeFileSync(file, JSON.stringify({ format: PROJECT_FILE_FORMAT, version: PROJECT_FILE_VERSION, name: 'Register', views: document.views, viewTemplates: document.viewTemplates, titleBlock: document.titleBlock, sheets: [...document.sheets, register], schedules: [{ id: 'register', name: 'Drawing register', kind: 'register', createdAt: 0 }] }));
     const all = await build('--project', file, '--annotate', '--register');
-    expect(all.numbers).toEqual([...document.sheets.map((s) => s.number), 'R-001', 'A-601']);
+    // The project's A2 does not hold its two plans with their dimensions: the second goes on a next sheet, which the register lists too.
+    const [plans, ...others] = document.sheets.map((s) => s.number);
+    expect(all.numbers).toEqual([plans, 'A-102', ...others, 'R-001', 'A-601']);
+    expect(all.stderr).toMatch(/A-101: goes on with A-102/);
     const page = printed.sheets.find((s) => s.number === 'R-001')!.texts.map((t) => t.text);
     // @source-text-assertion-ok the texts the printed register holds, not source text
     expect(all.numbers.filter((number) => !page.includes(number))).toEqual([]);

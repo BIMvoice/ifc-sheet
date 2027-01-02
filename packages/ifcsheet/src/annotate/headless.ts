@@ -13,7 +13,7 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { QuantityType, type QuantitySet } from '@ifc-lite/data';
 import { extractAllEntityAttributes } from '@ifc-lite/parser';
-import { sheetsWithAnnotationRoom, type PaperStep, type TightSheet } from '../annotation-layout.js';
+import { sheetsWithAnnotationRoom, type PaperStep, type SheetContinued, type TightSheet } from '../annotation-layout.js';
 import type { AnnotationType } from '../annotation-type.js';
 import type { DefaultSet } from '../default-set.js';
 import { annotationRects } from '../dimall/annotation-rects.js';
@@ -92,6 +92,8 @@ export interface HeadlessAnnotateInput {
   locale?: SheetLocale;
   /** Where ids come from; default fresh project ids. */
   newId?: () => string;
+  /** The sheets are what a rule says (a book, a permit, a set template): none is added for room. */
+  keepSheets?: boolean;
 }
 
 export interface HeadlessAnnotateResult extends AnnotateViewsResult {
@@ -101,6 +103,8 @@ export interface HeadlessAnnotateResult extends AnnotateViewsResult {
   sheets: ProjectSheet[];
   /** The sheets whose annotation is larger than their drawing area: it is printed whole, over what is beside it. */
   tight: TightSheet[];
+  /** The sheets whose drawings went on over next sheets of their series, in `sheets` too. */
+  continued: SheetContinued[];
   /** The sheets put on a larger paper to hold their annotation; only in a set whose papers the layout chose (`DefaultSet.paperChosen`). */
   papers: PaperStep[];
 }
@@ -323,8 +327,8 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const added = [...result.drafts.values()].flatMap((d) => d.add);
   const drafts = [...existing.map((d) => { const shape = moved.get(d.id); return shape ? { ...d, shape } : d; }), ...added];
   const room = model.extent
-    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: { ...(input.annotations ?? annotationsOf(drafts, input.locale ?? 'en')), drafts, levels: set.levels }, before: existing, ...(set.paperChosen ? { paperChosen: true } : {}) })
-    : { sheets: set.document.sheets, tight: [], papers: [] };
+    ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: { ...(input.annotations ?? annotationsOf(drafts, input.locale ?? 'en')), drafts, levels: set.levels }, before: existing, ...(input.keepSheets ? { keepSheets: true } : {}), ...(set.document.sheetNumbering ? { scheme: set.document.sheetNumbering } : {}), ...(set.paperChosen ? { paperChosen: true } : {}) })
+    : { sheets: set.document.sheets, tight: [], papers: [], continued: [] };
   return { ...result, all: drafts, ...room };
 }
 

@@ -13,14 +13,18 @@
  * chosen again by the rule it was chosen by (`choosePaper`), with the annotation counted: the sheets of the group go to the smallest
  * larger paper that holds every one of them at the same scale (`PaperStep`). The sheets stay what they were, with their numbers, names
  * and drawings, so the register and the reference marks do not change. A paper somebody else chose (a set template's, a project's, a
- * sheet template's) is kept and the sheet says it is tight (`TightSheet`): the drawings of the row are spread over the whole of it, and
- * the annotation overlaps by what is missing.
+ * sheet template's) is kept, and so is a room's interior elevations' own: the drawings that do not fit go on a next sheet of the same
+ * series, with its paper and scale (`SheetContinued`). Where that is not wanted (`keepSheets`), or one drawing alone is too large or the
+ * drawings stand in a grid, the sheet says it is tight (`TightSheet`): the annotation overlaps by what is missing.
  */
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import type { PaperSize, ProjectDocument, ProjectSheet, SheetViewport } from './document.js';
+import type { NumberingScheme, PaperSize, ProjectDocument, ProjectSheet, ProjectView, SheetViewport } from './document.js';
 import type { DraftEntity } from './draft-types.js';
 import { GAP_MM, SET_PAPERS, TITLE_ROOM_MM, drawingArea, placeViewports, sheetGroup, type ModelExtent } from './drawing-set.js';
+import { regroupedName } from './group-sheet-name.js';
+import { freshProjectId } from './ids.js';
+import { nextNumber, numberGroupOf } from './numbering.js';
 import { viewportAnnotations, type SheetAnnotations } from './sheet-annotations.js';
 import { crossRefAnnotations } from './sheet-cross-refs.js';
 import { membersOf, sheetIsAsLaid } from './sheet-relayout.js';
@@ -51,6 +55,13 @@ export interface PaperStep {
   tight: TightSheet;
 }
 
+/** Drawings of a sheet that went on next sheets of its series, since its paper did not hold them all with their annotation. */
+export interface SheetContinued {
+  sheet: string;
+  on: string[];
+  tight: TightSheet;
+}
+
 export interface AnnotationLayoutInput {
   document: Pick<ProjectDocument, 'sheets' | 'views'>;
   extent: ModelExtent;
@@ -62,6 +73,12 @@ export interface AnnotationLayoutInput {
   before: readonly DraftEntity[];
   /** The layout chose the papers (`DefaultSet.paperChosen`), so it may choose them again; otherwise a paper is never changed. */
   paperChosen?: boolean;
+  /** The sheets are what a rule says (a book, a permit, a set template): none is added. */
+  keepSheets?: boolean;
+  /** Every sheet of the project, where `document` holds only some: a new sheet takes a number none of them has. */
+  numbered?: readonly Pick<ProjectSheet, 'number'>[];
+  /** The project's sheet numbers; absent: the standard ones. */
+  scheme?: NumberingScheme;
 }
 
 /** What `vp` fills on the paper: the room of its drawing, its drafts, the reference marks round it and its title. */
@@ -185,8 +202,46 @@ function onLargerPaper(sheets: readonly ProjectSheet[], from: PaperSize, input: 
   return null;
 }
 
+/**
+ * The drawings of `sheet`, as laid, over as many sheets like it as they need, in order and as many on each as fit; null when that is
+ * the one sheet it is, or its drawings stand in a grid.
+ */
+function cutToFit(sheet: ProjectSheet, input: AnnotationLayoutInput): Spaced[] | null {
+  if (sheet.columns) return null;
+  const area = drawingArea(sheet);
+  const along: TightSheet['direction'] = area.h > area.w ? 'up' : 'across';
+  const parts: Spaced[] = [];
+  let rest = sheet.viewports ?? [];
+  while (rest.length > 0) {
+    let part: Spaced | null = null;
+    for (let n = rest.length; n > 0; n--) {
+      const laid = asLaid({ ...sheet, viewports: rest.slice(0, n) }, input);
+      if (!laid) return null;
+      part = spaced(laid, input, input.annotations.drafts);
+      if (!part.tight.some((t) => t.direction === along)) break;
+    }
+    if (!part) return null;
+    parts.push(part);
+    rest = rest.slice(part.sheet.viewports!.length);
+  }
+  return parts.length > 1 ? parts : null;
+}
+
+/** `sheet` with the views of its viewports now, under the title that says what it holds unless a person wrote one. */
+function renamed(sheet: ProjectSheet, from: ProjectSheet, views: readonly ProjectView[]): ProjectSheet {
+  const group = sheetGroup(from);
+  return group ? { ...sheet, name: regroupedName(from, group, membersOf(from, views) ?? [], membersOf(sheet, views) ?? []) } : sheet;
+}
+
+/** `sheets` with `added`, the next sheets of `from`, after the last sheet of its series. */
+export function withNextSheets(sheets: readonly ProjectSheet[], from: Pick<ProjectSheet, 'id' | 'number' | 'series'>, added: readonly ProjectSheet[]): ProjectSheet[] {
+  const group = sheetGroup(from);
+  const last = Math.max(sheets.findIndex((s) => s.id === from.id), ...sheets.map((s, i) => (group && sheetGroup(s) === group ? i : -1)));
+  return [...sheets.slice(0, last + 1), ...added, ...sheets.slice(last + 1)];
+}
+
 /** The sheets of the set with room for the annotation of their drawings, the papers changed for it, and the sheets it does not fit on. */
-export function sheetsWithAnnotationRoom(input: AnnotationLayoutInput): { sheets: ProjectSheet[]; tight: TightSheet[]; papers: PaperStep[] } {
+export function sheetsWithAnnotationRoom(input: AnnotationLayoutInput): { sheets: ProjectSheet[]; tight: TightSheet[]; papers: PaperStep[]; continued: SheetContinued[] } {
   const { document } = input;
   const next = new Map<string, Spaced>();
   // The sheets free to change paper, by their group and paper: a group is made on one paper.
@@ -196,7 +251,7 @@ export function sheetsWithAnnotationRoom(input: AnnotationLayoutInput): { sheets
     if (!laid || (!samePlaces(sheet, laid) && !samePlaces(sheet, spaced(laid, input, input.before).sheet))) continue;
     next.set(sheet.id, spaced(laid, input, input.annotations.drafts));
     const [group, from] = [sheetGroup(sheet), SET_PAPERS.find((p) => p === sheet.paper)];
-    if (!input.paperChosen || !group || !from || sheet.templateId !== undefined) continue;
+    if (!input.paperChosen || !group || group === 'interiors' || !from || sheet.templateId !== undefined) continue;
     const key = `${group} ${from}`;
     groups.set(key, { from, sheets: [...(groups.get(key)?.sheets ?? []), sheet] });
   }
@@ -209,14 +264,35 @@ export function sheetsWithAnnotationRoom(input: AnnotationLayoutInput): { sheets
     const worst = tight.reduce((a, b) => (b.need - b.room > a.need - a.room ? b : a));
     papers.push({ sheets: sheets.map((s) => s.number), from, to: larger.paper, tight: worst });
   }
-  return {
-    sheets: document.sheets.map((sheet) => {
-      const to = next.get(sheet.id)?.sheet;
-      return !to || (to.paper === sheet.paper && samePlaces(sheet, to)) ? sheet : to;
-    }),
-    tight: document.sheets.flatMap((s) => next.get(s.id)?.tight ?? []),
-    papers,
-  };
+  const numbered = [...(input.numbered ?? document.sheets)];
+  const continued: SheetContinued[] = [];
+  const added = new Map<string, Spaced[]>();
+  for (const sheet of document.sheets) {
+    const whole = next.get(sheet.id);
+    const parts = whole && whole.tight.length > 0 && !input.keepSheets ? cutToFit(whole.sheet, input) : null;
+    if (!whole || !parts) continue;
+    const [first, ...others] = parts.map((p) => ({ ...p, sheet: renamed(p.sheet, whole.sheet, document.views) }));
+    const more = others.map((p): Spaced => {
+      const { numberOverride: _typed, autoNumber: _auto, ...like } = p.sheet;
+      const number = nextNumber(numbered, numberGroupOf(sheet), input.scheme);
+      numbered.push({ number });
+      return { sheet: { ...like, id: freshProjectId('sheet'), number }, tight: p.tight.map((t) => ({ ...t, sheet: number })) };
+    });
+    next.set(sheet.id, first);
+    added.set(sheet.id, more);
+    continued.push({ sheet: sheet.number, on: more.map((p) => p.sheet.number), tight: whole.tight.reduce((a, b) => (b.need - b.room > a.need - a.room ? b : a)) });
+  }
+  let sheets = document.sheets.map((sheet) => {
+    const to = next.get(sheet.id)?.sheet;
+    return !to || (!added.has(sheet.id) && to.paper === sheet.paper && samePlaces(sheet, to)) ? sheet : to;
+  });
+  for (const sheet of document.sheets) sheets = withNextSheets(sheets, sheet, (added.get(sheet.id) ?? []).map((p) => p.sheet));
+  return { sheets, tight: document.sheets.flatMap((s) => [next.get(s.id), ...(added.get(s.id) ?? [])].flatMap((p) => p?.tight ?? [])), papers, continued };
+}
+
+/** What a `SheetContinued` says, for a person. */
+export function sheetContinuedNote({ sheet, on, tight }: SheetContinued): string {
+  return `${sheet}: goes on with ${on.join(', ')}: its drawings with their annotation need ${Math.ceil(tight.need)} mm ${tight.direction} and the drawing area has ${Math.floor(tight.room)} mm; the paper and the scale are kept.`;
 }
 
 /** What a `PaperStep` says, for a person. */

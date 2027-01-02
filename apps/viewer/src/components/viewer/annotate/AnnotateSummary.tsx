@@ -44,6 +44,12 @@ export function PaperSteps({ papers }: { papers: SetSummary['papers'] }) {
   return <>{papers?.map((p) => <span key={p.sheets.join()} data-testid="annotate-paper" className="mt-1 block text-xs text-amber-300">{t('wall.annotatePaper.larger', { sheets: p.sheets.join(', '), from: p.from, to: p.to })}</span>)}</>;
 }
 
+/** The sheets whose drawings went on over next sheets, since the paper did not hold them with their annotation. */
+export function NextSheets({ continued }: { continued: SetSummary['continued'] }) {
+  const { t } = useTranslation();
+  return <>{continued?.map((c) => <span key={c.sheet} data-testid="annotate-next-sheet" className="mt-1 block text-xs text-amber-300">{t('wall.annotatePaper.next', { sheet: c.sheet, next: c.on.join(', ') })}</span>)}</>;
+}
+
 /** The door and window schedule's sheet the run added. */
 export function AddedSchedule({ schedule }: { schedule: SetSummary['schedule'] }) {
   const { t } = useTranslation();
@@ -64,6 +70,7 @@ export function AnnotateSummary({ summary }: { summary: SetSummary }) {
       <p className="m-0 text-sm text-white">{t('wall.annotate.result.total', { added: summary.added, views: done, total: summary.total })}</p>
       {summary.cancelled ? <p className="m-0 mt-1 text-xs text-amber-300">{t('wall.annotateWait.stopped', { done: summary.views.length, total: summary.total })}</p> : null}
       <PaperSteps papers={summary.papers} />
+      <NextSheets continued={summary.continued} />
       <AddedSchedule schedule={summary.schedule} />
       <AddedRegister register={summary.register} />
       <ul className="m-0 mt-2 list-none divide-y divide-sky-300/10 p-0">
