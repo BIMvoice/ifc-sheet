@@ -43,6 +43,7 @@ import { storeyFloorsOf } from '../plan-projection.js';
 import type { SheetAnnotations } from '../sheet-annotations.js';
 import { paperUnitFor, styledParamsIn, styleBookOf } from '../style-fit.js';
 import { drawingWith } from '../discipline-plan.js';
+import { taggedArea } from '../drawing-crop.js';
 import { disciplineReader } from '../discipline-store-facts.js';
 import { containerIndexOf, meshesOfView } from '../container-index.js';
 import { roomsOfCut } from '../tagall/cut-rooms.js';
@@ -156,7 +157,7 @@ function elementReader(dataStore: NonNullable<AnnotateModel['dataStore']>, rende
 
 /**
  * What the commands read from a view of `model`: its drawing's parts and elements, the plan's rooms, the labels of the elements.
- * `wholes`: each discipline plan before its elements were left out (`generateViewDrawings`), where DIMALL finds the openings of its walls.
+ * `wholes`: each discipline plan before its elements were left out and each detail before its crop (`generateViewDrawings`), where DIMALL reads the walls.
  */
 export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document' | 'levels'>, existing: readonly DraftEntity[], joinery: HeadlessAnnotateInput['joinery'], tagAllTypes?: HeadlessAnnotateInput['tagAllTypes'], modelName?: string, wholes?: ReadonlyMap<string, Drawing2D>): AnnotateReaders<HeadlessView, Drawing2D> {
   const book = styleBookOf(undefined, undefined);
@@ -215,8 +216,9 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   // A discipline plan is read as it is painted (`disciplineDrawn`), and its walls with the doors and windows in them (`disciplineMeasured`), as the app's `viewInputs` reads them.
   const measuredOf = (c: ReadCall<HeadlessView, Drawing2D>): Drawing2D => {
     const whole = wholes?.get(c.view.id), plan = plans.get(c.view.id);
-    const measures = whole && plan ? disciplines?.measures(plan) : undefined;
-    return whole && measures ? drawingWith(whole, measures) : c.drawing;
+    if (!whole) return c.drawing;
+    const measures = plan ? disciplines?.measures(plan) : undefined;
+    return measures ? drawingWith(whole, measures) : detailViewOf(c) ? whole : c.drawing;
   };
   // A section or an elevation tags the rooms its plane cuts, as the app's `viewInputs` reads them (#677).
   const tagRoomsOf = (c: ReadCall<HeadlessView, Drawing2D>) => (c.view.kind === 'plan' ? roomsOf(c) : roomsOfCut(c.drawing.config.plane, c.drawing, [...meshesOfView(model.meshes, viewOf(c), containers)], guidOf));
@@ -226,8 +228,8 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
     return plan ? sectionCutLines(plan, set.document.views, c.placed, c.drawing.config.plane, c.drawing.bounds) : [];
   };
   const acrossLinesOf = (c: ReadCall<HeadlessView, Drawing2D>) => [...dashedLinesOf(c.drawing), ...cutLinesOf(c)];
-  const detailOf = (c: ReadCall<HeadlessView, Drawing2D>) => plans.get(c.view.id)?.detail;
   const detailViewOf = (c: ReadCall<HeadlessView, Drawing2D>) => set.document.views.find((v) => v.id === c.view.id)?.detail;
+  const areaOf = (c: ReadCall<HeadlessView, Drawing2D>) => taggedArea(set.document.views.find((v) => v.id === c.view.id));
   // The height a point of a section or an elevation stands for, as a level mark reads it.
   const heightIn = (c: ReadCall<HeadlessView, Drawing2D>) => (p: { x: number; y: number }) => levelMarkAt(c.drawing.config.plane, p, model.coordinateInfo, set.levels);
   return {
@@ -259,14 +261,14 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       const [mark, room] = tagAllTypes ? [tagAllTypes.mark, tagAllTypes.room] : TAGALL_TYPES;
       return {
         onPlan, elements, ...(onPlan ? { acrossLines: acrossLinesOf(c) } : { cutElements: drawn.filter((e) => e.cut), seenLines: seenLinesOf(c.drawing) }), targets, rooms, existing: c.placed, ...(onPlan ? {} : { setDrafts: [...existing, ...(c.addedBefore ?? [])] }), obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
-        // A detail tags only what its crop shows, as the app passes the view's own.
-        ...(detailOf(c) ? { crop: detailOf(c) } : {}),
+        // A detail and an interior elevation tag only what they show, as the app's do.
+        ...(areaOf(c) ? { crop: areaOf(c) } : {}),
         env: { read, ...measureOf(c.drawing).frame, styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId },
         reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       };
     },
     levelall: (c) => ({
-      kind: c.view.kind, elements: viewElementsOf(c.drawing), levels: set.levels, existing: c.placed, rectsOf: rectsOfView(c.drawing), placement: placement(c), widthOf: measureOf(c.drawing).widthOf, screenRight: measureOf(c.drawing).frame.right > 0 ? 1 : -1, locale: c.locale,
+      kind: c.view.kind, crop: detailViewOf(c), elements: viewElementsOf(c.drawing), levels: set.levels, existing: c.placed, rectsOf: rectsOfView(c.drawing), placement: placement(c), widthOf: measureOf(c.drawing).widthOf, screenRight: measureOf(c.drawing).frame.right > 0 ? 1 : -1, locale: c.locale,
       // A section's drawing y is measured from its plane's origin: its levels are read through the plane, as the app's `levelAt` reads them (#675),
       // and as heights above the project's ±0.00: the model's height (a model far from the origin is meshed less its RTC offset, Z
       // included) less the ground storey's floor below its Elevation (`levelMarkAt`), as a plan's mark reads its storey.
@@ -279,6 +281,15 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId,
     }),
   };
+}
+
+/**
+ * The drawing of the view `id` the commands read. A detail of a plan is read whole: TAGALL and DIMALL take its crop themselves, and a window the
+ * crop cuts keeps its tag at its own middle, off its reveal. A detail of a section or an elevation is read as it is shown.
+ */
+export function drawingToAnnotate(id: string, views: readonly AnnotatedView[], drawings: ReadonlyMap<string, Drawing2D>, wholes: ReadonlyMap<string, Drawing2D>): Drawing2D | undefined {
+  const view = views.find((v) => v.id === id);
+  return (view?.kind === 'plan' && view.detail && !view.discipline ? wholes.get(id) : undefined) ?? drawings.get(id);
 }
 
 /** The plans, elevations and sections of `document` that `choices` give a command, as the commands see a view. */
@@ -303,7 +314,7 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const result = await annotateViews<HeadlessView, Drawing2D>({
     views, choices, ...(input.tagParts || input.labelPreset ? { presets: { ...(input.tagParts ? { tagParts: input.tagParts } : {}), ...(input.labelPreset ? { labelPreset: input.labelPreset } : {}) } } : {}), readers: readersOf(model, set, existing, input.joinery, input.tagAllTypes, input.modelName, wholes),
     drawingOf: async (view) => {
-      const drawing = drawings.get(view.id);
+      const drawing = drawingToAnnotate(view.id, all, drawings, wholes);
       return drawing ? { drawing } : { drawing: null, error: 'the view has nothing to draw' };
     },
     newId: input.newId ?? (() => freshProjectId('draft')), locale: input.locale ?? 'en',

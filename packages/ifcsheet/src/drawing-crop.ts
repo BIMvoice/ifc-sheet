@@ -9,7 +9,9 @@
  */
 
 import type { Bounds2D, Drawing2D, DrawingPolygon, DrawingLine } from '@ifc-lite/drawing-2d';
-import { clipLoop } from '@bimvoice/ifcsheet';
+import { clipLoop } from './clip-loop.js';
+import type { InteriorElevation, ProjectView } from './document.js';
+import { interiorCropRect } from './interior-crop.js';
 
 type P = { x: number; y: number };
 
@@ -52,4 +54,13 @@ export function cropDrawing(drawing: Drawing2D, r: Bounds2D): Drawing2D {
     ...(drawing.layerBaseCutPolygons ? { layerBaseCutPolygons: clipPolygons(drawing.layerBaseCutPolygons, r) } : {}),
     bounds: { min: { ...r.min }, max: { ...r.max } },
   };
+}
+
+/** The area TAGALL keeps to: a detail's rectangle, an interior elevation's own wall. Beyond its ends the cut passes through the next rooms, which the drawing leaves out. */
+export const taggedArea = (view: { detail?: { min: P; max: P }; interior?: Pick<InteriorElevation, 'crop'> } | undefined): { min: P; max: P } | undefined => view?.detail ?? view?.interior?.crop;
+
+/** `drawing` as the area of `view` shows it: a detail's rectangle, an interior elevation's wall and the side walls cut at its ends; any other view whole. */
+export function drawingInArea(drawing: Drawing2D, view: Pick<ProjectView, 'kind' | 'detail'> & { interior?: InteriorElevation }, generated: Pick<Drawing2D, 'cutPolygons'> = drawing): Drawing2D {
+  if (view.interior) return cropDrawing(drawing, interiorCropRect(generated, view.interior));
+  return view.detail ? cropDrawing(drawing, { min: view.detail.min, max: view.detail.max }) : drawing;
 }

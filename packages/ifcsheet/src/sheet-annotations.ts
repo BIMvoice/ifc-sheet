@@ -30,6 +30,7 @@ import { entityPen, layerPrints, layerShows, lookOf, type CustomLineType, type L
 import { AXIS_NAME } from './drawing-frame.js';
 import { isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
 import { inDrawOrder } from './draw-order.js';
+import { falseTopMark } from './levelall/false-top.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
@@ -95,7 +96,7 @@ export function viewportAnnotations(
   const hidden = viewportHiddenLayers(view, vp);
   const layerOf = new Map(withReferenceLayer(a.layers).map((l) => [l.id, l]));
   const clip = (pts: Point2D[]) => (box ? clipPolyline(pts, box) : [pts]);
-  // A detail's crop stops its drawing, not its dimensions: a chain through the layers of what the crop cuts stands beyond the edge (`dimall/detail-plan.ts`).
+  // A detail's crop stops its drawing, not its dimensions and level marks: a chain through the layers of what the crop cuts stands beyond the edge (`dimall/detail-plan.ts`), and its level marks stand beside it (`levelall/plan.ts`).
   const detailed = view?.detail !== undefined;
   // Annotation prints at the paper size it was drawn for, whatever scale the viewport shows the view at.
   const paperUnit = viewportPaperUnit(vp.scale);
@@ -107,7 +108,7 @@ export function viewportAnnotations(
   const live = a.site ? liveSymbolContext(a.site, plane, axis, vp.scale, a.locale, COORDINATE_LABELS) : null;
   const context = (colour: string, look: MarkContext['look']): MarkContext => ({ at, frame, clip, box, mmPerMetre, colour, look, locale: a.locale, patterns: a.patterns ?? [], out });
   for (const e of inDrawOrder(a.drafts, a.layers)) {
-    if (e.viewId !== vp.viewId) continue;
+    if (e.viewId !== vp.viewId || falseTopMark(view, e)) continue;
     const layer = layerOf.get(e.layerId);
     if (layer && !layerShows(layer, a.groups, { view: hidden })) continue;
     // A layer switched off for printing is on the screen only (the app's sheet marks it `data-print-ignore`).
@@ -137,7 +138,7 @@ export function viewportAnnotations(
       out.texts.push(...lines(sized.text, at(sized.p), px, deg, sized.align, 0, textInk(look.text, look.text.color ?? colour), asLineAlign(look.text.align) ?? 'left', look.text, wrapWidthOf(sized)));
       drawTextFrame(sized, mark, look.text, look.text.color ?? colour);
     } else if (sized.type === 'leader') drawLeader(sized, mark);
-    else if (sized.type === 'level') drawLevel(sized, mark);
+    else if (sized.type === 'level') drawLevel(sized, detailed ? { ...mark, clip: (pts) => [pts], box: null } : mark);
     else if (sized.type === 'axis') drawAxis(sized, mark);
     else if (sized.type === 'hatch') drawHatch(sized, mark);
     else if (sized.type === 'symbol') {
@@ -182,7 +183,7 @@ export function viewportAnnotations(
       }
       out.texts.push({ ...label(at(layout.textAt), layout.label, Math.max(px, 1), readableAngle(layout.textAngle, frame), shift, layout.textAlign ?? 'center', textInk(look.text, look.text.color ?? dim.color ?? colour)), ref: { ...ref('figure', leader), ...(leader > 0 && sized.type === 'dimension' ? homeOf(sized, layout.textAt) : {}) } });
     }
-    if (box && out.texts.length > t0 && !(detailed && sized.type === 'dimension')) {
+    if (box && out.texts.length > t0 && !(detailed && (sized.type === 'dimension' || sized.type === 'level'))) {
       const shown = out.texts.splice(t0).filter((t) => pointInBox(t.at, box));
       out.texts.push(...shown);
       // A grid line crosses a crop without its bubble, and a symbol is a drawing; any other mark goes with its figure.

@@ -15,6 +15,7 @@ import type { ProjectLevel } from '../document.js';
 import { ringBounds } from '../labels/label-geometry.js';
 import { makeDraft } from '../make-draft.js';
 import type { SheetLocale } from '../units-and-numbers.js';
+import { falseTopMark } from './false-top.js';
 import { parapetAtTop, type ElementWords } from './parapet.js';
 import { planLevels, type LevelShape } from './plan.js';
 
@@ -25,6 +26,8 @@ export interface LevelAllInputs {
   kind: 'plan' | 'section' | 'elevation' | null;
   /** The model elements the view shows, by outline. */
   elements: readonly { ring: readonly Pt[]; renderId?: number }[];
+  /** A detail's area: where it cuts the building off at the top there is no mark for the top of the building. */
+  crop?: { max: Pt } | undefined;
   /** What the model says of an element, for the word at the top of the building (`parapetAtTop`); absent: the figure alone. */
   describe?: (renderId: number) => ElementWords | null;
   levels: readonly Pick<ProjectLevel, 'name' | 'elevation' | 'floorY' | 'floorZ'>[];
@@ -74,7 +77,8 @@ export function planLevelAll(inputs: LevelAllInputs): LevelAllResult {
   const plan = planLevels({
     levels: inputs.levels,
     bounds,
-    existing: inputs.existing.flatMap((d) => (d.shape.type === 'level' ? [d.shape as LevelShape] : [])),
+    ...(inputs.crop ? { cropTop: inputs.crop.max.y } : {}),
+    existing: inputs.existing.flatMap((d) => (d.shape.type === 'level' && !falseTopMark(inputs.crop && { detail: inputs.crop }, d) ? [d.shape as LevelShape] : [])),
     taken: inputs.rectsOf(inputs.existing.filter((d) => d.shape.type !== 'level')),
     heightAt: inputs.heightAt,
     textHeight: at.textHeight,

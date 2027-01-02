@@ -141,6 +141,7 @@ disciplineDrawn: value
 disciplineKeeps: value
 disciplineMeasured: value
 disciplineOmits: value
+drawingInArea: value
 drawingWith: value
 drawingWithGround: value
 elementProperties: value
@@ -210,6 +211,7 @@ rulesReadProperties: value
 setContainerShown: value
 shapesOffLines: value
 systemLabel: value
+taggedArea: value
 templateGraphicsOf: value
 templateKindOf: value
 templateOf: value

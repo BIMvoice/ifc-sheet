@@ -180,8 +180,10 @@ describe('the joinery schedules of the build are the app\'s (#581)', { skip: pla
         assert.equal(JSON.stringify(rounded(wide1.engine.fit)), JSON.stringify(rounded(wide1.app.fit)), 'the fit box and its floor');
         assert.ok(wide1.engine.fit && wide1.engine.fit.box.w === SMALL.w && wide1.engine.fit.box.h === SMALL.h && wide1.engine.fit.min.width > 0);
         // The measured size: marked, in both.
-        if (name === 'unsized') assert.ok(textsOf(compared['w1.0'].engine).some((t) => t.includes('≈')) && textsOf(compared['w1.0'].app).some((t) => t.includes('≈')), 'the measured size is marked ≈');
-        else assert.ok(!textsOf(compared['w1.0'].engine).some((t) => t.includes('≈')), 'a stated size is not marked');
+        // A size reads `W × H`; the sill is measured for every window and carries the same mark.
+        const marked = (prims: Parameters<typeof textsOf>[0]) => textsOf(prims).some((t) => t.includes('≈') && t.includes('×'));
+        if (name === 'unsized') assert.ok(marked(compared['w1.0'].engine) && marked(compared['w1.0'].app), 'the measured size is marked ≈');
+        else assert.ok(!marked(compared['w1.0'].engine), 'a stated size is not marked');
       });
     }
   }

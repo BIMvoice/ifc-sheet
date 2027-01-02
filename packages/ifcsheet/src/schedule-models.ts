@@ -9,6 +9,7 @@
  */
 
 import type { MeshData } from '@ifc-lite/geometry';
+import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { modelClassification } from './classification-read.js';
 import { meshesByExpressId } from './element-size.js';
@@ -20,6 +21,8 @@ export interface OpenedScheduleSource {
   dataStore: IfcDataStore;
   /** The meshes in the viewer frame; absent or empty for a model read without geometry. */
   meshes?: readonly MeshData[];
+  /** The frame the meshes are in. */
+  coordinateInfo?: RenderFrameInfo | null;
 }
 
 /** The `ScheduleModel` of an opened model: one entry, its `meshesOf` only when the model has meshes. */
@@ -29,6 +32,6 @@ export function scheduleModelsOf(model: OpenedScheduleSource, name = '', modelId
     modelId, name, dataStore, view: null,
     listProvider: () => createHeadlessListProvider(dataStore, name),
     classification: () => modelClassification({ modelId, dataStore }),
-    ...(meshes ? { meshesOf: meshesByExpressId(meshes) } : {}),
+    ...(meshes ? { meshesOf: meshesByExpressId(meshes), frame: model.coordinateInfo } : {}),
   }];
 }

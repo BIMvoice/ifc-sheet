@@ -3,14 +3,26 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /**
- * Guard: the exported API surface of every published (non-private)
- * package in packages/* is snapshotted in scripts/api-surface.json.
+ * Guard: the exported API surface of every package in packages/* that is
+ * published, or that scripts/api-surface.json already names, is
+ * snapshotted in that file. Every package here is private, so "published"
+ * alone covered none of them: the check called all 89 entries gone and
+ * `--update` wrote an empty file. To add a private package, put its name
+ * in the file with an empty list and run `--update`. Left out on purpose:
+ * test helpers, and @bimvoice/ifcsheet, which has a list per area of its
+ * own (`src/index-exports.test.ts`).
+ *
  * An accidental export removal/rename used to ship silently — nothing
  * compared the built dist/*.d.ts surface against anything committed.
  *
  * Modes:
- *   node scripts/check-api-surface.mjs            # check (CI: node-tests job)
+ *   node scripts/check-api-surface.mjs            # check (CI: Script tests job)
  *   node scripts/check-api-surface.mjs --update   # rewrite the snapshot
+ *   --base <commit>                               # also: an export removed since then needs a changeset
+ *   --root <dir>                                  # another checkout (the test's fixture)
+ *
+ * A removed or changed export fails. A new one is only mentioned, and
+ * `--update` writes it in.
  *
  * Run via `pnpm check:api-surface` / `pnpm api-surface:update`.
  * Requires built declarations (`pnpm build`) — except @ifc-lite/wasm,
@@ -31,13 +43,17 @@
  */
 
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const rootFlag = process.argv.indexOf('--root');
+const ROOT = rootFlag > 0 ? resolve(process.argv[rootFlag + 1]) : join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(ROOT, 'scripts', 'api-surface.json');
 const UPDATE = process.argv.includes('--update');
+/** The commit a pull request is compared with; empty on a push to main. */
+const BASE = process.argv.includes('--base') ? process.argv[process.argv.indexOf('--base') + 1] : '';
 
 /**
  * Resolve one `exports` map target to its declaration file, or null for
@@ -65,17 +81,29 @@ function resolveDeclaration(pkgDir, key, target) {
   return existsSync(inferred) ? inferred : resolve(pkgDir, `${js[1]}.d.ts`);
 }
 
+/** "@ifc-lite/mcp/server" -> "@ifc-lite/mcp" */
+const packageOf = (key) => key.split('/').slice(0, key.startsWith('@') ? 2 : 1).join('/');
+
+/** The packages the snapshot names, private or not. */
+function namedPackages() {
+  if (!existsSync(SNAPSHOT_PATH)) return new Set();
+  return new Set(
+    Object.keys(JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf-8'))).map(packageOf),
+  );
+}
+
 /** surface key ("@ifc-lite/mcp", "@ifc-lite/mcp/server") -> public .d.ts path */
 function collectEntryPoints() {
   const entries = new Map();
   const missing = [];
+  const named = namedPackages();
   const packagesDir = join(ROOT, 'packages');
   let packageCount = 0;
   for (const dir of readdirSync(packagesDir).sort()) {
     const pkgJsonPath = join(packagesDir, dir, 'package.json');
     if (!existsSync(pkgJsonPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'));
-    if (pkg.private === true) continue;
+    if (pkg.private === true && !named.has(pkg.name)) continue;
     packageCount += 1;
     const pkgDir = join(packagesDir, dir);
     // `exports` subpath map form; sugar forms (string / bare conditions)
@@ -204,9 +232,28 @@ function diffLists(before = [], after = []) {
   };
 }
 
+const git = (...args) => {
+  const r = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout;
+};
+
+/** The packages that lost an export since `base`, by its snapshot, that no changeset added or edited since names. */
+function removedWithoutChangeset(base) {
+  const before = JSON.parse(git('show', `${base}:scripts/api-surface.json`));
+  const texts = git('diff', '--name-only', '--diff-filter=AM', base, 'HEAD', '--', '.changeset')
+    .split('\n')
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => git('show', `HEAD:${f}`).split(/^---$/m)[1] ?? '');
+  const said = (name) => texts.some((t) => t.includes(`"${name}"`) || t.includes(`'${name}'`));
+  return Object.keys(before)
+    .map((name) => ({ name, removed: diffLists(before[name], surface[name]).removed }))
+    .filter((p) => p.removed.length > 0 && !said(packageOf(p.name)));
+}
+
 const { entries, missing, packageCount } = collectEntryPoints();
 if (missing.length > 0) {
-  console.error('❌ Published packages whose declaration entry is missing:\n');
+  console.error('❌ Packages whose declaration entry is missing:\n');
   for (const { name, entry } of missing) console.error(`   ${name}  (${entry})`);
   console.error('\nRun `pnpm build` first — the API surface is read from built d.ts files.');
   process.exit(1);
@@ -231,44 +278,44 @@ if (!existsSync(SNAPSHOT_PATH)) {
 
 const snapshot = JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf-8'));
 const pkgNames = [...new Set([...Object.keys(snapshot), ...Object.keys(surface)])].sort();
-let dirty = false;
+let lost = false;
+let fresh = 0;
 
 for (const pkgName of pkgNames) {
-  if (!(pkgName in surface)) {
-    dirty = true;
-    console.error(
-      `\n${pkgName}: export surface no longer published (in snapshot, not in packages/* exports)`,
-    );
-    continue;
-  }
-  if (!(pkgName in snapshot)) {
-    dirty = true;
-    console.error(`\n${pkgName}: new published export surface (not in snapshot)`);
-    for (const e of surface[pkgName]) console.error(`   + ${e}`);
-    continue;
-  }
   const { added, removed } = diffLists(snapshot[pkgName], surface[pkgName]);
-  if (added.length === 0 && removed.length === 0) continue;
-  dirty = true;
-  console.error(`\n${pkgName}:`);
-  for (const e of removed) console.error(`   - ${e}`);
+  fresh += added.length;
+  const gone = !(pkgName in surface);
+  if (removed.length === 0 && !gone) continue;
+  lost = true;
+  console.error(`\n${pkgName}:${gone ? ' export surface gone (in snapshot, not in packages/* exports)' : ''}`);
+  for (const e of gone ? [] : removed) console.error(`   - ${e}`);
   for (const e of added) console.error(`   + ${e}`);
 }
 
-if (dirty) {
+if (lost) {
   console.error(`
-❌ Public API surface drifted from scripts/api-surface.json (see diff above).
+❌ An export in scripts/api-surface.json is gone or has changed (see above).
 
 If the change is intentional:
-  1. pnpm api-surface:update   (rewrites the snapshot — commit it)
+  1. pnpm api-surface:update   (rewrites the snapshot: commit it)
   2. pnpm changeset            (removed/renamed export = major on ≥1.0 pkgs, minor on 0.x)
 
-If it is NOT intentional, restore the missing export — this guard exists
+If it is NOT intentional, restore the missing export: this guard exists
 because accidental export removals used to ship silently.`);
   process.exit(1);
 }
 
+// What the base's snapshot named and is gone: meant, since the snapshot was updated, so a changeset has to say it.
+const unsaid = BASE ? removedWithoutChangeset(BASE) : [];
+if (unsaid.length > 0) {
+  console.error('❌ Exports were removed or changed, and no changeset of this change names the package:');
+  for (const { name, removed } of unsaid) console.error(`\n${name}:\n${removed.map((e) => `   - ${e}`).join('\n')}`);
+  console.error('\nRun `pnpm changeset` and name the package in it.');
+  process.exit(1);
+}
+
+if (fresh > 0) console.log(`ℹ️ ${fresh} new exports are not in scripts/api-surface.json yet: \`pnpm api-surface:update\` writes them in.`);
 const total = Object.values(surface).reduce((n, list) => n + list.length, 0);
 console.log(
-  `✅ API surface matches snapshot (${packageCount} packages, ${Object.keys(surface).length} export surfaces, ${total} exports).`,
+  `✅ No export of the snapshot is gone (${packageCount} packages, ${Object.keys(surface).length} export surfaces, ${total} exports).`,
 );

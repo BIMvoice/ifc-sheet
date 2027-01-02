@@ -10,6 +10,7 @@ import { drawingCheckModelsRo } from '../catalogues/drawing-check-models.ro';
 import { drawingCheckHiddenRo } from '../catalogues/drawing-check-hidden.ro';
 import { dimensionChainCardRo } from '../catalogues/dimension-chain-card.ro';
 import { dimensionRunRo } from '../catalogues/dimension-run.ro';
+import { doorHandsRo } from '../catalogues/door-hands.ro';
 import { docsLinksRo } from '../catalogues/docs-links.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
 import { emptyDisciplineRo } from '../catalogues/empty-discipline.ro';
@@ -219,6 +220,7 @@ export const roAL = {
   ...levelNamesRo,
   ...dimensionChainCardRo,
   ...dimensionRunRo,
+  ...doorHandsRo,
   ...docsLinksRo,
   ...dimensionLeadersRo,
   ...afterReloadRo,

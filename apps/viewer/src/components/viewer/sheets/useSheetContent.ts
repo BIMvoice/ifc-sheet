@@ -55,6 +55,7 @@ import { useSheetSchedules } from '../joinery/ScheduleGraphic';
 import { useSheetCivilDrawings } from '../civil/CivilDrawingGraphic';
 import { useSheetLegends } from '../legend/LegendGraphic';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
+import { modelRoom } from './model-room';
 import type { ViewportContent } from './SheetPaper';
 import { memoOn, sharedMemo } from './shared-memo';
 import { siteBounds, useSheetSite } from '../siteplan/useSheetSite';
@@ -246,6 +247,11 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     if (bounds === drawing.bounds) return drawing;
     return memoOn(fittedMemo, drawing, [bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y], () => ({ ...drawing, bounds }));
   }, [styled, fittedBounds]);
+  // A box sized by hand is a crop of its own.
+  const roomOf = useCallback((vp: SheetViewport) => {
+    const bounds = autoFits(vp) ? styled.get(vp.viewId)?.drawing?.bounds : undefined;
+    return bounds && modelRoom(bounds, inRoom(vp, bounds), vp.scale);
+  }, [styled, inRoom]);
   const content = useCallback((vp: SheetViewport): ViewportContent => ({
     schedule: placedSchedules.get(vp.viewId),
     civil: placedCivil.get(vp.viewId),
@@ -253,6 +259,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     view: views.find((v) => v.id === vp.viewId),
     raster: rasterOf(views.find((v) => v.id === vp.viewId)),
     drawing: siteDrawing(vp),
+    room: roomOf(vp),
     drafts: draftsFor(vp),
     drawingNumber: numbers.get(vp.id),
     markBoxes: crossReferenceBoxes(crossRefInput(vp)),
@@ -261,7 +268,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
     styleOf,
     // Waiting for the sheet's other plans (`awaitsPlanSlots`): the first says so, the rest are not drawn.
     ...(holding ? { held: vp.id === sheet.viewports?.[0]?.id ? 'label' as const : 'quiet' as const } : {}),
-  }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, sites, styleOf, holding, sheet.viewports]);
+  }), [views, styled, draftsFor, crossRefInput, numbers, placedSchedules, placedCivil, placedLegends, siteDrawing, roomOf, sites, styleOf, holding, sheet.viewports]);
 
   // Each auto-fit viewport's box as last drawn, at the scale it was drawn at. While the sheet's plans are drawn (`holding`, on
   // opening the sheet or after a cut height changed) no plan has a drawing in hand, and the stand-in box (120 × 80 mm) shrank

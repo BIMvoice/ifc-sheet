@@ -18,7 +18,7 @@ import { paperUnitOf } from '@/project/drafting-standards';
 import { useProjectStore } from '@/project/project-store';
 import { tagAllInputsOf } from '@/tagall/plan';
 import { getLocale } from '@/i18n';
-import { MARK_TYPE_ID, ROOM_TYPE_ID, TAGALL_TYPES, planTagAll, type TagAllInputs, type TagParts } from '@bimvoice/ifcsheet';
+import { MARK_TYPE_ID, ROOM_TYPE_ID, TAGALL_TYPES, planTagAll, taggedArea, type TagAllInputs, type TagParts } from '@bimvoice/ifcsheet';
 import { placeAllStep, placePlanned, type PlannedPlacement } from './place-all';
 import { acrossLinesOf } from './across-lines';
 import type { DraftCommandDef, DraftContext } from './types';
@@ -53,7 +53,7 @@ export function tagAllInputs(ctx: DraftContext, read: ElementReader, parts?: Tag
     types: { mark: types.mark, room: types.room },
     read,
     parts,
-    crop: ctx.view()?.detail,
+    crop: taggedArea(ctx.view() ?? undefined),
     obstacles: onPlan ? ctx.planObstacles() : [],
   });
 }

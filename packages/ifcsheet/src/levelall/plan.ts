@@ -35,6 +35,8 @@ export interface LevelsInput {
   locale?: SheetLocale;
   /** The building's extent in the view, drawing coordinates (y is the height). */
   bounds: { x0: number; y0: number; x1: number; y1: number };
+  /** Where a detail's area ends at the top: a building that reaches it goes on above, and has no top in this view. */
+  cropTop?: number;
   /** Level marks the view already has (symbol and the height each reads). */
   existing: readonly LevelShape[];
   /** Boxes of the other annotation on the view, which a side's room is measured against. */
@@ -138,7 +140,7 @@ export function planLevels(input: LevelsInput): LevelsPlan {
   const keys = levelKeys(input.levels, datum);
   const heights: { key: string; y: number }[] = [
     ...input.levels.map((l, i) => ({ key: keys[i], y: yOf(floorAboveDatum(l, datum)) })).filter((l) => l.y >= b.y0 - SAME_HEIGHT && l.y <= b.y1 + SAME_HEIGHT),
-    { key: 'top', y: b.y1 },
+    ...(input.cropTop !== undefined && b.y1 >= input.cropTop - SAME_HEIGHT ? [] : [{ key: 'top', y: b.y1 }]),
   ].sort((p, q) => p.y - q.y);
   const widthOf = input.widthOf ?? tableWidthEm;
   const locale = input.locale ?? 'en';
