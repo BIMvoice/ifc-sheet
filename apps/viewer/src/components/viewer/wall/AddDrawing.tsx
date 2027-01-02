@@ -15,9 +15,12 @@
  */
 
 import { useState, type ReactNode } from 'react';
+import { emptyDisciplineWhy } from '@bimvoice/ifcsheet';
 import { useTranslation } from '@/i18n';
+import { getLocale } from '@/i18n/registry';
 import { DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, elevationName, isPlanOf, planViewFor } from '@/project/view-defaults';
 import { defaultDisciplineLevel, disciplineViewFor, DISCIPLINE_IDS, type DisciplineId } from '@/project/discipline-views';
+import { nothingToDraw } from '@/project/discipline-empty';
 import { addProjectView, useProjectStore } from '@/project/project-store';
 import { bodyElevationDefaults } from '@/draft-set/body';
 import { runAsOneUndoStep as inOneStep } from '@/drafting/draft-store';
@@ -93,13 +96,17 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
   const [ceiling, setCeiling] = useState(false);
   // The discipline plan a storey is being picked for.
   const [discipline, setDiscipline] = useState<DisciplineId | null>(null);
+  // Why the discipline plan last picked was not made: it would have been empty.
+  const [notMade, setNotMade] = useState<string | null>(null);
   const details = useProjectStore((s) => s.details);
   const hasRooms = step === 'kinds' && interiorRooms().length > 0;
 
   const disciplinePlanOf = (id: DisciplineId, level: ProjectLevel): void => {
     const { views } = useProjectStore.getState();
     const existing = views.find((v): v is PlanProjectView => v.kind === 'plan' && v.discipline === id && isPlanOf(v, level, levels));
-    inOneStep(() => onView(existing?.id ?? addProjectView(disciplineViewFor(id, level, views))));
+    const why = existing ? null : nothingToDraw(id, level, levels);
+    setNotMade(why && `${t(`emptyDiscipline.${id}`)} ${emptyDisciplineWhy(why, getLocale())}`);
+    if (!why) inOneStep(() => onView(existing?.id ?? addProjectView(disciplineViewFor(id, level, views))));
   };
   const pickDiscipline = (id: DisciplineId): void => {
     const level = defaultDisciplineLevel(id, levels);
@@ -141,8 +148,9 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
       <div className="w-44 shrink-0">
         <h2 className="m-0 text-xl font-light leading-snug text-white">{t('wall.add.title')}</h2>
         <p className="mb-4 mt-3 text-2xs uppercase leading-relaxed tracking-widest text-cyan-400">{t('wall.add.kinds')}</p>
-        <button type="button" onClick={step === 'kinds' ? onClose : () => { setStep('kinds'); setDiscipline(null); setCeiling(false); }} className="text-sm text-sky-300 underline-offset-4 hover:underline">{t('wall.add.close')}</button>
+        <button type="button" onClick={step === 'kinds' ? onClose : () => { setStep('kinds'); setDiscipline(null); setCeiling(false); setNotMade(null); }} className="text-sm text-sky-300 underline-offset-4 hover:underline">{t('wall.add.close')}</button>
       </div>
+      {notMade && <output className="block w-72 shrink-0 text-sm leading-snug text-amber-200">{notMade}</output>}
       {step === 'kinds' ? (
         <Choices className="max-w-[1000px] gap-4">
           <Choice icon="level" title={t('wall.add.plan')} hint={t('wall.add.planHint')} onClick={() => setStep('storey')} disabled={levels.length === 0} />

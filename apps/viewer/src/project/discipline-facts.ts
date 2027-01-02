@@ -41,7 +41,7 @@ function sessionSource(modelId: string): FactsSource {
  * read: one pass over a drawing asks about the same element for every one of
  * its lines. Null for an id that is no element of a loaded model.
  */
-function factsReader(): (renderId: number) => DisciplineFacts | null {
+export function factsReader(): (renderId: number) => DisciplineFacts | null {
   const sources = new Map<string, FactsSource>();
   return rememberedFacts((renderId) => {
     const ref = useViewerStore.getState().resolveGlobalIdFromModels(renderId);
