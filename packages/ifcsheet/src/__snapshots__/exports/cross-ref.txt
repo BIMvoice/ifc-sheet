@@ -24,6 +24,10 @@ ViewTitleLayout: type (type-only)
 boxOfPoints: value
 boxesOverlap: value
 crossReferenceMarks: value
+detailLabel: value
+detailLink: value
+detailMarkLabel: value
+detailNumberOf: value
 drawingNumbers: value
 drawnPaperBox: value
 dxfMarkField: value
@@ -44,6 +48,7 @@ sectionNormal: value
 sectionPartPen: value
 sectionReferenceDrafts: value
 sectionSymbolShapes: value
+settleDetailMarks: value
 sheetHolding: value
 symbolParts: value
 viewReference: value

@@ -10,8 +10,11 @@
  * the project are in `drafting/commands/detail.ts`.
  */
 
+import { detailNumberOf } from '@bimvoice/ifcsheet';
 import { resolveName } from '@/i18n/registry';
 import type { NewProjectView, ProjectView, ViewDetail } from './types';
+
+export { detailNumberOf };
 
 /** How much larger than its source a detail is drawn, before snapping to an offered scale. */
 export const DETAIL_ENLARGEMENT = 4;
@@ -36,12 +39,6 @@ export function detailScale(sourceScale: number, offered: readonly number[]): nu
     const bd = Math.abs(Math.log(best / target));
     return d < bd - 1e-9 ? s : best;
   }, sorted[0]);
-}
-
-/** The number a detail mark shows for a view: a detail's own, or a drafting view's once a mark was made for it. */
-export function detailNumberOf(view: ProjectView | undefined): number | undefined {
-  if (!view) return undefined;
-  return view.kind === 'drafting' ? view.number : view.detail?.number;
 }
 
 /** The next free detail number (shared by details of areas and drafting views, so no two marks read alike). */

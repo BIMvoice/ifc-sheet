@@ -35,6 +35,7 @@ import { DEFAULT_DRAFT_LAYER } from '../default-draft-layer.js';
 import type { PlanProjectView, ProjectDocument, ProjectSheet, ProjectView } from '../document.js';
 import { freshProjectId } from '../ids.js';
 import type { LabelElement, QuantitySetLike } from '../labels/label-resolve.js';
+import { settleDetailMarks } from '../cross-ref/detail-marks.js';
 import { sectionCutLines } from '../cross-ref/section-lines.js';
 import { dashedLinesOf, isDashedLine, seenLinesOf, viewElements as viewElementsOf } from '../labels/view-elements.js';
 import { createHeadlessListProvider } from '../list-provider.js';
@@ -329,7 +330,8 @@ export async function annotateSetHeadless(input: HeadlessAnnotateInput): Promise
   const room = model.extent
     ? sheetsWithAnnotationRoom({ document: set.document, extent: model.extent, drawings, annotations: { ...(input.annotations ?? annotationsOf(drafts, input.locale ?? 'en')), drafts, levels: set.levels }, before: existing, ...(input.keepSheets ? { keepSheets: true } : {}), ...(set.document.sheetNumbering ? { scheme: set.document.sheetNumbering } : {}), ...(set.paperChosen ? { paperChosen: true } : {}) })
     : { sheets: set.document.sheets, tight: [], papers: [], continued: [] };
-  return { ...result, all: drafts, ...room };
+  // A detail that went on a next sheet is named there by its mark, whose label is stored.
+  return { ...result, all: settleDetailMarks(drafts, set.document.views, room.sheets), ...room };
 }
 
 /** `document` with `drafts` as the set's drafts (and layer "0" when it has no layers), where the sheets' drawing reads them (`readProjectSet`). */

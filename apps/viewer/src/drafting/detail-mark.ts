@@ -11,12 +11,15 @@
  * has grips that change the detail's crop. Pure.
  */
 
-import { detailNumberOf, detailRect } from '@/project/detail';
-import type { ProjectSheet, ProjectView, ViewDetail } from '@/project/types';
+import { detailRect } from '@/project/detail';
+import type { ProjectView, ViewDetail } from '@/project/types';
 import { drawingToScreen, type SectionAxisName, type ViewTransform } from './frame';
 import type { Grip } from './grips';
 import type { DraftEntity, EntityShape, Pt } from './types';
-import { DETAIL_LINK as LINK, DETAIL_PART, viewReference, type ViewReference } from '@bimvoice/ifcsheet';
+import { DETAIL_LINK as LINK, DETAIL_PART, detailLink } from '@bimvoice/ifcsheet';
+
+// What the label says is the engine's rule, so the command line's sheets and the app's name one place.
+export { detailLabel, detailLink, detailMarkLabel, settleDetailMarks } from '@bimvoice/ifcsheet';
 
 type Rect = Pick<ViewDetail, 'min' | 'max'>;
 
@@ -27,21 +30,7 @@ export const MARK_TEXT_MM = 3.5;
 /** The parameters that tie a drafted shape to the detail view whose mark it belongs to, and say which part of the mark it is (the engine's, so its references read them too). */
 export const PART = DETAIL_PART;
 
-export const detailLink = (e: Pick<DraftEntity, 'params'>): string | null => {
-  const id = e.params[LINK];
-  return typeof id === 'string' ? id : null;
-};
 export const DETAIL_LINK = LINK;
-
-/** The detail's own number (`2`) on no sheet; on a sheet, the drawing number the sheet's title prints and the sheet's number (`1/A-901`). */
-export const detailLabel = (number: number, ref?: ViewReference | null): string => (ref ? `${ref.drawing}/${ref.sheet}` : String(number));
-
-/** The label of the mark of detail view `detailViewId`, numbered `number`, with the views and sheets as they are now. */
-export function detailMarkLabel(
-  detailViewId: string, number: number, views: readonly { id: string }[], sheets: readonly Pick<ProjectSheet, 'number' | 'viewports'>[],
-): string {
-  return detailLabel(number, viewReference(detailViewId, new Set(views.map((v) => v.id)), sheets));
-}
 
 /**
  * The mark's shapes, in a fixed order: four sides, four corner arcs, the
@@ -72,22 +61,6 @@ export function detailMarkShapes(rect: Rect, label: string, paperM: number, upIs
 /** The mark's parts on `viewId`, in part order. */
 export function markParts(drafts: readonly DraftEntity[], detailViewId: string): DraftEntity[] {
   return drafts.filter((d) => detailLink(d) === detailViewId).sort((a, b) => Number(a.params[PART] ?? 0) - Number(b.params[PART] ?? 0));
-}
-
-/** The drafts with every detail mark's label showing where its detail is drawn (`detailMarkLabel`). The same array when nothing changes. */
-export function settleDetailMarks(drafts: DraftEntity[], views: readonly ProjectView[], sheets: readonly Pick<ProjectSheet, 'number' | 'viewports'>[]): DraftEntity[] {
-  let changed = false;
-  const next = drafts.map((d) => {
-    const id = detailLink(d);
-    if (!id || d.shape.type !== 'text') return d;
-    const number = detailNumberOf(views.find((v) => v.id === id));
-    if (number === undefined) return d;
-    const text = detailMarkLabel(id, number, views, sheets);
-    if (d.shape.text === text) return d;
-    changed = true;
-    return { ...d, shape: { ...d.shape, text } };
-  });
-  return changed ? next : drafts;
 }
 
 /** Whether `e` is part of the mark of a detail view that still exists. */
