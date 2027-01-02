@@ -10,6 +10,7 @@ import { drawingCheckModelsEn } from '../catalogues/drawing-check-models.en';
 import { drawingCheckHiddenEn } from '../catalogues/drawing-check-hidden.en';
 import { dimensionChainCardEn } from '../catalogues/dimension-chain-card.en';
 import { dimensionRunEn } from '../catalogues/dimension-run.en';
+import { doorHandsEn } from '../catalogues/door-hands.en';
 import { docsLinksEn } from '../catalogues/docs-links.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
 import { afterReloadEn } from '../catalogues/after-reload.en';
@@ -218,6 +219,7 @@ export const enAE = {
   ...extrusionInspectionEn,
   ...dimensionChainCardEn,
   ...dimensionRunEn,
+  ...doorHandsEn,
   ...docsLinksEn,
   ...dimensionLeadersEn,
   ...afterReloadEn,
