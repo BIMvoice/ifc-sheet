@@ -9,6 +9,7 @@
  */
 
 export { drawingNumbers, referenceLabel, sheetHolding, viewReference, type ViewReference } from '../cross-ref/reference.js';
+export { namedView } from '../cross-ref/named-view.js';
 export { boxesOverlap, boxOfPoints, obstacleBoxes, type CrossRefBox } from '../cross-ref/boxes.js';
 export { ELEVATION_TEXT_MM, elevationMarkDrafts, elevationMarkPlan, markedElevation, type ElevationMarkInput } from '../cross-ref/elevation-marks.js';
 export { sectionReferenceDrafts, type SectionReferenceOptions } from '../cross-ref/section-marks.js';

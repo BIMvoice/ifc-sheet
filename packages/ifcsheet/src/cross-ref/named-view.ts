@@ -2,18 +2,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { DETAIL_LINK } from '@bimvoice/ifcsheet';
-import type { DraftEntity } from './types';
+import type { DraftEntity } from '../draft-types.js';
+import { DETAIL_LINK, SECTION_REFERENCE } from './section-geometry.js';
 
-/** The parameter naming the section on the reference beside its letter (the engine's `SECTION_REFERENCE`). */
-const SECTION_REFERENCE = 'referenceOf';
 /** An elevation mark's label, made with the view it names in its id (`elevationMarkDrafts`). */
 const ELEVATION_LABEL = /:elevation:(.+)~xref:label$/;
 
 /**
  * The view whose place a mark's text prints ("1 / A-301", "1/A-901"): the reference beside a section's letter, an elevation
- * mark's label, a detail mark's label. Undefined for every other text and for the marks' lines. The sheet's paper tags the text
- * with it (`data-names-view`), and the issued PDF makes the text a link (`issue/pdf-links.ts`).
+ * mark's label, a detail mark's label. Undefined for every other text and for the marks' lines. The app's sheet tags the text
+ * with it (`data-names-view`) and the engine's carries it (`SheetRef.names`), and both PDFs make the text a link (`pdf-links.ts`).
  */
 export function namedView(e: Pick<DraftEntity, 'id' | 'shape' | 'params'>): string | undefined {
   if (e.shape.type !== 'text') return undefined;

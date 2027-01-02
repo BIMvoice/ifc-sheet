@@ -25,6 +25,7 @@
 
 import type { Polyline, SheetGraphic, SheetText } from './sheet-graphic.js';
 import { FILL_HATCH } from './sheet-colours.js';
+import { pageLinks, sheetNamed, textLinkBox, type SheetLink } from './pdf-links.js';
 import { paintRegions, pdfDateUtc, pdfFileId, pdfPageFormat, pdfText, strokeRuns, trueSizePage } from './pdf-paths.js';
 
 /** jsPDF line widths, mm, of the sheet's own marks (the drawings take their pens from `sheet.pens`). */
@@ -134,6 +135,7 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     doc.addFont('Inter-Bold.ttf', 'Inter', 'bold', undefined, 'Identity-H');
   }
   doc.setFont('Inter', 'normal');
+  const links = pageLinks(doc);
   sheets.forEach((sheet, i) => {
     if (i > 0) doc.addPage(page(sheet).format, page(sheet).orientation);
     const finishPage = trueSizePage(doc, sheet.paper.w, sheet.paper.h);
@@ -217,6 +219,7 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     doc.setFillColor('#000000');
     paintRegions(doc, sheet.symbols.solids.map((pts) => [pts]), 'f');
     stroke(sheet.symbols.strokes, PEN.symbol);
+    const named: SheetLink[] = [];
     for (const t of sheet.texts) {
       // jsPDF sizes text in points.
       doc.setFontSize((t.size / 25.4) * 72);
@@ -228,6 +231,8 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
         const rad = (t.angle * Math.PI) / 180;
         doc.text(t.text, t.at.x - back * Math.cos(rad), t.at.y + back * Math.sin(rad), { angle: t.angle });
       } else doc.text(t.text, t.at.x, t.at.y, { align: t.align ?? 'left', ...(t.angle ? { angle: t.angle } : {}) });
+      const target = t.ref?.names ? sheetNamed(t.text, t.ref.names, sheets) : undefined;
+      if (target) named.push({ sheetId: target.sheetId, box: textLinkBox(t, doc.getTextWidth(t.text)) });
     }
     // The logo: fitted whole and centred in its box (the app's `xMidYMid meet`); in a strip it reads upward.
     for (const image of sheet.images) {
@@ -252,6 +257,8 @@ export async function exportPdf(sheets: readonly SheetGraphic[], options: PdfOpt
     doc.setTextColor('#000000');
     doc.outline.add(null, `${sheet.number} ${sheet.name}`.trim(), { pageNumber: i + 1 });
     finishPage();
+    links.opens(sheet.sheetId);
+    links.add(named, sheet.paper);
   });
   const file = new Uint8Array(doc.output('arraybuffer'));
   if (hexTitle !== undefined) overwrite(file, `/Title (${standIn})`, `/Title ${hexTitle}`);
