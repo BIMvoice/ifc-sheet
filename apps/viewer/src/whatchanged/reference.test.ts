@@ -9,9 +9,10 @@ import { editDrafts, newDraft } from '@/drafting/draft-store';
 import { modelLevels } from '@/project/model-levels';
 import { loadProjectDocument, projectDocument, resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { loadedModels } from '@/project/project-sync';
-import { holdsUnvouchedDimensions, noteDimensionsCameWith, noteDimensionsMeasured } from '@/project/unvouched-dimensions';
+import { holdsUnvouchedDimensions, noteDimensionsCameWith, noteDimensionsMeasured, noteStateRestored } from '@/project/unvouched-dimensions';
 import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
 import { useWhatChanged } from './baseline.js';
+import { currentSnapshot } from './current.js';
 import { measureAgain, measureOpenedProject, onAnotherVersion } from './measure-again.js';
 import { watchForReference } from './reference.js';
 
@@ -66,6 +67,30 @@ describe('the model a project is measured on', { skip: planModelMissing(FZK_HAUS
     await measureAgain();
     await settled();
     assert.ok(useProjectStore.getState().modelState, 'they were measured on this model');
+  });
+
+  it('says it once for a project that came so, and a state recorded meanwhile carries it until they are measured', async () => {
+    editDrafts({ add: [dimension()] });
+    let offers = 0;
+    stop = watchForReference(10, () => { offers += 1; });
+    loadProjectDocument({ ...projectDocument(), modelState: undefined });
+    await settled();
+    editDrafts({ add: [dimension()] });
+    await settled();
+    assert.equal(offers, 1);
+    useProjectStore.setState({ modelState: (await currentSnapshot())! });
+    assert.equal(useProjectStore.getState().modelState?.unmeasured, true);
+    await measureAgain();
+    assert.equal(useProjectStore.getState().modelState?.unmeasured, undefined);
+  });
+
+  it('a state the browser kept beside an autosave vouches for its dimensions, unless it says it does not', async () => {
+    const kept = (await currentSnapshot())!, d = dimension();
+    noteDimensionsCameWith({ drafts: [d] });
+    noteStateRestored({ ...kept, unmeasured: true });
+    assert.equal(holdsUnvouchedDimensions([d]), true);
+    noteStateRestored(kept);
+    assert.equal(holdsUnvouchedDimensions([d]), false);
   });
 
   it('an undo of the measuring, or a view whose drawing did not come, leaves the old figures unvouched', () => {

@@ -56,6 +56,8 @@ export interface SnapshotBody {
  * saved, autosaved and recovered wherever the reference is, the model as the LAST issue went out (#335).
  */
 export interface ModelSnapshot extends SnapshotBody {
+  /** The project held dimensions nobody has measured on this model when the state was recorded (`project/unvouched-dimensions.ts`); absent: there were none. */
+  unmeasured?: true;
   issued?: {
     /** The issue (`ProjectIssue.id`) this is the model of. */
     issueId: string;
@@ -70,7 +72,7 @@ export interface ModelSnapshot extends SnapshotBody {
  */
 export function replaceReference(old: ModelSnapshot | undefined, next: ModelSnapshot): ModelSnapshot {
   if (!old?.issued) return next;
-  const { issued, ...body } = old;
+  const { issued, unmeasured: _ofDimensions, ...body } = old;
   return { ...next, issued: issued.state ? issued : { issueId: issued.issueId, state: body } };
 }
 

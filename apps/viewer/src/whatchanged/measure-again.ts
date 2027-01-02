@@ -13,7 +13,6 @@ import { resolve } from '@/i18n/registry';
 import { keepProjectForNewVersion } from '@/project/model-version';
 import { useProjectStore } from '@/project/project-store';
 import { loadedModels } from '@/project/project-sync';
-import { noteDimensionsMeasured } from '@/project/unvouched-dimensions';
 import { setResult, useWhatChanged } from './baseline';
 import { renewDimensions, type RenewedDimensions } from './renew-dimensions';
 import { dimensionLines } from './say';
@@ -23,8 +22,6 @@ export async function measureAgain(): Promise<RenewedDimensions> {
   useWhatChanged.setState({ running: true });
   try {
     const dimensions = await renewDimensions(null, []);
-    const { drafts, views } = useProjectStore.getState();
-    noteDimensionsMeasured(drafts, new Set(views.filter((v) => dimensions.unread.includes(v.name)).map((v) => v.id)));
     useWhatChanged.setState({ continued: dimensions });
     return dimensions;
   } finally {
@@ -54,10 +51,26 @@ export async function measureOpenedProject(open: () => void): Promise<RenewedDim
   return dimensions;
 }
 
+function sayFailure(err: unknown): void {
+  console.warn('[whatchanged] the dimensions could not be measured again', err);
+  toast.error(resolve('renewedDimensions.failed', { reason: err instanceof Error ? err.message : String(err) }));
+}
+
 /** `measureOpenedProject` for a button's handler: a failure is said, and the project stays open. */
 export function measureOpened(open: () => void): void {
-  measureOpenedProject(open).catch((err: unknown) => {
-    console.warn('[whatchanged] the dimensions of the opened project could not be measured again', err);
-    toast.error(resolve('renewedDimensions.failed', { reason: err instanceof Error ? err.message : String(err) }));
-  });
+  measureOpenedProject(open).catch(sayFailure);
+}
+
+/** The person asked for it: every view is measured, and what came of it is said, also when every figure was right. */
+export function measureAsked(open: () => void): void {
+  if (useWhatChanged.getState().running) return;
+  measureAgain().then((dimensions) => {
+    const lines = dimensionLines(dimensions);
+    toast.success(lines.length > 0 ? lines.join(' ') : resolve('renewedDimensions.allRight'), dimensions.byHand.length > 0 ? { label: resolve('renewedDimensions.open'), onClick: open } : undefined);
+  }).catch(sayFailure);
+}
+
+/** A project came with dimensions and no word of the model they were measured on: said once, with the way to measure them. Nothing changes by itself. */
+export function offerToMeasure(open: () => void): void {
+  toast.info(resolve('renewedDimensions.unvouched'), { label: resolve('renewedDimensions.again'), onClick: () => measureAsked(open) });
 }
