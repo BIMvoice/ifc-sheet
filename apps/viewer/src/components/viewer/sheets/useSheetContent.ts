@@ -222,7 +222,7 @@ export function useSheetContent(sheet: ProjectSheet, { deferDrawings = false }: 
       const bounds = raw ? inRoom(vp, raw.bounds) : undefined;
       return memoOn(crossRefMemo, raw ?? view ?? views, [vp.viewId, vp.scale, screenUp, view, views, sheets, ground?.id, drafts, levels, raw, overlays, markStyle, bounds?.min.x, bounds?.min.y, bounds?.max.x, bounds?.max.y], () => ({
         drafts: settledDrafts(vp.viewId), view, views, sheets, groundPlanId: ground?.id,
-        bounds, viewportScale: vp.scale, overlays, screenUp, markStyle, turn: raw ? turnOf(raw.config.plane) : 0,
+        bounds, viewportScale: vp.scale, overlays, screenUp, markStyle, turn: raw ? turnOf(raw.config.plane) : 0, ...(raw ? { drawn: raw } : {}),
       }));
     };
   }, [settledDrafts, views, sheets, drawingOf, ground, styled, drafts, levels, markStyle, inRoom]);

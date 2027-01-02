@@ -8,7 +8,7 @@
  * are placed once however often the sheet asks for them.
  */
 
-import { crossReferenceMarks, overlayObstacleBoxes, type MarkStyle } from '@bimvoice/ifcsheet';
+import { crossReferenceMarks, overlayObstacleBoxes, type DrawnPlan, type MarkStyle } from '@bimvoice/ifcsheet';
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
 import { fitExtent } from '@/project/sheets';
 import type { PlanOverlay } from '@/project/plan-overlays';
@@ -30,6 +30,8 @@ export interface PlanCrossRefInput {
   viewportScale: number;
   /** What the plan draws over its cut: its door and window symbols are kept clear of. */
   overlays?: readonly PlanOverlay[];
+  /** The plan's drawing, whose cut columns and lines a room's mark keeps clear of. */
+  drawn?: DrawnPlan;
   /**
    * Which way is up on screen in the plan's drawing y (`viewScreenUp`: -1 on a plan). Every text box the marks are placed
    * against is measured with it, so the marks are a function of this input and not of the drafting session's current view.

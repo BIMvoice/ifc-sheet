@@ -7,7 +7,7 @@ import type { ElevationDirection, ProjectSheet, ProjectView } from '../document.
 import { tableMeasure } from '../dimall/measure.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
 import { crossReferenceMarks, viewsNamedOnPlan } from './plan.js';
-import { boxesOverlap, boxOfPoints, labelObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
+import { boxesOverlap, boxOfPoints, labelObstacleBoxes, obstacleBoxes, type CrossRefBox, type DrawnPlan } from './boxes.js';
 
 const plan = (id: string, elevation: number): ProjectView => ({ id, kind: 'plan', name: id, createdAt: 0, scale: 100, cutHeight: 1.2, level: { name: id, elevation } });
 
@@ -31,7 +31,7 @@ function walls(room: string, x0: number, y0: number, x1: number, y1: number, flo
 const sheet = (number: string, views: readonly ProjectView[]): ProjectSheet => ({ id: number, number, name: number, createdAt: 0, paper: 'A2', orientation: 'landscape', viewports: views.map((v, i) => ({ id: `${number}-${i}`, viewId: v.id, x: 50 + i * 100, y: 200, scale: 50, width: 0, height: 0 })) }) as ProjectSheet;
 
 const BOUNDS = { min: { x: 0, y: 0 }, max: { x: 12, y: 10 } };
-const marks = (view: ProjectView, views: ProjectView[], sheets: ProjectSheet[], drafts: DraftEntity[] = [], extra: { symbols?: CrossRefBox[]; turn?: number } = {}): DraftEntity[] =>
+const marks = (view: ProjectView, views: ProjectView[], sheets: ProjectSheet[], drafts: DraftEntity[] = [], extra: { symbols?: CrossRefBox[]; turn?: number; drawn?: DrawnPlan } = {}): DraftEntity[] =>
   crossReferenceMarks({ drafts, view, views, sheets, groundPlanId: 'ground', bounds: BOUNDS, viewportScale: 100, measure: tableMeasure, ...extra });
 const textsOf = (ds: readonly DraftEntity[]): string[] => ds.flatMap((d) => (d.shape.type === 'text' ? [d.shape.text] : []));
 const boxesOf = (ds: readonly DraftEntity[]): CrossRefBox[] => ds.flatMap((d) => {
@@ -71,6 +71,30 @@ describe('the marks of interior elevations on a plan', () => {
       expect(within(b, 1, 1, 4.2, 4.7)).toBe(true);
       expect(inTheWay.some((o) => boxesOverlap(b, o, 0))).toBe(false);
     }
+  });
+
+  it('are not printed on a column the plan cuts', () => {
+    const room = walls('kitchen', 1, 1, 7, 6), views = [ground, ...room], sheets = [sheet('A-401', room)];
+    const outer = [{ x: 3.8, y: 3.3 }, { x: 4.2, y: 3.3 }, { x: 4.2, y: 3.7 }, { x: 3.8, y: 3.7 }];
+    const drawn: DrawnPlan = { lines: [], cutPolygons: [{ ifcType: 'IfcColumn', polygon: { outer } }, { ifcType: 'IfcSlab', polygon: { outer: [{ x: 0, y: 0 }, { x: 12, y: 0 }, { x: 12, y: 10 }] } }] };
+    const on = (ds: DraftEntity[]): boolean => boxesOf(ds).some((b) => boxesOverlap(b, boxOfPoints(outer), 0));
+    expect(on(marks(ground, views, sheets))).toBe(true);
+    expect(on(marks(ground, views, sheets, [], { drawn }))).toBe(false);
+  });
+
+  it('are clear of the lines drawn in the room, a beam above or a stair, unless the lines leave no place', () => {
+    const room = walls('kitchen', 1, 1, 7, 6), views = [ground, ...room], sheets = [sheet('A-401', room)];
+    const row = (y: number) => ({ line: { start: { x: 1, y }, end: { x: 7, y } } });
+    const beam = [row(3.5), { line: { start: { x: 1, y: 1 }, end: { x: 7, y: 6 } } }];
+    const made = marks(ground, views, sheets, [], { drawn: { cutPolygons: [], lines: beam } });
+    expect(textsOf(made)).toHaveLength(4);
+    for (const b of boxesOf(made)) {
+      expect(b.y0 > 3.5 || b.y1 < 3.5).toBe(true);
+      const side = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([x, y]) => Math.sign((y! - 1) * 6 - (x! - 1) * 5));
+      expect(new Set(side).size).toBe(1);
+    }
+    const tiles = Array.from({ length: 60 }, (_, i) => row(1 + i / 12));
+    expect(marks(ground, views, sheets, [], { drawn: { cutPolygons: [], lines: tiles } })).toEqual(marks(ground, views, sheets));
   });
 
   it('stand beside the building when the room is too small, with a leader that ends in it', () => {

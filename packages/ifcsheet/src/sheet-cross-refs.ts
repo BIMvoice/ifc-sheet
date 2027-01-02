@@ -33,7 +33,7 @@ import type { ModelExtent } from './drawing-set.js';
 export function crossRefAnnotations(
   annotations: SheetAnnotations | undefined,
   input: {
-    doc: Pick<ProjectDocument, 'views' | 'sheets'>; vp: SheetViewport; drawing: Pick<Drawing2D, 'bounds'> & { config?: { plane: DrawingPlane } }; symbols: readonly OpeningSymbol[] | undefined; locale: SheetLocale;
+    doc: Pick<ProjectDocument, 'views' | 'sheets'>; vp: SheetViewport; drawing: Pick<Drawing2D, 'bounds'> & Partial<Pick<Drawing2D, 'cutPolygons' | 'lines'>> & { config?: { plane: DrawingPlane } }; symbols: readonly OpeningSymbol[] | undefined; locale: SheetLocale;
     /** The extent the set was laid out on: a plan the layout centred has its marks placed round the part of it in its room (`boundsInRoom`), not round a far element. */
     extent?: ModelExtent | null;
   },
@@ -47,6 +47,7 @@ export function crossRefAnnotations(
     drafts: own, view, views: doc.views, sheets: doc.sheets, groundPlanId: elevationMarkPlan(doc.views)?.id, bounds,
     viewportScale: vp.scale, symbols: input.symbols ? openingObstacles(input.symbols) : [], measure: tableMeasure,
     turn: drawing.config ? turnOf(drawing.config.plane) : 0, plane: drawing.config?.plane,
+    ...(drawing.cutPolygons && drawing.lines ? { drawn: { cutPolygons: drawing.cutPolygons, lines: drawing.lines } } : {}),
   });
   if (marks.length === 0) return null;
   return annotations ? { ...annotations, drafts: marks } : { drafts: marks, layers: [DEFAULT_DRAFT_LAYER], groups: [], book: styleBookOf(undefined, undefined), locale: input.locale };

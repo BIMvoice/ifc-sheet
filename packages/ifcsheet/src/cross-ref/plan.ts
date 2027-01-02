@@ -13,7 +13,7 @@ import type { DimAllMeasure } from '../dimall/measure.js';
 import type { DraftEntity, Pt } from '../draft-types.js';
 import type { MarkStyle } from '../graphic-standard.js';
 import { annotationFactor, viewportPaperUnit } from '../viewport-annotation.js';
-import { dimensionObstacleBoxes, labelObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
+import { cutColumnBoxes, dimensionObstacleBoxes, labelObstacleBoxes, obstacleBoxes, type CrossRefBox, type DrawnPlan } from './boxes.js';
 import { elevationMarkDrafts, elevationMarkPlan, markedElevation, MARK_MARGIN_MM } from './elevation-marks.js';
 import { interiorMarkDrafts, isInteriorElevation, markedOnPlan } from './interior-marks.js';
 import { namedSections, placeSectionReferences, sectionReferenceDrafts } from './section-marks.js';
@@ -36,6 +36,8 @@ export interface PlanCrossRefs {
   viewportScale: number;
   /** What the plan draws over its cut that a mark keeps clear of: its door and window symbols (`overlayObstacleBoxes`, `openingObstacles`). */
   symbols?: readonly CrossRefBox[];
+  /** The plan's drawing: a room's mark is never on a column it cuts, and clear of its lines (a stair, furniture, a beam above) where the room has a place for that. */
+  drawn?: DrawnPlan | undefined;
   /** How a text is measured and which way the plan's screen runs (a plan: up -1). */
   measure: DimAllMeasure;
   /** How section and elevation marks are headed (the project's graphic standard, #447); absent: the arrow. */
@@ -85,12 +87,13 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
       clearOf: [...dimensionBoxes, ...lines.obstacles, ...obstacleBoxes(refs, measure).filter(outside)], markStyle: input.markStyle, turn: input.turn,
     })
     : [];
-  // A room's interior elevations are marked in the room, clear of all that is on the plan; a dashed line (a beam, a roof edge) may run across.
+  // A room's interior elevations are marked in the room, clear of all that is on the plan.
   const interiors = view?.kind === 'plan' && bounds && views.some((v) => isInteriorElevation(v) && markedOnPlan(v, view, views))
     ? interiorMarkDrafts({
       plan: view, layerId: REFERENCE_LAYER.id, views, sheets, bounds, paperUnit, factor, measure,
       plane: input.plane ?? { axis: 'y', position: 0, flipped: false, ...(input.turn ? { turn: input.turn } : {}) },
-      obstacles: [...obstacleBoxes([...withSections, ...lines.parts, ...ends, ...elevations], measure), ...dimensionObstacleBoxes(drafts, measure, factor), ...labels, ...symbols.filter((b) => !b.dashed)],
+      obstacles: [...obstacleBoxes([...withSections, ...lines.parts, ...ends, ...elevations], measure), ...dimensionObstacleBoxes(drafts, measure, factor), ...labels, ...symbols.filter((b) => !b.dashed), ...(input.drawn ? cutColumnBoxes(input.drawn) : [])],
+      lines: input.drawn?.lines ?? [],
     })
     : [];
   return [...ends, ...sections, ...elevations, ...interiors];

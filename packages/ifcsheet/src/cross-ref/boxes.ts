@@ -113,3 +113,13 @@ export function labelObstacleBoxes(drafts: readonly DraftEntity[], m: DimAllMeas
     ];
   });
 }
+
+/** What a plan's drawing shows, as far as a mark printed in a room looks at it: its cut faces and its lines. */
+export interface DrawnPlan {
+  cutPolygons: readonly { ifcType: string; polygon: { outer: readonly Pt[] } }[];
+  lines: readonly { line: { start: Pt; end: Pt } }[];
+}
+
+/** The boxes of the columns a plan's drawing cuts: filled, so nothing printed on one can be read. */
+export const cutColumnBoxes = (drawing: Pick<DrawnPlan, 'cutPolygons'>): CrossRefBox[] =>
+  drawing.cutPolygons.filter((p) => /^IFCCOLUMN/i.test(p.ifcType)).map((p) => boxOfPoints(p.polygon.outer));

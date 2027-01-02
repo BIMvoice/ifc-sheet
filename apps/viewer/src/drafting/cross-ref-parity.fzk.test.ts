@@ -84,12 +84,12 @@ describe('the reference marks of the ground plan of AC20-FZK-Haus: the app and t
     });
     const own = [...draftsOfView(ground.id, drafts), ...symbols];
     const overlays = planOverlays(ground, drawing.config.plane, meshes, undefined, new Set(), drawing, vp.scale);
-    const input: PlanCrossRefInput = { drafts: own, view: ground, views, sheets, groundPlanId: ground.id, bounds: drawing.bounds, viewportScale: vp.scale, overlays, screenUp: -1 };
+    const input: PlanCrossRefInput = { drafts: own, view: ground, views, sheets, groundPlanId: ground.id, bounds: drawing.bounds, viewportScale: vp.scale, overlays, screenUp: -1, drawn: drawing };
     app = withCrossReferences(input).filter((d) => d.id.includes('~xref'));
     // The engine's side: the same plan and sheets, the boxes of the door and window symbols read from the model with no browser.
     const sources = { live: { dataStore: engine.dataStore!, view: null }, project: { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING } };
     const symbolBoxes = openingObstacles(planOpeningSymbols(engine.buildingMeshes, drawing.config.plane, sources, resolveViewGraphics(ground, undefined), ground.level));
-    headless = crossReferenceMarks({ drafts: own, view: ground, views, sheets, groundPlanId: ground.id, bounds: drawing.bounds, viewportScale: vp.scale, symbols: symbolBoxes, measure: tableMeasure });
+    headless = crossReferenceMarks({ drafts: own, view: ground, views, sheets, groundPlanId: ground.id, bounds: drawing.bounds, viewportScale: vp.scale, symbols: symbolBoxes, measure: tableMeasure, drawn: drawing });
   });
 
   it('has references under the section letters and an elevation mark on each side', () => {
