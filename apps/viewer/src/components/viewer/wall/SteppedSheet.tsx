@@ -19,6 +19,7 @@ import { setPlacing, useReviewUi } from '@/review/ui-store';
 import { sheetGroup, type ModelExtent } from '@/project/drawing-set';
 import { addDrawingToSheet } from './add-drawing-to-sheet';
 import { groundPlan, hangView } from '@/project/drawing-set-actions';
+import { intoStepOfView } from '@/drafting/draft-store';
 import { useProjectStore } from '@/project/project-store';
 import type { SectionProposal } from '@/project/section-proposals';
 import type { ProjectSheet, ProjectView, SheetViewport } from '@/project/types';
@@ -142,7 +143,7 @@ export function SteppedSheet({ sheet, extent, proposals, initialFocus = null, on
     for (const v of views) {
       if (known.current.has(v.id)) continue;
       known.current.add(v.id);
-      if (v.kind === 'section' || v.detail) hangView(v.id, extent);
+      if (v.kind === 'section' || v.detail) intoStepOfView(v.id, () => { hangView(v.id, extent); });
     }
   }, [views, extent]);
 

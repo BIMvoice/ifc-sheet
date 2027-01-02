@@ -25,6 +25,17 @@ export function diffById<T extends { id: string }>(before: readonly T[], after: 
   };
 }
 
+/** `first` and then `then`, as the one difference they make together. */
+export function joinDeltas<T extends { id: string }>(first: Delta<T>, then: Delta<T>): Delta<T> {
+  const later = new Map(then.changed.map((c) => [c.before.id, c.after]));
+  const gone = new Set(then.removed.map((t) => t.id)), fresh = new Set(first.added.map((t) => t.id)), touched = new Map(first.changed.map((c) => [c.after.id, c.before]));
+  return {
+    added: [...first.added.filter((t) => !gone.has(t.id)).map((t) => later.get(t.id) ?? t), ...then.added],
+    removed: [...first.removed, ...then.removed.filter((t) => !fresh.has(t.id)).map((t) => touched.get(t.id) ?? t)],
+    changed: [...first.changed.filter((c) => !gone.has(c.after.id)).map((c) => ({ before: c.before, after: later.get(c.after.id) ?? c.after })), ...then.changed.filter((c) => !fresh.has(c.before.id) && !touched.has(c.before.id))],
+  };
+}
+
 export const isEmptyDelta = (d: Delta<{ id: string }>): boolean => d.added.length + d.removed.length + d.changed.length === 0;
 
 /** `current` with the step taken back: what it added removed, what it removed back, what it changed as it was (unless changed since). */

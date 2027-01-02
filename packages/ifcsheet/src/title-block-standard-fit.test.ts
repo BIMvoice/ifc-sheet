@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { standardTitleBlock } from './title-block-standard.js';
+import { jobParamsOf, standardTitleBlock } from './title-block-standard.js';
 import { fitCell, type TemplateText } from './title-block-template.js';
 import { textWidthEm } from './text-width.js';
 import { TITLE_BLOCK_MM } from './sheet-frame.js';
@@ -21,6 +21,16 @@ const values = BLOCK.items.filter((i): i is TemplateText => i.kind === 'text' &&
 describe('the built-in title block, long values', () => {
   it('has a value in every cell: project, address, client, organisation, title, drawn, checked, date, revision, number, scale', () => {
     expect(values.map((v) => v.text)).toEqual(['{Project}', '{Address}', '{Client}', '{Organisation}', '{SheetName}', '{DrawnBy}', '{CheckedBy}', '{Date}', '{Revision}', '{SheetNumber}', '{Scale}']);
+  });
+
+  it('gives the phase and the project number a cell in the title row when they hold a value, and is as it was without one', () => {
+    expect(standardTitleBlock(undefined, undefined, { job: jobParamsOf({}, { titleBlock: { client: 'A' } }, () => 'from the model') })).toEqual(BLOCK);
+    const both = standardTitleBlock(undefined, undefined, { job: jobParamsOf({ titleBlock: { phase: 'DE' } }, { titleBlock: { projectNumber: '2027-014' } }, (name) => ({ ProjectPhase: 'DE', ProjectNumber: '2027-014' })[name]) }).items.filter((i): i is TemplateText => i.kind === 'text');
+    const row = ['{SheetName}', '{ProjectPhase}', '{ProjectNumber}'].map((text) => both.find((i) => i.text === text)!);
+    expect(new Set(row.map((i) => i.y)).size).toBe(1);
+    for (const [i, cell] of row.entries()) expect(cell.x + cell.fit!).toBeLessThanOrEqual((row[i + 1]?.x ?? 130) - 2);
+    for (const cell of row.slice(1)) expect(fitCell(cell, '2027-014').lines.map((l) => l.text)).toEqual(['2027-014']);
+    expect(both.filter((i) => i.muted).map((i) => i.text)).toEqual(expect.arrayContaining(['Phase', 'Project no.']));
   });
 
   for (const item of values) {

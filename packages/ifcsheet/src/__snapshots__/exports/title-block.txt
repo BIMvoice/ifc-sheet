@@ -86,6 +86,7 @@ iso7200CaptionsFor: value
 iso7200Misfits: value
 iso7200TitleBlock: value
 iso7200Values: value
+jobParamsOf: value
 languageCodeOf: value
 ownTitleBlockPack: value
 paramLookup: value

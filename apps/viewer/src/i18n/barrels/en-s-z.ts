@@ -47,6 +47,7 @@ import { tagCardEn } from '../catalogues/tag-card.en';
 import { tagCustomEn } from '../catalogues/tag-custom.en';
 import { symbolToolFieldsEn } from '../catalogues/symbol-tool-fields.en';
 import { terrainImageryEn } from '../catalogues/terrain-imagery.en';
+import { titleBlockPrintedEn } from '../catalogues/title-block-printed.en';
 import { titleBlockParamsEn } from '../catalogues/title-block-params.en';
 import { toolCancelEn } from '../catalogues/tool-cancel.en';
 import { titleBlockRoEn } from '../catalogues/title-block-ro.en';
@@ -153,6 +154,7 @@ export const enSZ = {
   ...tagCardEn,
   ...tagCustomEn,
   ...terrainImageryEn,
+  ...titleBlockPrintedEn,
   ...titleBlockParamsEn,
   ...toolCancelEn,
   ...titleBlockRoEn,

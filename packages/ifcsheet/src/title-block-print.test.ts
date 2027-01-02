@@ -97,7 +97,7 @@ describe('the standard layout\'s placements (what the app drew before the engine
 describe('a project without a layout', () => {
   it('prints the app\'s standard layout: captions, then the project, sheet name, date, sheet number and scale', () => {
     expect(texts(doc())).toEqual([
-      'Project', 'Locuință ș ț', 'Address', 'Client', 'Organisation', 'Title', 'Plan parter', 'Drawn by', 'Checked by', 'Date', '2026-10-21', 'Revision', 'Sheet no.', 'A-101', 'Scale', '\u2014',
+      'Project', 'Locuință ș ț', 'Address', 'Client', 'Organisation', 'Title', 'Plan parter', 'Drawn by', 'Checked by', 'Date', '2026-10-21', 'Revision', 'Phase', 'DTAC', 'Sheet no.', 'A-101', 'Scale', '\u2014',
     ]);
   });
 
@@ -105,7 +105,7 @@ describe('a project without a layout', () => {
     const d = doc();
     const g = sheetGraphic(d.sheets[0], d, new Map());
     const box = titleBlockRect(g.paper, d.sheets[0].frame ?? DEFAULT_FRAME);
-    const same = printTitleBlock(standardTitleBlock(), (n) => ({ SheetNumber: 'A-101' })[n] ?? '', box, false);
+    const same = printTitleBlock(standardTitleBlock(undefined, undefined, { job: ['ProjectPhase'] }), (n) => ({ SheetNumber: 'A-101' })[n] ?? '', box, false);
     expect(g.frame.slice(1)).toEqual(same.frame);
     expect(g.texts.map((t) => t.at)).toEqual(expect.arrayContaining(same.texts.filter((t) => ['Project', 'Scale', 'Sheet no.'].includes(t.text)).map((t) => t.at)));
   });

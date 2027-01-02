@@ -11,7 +11,7 @@
  * reference, key words, supplementary title) wait for that layout in the same way.
  */
 
-import { FIELD_PARAMS, type TitleBlockField } from '@bimvoice/ifcsheet';
+import { FIELD_PARAMS, TOKEN, type TitleBlockField } from '@bimvoice/ifcsheet';
 import type { TitleBlockTemplate } from './title-block-template';
 
 /** The title block fields that only the Romanian layout uses. */
@@ -26,6 +26,16 @@ export const ISO7200_ONLY_FIELDS: readonly TitleBlockField[] = [
 
 /** The id of the Romanian standards pack (`standards/standard-pack.ts`). */
 const ROMANIAN_PACK_ID = 'ro-stas';
+
+/** The fields the standard layout prints: its cells, and the phase and project number once somebody gives them (`jobParamsOf`). */
+const STANDARD_PRINTS: readonly TitleBlockField[] = ['project', 'address', 'client', 'organisation', 'phase', 'projectNumber', 'drawnBy', 'checkedBy', 'date'];
+
+/** Whether the layout in use prints the field `key` somewhere. The ISO 7200 identification number is made of the project number until one is typed. */
+export function titleBlockFieldPrinted(key: TitleBlockField, template: TitleBlockTemplate | undefined, documentNumber = ''): boolean {
+  if (!template) return STANDARD_PRINTS.includes(key);
+  const prints = (field: TitleBlockField) => template.items.some((item) => item.kind === 'text' && [...item.text.matchAll(TOKEN)].some((m) => m[1].trim() === FIELD_PARAMS[field]));
+  return prints(key) || (key === 'projectNumber' && documentNumber.trim() === '' && prints('documentNumber'));
+}
 
 export interface TitleBlockVisibility {
   /** What the panel shows in the field now (typed or from the model). */
