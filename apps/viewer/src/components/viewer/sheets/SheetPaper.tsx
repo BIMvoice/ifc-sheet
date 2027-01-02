@@ -44,7 +44,7 @@ import { useViewerStore } from '@/store';
 import { memoOn } from './shared-memo';
 import { pensMemo, sharedCoverLines } from './sheet-memos';
 import { useHeld, useLinesMerged } from './usePensAhead';
-import { AXIS_NAME, dxfMarkTag, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout, withReferenceLayer } from '@bimvoice/ifcsheet';
+import { AXIS_NAME, dxfMarkTag, falseTopMark, flattenShape, resolveViewGraphics, sheetNoteLines, symbolOverhangs, symbolsClipped, viewportHiddenLayers, viewTitleLayout, type ViewTitleLayout, withReferenceLayer } from '@bimvoice/ifcsheet';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { cadPenContext } from '@/project/cad-layer-material';
 import { dxfCadRules } from '@bimvoice/ifcsheet/dxf';
@@ -127,7 +127,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
 }) {
   const { t: tr } = useTranslation();
   const { view, drawing } = content;
-  const drafts = useMemo(() => content.drafts.map((d) => resolvedDraft(d, lookup)), [content.drafts, lookup]);
+  const drafts = useMemo(() => content.drafts.filter((d) => !falseTopMark(view, d)).map((d) => resolvedDraft(d, lookup)), [content.drafts, lookup, view]);
   const standard = useGraphicStandard();
   const axis: SectionAxisName = drawing ? AXIS_NAME[drawing.config.plane.axis] : 'down';
   const t = viewportTransform(vp, drawing, axis);

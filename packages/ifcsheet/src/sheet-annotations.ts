@@ -30,6 +30,7 @@ import { entityPen, layerPrints, layerShows, lookOf, type CustomLineType, type L
 import { AXIS_NAME } from './drawing-frame.js';
 import { isGeometry, type DraftEntity, type DraftLayer, type Pt } from './draft-types.js';
 import { inDrawOrder } from './draw-order.js';
+import { falseTopMark } from './levelall/false-top.js';
 import type { HatchPattern } from './hatch-pattern.js';
 import type { Rect } from './sheet-frame.js';
 import type { SheetText } from './sheet-graphic.js';
@@ -106,7 +107,7 @@ export function viewportAnnotations(
   const live = a.site ? liveSymbolContext(a.site, plane, axis, vp.scale, a.locale, COORDINATE_LABELS) : null;
   const context = (colour: string, look: MarkContext['look']): MarkContext => ({ at, frame, clip, box, mmPerMetre, colour, look, locale: a.locale, patterns: a.patterns ?? [], out });
   for (const e of inDrawOrder(a.drafts, a.layers)) {
-    if (e.viewId !== vp.viewId) continue;
+    if (e.viewId !== vp.viewId || falseTopMark(view, e)) continue;
     const layer = layerOf.get(e.layerId);
     if (layer && !layerShows(layer, a.groups, { view: hidden })) continue;
     // A layer switched off for printing is on the screen only (the app's sheet marks it `data-print-ignore`).

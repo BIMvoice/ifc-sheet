@@ -15,6 +15,7 @@ import type { ProjectLevel } from '../document.js';
 import { ringBounds } from '../labels/label-geometry.js';
 import { makeDraft } from '../make-draft.js';
 import type { SheetLocale } from '../units-and-numbers.js';
+import { falseTopMark } from './false-top.js';
 import { parapetAtTop, type ElementWords } from './parapet.js';
 import { planLevels, type LevelShape } from './plan.js';
 
@@ -77,7 +78,7 @@ export function planLevelAll(inputs: LevelAllInputs): LevelAllResult {
     levels: inputs.levels,
     bounds,
     ...(inputs.crop ? { cropTop: inputs.crop.max.y } : {}),
-    existing: inputs.existing.flatMap((d) => (d.shape.type === 'level' ? [d.shape as LevelShape] : [])),
+    existing: inputs.existing.flatMap((d) => (d.shape.type === 'level' && !falseTopMark(inputs.crop && { detail: inputs.crop }, d) ? [d.shape as LevelShape] : [])),
     taken: inputs.rectsOf(inputs.existing.filter((d) => d.shape.type !== 'level')),
     heightAt: inputs.heightAt,
     textHeight: at.textHeight,

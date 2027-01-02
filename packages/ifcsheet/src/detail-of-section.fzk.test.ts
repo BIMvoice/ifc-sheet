@@ -15,6 +15,7 @@ import { ALL_CHOICES } from './annotate/choices.js';
 import { annotateSetHeadless } from './annotate/headless.js';
 import { generateDefaultSet, type DefaultSet } from './default-set.js';
 import type { ElevationProjectView, ProjectView, SectionProjectView, SheetViewport } from './document.js';
+import type { DraftEntity } from './draft-types.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
 import { viewportRoom } from './viewport-room.js';
 
@@ -66,6 +67,21 @@ describe.skipIf(missing !== null)('a view of a part of the house, in the engine'
     expect(texts.filter((p) => !inside(p))).toEqual([]);
     // The whole section keeps the mark at the top of the roof.
     expect((await run(section)).some((d) => d.params.levelAll === 'top')).toBe(true);
+  }, 240_000);
+
+  it('a project saved with a mark at the top of a detail prints the floor alone, before and after it is annotated again', async () => {
+    const view = detailOf(), drawing = await draw(view), y = crop.max.y;
+    const base = { viewId: view.id, layerId: 'L', params: { levelAll: 'top' } };
+    const saved = [{ ...base, id: 'old', shape: { type: 'level', p: { x: crop.max.x + 0.5, y }, value: 3.7, height: 0.06, ref: { at: { x: crop.max.x, y } }, showName: true } }] as unknown as DraftEntity[];
+    const project = JSON.parse(JSON.stringify(saved)) as DraftEntity[];
+    const vp = { id: 'vp', viewId: view.id, x: 200, y: 100, scale: 25, width: 0, height: 0, center: null } as SheetViewport;
+    const printed = (drafts: DraftEntity[]) => viewportRoom(vp, view, drawing, model.extent, { drafts, layers: [], groups: [], book: { textStyles: [], dimStyles: [] }, locale: 'en' }).noted?.texts.map((t) => t.text) ?? [];
+    expect(printed(project)).toEqual([]);
+    const again = (await annotateSetHeadless({ model, set: { ...set, document: { ...set.document, views: [...set.document.views, view] } }, choices: ALL_CHOICES, existing: project, viewIds: new Set([view.id]) })).all.filter((d) => d.viewId === view.id && d.shape.type === 'level');
+    expect(printed(again).filter((t) => t.includes('3.70'))).toEqual([]);
+    expect(printed(again).some((t) => t.includes('2.70'))).toBe(true);
+    // The same mark placed by hand prints.
+    expect(printed(project.map((d) => ({ ...d, params: {} }))).some((t) => t.includes('3.70'))).toBe(true);
   }, 240_000);
 
   it('an interior elevation holds its wall and no more than a side wall past each end', async () => {
