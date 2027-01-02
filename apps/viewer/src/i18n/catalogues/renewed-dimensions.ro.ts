@@ -1,0 +1,16 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import type { TranslationKey } from '../en';
+import type { TranslationValue } from '../types';
+
+/** Romanian for the automatic dimensions measured again (`renewed-dimensions.en.ts`). Term choices: `../ro-glossary.md`. */
+export const renewedDimensionsRo = {
+  'renewedDimensions.done': {
+    one: 'O cotă automată nu mai corespundea modelului; măsurate acum pe el în locul ei: {added}, pe: {views}.',
+    few: '{count} cote automate nu mai corespundeau modelului; măsurate acum pe el în locul lor: {added}, pe: {views}.',
+    other: '{count} de cote automate nu mai corespundeau modelului; măsurate acum pe el în locul lor: {added}, pe: {views}.',
+  },
+  'renewedDimensions.unread': 'Desenul pentru {views} nu a venit, așa că cotele lui nu au fost verificate cu modelul nou. Rulați din nou WHATCHANGED când apare desenul.',
+} as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

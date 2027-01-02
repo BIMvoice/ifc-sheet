@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { renewedDimensionsRo } from '../catalogues/renewed-dimensions.ro';
 import { viewContainersRo } from '../catalogues/view-containers.ro';
 import { polylineCardRo } from '../catalogues/polyline-card.ro';
 import { newProjectRo } from '../catalogues/new-project.ro';
@@ -263,4 +264,5 @@ export const roMZ = {
   ...presentationPanelRo,
   ...modelChangesRo,
   ...propertiesSourceRo,
+  ...renewedDimensionsRo,
 } as const;

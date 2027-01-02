@@ -14,6 +14,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useIfcLoader } from '@/hooks/useIfcLoader';
 import { useWhatChanged } from '@/whatchanged/baseline';
+import { dimensionLines } from '@/whatchanged/say';
 import { useProjectStore } from '@/project/project-store';
 import { stepInto, useWallNav } from '../wall/wall-nav';
 import { WALL_PILL } from '../wall/wall-type';
@@ -86,6 +87,7 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
             {changed.length > 0 && result.sheets.length > changed.length ? <p className="m-0 mt-1.5 text-xs text-sky-200/70">{t('whatchanged.ui.sheetsUnchanged', { count: result.sheets.length - changed.length })}</p> : null}
           </>
         ) : null}
+        {result?.dimensions ? dimensionLines(result.dimensions).map((line) => <p key={line} className="m-0 mt-1.5 text-sm text-sky-100">{line}</p>) : null}
         <AfterReload busy={busy} />
         <ChangeMarkingControls />
         <CloudControls sheetId={stepped} />

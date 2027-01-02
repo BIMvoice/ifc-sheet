@@ -16,6 +16,7 @@
 import { create } from 'zustand';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { DrawingResult as EngineDrawingResult } from '@bimvoice/ifcsheet';
+import { currentDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { useViewDrawings } from '@/project/view-drawings';
 
 /** Views whose drawing the batch is waiting for, with how many askers each has. */
@@ -58,8 +59,9 @@ export const DRAWING_WAIT_MS = 2 * 60_000;
 /**
  * The drawing of `viewId` once its host has made it: at once if it is there. A generation that fails, a view that
  * cannot resolve, or no host within `waitMs` ends the wait with the reason; `signal` (Stop) ends it at once.
+ * `ofLoadedModel` passes over a drawing made from the model that was loaded before, which stands until its host has made the new one.
  */
-export function waitForDrawing(viewId: string, { waitMs = DRAWING_WAIT_MS, signal }: { waitMs?: number; signal?: AbortSignal } = {}): Promise<DrawingResult> {
+export function waitForDrawing(viewId: string, { waitMs = DRAWING_WAIT_MS, signal, ofLoadedModel = false }: { waitMs?: number; signal?: AbortSignal; ofLoadedModel?: boolean } = {}): Promise<DrawingResult> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let unsubscribe = () => {};
@@ -73,6 +75,7 @@ export function waitForDrawing(viewId: string, { waitMs = DRAWING_WAIT_MS, signa
     if (signal?.aborted) { stopped(); return; }
     const look = (): boolean => {
       const entry = useViewDrawings.getState().byView[viewId];
+      if (ofLoadedModel && entry?.madeFrom !== currentDrawingRuntime().geometryResult) return false;
       if (entry?.status === 'ready' && entry.drawing) settle({ drawing: entry.drawing });
       else if (entry?.status === 'error') settle({ drawing: null, error: entry.error ?? 'error' });
       else return false;

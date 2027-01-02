@@ -7,6 +7,7 @@ DimAllInputs: type (type-only)
 DimAllKey: type (type-only)
 DimAllMeasure: type (type-only)
 DimAllMessage: type (type-only)
+DimAllRenewal: type (type-only)
 DimAllResult: type (type-only)
 DimensionPlan: type (type-only)
 DimensionTarget: type (type-only)
@@ -37,6 +38,7 @@ planDimAll: value
 planDimensions: value
 planParts: value
 planRoomChains: value
+renewDimAll: value
 sectionInputsOf: value
 stringsThroughHeads: value
 symbolPieces: value
