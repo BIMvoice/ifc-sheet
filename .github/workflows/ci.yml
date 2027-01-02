@@ -849,9 +849,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/generate-bim-globals.mjs --check
 
-      - name: The engine packages' exports match scripts/api-surface.json
+      - name: No engine package lost an export without a changeset
         if: ${{ !cancelled() }}
-        run: pnpm check:api-surface
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: pnpm check:api-surface --base "$BASE_SHA"
 
       - name: Built-in script templates typecheck against it
         if: ${{ !cancelled() }}
