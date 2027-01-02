@@ -23,7 +23,11 @@ export function WhatChanged() {
   useEffect(() => {
     let stop: (() => void) | null = null, gone = false;
     import('@/whatchanged/reference')
-      .then(({ watchForReference }) => { if (!gone) stop = watchForReference(); })
+      .then(({ watchForReference }) => { if (!gone) stop = watchForReference(undefined, () => {
+        import('@/whatchanged/measure-again')
+          .then(({ offerToMeasure }) => offerToMeasure(() => setPanel('changed')))
+          .catch((err: unknown) => console.warn('[whatchanged] the dimensions nobody measured on this model could not be said', err));
+      }); })
       .catch((err: unknown) => console.warn('[whatchanged] the model the dimensions are measured on is not recorded', err));
     return () => { gone = true; stop?.(); };
   }, []);

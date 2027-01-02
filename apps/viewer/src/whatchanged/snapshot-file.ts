@@ -21,7 +21,7 @@ const isRow = (r: unknown, classes: number, paths: number): boolean =>
 
 /** A saved model state read back; a malformed one is refused with the place of the problem. */
 export function readSnapshot(raw: unknown, path: string): ModelSnapshot {
-  const body = readBody(raw, path);
+  const body = { ...readBody(raw, path), ...((raw as Json).unmeasured === true ? { unmeasured: true as const } : {}) };
   const issued = (raw as Json).issued;
   if (issued === undefined) return body;
   if (!isObject(issued) || typeof issued.issueId !== 'string') fail(`${path}/issued`, 'must be { issueId, state? }');

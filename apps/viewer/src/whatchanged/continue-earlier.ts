@@ -28,6 +28,7 @@ import { annotationsWithoutElement } from './impact';
 import { measureAgain } from './measure-again';
 import type { RenewedDimensions } from './renew-dimensions';
 import { runGuarded } from './run';
+import { noteStateRestored } from '@/project/unvouched-dimensions';
 import { dimensionLines } from './say';
 
 const t = (key: string, params: Record<string, string | number> = {}) => resolve(`earlierProject.${key}` as TranslationKey, params);
@@ -53,6 +54,7 @@ export async function continueEarlierProject(): Promise<ContinueOutcome | null> 
   void restoreRasters(offer.forKey, offer.key);
   const reference = await readModelState(offer.key);
   if (reference) {
+    noteStateRestored(reference);
     useProjectStore.setState({ modelState: reference });
     setResult(null);
     await runGuarded('compare', () => {});

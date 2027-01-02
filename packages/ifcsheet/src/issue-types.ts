@@ -37,6 +37,8 @@ export interface ProjectIssue {
   changes?: IssueChangeRecord;
   /** The model as issued (`issue/model-state.ts`). Absent when no model was loaded, and in records from before it was kept: model changes since such an issue cannot be listed. */
   model?: IssuedModel;
+  /** What was chosen for dimensions that no longer matched the model when this went out: measured again first, or issued as they were. Absent: none was found. */
+  dimensions?: 'measuredAgain' | 'asIs';
 }
 
 /**
