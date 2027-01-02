@@ -17,6 +17,9 @@
  * Its own entry, `@bimvoice/ifcsheet/project`: it loads the modelling library.
  */
 
+import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame';
+import { measuredSill } from './joinery-sill.js';
+import { storeyFloorY } from './storey-origin.js';
 import { getModelLengthUnitScale, joineryTypesInStore, occurrencesOfTypeInStore, readJoineryFlips, readJoineryType, type JoinerySpec, type JoineryTypeRead } from '@ifc-lite/create';
 import { iterateEffectiveEntityIds, type MutablePropertyView } from '@ifc-lite/mutations';
 import type { IfcDataStore } from '@ifc-lite/parser';
@@ -62,6 +65,8 @@ export interface ScheduleOccurrence {
   /** Which of the two was measured: only the side the IFC does not state is (#485). */
   measuredWidth?: boolean;
   measuredHeight?: boolean;
+  /** A window's sill above the floor of its storey, metres, measured from its geometry (`measuredSill`); absent when it cannot be. */
+  sill?: number;
 }
 
 export interface ScheduleEntry {
@@ -119,6 +124,8 @@ export interface ScheduleModel extends Live {
   listProvider?: () => ListDataProvider;
   /** An element's meshes (viewer frame, metres), for measuring the size of a door or window whose IFC states none (#485); without it such an element has no size. */
   meshesOf?: (expressId: number) => readonly MeshData[] | undefined;
+  /** The frame the meshes are in (`coordinateInfo`), for a window's sill above its storey's floor; without it no sill is measured. */
+  frame?: RenderFrameInfo | null;
   /** The model's own classification references (#89), for the quantities by type; default: `modelClassification`, the references of the store. Both hosts fill it that way. */
   classification?: () => ClassificationModel;
 }
@@ -255,6 +262,14 @@ function readRows(models: Iterable<ScheduleModel>, project: JoineryProject, kind
       levelElevation.set(name, hierarchy?.storeyElevations.get(storey) ?? 0);
       return name;
     };
+    const unit = getModelLengthUnitScale(dataStore) || 1;
+    const floors = new Map<number, number | null>();
+    const sillOf = (id: number): number | undefined => {
+      const storey = hierarchy?.elementToStorey.get(id);
+      if (storey === undefined || !model.frame || !model.meshesOf) return undefined;
+      if (!floors.has(storey)) floors.set(storey, storeyFloorY(dataStore, storey, unit, model.frame));
+      return measuredSill(model.meshesOf(id), floors.get(storey) ?? null);
+    };
     const count = (entry: ScheduleEntry, id: number) => {
       const level = levelOf(id);
       entry.counts[level] = (entry.counts[level] ?? 0) + 1;
@@ -264,9 +279,10 @@ function readRows(models: Iterable<ScheduleModel>, project: JoineryProject, kind
       const cls = String(dataStore.getEntity(id)?.type ?? view?.getNewEntity(id)?.type ?? '').toUpperCase();
       // PredefinedType follows OverallWidth in both classes (IFC4 and later); IFC2X3 has none.
       const predefined = dataStore.schemaVersion === 'IFC2X3' ? null : predefinedTypeText(attrs?.[10]);
+      const sill = entry.kind === 'window' ? sillOf(id) : undefined;
       entry.occurrences.push({
         modelId, expressId: id, globalId: String(attrs?.[0] ?? ''), level, tag: typeof tag === 'string' ? tag : null, number: 0,
-        ifcClass: CLASS_NAMES[cls] ?? cls, predefinedType: predefined, properties: readPropertyFacts(live, id, propertyNames),
+        ifcClass: CLASS_NAMES[cls] ?? cls, predefinedType: predefined, properties: readPropertyFacts(live, id, propertyNames), ...(sill === undefined ? {} : { sill }),
       });
     };
     const typed = new Set<number>();
@@ -287,7 +303,6 @@ function readRows(models: Iterable<ScheduleModel>, project: JoineryProject, kind
       }
     }
     // Doors and windows without a configured type, by class and size.
-    const unit = getModelLengthUnitScale(dataStore) || 1;
     let types: Map<number, number | null> | undefined;
     for (const { expressId: id, type } of iterateEffectiveEntityIds(dataStore, view, ['IFCDOOR', 'IFCWINDOW', 'IFCDOORSTANDARDCASE', 'IFCWINDOWSTANDARDCASE'])) {
       if (typed.has(id)) continue;

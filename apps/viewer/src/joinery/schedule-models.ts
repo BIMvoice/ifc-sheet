@@ -36,6 +36,7 @@ export function loadedScheduleModels({ instanced, hidden = false }: LoadedSchedu
       modelId, name: model.name, dataStore, view,
       nameOf: (id) => entityName({ dataStore, view }, id),
       meshesOf: elementMeshLookup(model, instanced),
+      frame: model.geometryResult?.coordinateInfo,
       classification: () => modelClassification({ modelId, dataStore }),
       listProvider: () => (prepared ??= prepareListProviders(s, {})).pairs.find((pair) => pair.modelId === modelId)!.provider,
     });
