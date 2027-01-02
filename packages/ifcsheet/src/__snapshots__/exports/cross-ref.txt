@@ -12,6 +12,7 @@ PlanCrossRefs: type (type-only)
 REFERENCE_LAYER: value
 SECTION_LETTER_MM: value
 SECTION_LINK: value
+SECTION_OVERSHOOT_MM: value
 SectionReferenceOptions: type (type-only)
 SymbolPlacement: type (type-only)
 TRIANGLE_HALF_BASE: value

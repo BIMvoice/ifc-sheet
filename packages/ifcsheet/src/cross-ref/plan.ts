@@ -67,14 +67,14 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
   // What the reference of a derived line keeps clear of, besides the lines themselves.
   const beside = [...symbols, ...inner, ...labels, ...dimensionBoxes, ...obstacleBoxes(stored, measure)];
   const lines = view?.kind === 'plan' && !view.site && !view.detail && bounds
-    ? sectionLineMarks({ measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, clearOf: [...dimensionBoxes, ...[...symbols, ...labels].filter(outside)],
+    ? sectionLineMarks({ measure, planViewId: view.id, layerId: REFERENCE_LAYER.id, views, drafts, bounds, paperUnit, factor, markStyle: input.markStyle, plane: input.plane, turn: input.turn, symbols, clearOf: [...dimensionBoxes, ...[...symbols, ...labels].filter(outside)],
       referenceFits: (parts, heads, id) => !placeSectionReferences(parts, views, sheets, { measure, obstacles: [...beside, ...heads], paperUnit, factor, markStyle: input.markStyle }).crowded.has(id) })
     : { parts: [], obstacles: [] };
   const lineRefs = lines.parts.length ? sectionReferenceDrafts(lines.parts, views, sheets, { measure, obstacles: [...beside, ...lines.obstacles], paperUnit, factor, markStyle: input.markStyle }) : [];
   const refs = [...stored, ...lineRefs];
   // A derived part is shown without its claim to be a stored symbol's.
   const sections = [...lines.parts.map((d) => ({ ...d, params: withoutSectionLink(d.params) })), ...refs];
-  const ends = view?.kind === 'plan' ? storedSectionEnds(view.id, drafts, views, paperUnit) : [];
+  const ends = view?.kind === 'plan' ? storedSectionEnds(view.id, drafts, views, paperUnit, symbols) : [];
   const withSections = refs.length ? [...drafts, ...refs] : [...drafts];
   const elevations = view && view.id === groundPlanId && bounds
     ? elevationMarkDrafts({
