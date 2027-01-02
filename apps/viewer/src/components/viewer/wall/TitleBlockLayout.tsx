@@ -15,7 +15,8 @@ import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
 import { useGraphicStandard } from '@/project/graphic-standard-actions';
 import { addTemplateItem, applyIso7200TitleBlock, clearTemplateFit, customiseTitleBlock, removeTemplateItem, resetTitleBlockTemplate, setTemplateField, applyRomanianTitleBlock } from '@/project/title-block-template-actions';
-import { iso7200CaptionsFor, iso7200TitleBlock } from '@bimvoice/ifcsheet';
+import { useEffectiveTitleBlock } from '@/project/title-block-model';
+import { fieldBuiltins, iso7200CaptionsFor, iso7200TitleBlock, jobParamsOf } from '@bimvoice/ifcsheet';
 import { standardTitleBlock, type TemplateItem } from '@/project/title-block-template';
 import { romanianTitleBlock } from '@/project/title-block-ro';
 import { TitleBlockImport } from './TitleBlockImport';
@@ -137,6 +138,8 @@ export function TitleBlockLayout() {
   const { t } = useTranslation();
   const standard = useGraphicStandard();
   const template = useProjectStore((s) => s.titleBlockTemplate);
+  // The layout to edit starts as what the sheets print now, the phase and project number with it.
+  const filled = fieldBuiltins(useEffectiveTitleBlock() ?? {});
   const [asking, setAsking] = useState(false);
   const counts: Partial<Record<TemplateItem['kind'], number>> = {};
   return (
@@ -148,7 +151,7 @@ export function TitleBlockLayout() {
       <Iso7200Choice />
       <TitleBlockImport />
       {!template ? (
-        <button type="button" className={`${quiet} mt-2`} onClick={() => customiseTitleBlock(standardTitleBlock(t, standard))}>{t('tblayout.edit')}</button>
+        <button type="button" className={`${quiet} mt-2`} onClick={() => customiseTitleBlock(standardTitleBlock(t, standard, { job: jobParamsOf((name) => filled[name as keyof typeof filled]) }))}>{t('tblayout.edit')}</button>
       ) : (
         <>
           <p className="m-0 mt-1 text-xs text-sky-200/80">{t('tblayout.unit')}</p>

@@ -22,6 +22,6 @@ export { fitCell, fitText, ITEM_KINDS, MAX_TEXT, TEXT_FIT_MIN, type TemplateItem
  * here its captions are written in the language of `t` at the time, with the
  * pens and letter heights of the graphic standard.
  */
-export function standardTitleBlock(t: (key: TranslationKey) => string, standard: GraphicStandard = DEFAULT_GRAPHIC_STANDARD, options: { bookPage?: boolean } = {}): TitleBlockTemplate {
+export function standardTitleBlock(t: (key: TranslationKey) => string, standard: GraphicStandard = DEFAULT_GRAPHIC_STANDARD, options: Parameters<typeof engineStandardTitleBlock>[2] = {}): TitleBlockTemplate {
   return engineStandardTitleBlock(t, standard, options);
 }

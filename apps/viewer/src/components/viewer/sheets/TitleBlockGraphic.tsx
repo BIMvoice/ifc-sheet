@@ -23,7 +23,7 @@ import type { ProjectSheet } from '@/project/types';
 import { useBookPrint } from '@/project/books';
 import { penTags } from './dxf-tags';
 import { useSheetParamLookup } from './useSheetParams';
-import { titleBlockField, TITLE_BLOCK_MUTED_INK } from '@bimvoice/ifcsheet';
+import { jobParamsOf, titleBlockField, TITLE_BLOCK_MUTED_INK } from '@bimvoice/ifcsheet';
 
 const FONT = 'ui-sans-serif, system-ui, sans-serif';
 
@@ -53,7 +53,7 @@ export function TitleBlockGraphic({ sheet, projectName, w, h, issueDate }: { she
   const standard = useGraphicStandard();
   // While a book is printed the built-in layout also carries the page of the book (a layout of the project's own is as it is).
   const inBook = useBookPrint((s) => s.sheetIds !== null);
-  const template = useMemo(() => edited ?? standardTitleBlock(t, standard, { bookPage: inBook }), [edited, t, standard, inBook]);
+  const template = useMemo(() => edited ?? standardTitleBlock(t, standard, { bookPage: inBook, job: jobParamsOf(lookup) }), [edited, t, standard, inBook, lookup]);
   const frame = frameOf(sheet);
   const box = titleBlockRect({ w, h }, frame);
   // Drawn at its own origin, then set in place (turned a quarter when it is a strip).

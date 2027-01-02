@@ -11,6 +11,7 @@
  */
 
 import { TITLE_BLOCK_MM } from './sheet-frame.js';
+import type { BuiltinParam } from './title-block-params.js';
 import { MAX_CELL_LINES, type TemplateItem, type TitleBlockTemplate } from './title-block-template.js';
 
 /** Under the caption of a cell, mm from the cell's top: a wrapped value's letters reach no higher, clear of the caption's descenders. */
@@ -43,6 +44,8 @@ export const STANDARD_CAPTIONS_EN = {
   'sheets.tb.number': 'Sheet no.',
   'sheets.tb.scale': 'Scale',
   'sheets.tb.page': 'Page',
+  'tbro.phase': 'Phase',
+  'tbro.projectNumber': 'Project no.',
 } as const;
 export type StandardCaption = keyof typeof STANDARD_CAPTIONS_EN;
 
@@ -60,6 +63,8 @@ export const STANDARD_CAPTIONS_RO: Record<StandardCaption, string> = {
   'sheets.tb.number': 'Nr. planșă',
   'sheets.tb.scale': 'Scara',
   'sheets.tb.page': 'Pagina',
+  'tbro.phase': 'Faza',
+  'tbro.projectNumber': 'Proiect nr.',
 };
 
 /** The standard layout's captions in `language` (`ro`, else English): what a project without a layout of its own prints. */
@@ -68,14 +73,24 @@ export function standardCaptionsFor(language: string | undefined): (key: Standar
   return (key) => words[key];
 }
 
+/** The fields the standard layout has no cell for until one holds a value; then it takes one at the right of the sheet title's row. */
+const JOB_CELLS = [['tbro.phase', 'ProjectPhase'], ['tbro.projectNumber', 'ProjectNumber']] as const satisfies readonly (readonly [StandardCaption, BuiltinParam])[];
+type JobParam = (typeof JOB_CELLS)[number][1];
+/** The width of such a cell, mm. */
+const JOB_W = 26;
+
+/** Which of them `lookup` has a value for, for {@link standardTitleBlock}: a phase or project number somebody typed is printed, and a sheet without one looks as it always did. */
+export const jobParamsOf = (lookup: (name: string) => string | undefined): JobParam[] => JOB_CELLS.flatMap(([, param]) => (lookup(param)?.trim() ? [param] : []));
+
 /**
  * The standard layout: project and address, client and organisation in halves,
  * the sheet title across, drawn and checked by, date and revision in halves; at
  * the right the logo, the sheet number and its scale. Captions are written by
  * `t`; pens and letter heights are the graphic standard's. With `bookPage` (a book is printed, never outside one) the page of the
- * book ("Page 2/5") is written small in the sheet number's cell, to the right of its caption; nothing else moves.
+ * book ("Page 2/5") is written small in the sheet number's cell, to the right of its caption; nothing else moves. With `job` (`jobParamsOf`)
+ * the phase and the project number stand in the row of the sheet title, which is that much shorter.
  */
-export function standardTitleBlock(t: (key: StandardCaption) => string = (key) => STANDARD_CAPTIONS_EN[key], standard: TitleBlockMetrics = DEFAULT_TITLE_BLOCK_METRICS, options: { bookPage?: boolean } = {}): TitleBlockTemplate {
+export function standardTitleBlock(t: (key: StandardCaption) => string = (key) => STANDARD_CAPTIONS_EN[key], standard: TitleBlockMetrics = DEFAULT_TITLE_BLOCK_METRICS, options: { bookPage?: boolean; job?: readonly JobParam[] } = {}): TitleBlockTemplate {
   const { titleOuter, titleDivider, titleRule } = standard.sheet;
   const type = standard.type;
   const { w, h } = TITLE_BLOCK_MM;
@@ -99,10 +114,18 @@ export function standardTitleBlock(t: (key: StandardCaption) => string = (key) =
     ['sheets.tb.date', 'Date', 4, 0],
     ['sheets.tb.revision', 'Revision', 4, 1],
   ];
+  const job = JOB_CELLS.filter(([, param]) => options.job?.includes(param));
+  const titleW = left - job.length * JOB_W;
   for (const [caption, param, row, col] of cells) {
     const x = (col === 1 ? left / 2 : 0) + 2;
     items.push({ id: id(), kind: 'text', x, y: rowH * row + 3.2, size: type.caption, text: t(caption), muted: true });
-    items.push({ id: id(), kind: 'text', x, y: rowH * row + 8, size: type.value, text: `{${param}}`, fit: col < 0 ? left - 4 : 61, lines: MAX_CELL_LINES, top: rowH * row + CAPTION_BOTTOM });
+    items.push({ id: id(), kind: 'text', x, y: rowH * row + 8, size: type.value, text: `{${param}}`, fit: col < 0 ? titleW - 4 : 61, lines: MAX_CELL_LINES, top: rowH * row + CAPTION_BOTTOM });
+  }
+  for (const [i, [caption, param]] of job.entries()) {
+    const x = titleW + i * JOB_W;
+    items.push({ id: id(), kind: 'line', x1: x, y1: rowH * 2, x2: x, y2: rowH * 3, weight: titleRule });
+    items.push({ id: id(), kind: 'text', x: x + 2, y: rowH * 2 + 3.2, size: type.caption, text: t(caption), muted: true });
+    items.push({ id: id(), kind: 'text', x: x + 2, y: rowH * 2 + 8, size: type.value, text: `{${param}}`, fit: JOB_W - 4, lines: MAX_CELL_LINES, top: rowH * 2 + CAPTION_BOTTOM });
   }
   items.push({ id: id(), kind: 'line', x1: left, y1: 0, x2: left, y2: h, weight: titleDivider });
   items.push({ id: id(), kind: 'line', x1: left, y1: 14, x2: w, y2: 14, weight: titleRule });

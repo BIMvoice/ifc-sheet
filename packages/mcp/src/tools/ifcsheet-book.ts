@@ -20,5 +20,5 @@ export function bookedEntry(entry: SheetSetEntry, query: string): SheetSetEntry 
   const cut = cutToBook(project.sheets, project.books ?? [], query, { registerFirst: schedules });
   if (!cut.ok) throw new ToolExecutionError({ code: cut.reason === 'unknown' ? ToolErrorCode.INVALID_INPUT : ToolErrorCode.UNSUPPORTED_OPERATION, message: `book: ${cut.message}` });
   const language = readProjectLanguage(raw.language).language ?? 'en';
-  return { ...entry, set: { ...entry.set, document: withBookPages({ ...entry.set.document, sheets: cut.sheets }, language) } };
+  return { ...entry, set: { ...entry.set, document: withBookPages({ ...entry.set.document, sheets: cut.sheets }) } };
 }

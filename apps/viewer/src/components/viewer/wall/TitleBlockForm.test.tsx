@@ -57,6 +57,27 @@ function fill(el: HTMLInputElement, value: string): void {
 }
 
 describe('Title block on the Wall', () => {
+  it('a phase and a project number typed in the drawer print on every sheet', () => {
+    const sheet = useProjectStore.getState().sheets[0];
+    assert.doesNotMatch(printed(sheet), /Phase|Project no\./);
+    setProjectTitleBlockField('phase', 'Permit');
+    setProjectTitleBlockField('projectNumber', '2027-014');
+    for (const s of useProjectStore.getState().sheets) assert.match(printed(s), /Phase \| Permit \| Project no\. \| 2027-014/);
+  });
+
+  it('a filled field the layout has no place for says it is not printed', () => {
+    setProjectTitleBlockField('projectManager', 'A. Manager');
+    setProjectTitleBlockField('client', 'A. Client');
+    const ui = render(<TitleBlockCard sheet={useProjectStore.getState().sheets[0]} onClose={() => {}} />);
+    const noteOf = (label: string) => input(ui, label).closest('div')!.querySelector('[role="note"]')?.textContent ?? '';
+    assert.match(noteOf('Project manager'), /^Not printed/);
+    assert.equal(noteOf('Client'), '');
+    cleanup();
+    applyRomanianTitleBlock(romanianTitleBlock((key) => key));
+    const ro = render(<TitleBlockCard sheet={useProjectStore.getState().sheets[0]} onClose={() => {}} />);
+    assert.equal(input(ro, 'Project manager').closest('div')!.querySelector('[role="note"]'), null);
+  });
+
   it('a client typed once in the project drawer prints on every sheet', () => {
     const ui = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
     fill(input(ui, 'Client'), 'Cluj County');
