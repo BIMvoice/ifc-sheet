@@ -27,6 +27,7 @@ import type { DraftCommandDef, DraftContext } from './types';
 export function levelAllInputs(ctx: DraftContext, newId: () => string): LevelAllInputs {
   return {
     kind: ctx.viewKind(),
+    crop: ctx.view()?.detail,
     elements: ctx.viewElements(),
     levels: useProjectStore.getState().levels,
     existing: ctx.entities(),

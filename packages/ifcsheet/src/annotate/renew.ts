@@ -18,7 +18,7 @@ import type { OpenedModel } from '../model.js';
 import { storeyFloorsOf } from '../plan-projection.js';
 import type { SheetAnnotations } from '../sheet-annotations.js';
 import { generateViewDrawings, siteMeshesOf, terrainMeshesOf } from '../view-drawings.js';
-import { annotatableViews, readersOf } from './headless.js';
+import { annotatableViews, drawingToAnnotate, readersOf } from './headless.js';
 
 /** A view whose dimensions were measured again: how many were out of date, and how many stand in their place. */
 export interface RenewedView {
@@ -49,7 +49,7 @@ export async function withDimensionsOf(model: OpenedModel, set: Pick<DefaultSet,
   const readers = readersOf(model, set, annotations.drafts, undefined, undefined, undefined, wholes);
   const renewed: RenewedView[] = [], gone = new Set<string>(), added: DraftEntity[] = [];
   for (const view of views) {
-    const drawing = drawings.get(view.id);
+    const drawing = drawingToAnnotate(view.id, all, drawings, wholes);
     if (!drawing) continue;
     const { remove, add } = renewDimAll(readers.dimall({ view, drawing, placed: readers.draftsOf(view), newId: () => freshProjectId('draft'), locale: annotations.locale }));
     if (remove.length === 0) continue;

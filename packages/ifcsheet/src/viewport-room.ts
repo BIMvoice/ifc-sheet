@@ -61,7 +61,7 @@ export function unionBox(boxes: readonly PaperBox[]): PaperBox | null {
 /** What a viewport's annotation is cut to: the crop the person sized, a detail's rectangle (`box`), nothing for a viewport that fits its content. */
 function annotationClip(vp: SheetViewport, view: ProjectView | undefined, box: Rect | null): Rect | null {
   if (vp.width > 0 && vp.height > 0) return { x: vp.x - vp.width / 2, y: vp.y - vp.height / 2, w: vp.width, h: vp.height };
-  return view?.kind === 'plan' && view.detail ? box : null;
+  return view?.detail ? box : null;
 }
 
 export interface ViewportRoom {
@@ -80,7 +80,9 @@ export function viewportRoom(
   vp: SheetViewport, view: ProjectView | undefined, drawing: Drawing2D | null | undefined, extent: ModelExtent | null | undefined, annotations: SheetAnnotations | undefined,
 ): ViewportRoom {
   const k = 1000 / vp.scale;
-  const size = view && extent ? slotOf(vp, view, extent)
+  // An interior elevation's drawing holds the side walls cut at its ends too, wider than the wall the slot is made for.
+  const interior = view?.kind === 'elevation' && view.interior !== undefined && drawing;
+  const size = view && extent && !interior ? slotOf(vp, view, extent)
     : drawing ? { w: drawing.bounds.max.x - drawing.bounds.min.x, h: drawing.bounds.max.y - drawing.bounds.min.y } : null;
   const box: Rect | null = size && Number.isFinite(size.w + size.h) ? { x: vp.x - (size.w * k) / 2, y: vp.y - (size.h * k) / 2, w: size.w * k, h: size.h * k } : null;
   if (!drawing || !Number.isFinite(drawing.bounds.min.x)) return { box, at: null, noted: null, notedBox: null };

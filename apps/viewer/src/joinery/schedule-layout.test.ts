@@ -156,9 +156,10 @@ describe('the joinery schedule keeps its text inside the viewport clip (#42)', (
   });
 
   it('writes the hands the model states for doors without a configured type (#486)', () => {
-    const doors: ScheduleData = { levels: ['Ground'], entries: [entry({ key: 'u', kind: 'door', spec: null, mark: 'D1', name: 'Door', width: 0.9, height: 2.1, counts: { Ground: 2 }, total: 2, operations: ['swing-left', 'swing-right'] })] };
-    assert.ok(texts(layoutSchedule(doors, labels)).includes('swing-left + swing-right'));
-    const bare: ScheduleData = { levels: ['Ground'], entries: [{ ...doors.entries[0], operations: undefined }] };
-    assert.ok(!texts(layoutSchedule(bare, labels)).includes('swing-left + swing-right'));
+    const hands = (...hand: ('swing-left' | 'swing-right')[]) => hand.map((h, i) => ({ modelId: 'm', expressId: i, globalId: '', level: 'Ground', tag: null, number: i + 1, ifcClass: 'IfcDoor', predefinedType: null, properties: {}, hand: h }) as unknown as ScheduleData['entries'][number]['occurrences'][number]);
+    const doors = (occurrences: ScheduleData['entries'][number]['occurrences']): ScheduleData => ({ levels: ['Ground'], entries: [entry({ key: 'u', kind: 'door', spec: null, mark: 'D1', name: 'Door', width: 0.9, height: 2.1, counts: { Ground: 2 }, total: 2, occurrences })] });
+    assert.ok(texts(layoutSchedule(doors(hands('swing-left', 'swing-right')), labels)).includes('right 1 / left 1'));
+    assert.ok(texts(layoutSchedule(doors(hands('swing-left', 'swing-left')), labels)).includes('swing-left'));
+    assert.ok(!texts(layoutSchedule(doors([]), labels)).some((t) => /left|right/.test(t)));
   });
 });
