@@ -15,8 +15,10 @@ import { setExtent } from '@/draft-set/body';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { useViewerStore } from '@/store';
 import { startDrawingSet } from '@/project/drawing-set-actions';
+import { interiorElevationSheet, interiorElevationViews } from '@/project/interior-elevations';
 import { modelLevels } from '@/project/model-levels';
 import { planOverlays } from '@/project/plan-overlays';
+import type { ProjectView } from '@/project/types';
 import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import type { DraftEntity, Pt } from './types';
 import { withCrossReferences, type PlanCrossRefInput } from './cross-ref-plan';
@@ -49,6 +51,7 @@ describe('the reference marks of the ground plan of AC20-FZK-Haus: the app and t
   let engine: OpenedModel;
   let app: DraftEntity[];
   let headless: DraftEntity[];
+  let walls: Extract<ProjectView, { kind: 'elevation' }>[];
 
   before(async () => {
     const m = await loadPlanModel(FZK_HAUS);
@@ -59,7 +62,12 @@ describe('the reference marks of the ground plan of AC20-FZK-Haus: the app and t
     const meshes = [...models.values()].flatMap((x) => x.geometryResult?.meshes ?? []);
     const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
     assert.ok(extent && startDrawingSet(meshes, extent), 'the Wall lays out a set');
-    const { views, sheets, drafts } = useProjectStore.getState();
+    // The four walls of the room "2 Buero" on a sheet of their own, made as the app makes them: marked in the room.
+    const ring = [{ x: 0.3, y: -9.7 }, { x: 3.8, y: -9.7 }, { x: 3.8, y: -5.99 }, { x: 0.3, y: -5.99 }];
+    const made = interiorElevationViews({ guid: 'buero', label: '2 Buero', ring, floor: 0, top: 2.5 });
+    walls = made.map((v) => ({ ...v, createdAt: 0 }));
+    const set = useProjectStore.getState(), { drafts } = set;
+    const views = [...set.views, ...walls], sheets = [...set.sheets, interiorElevationSheet('2 Buero', made, set.sheets, 0)];
     const ground = elevationMarkPlan(views);
     assert.ok(ground && ground.kind === 'plan', 'a ground plan');
     const vp = sheets.flatMap((s) => s.viewports ?? []).find((v) => v.viewId === ground.id);
@@ -88,6 +96,15 @@ describe('the reference marks of the ground plan of AC20-FZK-Haus: the app and t
     const texts = app.flatMap((d) => (d.shape.type === 'text' ? [d.shape.text] : []));
     assert.ok(texts.filter((t) => /^\d+ \/ A-\d+$/.test(t)).length >= 8, texts.join(', '));
     assert.ok(app.filter((d) => d.shape.type === 'line').length >= 12, 'the elevation marks carry their arrowheads');
+  });
+
+  it('has the interior elevations of a room marked in the room', () => {
+    const inside = app.filter((d) => walls.some((v) => d.id.includes(`:elevation:${v.id}~`)));
+    assert.equal(inside.filter((d) => d.shape.type === 'hatch').length, 4, 'an arrow a wall');
+    for (const d of inside) {
+      const p = d.shape.type === 'hatch' ? d.shape.loops[0]![0]! : d.shape.type === 'circle' ? d.shape.c : d.shape.type === 'text' ? d.shape.p : null;
+      assert.ok(p && p.x > 0.3 && p.x < 3.8 && p.y > -9.7 && p.y < -5.99, `${d.id} stands in the room: ${JSON.stringify(d.shape)}`);
+    }
   });
 
   it('are the same marks in the engine: the same lines and texts to 1e-6', () => {

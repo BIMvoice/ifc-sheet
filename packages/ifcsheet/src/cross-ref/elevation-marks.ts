@@ -28,8 +28,8 @@ const LABEL_GAP_MM = 2.5;
 /** Paper millimetres of padding between a flag-headed elevation mark's border and its label. */
 const FLAG_PAD_MM = 1;
 
-/** An elevation the ground plan carries a mark for: every one but a detail. */
-export const markedElevation = (v: ProjectView): v is Extract<ProjectView, { kind: 'elevation' }> => v.kind === 'elevation' && !v.detail;
+/** An elevation the ground plan carries a mark for beside the building: a facade's, not a detail and not a room's wall (`interior-marks.ts`). */
+export const markedElevation = (v: ProjectView): v is Extract<ProjectView, { kind: 'elevation' }> => v.kind === 'elevation' && !v.detail && !v.interior;
 
 /** The plan that carries the elevation marks: the ground plan (`groundPlan`) among the views that are not a detail. */
 export function elevationMarkPlan(views: readonly ProjectView[]): ProjectView | null {

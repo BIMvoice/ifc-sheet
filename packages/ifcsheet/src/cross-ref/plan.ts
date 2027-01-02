@@ -4,7 +4,7 @@
 
 /**
  * The cross-reference marks a plan prints, put together the one way a sheet and a test both do it: a section's "1 / A-301" beside
- * its letter and, on the ground plan, an elevation mark on each side of the building, each placed clear of the plan's drafts, of
+ * its letter, on the ground plan an elevation mark on each side of the building, and a room's interior elevations in the room, each placed clear of the plan's drafts, of
  * its door and window symbols (the swings reach past the wall) and of the marks placed before it. Pure (#619).
  */
 
@@ -15,6 +15,7 @@ import type { MarkStyle } from '../graphic-standard.js';
 import { annotationFactor, viewportPaperUnit } from '../viewport-annotation.js';
 import { dimensionObstacleBoxes, labelObstacleBoxes, obstacleBoxes, type CrossRefBox } from './boxes.js';
 import { elevationMarkDrafts, elevationMarkPlan, markedElevation, MARK_MARGIN_MM } from './elevation-marks.js';
+import { interiorMarkDrafts, isInteriorElevation, markedOnPlan } from './interior-marks.js';
 import { namedSections, placeSectionReferences, sectionReferenceDrafts } from './section-marks.js';
 import { cutLineAmong, sectionLineMarks, sectionsWithLines, storedSectionEnds } from './section-lines.js';
 import { sectionLink, symbolParts, withoutSectionLink } from './section-geometry.js';
@@ -84,7 +85,15 @@ export function crossReferenceMarks(input: PlanCrossRefs): DraftEntity[] {
       clearOf: [...dimensionBoxes, ...lines.obstacles, ...obstacleBoxes(refs, measure).filter(outside)], markStyle: input.markStyle, turn: input.turn,
     })
     : [];
-  return [...ends, ...sections, ...elevations];
+  // A room's interior elevations are marked in the room, clear of all that is on the plan; a dashed line (a beam, a roof edge) may run across.
+  const interiors = view?.kind === 'plan' && bounds && views.some((v) => isInteriorElevation(v) && markedOnPlan(v, view, views))
+    ? interiorMarkDrafts({
+      plan: view, layerId: REFERENCE_LAYER.id, views, sheets, bounds, paperUnit, factor, measure,
+      plane: input.plane ?? { axis: 'y', position: 0, flipped: false, ...(input.turn ? { turn: input.turn } : {}) },
+      obstacles: [...obstacleBoxes([...withSections, ...lines.parts, ...ends, ...elevations], measure), ...dimensionObstacleBoxes(drafts, measure, factor), ...labels, ...symbols.filter((b) => !b.dashed)],
+    })
+    : [];
+  return [...ends, ...sections, ...elevations, ...interiors];
 }
 
 /**
@@ -98,10 +107,12 @@ export function sectionLineEnds(input: PlanCrossRefs, sectionId: string): { a: P
 
 /**
  * The views whose "n / sheet" the marks on plan `planViewId` print: the sections its section letters name and, on the plan
- * that carries them, every marked elevation. What a sheet holding the plan changes with when another sheet is renumbered.
+ * that carries them, every marked elevation, and the interior elevations of its own storey's rooms. What a sheet holding the plan changes with when another sheet is renumbered.
  */
 export function viewsNamedOnPlan(planViewId: string, planDrafts: readonly DraftEntity[], views: readonly ProjectView[]): string[] {
   const ids = new Set([...namedSections(planDrafts, views), ...sectionsWithLines(views)]);
   if (elevationMarkPlan(views)?.id === planViewId) for (const v of views) if (markedElevation(v)) ids.add(v.id);
+  const plan = views.find((v) => v.id === planViewId);
+  if (plan) for (const v of views) if (isInteriorElevation(v) && markedOnPlan(v, plan, views)) ids.add(v.id);
   return [...ids].sort();
 }
