@@ -46,6 +46,16 @@ describe('siteElementsInBuilding', () => {
     expect(siteElementsInBuilding(hierarchy, [1, 2], { meshes: shifted, idOffset: 1000 }, typeOf)).toEqual([10]);
   });
 
+  it('takes a roof that overhangs the walls, and a gutter under its eaves, but not the roof of a shed or carport beside the house', () => {
+    // 20 overhangs the 10 x 8 m house by 0.5 m all round, 21 is a gutter under its eaves, 22 a carport's roof that laps 1 m of 5 over the house, 23 a shed's.
+    const all = [...meshes, mesh(20, [-0.5, 10.5], [-0.5, 8.5], [3, 5]), mesh(21, [-0.5, -0.35], [0, 8], [2.8, 3]), mesh(22, [9, 14], [0, 5], [2, 2.2]), mesh(23, [20, 23], [0, 3], [2, 3])];
+    const held = { ...hierarchy, bySite: new Map([[100, [22, 23]]]), byBuilding: new Map([[101, [20, 21]]]) };
+    const type = (id: number) => types.get(id) ?? IfcTypeEnum.IfcSlab;
+    expect(siteElementsInBuilding(held, [1, 2], { meshes: all }, type, undefined, new Set([20, 22, 23]))).toEqual([20, 21]);
+    // Without a roof over them, nothing that stands out of the walls joins.
+    expect(siteElementsInBuilding(held, [1, 2], { meshes: all }, type)).toEqual([]);
+  });
+
   it('takes nothing without geometry', () => {
     expect(siteElementsInBuilding(hierarchy, [1, 2], { meshes: null }, typeOf)).toEqual([]);
   });
@@ -79,5 +89,25 @@ describe.skipIf(missing !== null)('a wall the model contains in its site but ins
     const cut = new Set(drawing.cutPolygons.map((p) => p.entityId));
     expect(cut.has(INNER)).toBe(true);
     expect(cut.has(SOUTH)).toBe(true);
+  });
+});
+
+describe.skipIf(missing !== null)('a roof the model contains in its building, not in a storey, is drawn', () => {
+  const ROOF_LEFT = 395, ROOF_RIGHT = 425;
+  let model: OpenedModel;
+  beforeAll(async () => {
+    const sample = readFileSync(new URL('../../../apps/viewer/public/samples/building-architecture.ifc', import.meta.url));
+    model = await openModel(new Uint8Array(sample));
+  }, 120_000);
+
+  it('both slabs aggregated under the IfcRoof are meshes of the building', () => {
+    const drawn = new Set(model.buildingMeshes.map((m) => m.expressId));
+    expect([ROOF_LEFT, ROOF_RIGHT].filter((id) => !drawn.has(id))).toEqual([]);
+  });
+
+  it('the frame holds the house to its eaves and its ridge: 6.6 m along the ridge, 5.70 m high', () => {
+    const e = model.extent!;
+    expect(Math.abs(e.max.z - e.min.z)).toBeCloseTo(6.6, 2);
+    expect(e.max.y).toBeCloseTo(5.7, 2);
   });
 });

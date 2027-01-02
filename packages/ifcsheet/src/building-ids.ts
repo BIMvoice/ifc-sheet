@@ -20,6 +20,7 @@ import type { MeshData } from '@ifc-lite/geometry';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { openingFillingsOf } from './opening-hosts.js';
 import { isOriginMarker } from './origin-marker.js';
+import { roofIdsOf } from './roof-overhead.js';
 import { siteElementsInBuilding, type BuildingGeometry } from './site-in-building.js';
 import { storeyElementIds } from './storey-elements.js';
 import { isTerrainPredefinedType, predefinedTypeReader } from './terrain.js';
@@ -42,7 +43,7 @@ export function buildingElementIds(store: IfcDataStore, only?: ReadonlySet<strin
   const typeOf = (id: number) => store.entities.getTypeEnum(id);
   const predefined = predefinedTypeReader(store);
   const ids = storeyElementIds(hierarchy, storeys, typeOf, predefined, openingFillingsOf(store));
-  const all = geometry ? [...ids, ...siteElementsInBuilding(hierarchy, ids, geometry, typeOf, predefined)] : ids;
+  const all = geometry ? [...ids, ...siteElementsInBuilding(hierarchy, ids, geometry, typeOf, predefined, roofIdsOf(store))] : ids;
   // An origin marker is a modelling aid, not the building: it is neither framed nor drawn (`isOriginMarker`).
   return all.filter((id) => !isOriginMarker(store.entities.getTypeName(id), store.entities.getName(id)));
 }
