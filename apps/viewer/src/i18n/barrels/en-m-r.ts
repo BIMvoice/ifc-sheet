@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { renewedDimensionsEn } from '../catalogues/renewed-dimensions.en';
 import { polylineCardEn } from '../catalogues/polyline-card.en';
 import { penEn } from '../catalogues/pen.en';
 import { planSlotsEn } from '../catalogues/plan-slots.en';
@@ -143,4 +144,5 @@ export const enMR = {
   ...polylineCardEn,
   ...penEn,
   ...planSlotsEn,
+  ...renewedDimensionsEn,
 } as const;

@@ -31,6 +31,7 @@ import { modelOfStores, type OpenedModel } from './model.js';
 import type { NameLanguage } from './names.js';
 import { readProjectFile, type ProjectFacts } from './project-read.js';
 import { projectSetOf } from './project-set.js';
+import { withDimensionsOf } from './annotate/renew.js';
 import { projectSheetOptionsWithViews, type LeftOut } from './project-sheets.js';
 import { sheetGraphics, type DrawTurn } from './set-sheets.js';
 import type { SheetGraphic } from './sheet-graphic.js';
@@ -101,7 +102,8 @@ export async function drawForCheck({ model, joined, modelName, project, tagAllTy
   const format = sheetFormat(language, standard.unitsAndNumbers);
   const extras: Partial<Awaited<ReturnType<typeof projectSheetOptionsWithViews>>> = own && project ? await projectSheetOptionsWithViews(project, model, language, format, modelName, onLeftOut) : {};
   if (joined && own && project && onLeftOut) schedulesOfHostAlone(project, extras.schedules, onLeftOut);
-  let annotations = extras.annotations;
+  // The dimensions are checked as `build` prints them: measured on this model, not on the version they were placed on.
+  let annotations = (joined ? extras : await withDimensionsOf(model, { ...set, document }, extras.annotations, project?.modelCount)).annotations;
   let sheets = document.sheets;
   if (annotate) {
     const done = await annotateSetHeadless({ model, set: { ...set, document }, choices: annotate.choices, ...(annotate.tagParts ? { tagParts: annotate.tagParts } : {}), ...(tagAllTypes ? { tagAllTypes } : {}), existing: annotations?.drafts ?? [], ...(annotations ? { annotations } : {}), locale: format });

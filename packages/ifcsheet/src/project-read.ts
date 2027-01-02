@@ -75,6 +75,8 @@ export interface ProjectFacts extends JoineryProject, Partial<ProjectSheets> {
   joineryOverrides?: JoineryCellOverride[];
   /** The project opts in to the ByggesaksBIM (Norway) readiness check (#372); false when the file does not say so. */
   byggesaksbim: boolean;
+  /** How many models the project is drawn from (`models` in the file); absent when the file does not say. */
+  modelCount?: number;
   /** The bill of quantities' articles (#75); empty when the file has none. */
   boqArticles: BoqArticle[];
   /** The site area in m² typed in the app (`siteArea`); absent: the plot drawn on the site plan, else the model's IfcSite. */
@@ -158,6 +160,7 @@ export function readProjectFile(text: string): ProjectFacts {
     ...(readSheetStatus(parsed.sheetStatus) ? { sheetStatus: readSheetStatus(parsed.sheetStatus) } : {}),
     ...(readJoineryOverrides(parsed.joineryOverrides) ? { joineryOverrides: readJoineryOverrides(parsed.joineryOverrides) } : {}),
     byggesaksbim: parsed.byggesaksbim === true,
+    ...(Array.isArray(parsed.models) ? { modelCount: parsed.models.length } : {}),
     boqArticles: readBoqArticles(parsed.boqArticles),
     ...(readSiteArea(parsed.siteArea) !== undefined ? { siteArea: readSiteArea(parsed.siteArea) } : {}),
     classificationMappings: readClassificationMappings(parsed.classificationMappings),

@@ -10,6 +10,7 @@
 
 import { beginModelVersionSwap, endModelVersionSwap } from '@/project/model-version';
 import { useProjectStore } from '@/project/project-store';
+import { currentDrawingRuntime, subscribeDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { useViewerStore } from '@/store';
 import { useWhatChanged } from './baseline';
 import { currentSnapshot } from './current';
@@ -33,6 +34,16 @@ export function whenModelReady(timeoutMs = 10 * 60_000): Promise<void> {
   });
 }
 
+/** Resolves when the views are given other geometry than `before`: the model is in the store a render before they are. No view is given any without a drawing host, and the wait is then `waitMs` at most. */
+function whenViewsGiven(before: unknown, waitMs = 5_000): Promise<void> {
+  if (before === null || currentDrawingRuntime().geometryResult !== before) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (): void => { clearTimeout(timer); stop(); resolve(); };
+    const timer = setTimeout(done, waitMs);
+    const stop = subscribeDrawingRuntime(() => { if (currentDrawingRuntime().geometryResult !== before) done(); });
+  });
+}
+
 /** The reference, recorded from the loaded model when the project has none. False when there is no model to record. */
 async function ensureReference(): Promise<boolean> {
   if (useProjectStore.getState().modelState) return true;
@@ -47,10 +58,12 @@ export async function loadNewVersion(file: File, load: (file: File) => Promise<v
   // The rooms, doors and windows the version before has: what the new one adds to them is offered for tagging (#991).
   const before = loadedTaggedGuids();
   useWhatChanged.setState({ fresh: [] });
+  const shownBefore = currentDrawingRuntime().geometryResult;
   beginModelVersionSwap();
   try {
     await load(file);
     await whenModelReady();
+    await whenViewsGiven(shownBefore);
   } finally {
     endModelVersionSwap();
   }

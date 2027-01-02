@@ -34,8 +34,9 @@ import { renderFrameOffset } from './frame';
 import { followMovedElements } from './follow';
 import { followDimensions } from './follow-dimensions';
 import { annotationImpacts } from './impact';
+import { renewDimensions, type RenewedDimensions } from './renew-dimensions';
 import { sheetChanges, type SheetChanges } from './report';
-import { sheetLines } from './say';
+import { dimensionLines, sheetLines } from './say';
 import { taggedKindOf, type NewElement } from './new-elements';
 import { replaceReference, type ModelSnapshot, type SnapshotBody } from './snapshot';
 import { toRenderFrame, type ViewBand } from './visibility';
@@ -100,7 +101,7 @@ function stillLoading(): boolean {
 }
 
 /** `read` gives the model as it is now (`currentSnapshot`: from the viewer's models). */
-export async function runWhatChanged(mode: Mode, say: (text: string) => void, read: () => Promise<ModelSnapshot | null> = currentSnapshot): Promise<void> {
+export async function runWhatChanged(mode: Mode, say: (text: string) => void, read: () => Promise<ModelSnapshot | null> = currentSnapshot, renew: (changes: readonly ModelChange[], bands: readonly ViewBand[]) => Promise<RenewedDimensions> = renewDimensions): Promise<void> {
   if (mode === 'show' || mode === 'hide') {
     showHighlight(mode === 'show');
     say(useWhatChanged.getState().highlightGuids.size === 0 ? m('noneHighlighted') : m(mode === 'show' ? 'shown' : 'hidden'));
@@ -145,6 +146,8 @@ export async function runWhatChanged(mode: Mode, say: (text: string) => void, re
   // Dimensions snapped to an element that changed are measured again on the new version (#459).
   const followed = followDimensions(followMovedElements(drafts, changes, bandOf), changes, bandOf);
   if (followed !== drafts) useProjectStore.setState({ drafts: followed as typeof drafts, dirty: true });
+  // The dimensions placed automatically hold no element: those that no longer match the model are measured again, before the undo step of the clouds.
+  const dimensions = await renew(changes, bands);
   // How the changes are shown is the project's choice (#972); a word after WHATCHANGED makes it. Clouds replace the last run's.
   const marking = mode === 'compare' ? changeMarkingOf() : mode;
   if (mode !== 'compare') setChangeMarking(marking);
@@ -157,7 +160,8 @@ export async function runWhatChanged(mode: Mode, say: (text: string) => void, re
   // Annotations whose element is gone are kept, and counted wherever they are drawn, on a sheet or not (#922).
   const lost = new Set(annotationImpacts(drafts.filter((d) => !isCloud(d)), changes).filter((i) => i.how === 'lost').map((i) => i.draftId)).size;
   const added = changes.flatMap((c): NewElement[] => { const kind = c.kinds.includes('added') ? taggedKindOf(c.className) : null; return kind ? [{ guid: c.guid, kind }] : []; });
-  setResult({ changed: changes.length, sheets: report, unread: unread.length, clouds: clouds.length, lost, added, changedGuids: changes.map((c) => c.guid) });
+  setResult({ changed: changes.length, sheets: report, unread: unread.length, clouds: clouds.length, lost, added, changedGuids: changes.map((c) => c.guid), dimensions });
+  for (const line of dimensionLines(dimensions)) say(line);
   say(marking === 'clouds' ? t('clouds', { count: clouds.length }) : marking === 'highlight' ? m('highlighted', { count: changes.length }) : m('marksOff'));
   if (unread.length > 0) say(t('unread', { count: unread.length }));
 }

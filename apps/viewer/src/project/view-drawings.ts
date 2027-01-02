@@ -12,6 +12,7 @@
 
 import { create } from 'zustand';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
+import type { GeometryResult } from '@ifc-lite/geometry';
 import { viewOverheadHeight, viewProjection } from '@bimvoice/ifcsheet';
 import type { ProjectView } from './types';
 import type { ViewSectionPlane } from './view-plane';
@@ -20,6 +21,8 @@ export type ViewDrawingStatus = 'idle' | 'generating' | 'ready' | 'error';
 
 export interface ViewDrawingEntry {
   drawing: Drawing2D | null;
+  /** The geometry the drawing was made from, to tell a drawing of the model loaded now from one of the version before; absent: not recorded. */
+  madeFrom?: GeometryResult | null;
   status: ViewDrawingStatus;
   progress: number;
   phase: string;
