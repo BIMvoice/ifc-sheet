@@ -29,6 +29,8 @@ export const renewedDimensionsEn = {
     other: '{count} automatic dimensions do not match the model, on: {views}.',
   },
   'renewedDimensions.asIs': 'Issue as it is',
+  'renewedDimensions.looking': 'Checking the dimensions against the model…',
+  'renewedDimensions.issuedUnread': 'Warning: the drawing of {views} did not come, so its dimensions were not checked against the model before the issue.',
   'renewedDimensions.issuedAsIs': {
     one: 'Warning: {count} automatic dimension does not match the model and is issued as it is, on: {views}.',
     other: 'Warning: {count} automatic dimensions do not match the model and are issued as they are, on: {views}.',

@@ -159,15 +159,15 @@ describe('automatic dimensions on a new version of the model', { skip: planModel
     const old = useProjectStore.getState().drafts;
     let asked = 0;
     const answer = (choice: 'asIs' | 'measuredAgain' | null) => settleDimensions(async (off) => { asked = off.removed; return choice; });
-    assert.deepEqual(await answer(null), { go: false });
+    assert.deepEqual(await answer(null), { go: false, unread: [] });
     assert.ok(asked > 0);
-    assert.deepEqual(await answer('asIs'), { go: true, dimensions: 'asIs' });
+    assert.deepEqual(await answer('asIs'), { go: true, dimensions: 'asIs', unread: [] });
     assert.equal(useProjectStore.getState().drafts, old);
     assert.equal(holdsUnvouchedDimensions(old), true, 'issued as they were, and still nobody vouches for them');
-    assert.deepEqual(await answer('measuredAgain'), { go: true, dimensions: 'measuredAgain' });
+    assert.deepEqual(await answer('measuredAgain'), { go: true, dimensions: 'measuredAgain', unread: [] });
     assert.deepEqual(figures(useProjectStore.getState().drafts), fresh);
     asked = 0;
-    assert.deepEqual(await answer(null), { go: true }, 'measured: nothing to ask');
+    assert.deepEqual(await answer(null), { go: true, unread: [] }, 'measured: nothing to ask');
     assert.equal(asked, 0);
   });
 

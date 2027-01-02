@@ -33,6 +33,8 @@ export const renewedDimensionsRo = {
     other: '{count} de cote automate nu corespund modelului, pe: {views}.',
   },
   'renewedDimensions.asIs': 'Emite așa cum este',
+  'renewedDimensions.looking': 'Se verifică cotele cu modelul…',
+  'renewedDimensions.issuedUnread': 'Atenție: desenul pentru {views} nu a venit, așa că cotele lui nu au fost verificate cu modelul înainte de emitere.',
   'renewedDimensions.issuedAsIs': {
     one: 'Atenție: o cotă automată nu corespunde modelului și este emisă așa cum este, pe: {views}.',
     few: 'Atenție: {count} cote automate nu corespund modelului și sunt emise așa cum sunt, pe: {views}.',
