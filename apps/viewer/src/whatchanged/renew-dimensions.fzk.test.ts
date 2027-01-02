@@ -1,0 +1,116 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import '@/test/setup-dom.js';
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { GeometryResult } from '@ifc-lite/geometry';
+import { publishDrawingRuntime } from '@/lib/drawing/drawing-runtime';
+import { annotateSet } from '@/annotate-set/annotate-set';
+import { useDrawingDemand, waitForDrawing } from '@/annotate-set/drawing-demand';
+import { setExtent } from '@/draft-set/body';
+import { clearDraftHistory, undoDrafts } from '@/drafting/draft-store';
+import type { DraftEntity } from '@/drafting/types';
+import { mergedSectionBounds } from '@/lib/section/section-distance';
+import { startDrawingSet } from '@/project/drawing-set-actions';
+import { modelLevels } from '@/project/model-levels';
+import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
+import { patchViewDrawing, useViewDrawings } from '@/project/view-drawings';
+import { useViewerStore } from '@/store';
+import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
+import { viewDrawing } from '@/test/view-drawing-harness';
+import { useWhatChanged } from './baseline.js';
+import { reloadModel } from './reload.js';
+import { dimensionLines } from './say.js';
+
+/**
+ * A plan dimensioned on the FZK-Haus, then the model reloaded with the inner wall `Wand-Int-ERDG-1` 30 cm further along, through the
+ * real reload and comparison. The plan used to keep 3.50, 3.37, 3.92 and 3.61 over the moved wall. The view's drawing of the version
+ * before still stands when the comparison runs, as it does in the app until the view's host has made the new one.
+ */
+
+const dir = mkdtempSync(join(tmpdir(), 'renew-dimensions-'));
+const V2 = join(dir, 'fzk-v2.ifc');
+
+describe('automatic dimensions on a new version of the model', { skip: planModelMissing(FZK_HAUS) }, () => {
+  let before1: DraftEntity[], planId: string;
+  const figures = (drafts: readonly DraftEntity[]): string[] => drafts.flatMap((d) => (d.viewId === planId && d.shape.type === 'dimension' ? [Math.hypot(d.shape.b.x - d.shape.a.x, d.shape.b.y - d.shape.a.y).toFixed(2)] : [])).sort();
+  const geometry = (): GeometryResult | null => [...useViewerStore.getState().models.values()][0].geometryResult;
+  const publish = (): void => publishDrawingRuntime({ geometryResult: geometry(), sourceCoordinateInfo: undefined, generateDrawing: async () => {}, isRegenerating: false });
+  /** What `DocumentWorkspace`'s hosts do: the drawing of every view asked for, made from the geometry published now. */
+  const host = async (): Promise<void> => {
+    const from = geometry()!, { ifcDataStore } = [...useViewerStore.getState().models.values()][0];
+    for (const view of useProjectStore.getState().views) if (view.kind === 'plan') patchViewDrawing(view.id, { drawing: await viewDrawing(view, from, undefined, undefined, {}, ifcDataStore ?? undefined, useProjectStore.getState().levels), madeFrom: from, status: 'ready' });
+  };
+
+  before(async () => {
+    const text = readFileSync(FZK_HAUS, 'latin1');
+    const line = text.split('\n').find((l) => l.startsWith('#18415= IFCCARTESIANPOINT'))!;
+    assert.ok(line.includes('(3.8,'), 'the fixture has the wall where this test moves it from');
+    writeFileSync(V2, text.replace(line, line.replace('(3.8,', '(4.1,')), 'latin1');
+
+    await loadPlanModel(FZK_HAUS, { geometryHashes: true });
+    resetProject();
+    clearDraftHistory();
+    syncProjectWithModels([{ key: 'm', name: 'm' }], modelLevels('m'));
+    const { models, geometryResult } = useViewerStore.getState();
+    const meshes = [...models.values()].flatMap((x) => x.geometryResult?.meshes ?? []);
+    const extent = setExtent(useProjectStore.getState().levels, meshes, mergedSectionBounds(models, geometryResult)).extent;
+    assert.ok(extent && startDrawingSet(meshes, extent));
+    publish();
+    await host();
+    await annotateSet({ choices: { plan: ['dimall'], elevation: [], section: [] }, mode: 'undoable' });
+    clearDraftHistory();
+    planId = useProjectStore.getState().views.find((v) => v.kind === 'plan' && v.name === 'Erdgeschoss')!.id;
+    before1 = useProjectStore.getState().drafts;
+
+    await reloadModel(new File([readFileSync(V2)], 'fzk.ifc'), async () => {
+      await loadPlanModel(V2, { geometryHashes: true });
+      publish();
+      // The hosts take their time: until they are done the old drawing is the one that stands.
+      setTimeout(() => { void host(); }, 200);
+    });
+  });
+  after(() => { publishDrawingRuntime(null); useViewDrawings.setState({ byView: {} }); rmSync(dir, { recursive: true, force: true }); });
+
+  it('reads the figures a plan dimensioned afresh on the new version reads', async () => {
+    const now = figures(useProjectStore.getState().drafts);
+    for (const old of ['3.37', '3.92', '3.61']) assert.ok(figures(before1).includes(old) && !now.includes(old), `${old} is out of date`);
+    const drafts = useProjectStore.getState().drafts;
+    useProjectStore.setState({ drafts: drafts.filter((d) => typeof d.params.dimAll !== 'string') });
+    await annotateSet({ choices: { plan: ['dimall'], elevation: [], section: [] }, mode: 'starting' });
+    const fresh = figures(useProjectStore.getState().drafts);
+    useProjectStore.setState({ drafts });
+    assert.deepEqual(now, fresh);
+  });
+
+  it('says how many were measured again, and where', () => {
+    const { dimensions } = useWhatChanged.getState().result!;
+    assert.ok(dimensions && dimensions.removed > 0);
+    assert.deepEqual(dimensions.unread, []);
+    assert.match(dimensionLines(dimensions)[0], new RegExp(`^${dimensions.removed} automatic dimensions no longer matched the model; ${dimensions.added} measured on it now take their place, on: Erdgeschoss\\.$`));
+  });
+
+  it('leaves the other dimensions as they were, and no undo step', () => {
+    const now = new Set(useProjectStore.getState().drafts.map((d) => d.id));
+    assert.equal(before1.filter((d) => !now.has(d.id)).length, useWhatChanged.getState().result!.dimensions!.removed);
+    const dimensions = (): string[] => useProjectStore.getState().drafts.filter((d) => d.shape.type === 'dimension').map((d) => d.id);
+    const count = dimensions();
+    undoDrafts();
+    assert.deepEqual(dimensions(), count, 'undoing the run takes the clouds back, not the figures of the new version');
+  });
+
+  it('gives back the drawings it asked for', () => assert.deepEqual(useDrawingDemand.getState().counts, {}));
+
+  it('waits past a drawing of the model before', async () => {
+    patchViewDrawing(planId, { madeFrom: null });
+    const { drawing, timedOutMs } = await waitForDrawing(planId, { waitMs: 50, ofLoadedModel: true });
+    assert.ok(drawing === null, 'the drawing of the model before is not taken');
+    assert.equal(timedOutMs, 50);
+    assert.ok((await waitForDrawing(planId)).drawing, 'without the option the drawing that stands is taken');
+  });
+});

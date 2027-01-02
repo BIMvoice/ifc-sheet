@@ -7,6 +7,7 @@
 import { resolve } from '@/i18n/registry';
 import type { TranslationKey } from '@/i18n';
 import type { ModelChange } from './compare';
+import type { RenewedDimensions } from './renew-dimensions';
 import type { SheetChanges } from './report';
 
 const t = (key: string, params: Record<string, string | number> = {}) => resolve(`whatchanged.${key}` as TranslationKey, params);
@@ -33,4 +34,10 @@ export function sheetLines(sheets: readonly SheetChanges[], viewName: (viewId: s
     });
     return [t('sheet', { number: s.number, count: s.count }), ...items, ...annotations];
   });
+}
+
+/** What happened to the automatic dimensions (`renew-dimensions.ts`): nothing to say when every one still matches the model. */
+export function dimensionLines({ removed, added, views, unread }: RenewedDimensions): string[] {
+  const line = (key: string, params: Record<string, string | number>) => resolve(`renewedDimensions.${key}` as TranslationKey, params);
+  return [...(removed > 0 ? [line('done', { count: removed, added, views: views.join(', ') })] : []), ...(unread.length > 0 ? [line('unread', { views: unread.join(', ') })] : [])];
 }

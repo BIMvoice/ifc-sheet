@@ -13,7 +13,7 @@ import { localeProblem, resolveLanguage } from '../cli-language.js';
 import type { ProjectSchedule } from '../sub-reports.js';
 import { sheetDxfFiles } from '../sheet-dxf-files.js';
 import { buildHandoverZip, type HandoverPart } from '../handover.js';
-import { annotateSetHeadless, annotatedScheduleSheets, setWithRegister, withSchedules, annotationsOf, exportPdf, openModel, paperStepNote, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, type ProjectFacts } from '../headless.js';
+import { annotateSetHeadless, annotatedScheduleSheets, setWithRegister, withSchedules, annotationsOf, exportPdf, renewedNote, withDimensionsOf, openModel, paperStepNote, projectSheetOptionsWithViews, readProjectFile, sheetGraphics, type ProjectFacts } from '../headless.js';
 import { readAnnotateSpec, readAnnotationPresets, type AnnotateSpec } from '../exports/annotate.js';
 import { annotateWithLabelPreset, labelPresetOfProject, presetLabelsAdded } from '../cli-label-preset.js';
 import type { LabelPresetChoice } from '../annotate/views.js';
@@ -195,7 +195,10 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const extras: Partial<Awaited<ReturnType<typeof projectSheetOptionsWithViews>>> = own && project ? await projectSheetOptionsWithViews(project, model, language, sheetFormat(language, standard.unitsAndNumbers), basename(args.model), (left) => io.stderr(`ifcsheet: ${left.sheet}: ${left.what} not printed yet.\n`)) : {};
   // "Annotate the set" (#707): dimensions and tags on the plans, level marks and door, window and room tags on the elevations and sections, drafted over what the project already drew.
   const format = sheetFormat(language, standard.unitsAndNumbers);
-  let annotations = extras.annotations;
+  // A newer version of the model than the project was dimensioned on: its automatic dimensions are measured on this one.
+  const measured = await withDimensionsOf(model, { ...set, document }, extras.annotations, project?.modelCount);
+  let annotations = measured.annotations;
+  for (const view of measured.renewed) io.stderr(`ifcsheet: ${renewedNote(view)}\n`);
   let annotatedSheets = document.sheets;
   let schedules = extras.schedules;
   let placedSchedules: readonly Pick<ProjectSchedule, 'id' | 'kind' | 'name'>[] = own && project ? project.schedules : [];

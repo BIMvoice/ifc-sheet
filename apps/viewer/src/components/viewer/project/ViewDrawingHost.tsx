@@ -119,10 +119,10 @@ function ModelDrawingHost({ view }: { view: Exclude<ProjectView, { kind: '3d' }>
   const setDrawing = useCallback((d: Drawing2D | null) => {
     generated.current = d;
     const shown = d ? shownOf(d) : null;
-    patchViewDrawing(viewId, { drawing: shown });
+    patchViewDrawing(viewId, { drawing: shown, madeFrom: geometryResult });
     // Hatches made from cut elements follow the new drawing (#988).
     if (shown) followHatchesOnDrawing(viewId, shown);
-  }, [viewId, shownOf]);
+  }, [viewId, shownOf, geometryResult]);
   useEffect(() => {
     if (!generated.current) return;
     const shown = shownOf(generated.current);

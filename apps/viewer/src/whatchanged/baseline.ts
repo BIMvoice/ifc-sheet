@@ -11,6 +11,7 @@
 
 import { create } from 'zustand';
 import type { NewElement } from './new-elements';
+import type { RenewedDimensions } from './renew-dimensions';
 import type { SheetChanges } from './report';
 
 export interface WhatChangedResult {
@@ -27,6 +28,8 @@ export interface WhatChangedResult {
   added?: NewElement[];
   /** The GlobalIds of every element that changed, for the typed values the model now contradicts (#992); absent: none. */
   changedGuids?: string[];
+  /** The automatic dimensions measured again on the new version, and the views whose drawing did not come; absent: none. */
+  dimensions?: RenewedDimensions;
 }
 
 interface WhatChangedState {
