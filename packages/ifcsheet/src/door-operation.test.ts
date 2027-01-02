@@ -11,6 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { doorOperationOf, doorSwingFlips, parseDoorOperation } from './door-operation.js';
 import { typeIndex, joineryScheduleData } from './joinery-schedule.js';
+import { cellTextOf } from './joinery-schedule-layout.js';
+import { joineryLabelsOf, joinerySayFor } from './joinery-words.js';
 import { DEFAULT_JOINERY_MAPPING } from './joinery-mapping.js';
 import { openModel } from './headless.js';
 
@@ -112,10 +114,12 @@ describe('doorOperationOf on a model', () => {
     expect(doorOperationOf(live, 22, typeIndex(live).get(22) ?? null)?.hinge).toBe('right');
   });
 
-  it('names the hands a group of one size states, under the key saved filters use', async () => {
+  it('counts the hands a group of one size states, under the key saved filters use', async () => {
     const { dataStore } = await open(ifc4);
     const data = joineryScheduleData([{ modelId: 'm', dataStore, view: null }], { joineryTypes: [], joineryMapping: DEFAULT_JOINERY_MAPPING });
-    expect(data.entries.map((e) => [e.key, e.operations])).toEqual([['untyped:door:900×2100', ['swing-left', 'swing-right']]]);
+    expect(data.entries.map((e) => [e.key, e.occurrences.map((o) => o.hand)])).toEqual([['untyped:door:900×2100', ['swing-left', 'swing-right', 'swing-right', 'swing-left', 'other']]]);
+    expect(cellTextOf(data, joineryLabelsOf(joinerySayFor('en'), 'en', ''), data.entries[0], 'operation')).toBe('right 2 / left 2 / other 1');
+    expect(cellTextOf(data, joineryLabelsOf(joinerySayFor('ro'), 'ro', ''), data.entries[0], 'operation')).toBe('dreapta 2 / stânga 2 / alt tip 1');
   });
 });
 

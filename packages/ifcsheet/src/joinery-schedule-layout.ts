@@ -16,6 +16,8 @@
  * `joinery/schedule-layout.ts` re-exports it and `ifcsheet build --project` prints a placed joinery schedule with it (#581).
  */
 
+import { handsText, type HandWord } from './joinery-hands.js';
+import { sillsOf } from './joinery-sill.js';
 import { normalisedPanels, type PanelOperation } from '@ifc-lite/create';
 import { elevationSymbol, strokeBounds, type OpeningConvention } from './joinery-symbols.js';
 import { occurrenceMark, type ScheduleData, type ScheduleEntry } from './joinery-schedule.js';
@@ -51,6 +53,8 @@ export interface ScheduleLabels {
   varies?: string;
   /** A panel operation's short name. */
   op: (op: PanelOperation) => string;
+  /** The short word of a hand in a count of them ("right 3 / left 2"). Default: English. */
+  hand?: (word: HandWord) => string;
 }
 
 export interface ScheduleLayoutOptions {
@@ -84,7 +88,7 @@ const BAND_GAP = 8;
 const DEFAULT_MAX_WIDTH = 380;
 
 export function operationText(entry: ScheduleEntry, labels: ScheduleLabels): string {
-  if (!entry.spec) return entry.operations?.length ? entry.operations.map(labels.op).join(' + ') : '—';
+  if (!entry.spec) return handsText(entry.occurrences, labels) ?? '—';
   const ops = [...new Set(normalisedPanels(entry.spec).map((p) => p.operation))];
   return ops.map(labels.op).join(' + ');
 }
@@ -109,12 +113,17 @@ const mm = (m: number): number => Math.round(m * 1000);
 
 /**
  * The sill height a window's row prints, metres, or null. An entry configured from an IFC type (#448) starts with the kind's default
- * sill, which the model never stated, so it prints none until the user types one (900 included).
+ * sill, which the model never stated, so until the user types one (900 included) it prints the sill its elements are measured at, marked
+ * with ≈ as a measured size is; so does a type nobody configured. Windows of one type at different heights print each of them.
  */
-const sillOf = (e: ScheduleEntry): number | null => {
-  if (e.kind !== 'window' || !e.spec) return null;
-  if (!e.spec.id?.startsWith(typeEntryId(''))) return e.spec.sillHeight;
-  return typedSillOf(e.spec);
+const sillCell = (e: ScheduleEntry, varies: string): { text: string; raw: ExportCell } => {
+  if (e.kind !== 'window') return { text: '—', raw: null };
+  const typed = !e.spec ? null : e.spec.id?.startsWith(typeEntryId('')) ? typedSillOf(e.spec) : e.spec.sillHeight;
+  if (typed !== null) return { text: String(mm(typed)), raw: mm(typed) };
+  const sills = sillsOf(e.occurrences);
+  if (sills === 'varies') return { text: varies, raw: varies };
+  const listed = sills.map(mm).join(' / ');
+  return sills.length === 0 ? { text: '—', raw: null } : { text: `≈ ${listed}`, raw: sills.length === 1 ? mm(sills[0]) : listed };
 };
 
 /**
@@ -131,8 +140,8 @@ function rows(data: ScheduleData, labels: ScheduleLabels & { widthMm?: string; h
       label: labels.size, value: (e) => `${e.measuredWidth ? '≈ ' : ''}${mm(e.width)} × ${e.measuredHeight ? '≈ ' : ''}${mm(e.height)}`,
       heads: [labels.widthMm ?? 'Width (mm)', labels.heightMm ?? 'Height (mm)'], raw: (e) => [mm(e.width), mm(e.height)], num: true,
     }],
-    operation: () => [{ label: labels.operation, value: (e) => operationText(e, labels), raw: (e) => [e.spec || e.operations?.length ? operationText(e, labels) : null] }],
-    sill: () => [{ label: labels.sill, value: (e) => { const s = sillOf(e); return s === null ? '—' : String(mm(s)); }, raw: (e) => { const s = sillOf(e); return [s === null ? null : mm(s)]; }, num: true }],
+    operation: () => [{ label: labels.operation, value: (e) => operationText(e, labels), raw: (e) => [e.spec ? operationText(e, labels) : handsText(e.occurrences, labels)] }],
+    sill: () => [{ label: labels.sill, value: (e) => sillCell(e, labels.varies ?? 'varies').text, raw: (e) => [sillCell(e, labels.varies ?? 'varies').raw], num: true }],
     levels: () => data.levels.map((level) => ({ id: levelRowId(level), label: level, value: (e: ScheduleEntry) => String(e.counts[level] ?? ''), raw: (e: ScheduleEntry) => [e.counts[level] ?? null], num: true, sum: true })),
     total: () => [{ label: labels.total, value: (e) => String(e.total), strong: true, raw: (e) => [e.total], num: true, sum: true }],
     u: () => [{
