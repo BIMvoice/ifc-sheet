@@ -3,14 +3,22 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /**
- * Guard: the exported API surface of every published (non-private)
- * package in packages/* is snapshotted in scripts/api-surface.json.
+ * Guard: the exported API surface of every package in packages/* that is
+ * published, or that scripts/api-surface.json already names, is
+ * snapshotted in that file. Every package here is private, so "published"
+ * alone covered none of them: the check called all 89 entries gone and
+ * `--update` wrote an empty file. To add a private package, put its name
+ * in the file with an empty list and run `--update`. Left out on purpose:
+ * test helpers, and @bimvoice/ifcsheet, which has a list per area of its
+ * own (`src/index-exports.test.ts`).
+ *
  * An accidental export removal/rename used to ship silently — nothing
  * compared the built dist/*.d.ts surface against anything committed.
  *
  * Modes:
- *   node scripts/check-api-surface.mjs            # check (CI: node-tests job)
+ *   node scripts/check-api-surface.mjs            # check (CI: Script tests job)
  *   node scripts/check-api-surface.mjs --update   # rewrite the snapshot
+ *   --root <dir>                                  # another checkout (the test's fixture)
  *
  * Run via `pnpm check:api-surface` / `pnpm api-surface:update`.
  * Requires built declarations (`pnpm build`) — except @ifc-lite/wasm,
@@ -35,7 +43,8 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const rootFlag = process.argv.indexOf('--root');
+const ROOT = rootFlag > 0 ? resolve(process.argv[rootFlag + 1]) : join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(ROOT, 'scripts', 'api-surface.json');
 const UPDATE = process.argv.includes('--update');
 
@@ -65,17 +74,28 @@ function resolveDeclaration(pkgDir, key, target) {
   return existsSync(inferred) ? inferred : resolve(pkgDir, `${js[1]}.d.ts`);
 }
 
+/** The packages the snapshot names, private or not: "@ifc-lite/mcp/server" names @ifc-lite/mcp. */
+function namedPackages() {
+  if (!existsSync(SNAPSHOT_PATH)) return new Set();
+  return new Set(
+    Object.keys(JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf-8'))).map((key) =>
+      key.split('/').slice(0, key.startsWith('@') ? 2 : 1).join('/'),
+    ),
+  );
+}
+
 /** surface key ("@ifc-lite/mcp", "@ifc-lite/mcp/server") -> public .d.ts path */
 function collectEntryPoints() {
   const entries = new Map();
   const missing = [];
+  const named = namedPackages();
   const packagesDir = join(ROOT, 'packages');
   let packageCount = 0;
   for (const dir of readdirSync(packagesDir).sort()) {
     const pkgJsonPath = join(packagesDir, dir, 'package.json');
     if (!existsSync(pkgJsonPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'));
-    if (pkg.private === true) continue;
+    if (pkg.private === true && !named.has(pkg.name)) continue;
     packageCount += 1;
     const pkgDir = join(packagesDir, dir);
     // `exports` subpath map form; sugar forms (string / bare conditions)
@@ -206,7 +226,7 @@ function diffLists(before = [], after = []) {
 
 const { entries, missing, packageCount } = collectEntryPoints();
 if (missing.length > 0) {
-  console.error('❌ Published packages whose declaration entry is missing:\n');
+  console.error('❌ Packages whose declaration entry is missing:\n');
   for (const { name, entry } of missing) console.error(`   ${name}  (${entry})`);
   console.error('\nRun `pnpm build` first — the API surface is read from built d.ts files.');
   process.exit(1);
@@ -237,13 +257,13 @@ for (const pkgName of pkgNames) {
   if (!(pkgName in surface)) {
     dirty = true;
     console.error(
-      `\n${pkgName}: export surface no longer published (in snapshot, not in packages/* exports)`,
+      `\n${pkgName}: export surface gone (in snapshot, not in packages/* exports)`,
     );
     continue;
   }
   if (!(pkgName in snapshot)) {
     dirty = true;
-    console.error(`\n${pkgName}: new published export surface (not in snapshot)`);
+    console.error(`\n${pkgName}: new export surface (not in snapshot)`);
     for (const e of surface[pkgName]) console.error(`   + ${e}`);
     continue;
   }

@@ -94,13 +94,13 @@
 # Also run, directly, in the gates job (nothing to build): check-refwalk-guards
 # and check-csv-escaper-copies.
 # Run in the Script tests job, which builds the packages first: the doc code
-# samples, check:bim-globals and check:templates (#563 item 3).
+# samples, check:bim-globals and check:templates (#563 item 3), and
+# check:api-surface, which covers the packages its snapshot names.
 #
-# Deliberately left out: check-api-surface, the generated doc regions and the
-# package READMEs. This fork publishes no package (every one is private), so the
-# API snapshot is an empty object, the README check has nothing to check, and the
-# regenerated package table in docs/api/typescript.md would come out empty: each
-# needs a decision on what is published first. Also out of
+# Deliberately left out: the generated doc regions and the package READMEs. This
+# fork publishes no package (every one is private), so the README check has
+# nothing to check, and the regenerated package table in docs/api/typescript.md
+# would come out empty: each needs a decision on what is published first. Also out of
 # scope for now (follow-up): the other scripts/check-* gates and the
 # scripts/*.test.mjs files that the "Script tests" job leaves out (listed with
 # reasons above that job). Only check-module-size, check-test-wiring and
@@ -849,6 +849,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/generate-bim-globals.mjs --check
 
+      - name: The engine packages' exports match scripts/api-surface.json
+        if: ${{ !cancelled() }}
+        run: pnpm check:api-surface
+
       - name: Built-in script templates typecheck against it
         if: ${{ !cancelled() }}
         run: pnpm check:templates
@@ -874,6 +878,7 @@ jobs:
           q --test scripts/browser-metadata-readiness.test.mjs
           q --test scripts/build-rustdoc-index.test.mjs
           q --test scripts/check-agents-md-size.test.mjs
+          q --test scripts/check-api-surface.test.mjs
           q --test scripts/check-asset-usage.test.mjs
           q --test scripts/check-base-freshness.test.mjs
           q --test scripts/check-benchmark-regression.test.mjs
