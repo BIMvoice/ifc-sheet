@@ -75,8 +75,19 @@ export function goToFinding(f: FindingPlace, nav: FindingNav): boolean {
   if (viewId && draftId) {
     // An annotation whose element is gone has no element to zoom to: zoom to the annotation itself.
     if (f.box) requestFocus(viewId, [], f.box);
-    void whenInView(viewId, false).then((ok) => ok && useDraftingSession.setState({ selection: new Set([draftId]) }));
+    selectWhenInView(viewId, [draftId]);
   }
+  return true;
+}
+
+function selectWhenInView(viewId: string, ids: readonly string[]): void {
+  void whenInView(viewId, false).then((ok) => ok && useDraftingSession.setState({ selection: new Set(ids) }));
+}
+
+/** Opens the view and selects the annotations `ids` on it. False when there is nowhere to open it. */
+export function showAnnotations(viewId: string, ids: readonly string[], nav: FindingNav): boolean {
+  if (!nav.open({ viewId })) return false;
+  selectWhenInView(viewId, ids);
   return true;
 }
 

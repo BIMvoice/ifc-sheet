@@ -13,7 +13,7 @@ import { publishDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { annotateSet } from '@/annotate-set/annotate-set';
 import { useDrawingDemand, waitForDrawing } from '@/annotate-set/drawing-demand';
 import { setExtent } from '@/draft-set/body';
-import { clearDraftHistory, undoDrafts } from '@/drafting/draft-store';
+import { clearDraftHistory, newDraft, redoDrafts, undoDrafts } from '@/drafting/draft-store';
 import type { DraftEntity } from '@/drafting/types';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { startDrawingSet } from '@/project/drawing-set-actions';
@@ -25,6 +25,7 @@ import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-pla
 import { viewDrawing } from '@/test/view-drawing-harness';
 import { useWhatChanged } from './baseline.js';
 import { reloadModel } from './reload.js';
+import { renewDimensions } from './renew-dimensions.js';
 import { dimensionLines } from './say.js';
 
 /**
@@ -37,7 +38,7 @@ const dir = mkdtempSync(join(tmpdir(), 'renew-dimensions-'));
 const V2 = join(dir, 'fzk-v2.ifc');
 
 describe('automatic dimensions on a new version of the model', { skip: planModelMissing(FZK_HAUS) }, () => {
-  let before1: DraftEntity[], planId: string;
+  let before1: DraftEntity[], planId: string, fresh: string[];
   const figures = (drafts: readonly DraftEntity[]): string[] => drafts.flatMap((d) => (d.viewId === planId && d.shape.type === 'dimension' ? [Math.hypot(d.shape.b.x - d.shape.a.x, d.shape.b.y - d.shape.a.y).toFixed(2)] : [])).sort();
   const geometry = (): GeometryResult | null => [...useViewerStore.getState().models.values()][0].geometryResult;
   const publish = (): void => publishDrawingRuntime({ geometryResult: geometry(), sourceCoordinateInfo: undefined, generateDrawing: async () => {}, isRegenerating: false });
@@ -83,7 +84,7 @@ describe('automatic dimensions on a new version of the model', { skip: planModel
     const drafts = useProjectStore.getState().drafts;
     useProjectStore.setState({ drafts: drafts.filter((d) => typeof d.params.dimAll !== 'string') });
     await annotateSet({ choices: { plan: ['dimall'], elevation: [], section: [] }, mode: 'starting' });
-    const fresh = figures(useProjectStore.getState().drafts);
+    fresh = figures(useProjectStore.getState().drafts);
     useProjectStore.setState({ drafts });
     assert.deepEqual(now, fresh);
   });
@@ -95,13 +96,37 @@ describe('automatic dimensions on a new version of the model', { skip: planModel
     assert.match(dimensionLines(dimensions)[0], new RegExp(`^${dimensions.removed} automatic dimensions no longer matched the model; ${dimensions.added} measured on it now take their place, on: Erdgeschoss\\.$`));
   });
 
-  it('leaves the other dimensions as they were, and no undo step', () => {
+  it('leaves the other dimensions as they were', () => {
     const now = new Set(useProjectStore.getState().drafts.map((d) => d.id));
     assert.equal(before1.filter((d) => !now.has(d.id)).length, useWhatChanged.getState().result!.dimensions!.removed);
-    const dimensions = (): string[] => useProjectStore.getState().drafts.filter((d) => d.shape.type === 'dimension').map((d) => d.id);
-    const count = dimensions();
+  });
+
+  it('is taken back whole by one undo, after the one of the clouds', () => {
+    const dimensions = (): string[] => useProjectStore.getState().drafts.filter((d) => d.shape.type === 'dimension').map((d) => d.id).sort();
+    const after = dimensions();
     undoDrafts();
-    assert.deepEqual(dimensions(), count, 'undoing the run takes the clouds back, not the figures of the new version');
+    assert.deepEqual(dimensions(), after, 'the clouds went first');
+    undoDrafts();
+    assert.deepEqual(dimensions(), before1.filter((d) => d.shape.type === 'dimension').map((d) => d.id).sort());
+    redoDrafts();
+    redoDrafts();
+    assert.deepEqual(dimensions(), after);
+  });
+
+  it('measures every view again when nobody knows what changed, and counts the dimensions made by hand', async () => {
+    const now = useProjectStore.getState().drafts;
+    const byHand = newDraft(planId, '0', { type: 'dimension', variant: 'aligned', a: { x: 30, y: 0 }, b: { x: 33.5, y: 0 }, at: { x: 31, y: 1 }, height: 0.25 });
+    // One of the strings' own, its words typed over: it still measures its span, so that span is not drawn a second time.
+    const typed = before1.find((d) => d.viewId === planId && d.shape.type === 'dimension')!;
+    useProjectStore.setState({ drafts: [...before1.map((d) => (d === typed ? ({ ...d, shape: { ...d.shape, text: 'see detail' } } as DraftEntity) : d)), byHand] });
+    const result = await renewDimensions(null, []);
+    const ours = new Set([byHand.id, typed.id]);
+    const after = useProjectStore.getState().drafts;
+    useProjectStore.setState({ drafts: now });
+    assert.deepEqual(figures(after.filter((d) => d.id !== byHand.id)), fresh);
+    assert.ok([...ours].every((id) => after.some((d) => d.id === id)), 'what the person made stays');
+    assert.deepEqual(result.byHand, [{ viewId: planId, name: 'Erdgeschoss', ids: [typed.id, byHand.id] }]);
+    assert.match(dimensionLines(result).join(' '), /2 dimensions drawn, moved or typed over by hand were not checked against the new model, on: Erdgeschoss\./);
   });
 
   it('gives back the drawings it asked for', () => assert.deepEqual(useDrawingDemand.getState().counts, {}));

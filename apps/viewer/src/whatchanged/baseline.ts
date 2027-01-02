@@ -34,6 +34,10 @@ export interface WhatChangedResult {
 
 interface WhatChangedState {
   result: WhatChangedResult | null;
+  /** The dimensions of a project continued without a model state to compare with (`continue-earlier.ts`): there is no `result` then. */
+  continued: RenewedDimensions | null;
+  /** Dimensions are being measured again, and it takes a while (`renew-dimensions.ts`). */
+  measuring: boolean;
   running: boolean;
   /** The first thing the last run said: what it compared with, or why it did not. */
   message: string | null;
@@ -45,6 +49,6 @@ interface WhatChangedState {
   highlightShown: boolean;
 }
 
-export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, running: false, message: null, fresh: [], highlightGuids: new Set<string>(), highlightShown: true }));
+export const useWhatChanged = create<WhatChangedState>()(() => ({ result: null, continued: null, measuring: false, running: false, message: null, fresh: [], highlightGuids: new Set<string>(), highlightShown: true }));
 
-export const setResult = (result: WhatChangedResult | null): void => useWhatChanged.setState({ result });
+export const setResult = (result: WhatChangedResult | null): void => useWhatChanged.setState({ result, continued: null });

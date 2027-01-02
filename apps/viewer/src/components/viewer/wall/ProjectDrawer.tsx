@@ -27,6 +27,7 @@ import { exportProjectFile, importProjectFile, openProjectDocument, PROJECT_FILE
 import { projectDocument, useProjectStore } from '@/project/project-store';
 import { useProjectTitle } from '@/project/title-block-model';
 import { RecoveryOffer } from './RecoveryOffer';
+import { measureOnThisModel } from './measure-opened';
 import { stepInto } from './wall-nav';
 import { DrawerSections } from './drawer-sections/DrawerSections';
 import { action } from './drawer-sections/parts';
@@ -59,7 +60,7 @@ export function ProjectDrawer({ extent, onClose }: { extent: ModelExtent | null;
           <input ref={fileInput} type="file" accept={`${PROJECT_FILE_SUFFIX},application/json`} className="hidden" onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
-            if (file) void importProjectFile(file).then((doc) => openProjectDocument(doc, { dirty: false })).catch((err: unknown) => { console.warn('[ifcsheet] could not open the project file', err); toast.error(projectOpenErrorText(err, t)); });
+            if (file) void importProjectFile(file).then((doc) => { openProjectDocument(doc, { dirty: false }); return measureOnThisModel(); }).catch((err: unknown) => { console.warn('[ifcsheet] could not open the project file', err); toast.error(projectOpenErrorText(err, t)); });
           }} />
         </div>
         <div className="px-4"><RecoveryOffer /></div>

@@ -11,4 +11,14 @@ export const renewedDimensionsEn = {
     other: '{count} automatic dimensions no longer matched the model; {added} measured on it now take their place, on: {views}.',
   },
   'renewedDimensions.unread': 'The drawing of {views} did not come, so its dimensions were not checked against the new model. Run WHATCHANGED again when it shows.',
+  'renewedDimensions.byHand': {
+    one: '{count} dimension drawn, moved or typed over by hand was not checked against the new model, on: {views}.',
+    other: '{count} dimensions drawn, moved or typed over by hand were not checked against the new model, on: {views}.',
+  },
+  'renewedDimensions.noState': 'The project did not keep which model its dimensions were measured on; they were measured again on this one.',
+  'renewedDimensions.opened': 'The project was saved on another version of the model, so its dimensions were measured again.',
+  'renewedDimensions.failed': 'The dimensions could not be measured again on this model: {reason}',
+  'renewedDimensions.measuring': 'Measuring the dimensions…',
+  'renewedDimensions.show': 'Show in {view} ({count})',
+  'renewedDimensions.open': 'See which',
 } as const satisfies Record<string, TranslationValue>;
