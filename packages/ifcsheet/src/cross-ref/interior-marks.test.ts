@@ -9,7 +9,7 @@ import type { DraftEntity, Pt } from '../draft-types.js';
 import { crossReferenceMarks, viewsNamedOnPlan } from './plan.js';
 import { boxesOverlap, boxOfPoints, labelObstacleBoxes, obstacleBoxes, type CrossRefBox, type DrawnPlan } from './boxes.js';
 
-const plan = (id: string, elevation: number): ProjectView => ({ id, kind: 'plan', name: id, createdAt: 0, scale: 100, cutHeight: 1.2, level: { name: id, elevation } });
+const plan = (id: string, elevation: number): ProjectView => ({ id, kind: 'plan', name: id, createdAt: 0, scale: 100, cutHeight: 1.2, level: { name: id, elevation, storeyGlobalIds: [] } });
 
 /** The four walls of a room from (x0, y0) to (x1, y1) on the plan, as the app makes them (`interior-elevations.ts`): a plane 0.05 m inside the far wall, looking at the face. */
 function walls(room: string, x0: number, y0: number, x1: number, y1: number, floor = 0, top = 2.5): ProjectView[] {
