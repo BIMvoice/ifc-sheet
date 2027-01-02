@@ -30,7 +30,9 @@ import { readBoqArticles, boqPropertyNames, type BoqArticle } from './boq.js';
 import { boqMissing, computeBoq } from './boq-compute.js';
 import { readBoqElements, storeSource } from './boq-read.js';
 import { readinessOfModel } from './readiness-read.js';
-import type { FarElementFact, ReadinessFinding } from './readiness.js';
+import { structuralReadiness, type FarElementFact, type ReadinessFinding } from './readiness.js';
+import { storeWallBearing } from './discipline-store-facts.js';
+import { hasStructuralPlan } from './wall-bearing.js';
 import { readClassificationMappings, type ClassificationMapping } from './classification.js';
 import { readUnitsAndNumbers, type UnitsAndNumbers } from './units-and-numbers.js';
 import type { MeshData } from '@ifc-lite/geometry';
@@ -202,5 +204,7 @@ export function readinessWithProject(model: Omit<RuralScopeModel, 'storeys'> & {
   const misfits = project ? projectTitleBlockMisfits(project, model.dataStore) : [];
   // Against the simplified PAC's scope, for a project in that mode only (measuring the footprints reads the geometry).
   const rural = project?.pacMode === 'rural' ? ruralScopeOfModel({ ...model, storeys: model.storeys.filter(isStorey) }, project.urbanSettings) : undefined;
-  return readinessOfModel(model, checks, boq, misfits, rural);
+  // What the walls say of LoadBearing, for a project with a structural plan: it decides which of them the plan draws.
+  const structural = hasStructuralPlan(project?.views) ? structuralReadiness(storeWallBearing([model.dataStore])) : [];
+  return [...readinessOfModel(model, checks, boq, misfits, rural), ...structural];
 }

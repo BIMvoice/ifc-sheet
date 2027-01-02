@@ -54,7 +54,8 @@ describe.skipIf(missing !== null)('the discipline plans of FZK-Haus on their she
   for (const from of ['one model', 'joined'] as const) {
     it(`the structural plan draws the rafters and slabs, the roof plan the roof (${from})`, async () => {
       expect(await classesOn(undefined, from)).toEqual(expect.arrayContaining(['IfcMember', 'IfcWallStandardCase', 'IfcWindow']));
-      expect(await classesOn('structural', from)).toEqual(['IfcMember', 'IfcSlab']);
+      // The house states LoadBearing on no wall: its walls are drawn, where the plan used to leave them out without a word.
+      expect(await classesOn('structural', from)).toEqual(['IfcMember', 'IfcSlab', 'IfcWallStandardCase']);
       expect(await classesOn('roof', from)).toEqual(['IfcSlab']);
     }, 120_000);
   }

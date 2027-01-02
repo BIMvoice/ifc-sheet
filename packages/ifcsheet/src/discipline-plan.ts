@@ -109,14 +109,17 @@ export function rememberedFacts(read: (id: number) => DisciplineFacts | null): (
 /**
  * Whether `view` leaves an element out for its discipline, by the id `factsAt` knows it by; undefined for a view that is no discipline
  * plan. `levels` are the project's storeys. An element with no facts (an id of no model) is kept.
+ * `silentWallsBear`: whether no wall of the models is stated load-bearing, asked once a wall that says nothing comes up.
  */
-export function disciplineOmits(view: ProjectView | undefined, levels: readonly ProjectLevel[], factsAt: (id: number) => DisciplineFacts | null): ((entityId: number) => boolean) | undefined {
+export function disciplineOmits(view: ProjectView | undefined, levels: readonly ProjectLevel[], factsAt: (id: number) => DisciplineFacts | null, silentWallsBear?: () => boolean): ((entityId: number) => boolean) | undefined {
   if (view?.kind !== 'plan' || !view.discipline) return undefined;
   const { discipline } = view;
   const plan: PlanProjectView = view;
+  let silent: boolean | undefined;
   const model: DisciplineModel = {
     lowestStorey: levels.length ? Math.min(...levels.map((l) => l.elevation)) : null,
     planStorey: (resolvePlanLevel(plan, levels) ?? plan.level).elevation,
+    get silentWallsBear() { return (silent ??= silentWallsBear?.() ?? false); },
   };
   return (entityId) => {
     const facts = factsAt(entityId);
