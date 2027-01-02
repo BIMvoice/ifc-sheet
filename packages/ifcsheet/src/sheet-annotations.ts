@@ -45,6 +45,7 @@ import { label, readableAngle, textInk, tickStrokes, type Frame, type SheetRef, 
 import type { SheetLocale } from './units-and-numbers.js';
 import { annotationAtFactor, annotationFactor, viewportPaperUnit } from './viewport-annotation.js';
 import { viewportHiddenLayers } from './view-templates.js';
+import { namedView } from './cross-ref/named-view.js';
 import { withReferenceLayer } from './cross-ref/reference-layer.js';
 import { dxfMarkTag } from './dxf-mark.js';
 
@@ -189,7 +190,8 @@ export function viewportAnnotations(
     }
     tagged({ ...layerTags(layer, cadKindOf(shape)), ...dxfMarkTag(e) });
     for (let i = s0; i < out.strokes.length; i++) if (!out.strokes[i].ref) out.strokes[i] = { ...out.strokes[i], ref: ref() };
-    for (let i = t0; i < out.texts.length; i++) if (!out.texts[i].ref) out.texts[i] = { ...out.texts[i], ref: ref() };
+    const names = namedView(e);
+    for (let i = t0; i < out.texts.length; i++) if (!out.texts[i].ref) out.texts[i] = { ...out.texts[i], ref: { ...ref(), ...(names ? { names } : {}) } };
   }
   return out;
 }

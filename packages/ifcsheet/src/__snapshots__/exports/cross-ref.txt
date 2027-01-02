@@ -34,6 +34,7 @@ elevationMarkDrafts: value
 elevationMarkPlan: value
 markHeadReach: value
 markedElevation: value
+namedView: value
 obstacleBoxes: value
 placementOf: value
 referenceLabel: value

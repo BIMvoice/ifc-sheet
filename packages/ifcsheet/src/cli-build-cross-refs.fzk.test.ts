@@ -15,10 +15,10 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { EXIT, run } from './cli.js';
 import type { SheetGraphic } from './headless.js';
 
-const printed = vi.hoisted(() => ({ sheets: [] as SheetGraphic[] }));
+const printed = vi.hoisted(() => ({ sheets: [] as SheetGraphic[], pdf: new Uint8Array() }));
 vi.mock('./headless.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('./headless.js')>();
-  return { ...real, exportPdf: (sheets: SheetGraphic[], options?: Parameters<typeof real.exportPdf>[1]) => { printed.sheets = sheets; return real.exportPdf(sheets, options); } };
+  return { ...real, exportPdf: async (sheets: SheetGraphic[], options?: Parameters<typeof real.exportPdf>[1]) => { printed.sheets = sheets; return (printed.pdf = await real.exportPdf(sheets, options)); } };
 });
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -40,5 +40,9 @@ describe.skipIf(missing !== null)('the cross-reference marks of ifcsheet build (
     // Each is on the sheet that holds its elevation: the numbers the marks name are the sheets of the set.
     const numbers = new Set(printed.sheets.map((s) => s.number));
     for (const mark of marks) expect(numbers.has(mark.split(' / ')[1]!), mark).toBe(true);
+    // Every reference the set prints, the sections' too, is a link in the file.
+    const references = printed.sheets.flatMap((s) => s.texts.filter((t) => t.ref?.names));
+    expect(references.map((t) => t.text)).toEqual(expect.arrayContaining(marks));
+    expect(Buffer.from(printed.pdf).toString('latin1').match(/\/Subtype \/Link/g)).toHaveLength(references.length);
   }, 180_000);
 });

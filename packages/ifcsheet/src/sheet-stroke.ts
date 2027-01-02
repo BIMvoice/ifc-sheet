@@ -27,6 +27,8 @@ export interface SheetRef {
   /** Its shape type (`dimension`, `text`, `level`, ...). */
   kind: string;
   part?: 'line' | 'tick' | 'figure';
+  /** Of a mark's sheet reference ("1 / A-301"): the view it names (`namedView`). The PDF makes the text a link to that view's sheet. */
+  names?: string;
   /** A dimension figure moved off its line: the length of the leader that joins them, paper mm. */
   leaderMm?: number;
   /** With `leaderMm`: the paper mm from where the figure stands to its own place on its line. */
