@@ -20,7 +20,7 @@ import { propertyValueReader } from './colour-scheme-read.js';
 import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
 import { curtainPanelTest } from './curtain-panel.js';
 import type { DisciplineFacts } from './discipline-rule.js';
-import { storeFactsReader } from './discipline-store-facts.js';
+import { storeFactsReader, storeWallBearing } from './discipline-store-facts.js';
 import type { DxfSheetOptions } from './dxf-export-options.js';
 import { elementLayerKeyReader } from './dxf-element-name.js';
 import type { ProjectView } from './document.js';
@@ -72,6 +72,8 @@ export interface JoinedReads {
   isRoof: (mesh: MeshData) => boolean;
   /** What a discipline plan's rule reads of an element, in its own model. */
   factsOf(id: number): DisciplineFacts | null;
+  /** Whether no wall of any of the models is stated load-bearing. */
+  silentWallsBear(): boolean;
   /** Every model's plan symbols, keyed by joined id. */
   symbols(): Map<number, PlanSymbol>;
   /** The door and window symbols of `view`, of every model, by joined id; `buildingMeshes` are the joined building meshes the view is cut from. */
@@ -99,6 +101,7 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
   const indexes = stores.map((store) => containerIndexOf(store));
   const roofs: (ReadonlySet<number> | undefined)[] = [];
   const panels: ((id: number) => boolean)[] = [];
+  let silent: boolean | undefined;
   const facts = stores.map((store) => storeFactsReader(store));
   const properties = stores.map((store) => headlessPropertiesOf(store));
   const materials = stores.map((store) => headlessMaterialOf(store));
@@ -118,6 +121,7 @@ export function joinedReads(joined: Pick<JoinedModels, 'parts' | 'terrain'>, fra
     containers,
     isRoof: (mesh) => inPart(mesh.expressId, false, (part, index, home) => (roofs[index] ??= roofIdsOf(part.model.dataStore)).has(home)),
     factsOf: (id) => inPart<DisciplineFacts | null>(id, null, (_part, index, home) => facts[index](home)),
+    silentWallsBear: () => (silent ??= storeWallBearing(stores).bearing === 0),
     symbols() {
       const out = new Map<number, PlanSymbol>();
       for (const part of parts) {

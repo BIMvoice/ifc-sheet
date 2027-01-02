@@ -56,8 +56,8 @@ describe('describeReadiness', () => {
       expect(effect, f.kind).not.toMatch(/^ready\.|\{/);
     }
     expect(describeReadiness(all[3]).missing).toBe('4 of 10 elements have no material.');
-    // 36 model catalogue keys (the rural scope's and the title block's, ISO 7200's among them), and 20 of the ByggesaksBIM check (ten findings, each with its effect line).
-    expect(Object.keys(READINESS_EN)).toHaveLength(36 + 20);
+    // 40 model catalogue keys (what the walls say of LoadBearing, the rural scope's and the title block's, ISO 7200's among them), and 20 of the ByggesaksBIM check (ten findings, each with its effect line).
+    expect(Object.keys(READINESS_EN)).toHaveLength(40 + 20);
   });
 });
 

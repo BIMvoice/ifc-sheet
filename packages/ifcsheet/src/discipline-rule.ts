@@ -13,7 +13,9 @@
  * - Structural: IfcColumn, IfcBeam, IfcMember (not a mullion), IfcSlab,
  *   IfcFooting and IfcPile are drawn unless `Pset_*Common.LoadBearing` is
  *   FALSE on them; no property means drawn. IfcWall and IfcWallStandardCase
- *   are drawn only when LoadBearing is TRUE; no property means not drawn.
+ *   are drawn when LoadBearing is TRUE; no property means not drawn, unless
+ *   no wall of the models is stated TRUE: then nothing tells the bearing
+ *   ones apart, and every wall not stated FALSE is drawn.
  *   Only the plan's own storey: an element of another storey is left out
  *   (what a floor shows of the roof above is the roof plan's).
  * - Foundation: IfcFooting and IfcPile always; an IfcSlab that is a
@@ -52,6 +54,8 @@ export interface DisciplineModel {
   lowestStorey: number | null;
   /** Elevation of the storey the plan is of, metres. */
   planStorey: number | null;
+  /** No wall is stated load-bearing, so one that says nothing is drawn as if it were (`wall-bearing.ts`); absent: it is not. */
+  readonly silentWallsBear?: boolean;
 }
 
 /** A storey this far below ±0.00 or more is below ground (metres). */
@@ -96,7 +100,7 @@ const sameStorey = (a: number, b: number) => Math.abs(a - b) < GROUND_TOLERANCE_
 
 function structural(f: DisciplineFacts, model: DisciplineModel): boolean {
   if (f.storeyElevation !== null && model.planStorey !== null && !sameStorey(f.storeyElevation, model.planStorey)) return false;
-  if (isWall(f)) return f.loadBearing === true;
+  if (isWall(f)) return f.loadBearing ?? model.silentWallsBear === true;
   const base = framingBase(f.className);
   if (!base) return false;
   if (base === 'IFCMEMBER' && f.predefinedType === 'MULLION') return false;

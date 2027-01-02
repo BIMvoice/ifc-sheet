@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { cleanup, click, render } from '@/test/render.js';
-import { resetProject, useProjectStore } from '@/project/project-store';
+import { addProjectView, resetProject, useProjectStore } from '@/project/project-store';
+import { disciplineViewFor } from '@/project/discipline-views';
 import { useViewerStore } from '@/store';
 import { parseStep } from '@/test/properties-panel-harness.js';
 import type { ModelExtent } from '@/project/drawing-set';
@@ -63,6 +64,17 @@ describe('what the model lacks', () => {
     assert.match(text, /The joinery schedule shows a dash/);
     assert.match(text, /The material takeoff has no volume or area for them/);
     assert.doesNotMatch(text, /have no material/);
+  });
+
+  it('says why a structural plan draws no wall, once the set has one', async () => {
+    await openSample();
+    const root = render(<ProjectDrawer extent={HOUSE} onClose={() => {}} />);
+    openReadiness(root);
+    assert.doesNotMatch(root.textContent ?? '', /load-bearing/);
+    act(() => { addProjectView(disciplineViewFor('structural', { name: 'Ground', elevation: 0, storeyGlobalIds: [] }, [])); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    assert.match(root.textContent ?? '', /Walls: 4, every one stated not load-bearing/);
+    assert.match(root.textContent ?? '', /state TRUE on the bearing walls/);
   });
 
   it('is silent while no model is open', () => {

@@ -115,6 +115,7 @@ ViewRaster: type (type-only)
 ViewStyleInputs: type (type-only)
 ViewStyler: type (type-only)
 ViewTemplateKind: type (type-only)
+WallSource: type (type-only)
 WeightPair: type (type-only)
 assignDefaultTemplates: value
 atBelowGround: value
@@ -150,6 +151,7 @@ groundLevelY: value
 hasContainerFilter: value
 hasElementGraphics: value
 hasMergedLines: value
+hasStructuralPlan: value
 hiddenClassesOf: value
 hiddenElementIds: value
 hiddenLineElement: value
@@ -213,6 +215,7 @@ untemplatedGraphics: value
 viewOverrideRules: value
 viewStyler: value
 viewportHiddenLayers: value
+wallBearingOf: value
 withContours: value
 withCoveringsMark: value
 withModelContours: value

@@ -24,7 +24,7 @@ import { drawingShownBy } from '@/project/view-shown';
 import { MutablePropertyView } from '@ifc-lite/mutations';
 import { PropertyValueType } from '@ifc-lite/data';
 import { useViewerStore } from '@/store';
-import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { FZK_HAUS, loadPlanModel, planModelMissing, wallsStatedNotBearing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 import { labelAllCommand } from './commands/label';
 
 const NAME_LABEL: AnnotationType = { id: 'at-name', name: 'Element name', tool: 'label', label: { template: '{Name}', missing: 'question' } };
@@ -145,7 +145,14 @@ describe('the one-action commands on a discipline plan of FZK-Haus', { skip: pla
   it('DIMALL: a floor plan is dimensioned round its walls, a structural plan that draws no wall is not', async () => {
     // 56 round the walls and 10 in the rooms: 9 until a room's name could step aside for a dimension (`room-labels.ts`). There were none in the rooms while a dashed line kept every figure out of one.
     assert.equal((await dimAll(add(floorPlan))).length, 66);
+    const back = wallsStatedNotBearing(model);
     assert.equal((await dimAll(add(() => disciplineViewFor('structural', ground(), [])))).length, 0);
+    back();
+  });
+
+  it('DIMALL: a structural plan of the house as it is, whose walls do not say whether they bear, is dimensioned round them', async () => {
+    const overall = (await dimAll(add(() => disciplineViewFor('structural', ground(), [])))).filter((d) => d.overall);
+    assert.deepEqual(overall.map((d) => Math.round(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) * 100) / 100).sort((p, q) => p - q), [10, 10, 12, 12]);
   });
 
   it('DIMALL: a structural plan is dimensioned round the walls it draws and the gaps in them', async () => {

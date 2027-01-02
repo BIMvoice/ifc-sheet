@@ -33,7 +33,7 @@ import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
 import { disciplineOmits, drawingWithout, leftOutIds } from './discipline-plan.js';
 import type { DisciplineFacts } from './discipline-rule.js';
-import { storeFactsReader } from './discipline-store-facts.js';
+import { storeFactsReader, storeWallBearing } from './discipline-store-facts.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
 
 /** Where an elevation stands and which way it looks (`ELEVATION_PLANES` in the app's `project/view-plane.ts`). */
@@ -164,7 +164,7 @@ export async function generateViewDrawings(
   turn?: (done: number, total: number) => Promise<void> | void,
   site: readonly MeshData[] = [],
   /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers, the roofs and a discipline plan's facts read in each model, in place of `dataStore`'s. */
-  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null },
+  reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null; silentWallsBear?: () => boolean },
   /** Given each discipline plan as it was before its elements were left out: a sheet's slot is sized to that, as the app's is, and DIMALL reads the openings of its walls there. */
   onWhole?: (view: ProjectView, whole: Drawing2D) => void,
 ): Promise<Map<string, Drawing2D>> {
@@ -178,6 +178,8 @@ export async function generateViewDrawings(
   const containers = reads?.containers ?? (dataStore ? containerIndexOf(dataStore) : undefined);
   const isRoof = reads?.isRoof;
   const factsOf = reads?.factsOf ?? (dataStore ? storeFactsReader(dataStore) : () => null);
+  let silent: boolean | undefined;
+  const silentWallsBear = reads?.silentWallsBear ?? (() => (silent ??= storeWallBearing(dataStore ? [dataStore] : []).bearing === 0));
   const generator = new Drawing2DGenerator();
   await generator.initialize();
   try {
@@ -209,7 +211,7 @@ export async function generateViewDrawings(
         const cutFrom = grounded ? [...viewMeshes, ...viewTerrain] : viewSite.length > 0 ? inElementOrder([...viewMeshes, ...viewSite]) : viewMeshes;
         const outlineProvider = cut.outline && typeof meshOutline2dFn === 'function' ? createMeshOutlineProvider(meshOutline2dFn) : undefined;
         // A discipline plan draws only what its discipline keeps: the rest is cut too, so the plan keeps its place, but hides nothing.
-        const omits = disciplineOmits(view, levels, factsOf);
+        const omits = disciplineOmits(view, levels, factsOf, silentWallsBear);
         const cutDrawing = await generator.generate(cutFrom, config, {
           includeHiddenLines: cut.includeHiddenLines, includeProjection: cut.includeProjection, includeEdges: cut.includeEdges, mergeLines: cut.mergeLines,
           outlineProvider, seeThrough: leftOutIds(cutFrom, omits),

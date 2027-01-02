@@ -62,6 +62,16 @@ describe('structural plan', () => {
   });
 });
 
+describe('structural plan of a model whose walls do not say', () => {
+  const SILENT: DisciplineModel = { ...MODEL, silentWallsBear: true };
+  it('keeps a wall that says nothing when no wall is stated load-bearing, never one stated FALSE', () => {
+    assert.equal(keeps('structural', facts('IFCWALL', { loadBearing: null }), SILENT), true);
+    assert.equal(keeps('structural', facts('IFCWALL', { loadBearing: false }), SILENT), false);
+    assert.equal(keeps('structural', facts('IFCWALL', { loadBearing: null, storeyElevation: 3 }), SILENT), false, 'of the plan\'s own storey');
+    assert.equal(keeps('structural', facts('IFCCURTAINWALL'), SILENT), false);
+  });
+});
+
 describe('foundation plan', () => {
   it('keeps footings and piles, whatever the storey and the property', () => {
     for (const cls of ['IFCFOOTING', 'IFCPILE']) {

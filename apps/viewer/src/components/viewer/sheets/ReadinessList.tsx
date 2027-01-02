@@ -15,7 +15,7 @@ import { useMemo } from 'react';
 import { useTranslation } from '@/i18n';
 import { useNextTaskValue } from '@/hooks/useNextTaskValue';
 import { describeEffect, describeMissing } from '@/check/readiness-say';
-import { modelReadiness, type ModelFacts } from '@/check/readiness';
+import { modelReadiness, structuralReadiness, type ModelFacts } from '@/check/readiness';
 import { heldModelFacts } from '@/check/readiness-read';
 import { useViewerStore } from '@/store';
 import { permitPackOf, setIncludeFarElements, useProjectStore } from '@/project/project-store';
@@ -23,7 +23,8 @@ import { setByggesaksbim } from '@/project/byggesaksbim-setting';
 import { selectByGlobalId } from '@/check/byggesaksbim';
 import { useByggesaksbim } from './useByggesaksbim';
 import { subReportChecks } from '@/check/sub-report-check';
-import { boqMissing } from '@bimvoice/ifcsheet';
+import { boqMissing, hasStructuralPlan } from '@bimvoice/ifcsheet';
+import { loadedWallBearing } from '@/project/wall-bearing';
 import { ruralScopeOf } from '@bimvoice/ifcsheet/urban';
 import { useUrbanIndicators } from '../urban/useUrban';
 import { sheetTitleBlockMisfits } from '@/check/title-block-fit';
@@ -70,7 +71,8 @@ function useModelReadiness() {
   const rural = useProjectStore((s) => permitPackOf(s) === 'pacRural');
   const urban = useUrbanIndicators(rural);
   const scope = rural && urban ? ruralScopeOf(urban.result) : undefined;
-  const inputs = useMemo(() => ({ models, mutationVersion, schedules, catalogue, mapping, includeFar, levels, boqResult, misfits, scope }), [models, mutationVersion, schedules, catalogue, mapping, includeFar, levels, boqResult, misfits, scope?.levels, scope?.sd, scope?.sdAtLeast]);
+  const structural = models.size > 0 && hasStructuralPlan(views);
+  const inputs = useMemo(() => ({ structural, models, mutationVersion, schedules, catalogue, mapping, includeFar, levels, boqResult, misfits, scope }), [structural, models, mutationVersion, schedules, catalogue, mapping, includeFar, levels, boqResult, misfits, scope?.levels, scope?.sd, scope?.sdAtLeast]);
   // Read in a task of its own (#154): the facts walk every element and room of the model (about 50 to 60 ms on a large
   // one), and the model's arrival changes `models` in the same render that finishes the 3D and lays the set out, so
   // reading them there made one long task of it. A list that appears reads them at once. They are read once per state
@@ -82,7 +84,9 @@ function useModelReadiness() {
     if (settled.models.size === 0 && settled.misfits.length === 0) return null;
     const checks = subReportChecks(settled.schedules ?? []);
     const owners = checks.flatMap((c) => [...(c.duplicates.length > 0 ? [c.parent.id] : []), ...(c.gaps.length > 0 ? [c.parent.id] : [])]);
-    return { findings: modelReadiness(settled.models.size === 0 ? EMPTY_FACTS : heldModelFacts(), checks, boqMissing(settled.boqResult), settled.misfits, settled.scope), owners };
+    const findings = modelReadiness(settled.models.size === 0 ? EMPTY_FACTS : heldModelFacts(), checks, boqMissing(settled.boqResult), settled.misfits, settled.scope);
+    // What the structural plans draw of walls that do not say whether they bear.
+    return { findings: settled.structural ? [...findings, ...structuralReadiness(loadedWallBearing())] : findings, owners };
   }, [settled]);
 }
 

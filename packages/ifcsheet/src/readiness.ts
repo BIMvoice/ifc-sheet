@@ -48,7 +48,7 @@ export interface FarElementFact {
   distance: number;
 }
 
-export type ReadinessKind = 'noGeometry' | 'noStoreys' | 'noSpaces' | 'noMaterials' | 'noQuantities' | 'duplicateGlobalIds' | 'noStorey' | 'subReportDuplicates' | 'subReportGaps' | 'farElements' | 'estimatedAreas' | 'boqMissingQuantity' | 'ruralLevels' | 'ruralArea' | 'ruralAreaAtLeast' | 'titleBlockFit' | 'titleBlockMissing' | 'titleBlockLong' | ByggesaksbimKind;
+export type ReadinessKind = 'wallsBearingUnstated' | 'wallsNoneBearing' | 'noGeometry' | 'noStoreys' | 'noSpaces' | 'noMaterials' | 'noQuantities' | 'duplicateGlobalIds' | 'noStorey' | 'subReportDuplicates' | 'subReportGaps' | 'farElements' | 'estimatedAreas' | 'boqMissingQuantity' | 'ruralLevels' | 'ruralArea' | 'ruralAreaAtLeast' | 'titleBlockFit' | 'titleBlockMissing' | 'titleBlockLong' | ByggesaksbimKind;
 
 export interface ReadinessFinding {
   kind: ReadinessKind;
@@ -121,6 +121,21 @@ export function modelReadiness(f: ModelFacts, subReports: readonly SubReportChec
   return [...out, ...cut];
 }
 
+/** What the walls of the models drawn together say of LoadBearing (`wall-bearing.ts`). */
+export interface WallBearing {
+  walls: number;
+  /** Stated TRUE. */
+  bearing: number;
+  /** Stating nothing. */
+  silent: number;
+}
+
+/** What a structural plan is weaker for: no wall is stated load-bearing, so it draws every wall that says nothing, or, where all are stated FALSE, none. */
+export function structuralReadiness({ walls, bearing, silent }: WallBearing): ReadinessFinding[] {
+  if (walls === 0 || bearing > 0) return [];
+  return [silent > 0 ? finding('wallsBearingUnstated', { count: silent, total: walls }) : finding('wallsNoneBearing', { total: walls })];
+}
+
 /** What is outside Anexa 3's scope: more than P + M above ±0.00, a built gross area over 150 m² (said "at least" when it is a lower bound). A warning, never a block. */
 export function ruralReadiness(r: RuralScope): ReadinessFinding[] {
   const out: ReadinessFinding[] = [];
@@ -186,6 +201,10 @@ export const READINESS_EN = {
   'ready.boqMissingQuantity.effect': 'The bill of quantities leaves them out of those articles\' totals. They are not counted as zero: the articles\' quantities are short by what these elements hold.',
   'ready.estimatedAreas': 'Au includes {count} rooms whose area the model doesn\'t state; they are measured from geometry (≈ {area} m², {share} % of Au) and may be wrong under sloped ceilings: {list}.',
   'ready.estimatedAreas.effect': 'The room and area schedule and the urban sheet count them and mark them. State NetFloorArea (Qto_SpaceBaseQuantities) on these rooms and Au is exact.',
+  'ready.wallsBearingUnstated': 'No wall is stated load-bearing: {count} of {total} walls have no LoadBearing (Pset_WallCommon).',
+  'ready.wallsBearingUnstated.effect': 'The structural plans draw all of those walls, partitions too. State LoadBearing TRUE on the bearing walls and only they are drawn.',
+  'ready.wallsNoneBearing': 'Walls: {total}, every one stated not load-bearing (LoadBearing FALSE in Pset_WallCommon).',
+  'ready.wallsNoneBearing.effect': 'The structural plans draw no wall, and can come out empty. Many programs write FALSE when nothing was chosen: state TRUE on the bearing walls.',
   'ready.ruralLevels': 'The model has {count} levels above ground; the simplified PAC (Anexa 3) covers at most ground floor + attic.',
   'ready.ruralLevels.effect': 'The model is outside what the simplified PAC covers. The set is still made.',
   'ready.ruralArea': 'The model\'s built gross area (Sd) is {area} m²; the simplified PAC (Anexa 3) covers at most {max} m².',
@@ -228,6 +247,10 @@ export const READINESS_RO: Record<keyof typeof READINESS_EN, string> = {
   'ready.boqMissingQuantity.effect': 'Antemăsurătoarea le lasă în afara totalurilor acelor articole. Nu sunt numărate ca zero: cantitățile articolelor sunt mai mici cu cât dețin aceste elemente.',
   'ready.estimatedAreas': 'Au include {count} încăperi a căror arie nu este dată de model; sunt măsurate din geometrie (≈ {area} m², {share} % din Au) și pot fi greșite sub plafoane înclinate: {list}.',
   'ready.estimatedAreas.effect': 'Tabelul de încăperi și arii și foaia de indicatori urbanistici le numără și le marchează. Dați NetFloorArea (Qto_SpaceBaseQuantities) acestor încăperi și Au devine exactă.',
+  'ready.wallsBearingUnstated': 'Niciun perete nu este declarat portant: {count} din {total} nu au LoadBearing (Pset_WallCommon).',
+  'ready.wallsBearingUnstated.effect': 'Planurile de structură desenează toți acești pereți, inclusiv pe cei despărțitori. Puneți LoadBearing TRUE pe pereții portanți și se desenează doar ei.',
+  'ready.wallsNoneBearing': 'Pereți: {total}, toți declarați neportanți (LoadBearing FALSE în Pset_WallCommon).',
+  'ready.wallsNoneBearing.effect': 'Planurile de structură nu desenează niciun perete și pot ieși goale. Multe programe scriu FALSE când nu s-a ales nimic: puneți TRUE pe pereții portanți.',
   'ready.ruralLevels': 'Modelul are {count} niveluri deasupra terenului; PAC simplificat (Anexa 3) acoperă cel mult parter + mansardă.',
   'ready.ruralLevels.effect': 'Modelul depășește ce acoperă PAC simplificat. Setul se face oricum.',
   'ready.ruralArea': 'Suprafața construită desfășurată a modelului (Sd) este {area} m²; PAC simplificat (Anexa 3) acoperă cel mult {max} m².',
