@@ -17,6 +17,7 @@ import { generateDefaultSet, type DefaultSet } from './default-set.js';
 import type { ElevationProjectView, ProjectView, SectionProjectView, SheetViewport } from './document.js';
 import type { DraftEntity } from './draft-types.js';
 import { generateViewDrawings, openModel, type OpenedModel } from './headless.js';
+import { roomsOfCut } from './tagall/cut-rooms.js';
 import { viewportRoom } from './viewport-room.js';
 
 const FZK = fileURLToPath(new URL('../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
@@ -82,6 +83,20 @@ describe.skipIf(missing !== null)('a view of a part of the house, in the engine'
     expect(printed(again).some((t) => t.includes('2.70'))).toBe(true);
     // The same mark placed by hand prints.
     expect(printed(project.map((d) => ({ ...d, params: {} }))).some((t) => t.includes('3.70'))).toBe(true);
+  }, 240_000);
+
+  it('an interior elevation is tagged with its own room, not with the rooms the cut meets past its ends', async () => {
+    const whole = await draw(section);
+    const cut = roomsOfCut(whole.config.plane, whole, model.meshes, String);
+    expect(cut.length).toBeGreaterThan(1);
+    const xs = cut[0].ring.map((p) => p.x), ys = cut[0].ring.map((p) => p.y);
+    const wall = { min: { x: Math.min(...xs), y: Math.min(...ys) }, max: { x: Math.max(...xs), y: Math.max(...ys) } };
+    const view = { id: 'room', kind: 'elevation', name: 'Room', createdAt: 0, scale: 50, direction: 'north', interior: { room: 'r', plane: section.plane, crop: wall } } as unknown as ElevationProjectView;
+    const added = (await annotateSetHeadless({ model, set: { ...set, document: { ...set.document, views: [...set.document.views, view] } }, choices: ALL_CHOICES, viewIds: new Set([view.id]) })).all;
+    const tags = added.flatMap((d) => (d.viewId === view.id && d.shape.type === 'text' && d.shape.text.includes('m²') ? [d.shape] : []));
+    expect(tags).toHaveLength(1);
+    expect(tags[0].p.x).toBeGreaterThan(wall.min.x);
+    expect(tags[0].p.x).toBeLessThan(wall.max.x);
   }, 240_000);
 
   it('an interior elevation holds its wall and no more than a side wall past each end', async () => {

@@ -43,6 +43,7 @@ import { storeyFloorsOf } from '../plan-projection.js';
 import type { SheetAnnotations } from '../sheet-annotations.js';
 import { paperUnitFor, styledParamsIn, styleBookOf } from '../style-fit.js';
 import { drawingWith } from '../discipline-plan.js';
+import { taggedArea } from '../drawing-crop.js';
 import { disciplineReader } from '../discipline-store-facts.js';
 import { containerIndexOf, meshesOfView } from '../container-index.js';
 import { roomsOfCut } from '../tagall/cut-rooms.js';
@@ -228,6 +229,7 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
   };
   const acrossLinesOf = (c: ReadCall<HeadlessView, Drawing2D>) => [...dashedLinesOf(c.drawing), ...cutLinesOf(c)];
   const detailViewOf = (c: ReadCall<HeadlessView, Drawing2D>) => set.document.views.find((v) => v.id === c.view.id)?.detail;
+  const areaOf = (c: ReadCall<HeadlessView, Drawing2D>) => taggedArea(set.document.views.find((v) => v.id === c.view.id));
   // The height a point of a section or an elevation stands for, as a level mark reads it.
   const heightIn = (c: ReadCall<HeadlessView, Drawing2D>) => (p: { x: number; y: number }) => levelMarkAt(c.drawing.config.plane, p, model.coordinateInfo, set.levels);
   return {
@@ -259,8 +261,8 @@ export function readersOf(model: AnnotateModel, set: Pick<DefaultSet, 'document'
       const [mark, room] = tagAllTypes ? [tagAllTypes.mark, tagAllTypes.room] : TAGALL_TYPES;
       return {
         onPlan, elements, ...(onPlan ? { acrossLines: acrossLinesOf(c) } : { cutElements: drawn.filter((e) => e.cut), seenLines: seenLinesOf(c.drawing) }), targets, rooms, existing: c.placed, ...(onPlan ? {} : { setDrafts: [...existing, ...(c.addedBefore ?? [])] }), obstacles: onPlan ? obstaclesOf(c) : [], placement: { ...placement(c), locale: c.locale }, types: { mark, room },
-        // A detail tags only what its crop shows, as the app passes the view's own.
-        ...(detailViewOf(c) ? { crop: detailViewOf(c) } : {}),
+        // A detail and an interior elevation tag only what they show, as the app's do.
+        ...(areaOf(c) ? { crop: areaOf(c) } : {}),
         env: { read, ...measureOf(c.drawing).frame, styled: (viewId, shape, cur) => styledParamsIn(book, paperUnit(c), shape, cur), newId: c.newId },
         reader: { sectionLink: () => null, measure: measureOf(c.drawing) }, rectsOf: rectsOfView(c.drawing),
       };

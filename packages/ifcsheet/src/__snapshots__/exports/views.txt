@@ -211,6 +211,7 @@ rulesReadProperties: value
 setContainerShown: value
 shapesOffLines: value
 systemLabel: value
+taggedArea: value
 templateGraphicsOf: value
 templateKindOf: value
 templateOf: value
