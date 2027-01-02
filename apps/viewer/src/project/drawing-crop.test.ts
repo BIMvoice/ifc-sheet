@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Drawing2D, DrawingLine, DrawingPolygon } from '@ifc-lite/drawing-2d';
-import { cropDrawing } from './drawing-crop.js';
+import { drawingInArea } from '@bimvoice/ifcsheet';
 import { drawingAsViewShows } from './view-appearance.js';
 
 const line = (x0: number, y0: number, x1: number, y1: number): DrawingLine => ({
@@ -20,6 +20,7 @@ const drawing = (): Drawing2D => ({
   projectionPolygons: [],
   bounds: { min: { x: -5, y: -5 }, max: { x: 60, y: 60 } },
 } as unknown as Drawing2D);
+const cropDrawing = (d: Drawing2D, r: Drawing2D['bounds']) => drawingInArea(d, { kind: 'plan', detail: { of: 'p', ...r, number: 1 } });
 const R = { min: { x: 0, y: 0 }, max: { x: 10, y: 10 } };
 
 describe('a drawing cropped to an area', () => {

@@ -12,9 +12,7 @@
  */
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
-import { boundsKept, drawingWithGround, drawingWithoutFarOverhead, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
-import { cropDrawing } from './drawing-crop';
-import { interiorCropRect } from './interior-crop';
+import { boundsKept, drawingInArea, drawingWithGround, drawingWithoutFarOverhead, drawingWithoutLowerFloor, leftOutWithoutHidden, viewShowsHidden } from '@bimvoice/ifcsheet';
 import { outlineLines } from './elevation-outline';
 import type { InteriorElevation, ProjectView } from './types';
 
@@ -59,6 +57,5 @@ function withoutOverlays(source: Drawing2D, view: Shown): Drawing2D {
 export function drawingAsViewShows(drawing: Drawing2D, view: Shown): Drawing2D {
   const visible = withoutOverlays(drawing, view);
   const shown = view.omits ? { ...visible, bounds: boundsKept(visible, view.omits) ?? visible.bounds } : visible;
-  if (view.interior) return cropDrawing(shown, interiorCropRect(drawing, view.interior));
-  return view.detail ? cropDrawing(shown, { min: view.detail.min, max: view.detail.max }) : shown;
+  return drawingInArea(shown, view, drawing);
 }

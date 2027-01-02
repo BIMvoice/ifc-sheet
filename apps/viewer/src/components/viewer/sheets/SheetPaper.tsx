@@ -225,7 +225,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
         {overlays.length > whole.length + panes.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o) && o.fill === undefined)} transform={t} axis={axis} /> : null}
         {content.site ? <SiteOverlay site={content.site} transform={t} axis={axis} scale={vp.scale} /> : null}<ChangeHighlightOf drawing={vp.keyPlanOf === undefined ? drawing : null} transform={t} axis={axis} />
         {highlight ? <KeyPlanHighlight rect={highlight} /> : null}{(keyPlan ? [] : drafts.filter((e) => !printsPastCrop(view, e))).map(draftNode)}
-      </g>{keyPlan ? null : drafts.filter((e) => printsPastCrop(view, e)).map(draftNode) /* a detail's dimensions print past its crop */}
+      </g>{keyPlan ? null : drafts.filter((e) => printsPastCrop(view, e)).map(draftNode) /* a detail's dimensions and level marks print past its crop */}
       {whole.length ? <OverlayPaths overlays={whole} transform={t} axis={axis} /> : null}
       {marks ? <ViewportMarks shapes={marks} /> : null}
       {selected ? (

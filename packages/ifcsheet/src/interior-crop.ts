@@ -13,7 +13,7 @@
  */
 
 import type { Bounds2D, Drawing2D } from '@ifc-lite/drawing-2d';
-import type { InteriorElevation } from './types';
+import type { InteriorElevation } from './document.js';
 
 /** How close to the end of the wall a cut must start to be its side wall, metres. */
 const AT_END_M = 0.01;
