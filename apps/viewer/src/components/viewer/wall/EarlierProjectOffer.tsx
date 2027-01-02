@@ -13,6 +13,7 @@ import { useTranslation } from '@/i18n';
 import { formatLocaleDate } from '@/i18n/intlFormat';
 import { forgetEarlierProject, useEarlierProjectStore } from '@/project/earlier-project-store';
 import { continueEarlierProject, continueNotice } from '@/whatchanged/continue-earlier';
+import { setPanel } from './wall-nav';
 
 export function EarlierProjectOffer({ onContinued }: { onContinued?: () => void }) {
   const { t, locale } = useTranslation();
@@ -23,7 +24,10 @@ export function EarlierProjectOffer({ onContinued }: { onContinued?: () => void 
   const onContinue = () => {
     void continueEarlierProject()
       .then((outcome) => {
-        if (outcome) toast.success(continueNotice(outcome, project));
+        if (!outcome) return onContinued?.();
+        // The panel has the drawings with dimensions nobody checked, each with a button that shows them.
+        const unchecked = (outcome.dimensions?.byHand.length ?? 0) > 0;
+        toast.success(continueNotice(outcome, project), unchecked ? { label: t('renewedDimensions.open'), onClick: () => setPanel('changed') } : undefined);
         onContinued?.();
       })
       .catch((err: unknown) => {

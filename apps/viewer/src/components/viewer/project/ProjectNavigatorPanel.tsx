@@ -33,6 +33,7 @@ import {
   useProjectStore,
 } from '@/project/project-store';
 import { projectOpenErrorText } from '@/project/open-error';
+import { measureOnThisModel } from '../wall/measure-opened';
 import { exportProjectFile, importProjectFile, openProjectDocument, PROJECT_FILE_SUFFIX } from '@/project/project-file';
 import { activateDocumentTab, openProjectView, saveAxonometricView, saveLiveCameraAsView, saveLiveSectionAsView } from '@/project/open-view';
 import { resolvePlanLevel } from '@/project/view-defaults';
@@ -166,6 +167,7 @@ export function ProjectNavigatorPanel() {
       const doc = await importProjectFile(file);
       openProjectDocument(doc);
       toast.success(t('projectNavigator.imported', { name: doc.name }));
+      await measureOnThisModel();
     } catch (err) {
       toast.error(projectOpenErrorText(err, t));
     }

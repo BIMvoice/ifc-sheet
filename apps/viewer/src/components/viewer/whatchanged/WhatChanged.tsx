@@ -4,8 +4,9 @@
 
 /** The "What changed" entry in IfcSheet's top bar, and the panel it opens. */
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from '@/i18n';
+import { useWhatChanged } from '@/whatchanged/baseline';
 import { closeFrontPanel, setPanel, useWallNav } from '../wall/wall-nav';
 import { HEADER_PILL } from '../wall/wall-type';
 
@@ -17,9 +18,18 @@ export function WhatChanged() {
   const { t } = useTranslation();
   // One of the Wall's panels: opening it closes the others, and Esc closes it (#296).
   const open = useWallNav((s) => s.panel === 'changed');
+  const measuring = useWhatChanged((s) => s.measuring);
+  // The model the dimensions are measured on is kept from the first one on, so a newer version has something to be compared with.
+  useEffect(() => {
+    let stop: (() => void) | null = null, gone = false;
+    import('@/whatchanged/reference')
+      .then(({ watchForReference }) => { if (!gone) stop = watchForReference(); })
+      .catch((err: unknown) => console.warn('[whatchanged] the model the dimensions are measured on is not recorded', err));
+    return () => { gone = true; stop?.(); };
+  }, []);
   return (
     <>
-      <button type="button" aria-pressed={open} className={quiet} onClick={() => setPanel(open ? null : 'changed')}>{t('whatchanged.ui.open')}</button>
+      <button type="button" aria-pressed={open} className={quiet} onClick={() => setPanel(open ? null : 'changed')}>{t(measuring ? 'renewedDimensions.measuring' : 'whatchanged.ui.open')}</button>
       {open ? <Suspense fallback={null}><Panel onClose={closeFrontPanel} /></Suspense> : null}
     </>
   );

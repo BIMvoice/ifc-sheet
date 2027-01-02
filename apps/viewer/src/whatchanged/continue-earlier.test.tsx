@@ -122,6 +122,20 @@ describe('#922: a fresh tab offers the project of an earlier version of the mode
     assert.ok(localStorage.getItem(autosaveKey(loadedModels().refs)), 'the project goes on in the slot of v2');
   });
 
+  it('says which dimensions drawn by hand nobody checked, and the notice leads to them', async () => {
+    const before = await projectOnV1();
+    const plan = before.views.find((v) => v.kind === 'plan' && v.level.name === 'Level 0')!;
+    const dimension = newDraft(plan.id, '0', { type: 'dimension', variant: 'aligned', a: { x: 0, y: 0 }, b: { x: 3, y: 0 }, at: { x: 1, y: 1 }, height: 0.25 });
+    editDrafts({ add: [dimension] });
+    await autosaved();
+    await freshTabWithV2();
+    const outcome = await act(async () => continueEarlierProject());
+    assert.equal(outcome?.changed, null, 'no model state was kept to compare with');
+    assert.deepEqual(outcome?.dimensions?.byHand.map((v) => [v.viewId, v.ids]), [[plan.id, [dimension.id]]]);
+    assert.match(continueNotice(outcome!, 'House set'), /1 dimension drawn, moved or typed over by hand was not checked/);
+    assert.deepEqual(useWhatChanged.getState().continued, outcome?.dimensions, 'the panel has them too');
+  });
+
   it('Start new takes the offer away and leaves the earlier autosave intact', async () => {
     const before = await projectOnV1();
     await freshTabWithV2();

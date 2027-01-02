@@ -11,7 +11,7 @@
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { DefaultSet } from '../default-set.js';
 import { isDimAll } from '../dimall/apply.js';
-import { renewDimAll } from '../dimall/renew.js';
+import { asDimAllPlaced, renewDimAll } from '../dimall/renew.js';
 import type { DraftEntity } from '../draft-types.js';
 import { freshProjectId } from '../ids.js';
 import type { OpenedModel } from '../model.js';
@@ -25,11 +25,14 @@ export interface RenewedView {
   name: string;
   removed: number;
   added: number;
+  /** The dimensions on it that are the person's (drawn, moved or typed over by hand): nothing says whether they still match. */
+  byHand: number;
 }
 
 /** What a build says of a view measured again. */
 export const renewedNote = (v: RenewedView): string =>
-  `${v.name}: ${v.removed} automatic dimension${v.removed === 1 ? '' : 's'} no longer matched the model; ${v.added} measured on it now ${v.added === 1 ? 'takes' : 'take'} their place.`;
+  `${v.name}: ${v.removed} automatic dimension${v.removed === 1 ? '' : 's'} no longer matched the model; ${v.added} measured on it now ${v.added === 1 ? 'takes' : 'take'} their place.`
+  + (v.byHand > 0 ? ` ${v.byHand} dimension${v.byHand === 1 ? '' : 's'} drawn, moved or typed over by hand ${v.byHand === 1 ? 'was' : 'were'} not checked.` : '');
 
 /**
  * `annotations` with DIMALL's dimensions measured on `model` as it is now. `models` is how many models the project is drawn from: the
@@ -52,7 +55,7 @@ export async function withDimensionsOf(model: OpenedModel, set: Pick<DefaultSet,
     if (remove.length === 0) continue;
     for (const id of remove) gone.add(id);
     added.push(...add);
-    renewed.push({ name: view.name, removed: remove.length, added: add.length });
+    renewed.push({ name: view.name, removed: remove.length, added: add.length, byHand: annotations.drafts.filter((d) => d.viewId === view.id && d.shape.type === 'dimension' && !(isDimAll(d) && asDimAllPlaced(d))).length });
   }
   return renewed.length === 0 ? same : { annotations: { ...annotations, drafts: [...annotations.drafts.filter((d) => !gone.has(d.id)), ...added] }, renewed };
 }

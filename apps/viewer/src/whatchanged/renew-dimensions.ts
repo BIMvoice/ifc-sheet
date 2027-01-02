@@ -6,19 +6,22 @@
  * The dimensions "Annotate the set" and DIMALL placed are measured again on the new version of the model, in each view that shows a
  * change: one whose walls moved would go on printing the old figure. The rule is the engine's (`renewDimAll`), the one a build from
  * the command line uses; here it reads each view's own drawing, made from the new model. Derived from the model, as a tag's place is
- * (`follow.ts`): no undo step.
+ * (`follow.ts`), but one undo step takes all of it back. A dimension the person drew, moved or typed over is left alone, and listed: nobody else knows
+ * whether it still says what is there.
  */
 
-import { isDimAll, renewDimAll } from '@bimvoice/ifcsheet';
+import { asDimAllPlaced, isDimAll, renewDimAll } from '@bimvoice/ifcsheet';
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import { demandDrawings, waitForDrawing, type DrawingResult } from '@/annotate-set/drawing-demand';
 import { appReaders, type AnnotatableView } from '@/annotate-set/run-view';
-import { draftsOfView } from '@/drafting/draft-store';
+import { draftsOfView, openUndoSpan } from '@/drafting/draft-store';
+import { anchorsOf } from '@/drafting/dimension-anchor';
 import type { DraftEntity } from '@/drafting/types';
 import { getLocale } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
+import { useWhatChanged } from './baseline';
 import type { ModelChange } from './compare';
 import { changesInView, type ViewBand } from './visibility';
 
@@ -31,19 +34,49 @@ export interface RenewedDimensions {
   views: string[];
   /** Views whose drawing did not come, by name: their dimensions are as they were. */
   unread: string[];
+  /** The dimensions the person drew, moved or typed over that were not checked, view by view. */
+  byHand: HandDimensions[];
+}
+
+export interface HandDimensions {
+  viewId: string;
+  name: string;
+  /** The dimensions, by draft id. */
+  ids: string[];
 }
 
 /** Where the drawing of a view comes from: its generator, once it has drawn the model that is loaded now. */
 const drawnNow = (view: AnnotatableView): Promise<DrawingResult> => waitForDrawing(view.id, { ofLoadedModel: true });
 
-/** The views that carry automatic dimensions and show one of `changes`; one cut along no axis has no band, and is read whatever changed. */
-function touched(changes: readonly ModelChange[], bands: readonly ViewBand[]): AnnotatableView[] {
-  const { views, drafts } = useProjectStore.getState();
-  const dimensioned = new Set(drafts.filter(isDimAll).map((d) => d.viewId));
-  return views.filter((v): v is AnnotatableView => {
-    if ((v.kind !== 'plan' && v.kind !== 'elevation' && v.kind !== 'section') || !dimensioned.has(v.id)) return false;
+/** How long the measuring goes on before the top bar says so. */
+const SLOW_MS = 1_000;
+
+/** What changed in the model, or null when nobody knows: then every view may show a change. */
+export type KnownChanges = readonly ModelChange[] | null;
+
+/** The views that show one of `changes`; one cut along no axis has no band, and is read whatever changed. */
+function touched(changes: KnownChanges, bands: readonly ViewBand[]): AnnotatableView[] {
+  return useProjectStore.getState().views.filter((v): v is AnnotatableView => {
+    if (v.kind !== 'plan' && v.kind !== 'elevation' && v.kind !== 'section') return false;
     const own = bands.filter((b) => b.viewId === v.id);
-    return own.length === 0 || own.some((b) => changesInView(changes, b).length > 0);
+    return changes === null || own.length === 0 || own.some((b) => changesInView(changes, b).length > 0);
+  });
+}
+
+/**
+ * Whether nobody checked `d` against the new model: it is not one DIMALL placed, and it did not follow the elements it was snapped
+ * to (`follow-dimensions.ts`), having words of its own, an end on nothing, or no comparison to follow.
+ */
+function notChecked(d: DraftEntity, compared: boolean): boolean {
+  if (d.shape.type !== 'dimension' || (isDimAll(d) && asDimAllPlaced(d))) return false;
+  return !compared || !!d.shape.text || anchorsOf(d).length < 2;
+}
+
+function byHandOn(views: readonly AnnotatableView[], compared: boolean): HandDimensions[] {
+  const { drafts } = useProjectStore.getState();
+  return views.flatMap(({ id, name }) => {
+    const ids = drafts.filter((d) => d.viewId === id && notChecked(d, compared)).map((d) => d.id);
+    return ids.length > 0 ? [{ viewId: id, name, ids }] : [];
   });
 }
 
@@ -54,11 +87,17 @@ function renewed(view: AnnotatableView, drawing: Drawing2D): { remove: string[];
   return appReaders.inFrame ? appReaders.inFrame(view, drawing, plan) : plan();
 }
 
-export async function renewDimensions(changes: readonly ModelChange[], bands: readonly ViewBand[], drawingOf: (view: AnnotatableView) => Promise<DrawingResult> = drawnNow): Promise<RenewedDimensions> {
-  const result: RenewedDimensions = { removed: 0, added: 0, views: [], unread: [] };
-  if (changes.length === 0) return result;
-  const views = touched(changes, bands);
+/** `changes` are what the comparison found; null when there is no model state to compare with, and every view is measured. */
+export async function renewDimensions(changes: KnownChanges, bands: readonly ViewBand[], drawingOf: (view: AnnotatableView) => Promise<DrawingResult> = drawnNow): Promise<RenewedDimensions> {
+  const result: RenewedDimensions = { removed: 0, added: 0, views: [], unread: [], byHand: [] };
+  if (changes?.length === 0) return result;
+  const shown = touched(changes, bands);
+  result.byHand = byHandOn(shown, changes !== null);
+  const dimensioned = new Set(useProjectStore.getState().drafts.filter(isDimAll).map((d) => d.viewId));
+  const views = shown.filter((v) => dimensioned.has(v.id));
+  const span = openUndoSpan();
   const release = demandDrawings(views.map((v) => v.id));
+  const slow = setTimeout(() => useWhatChanged.setState({ measuring: true }), SLOW_MS);
   try {
     for (const [i, view] of views.entries()) {
       const { drawing, timedOutMs } = await drawingOf(view);
@@ -70,12 +109,15 @@ export async function renewDimensions(changes: readonly ModelChange[], bands: re
       const { remove, add } = renewed(view, drawing);
       if (remove.length === 0) continue;
       const gone = new Set(remove);
-      useProjectStore.setState((s) => ({ drafts: [...s.drafts.filter((d) => !gone.has(d.id)), ...add], dirty: true }));
+      span.run(() => useProjectStore.setState((s) => ({ drafts: [...s.drafts.filter((d) => !gone.has(d.id)), ...add], dirty: true })));
       result.removed += remove.length;
       result.added += add.length;
       result.views.push(view.name);
     }
   } finally {
+    span.close();
+    clearTimeout(slow);
+    useWhatChanged.setState({ measuring: false });
     release();
   }
   return result;

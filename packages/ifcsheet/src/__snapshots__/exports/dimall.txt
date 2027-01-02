@@ -23,6 +23,7 @@ RoomPlan: type (type-only)
 SectionLinkOf: type (type-only)
 SymbolPiece: type (type-only)
 ViewGridAxis: type (type-only)
+asDimAllPlaced: value
 detailInputsOf: value
 dimensionDrafts: value
 gridAxesOfModel: value
