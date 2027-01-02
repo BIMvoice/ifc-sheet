@@ -8,13 +8,15 @@
  * cladding, mullions and panes), one entry per model element. This is the source of
  * every point DIMALL measures to, and its limit: only what the plan's cut
  * plane passes through is there (a window above the cut height, or a wall
- * lower than it, is not).
+ * lower than it, is not). A wall the cut meets only in part, a gable under its
+ * roof, says how long it is.
  */
 
 import type { Drawing2D } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
 import type { Pt } from '../draft-types.js';
 import { drawingProjector, type DrawingPlane } from '../drawing-frame.js';
+import { longerThanCut } from './cut-short.js';
 import { elevationOpenings } from './elevation-openings.js';
 import type { PartKind, PlanPart } from './types.js';
 
@@ -38,7 +40,7 @@ function bodyOf(mesh: MeshData, plane: DrawingPlane): Pt[] {
   return out;
 }
 
-/** The walls, doors and windows the plan cuts, ordered by element id so the same drawing gives the same parts; a door or window carries its whole body when `meshes` are given. */
+/** The walls, doors and windows the plan cuts, ordered by element id so the same drawing gives the same parts; a door or window carries its whole body when `meshes` are given, and so does a wall that is longer than its cut. */
 export function planParts(drawing: Pick<Drawing2D, 'cutPolygons' | 'config'> & Partial<Pick<Drawing2D, 'projectionPolygons'>> | null | undefined, meshes: readonly MeshData[] = [], options: { detail?: boolean } = {}): PlanPart[] {
   const byId = new Map<number, PlanPart>();
   // A detail also reads the slabs and roofs the cut passes through, and the doors and windows an elevation shows (it cuts nothing).
@@ -56,10 +58,17 @@ export function planParts(drawing: Pick<Drawing2D, 'cutPolygons' | 'config'> & P
     for (const part of elevationOpenings(meshes, plane, new Set(byId.keys()))) byId.set(part.id, part);
   }
   if (plane) {
+    const walls = new Map<number, Pt[]>();
     for (const mesh of meshes) {
       const part = byId.get(mesh.expressId);
-      if (!part || part.kind === 'wall' || part.kind === 'filler' || (mesh.geometryClass ?? 0) === 2) continue;
-      (part.body ??= []).push(...bodyOf(mesh, { ...plane, customPlane: undefined }));
+      if (!part || part.kind === 'filler' || (mesh.geometryClass ?? 0) === 2 || (part.kind === 'wall' && plane.axis !== 'y')) continue;
+      const body = bodyOf(mesh, { ...plane, customPlane: undefined });
+      if (part.kind !== 'wall') (part.body ??= []).push(...body);
+      else walls.set(part.id, [...(walls.get(part.id) ?? []), ...body]);
+    }
+    for (const [id, body] of walls) {
+      const part = byId.get(id)!, whole = longerThanCut(part.rings, body);
+      if (whole) part.body = whole;
     }
   }
   return [...byId.values()].sort((a, b) => a.id - b.id);

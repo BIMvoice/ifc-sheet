@@ -110,4 +110,20 @@ describe('renewDimAll', () => {
   it('leaves a view that cuts no wall alone: there is nothing to measure against', () => {
     expect(renewDimAll(inputs([], first()))).toEqual({ remove: [], add: [] });
   });
+
+  it('measures an attic again that was dimensioned to where its roof cuts the gables off', () => {
+    const gable = (x: number, whole: boolean, n: number): PlanPart[] => [
+      { id: 900 + n, kind: 'wall', rings: [rect(x, 1.21, x + 0.3, 4.5), rect(x, 5.5, x + 0.3, 8.79)], ...(whole ? { body: rect(x, 0, x + 0.3, 10) } : {}) },
+      { id: 950 + n, kind: 'window', rings: [rect(x + 0.1, 4.5, x + 0.2, 5.5)] },
+    ];
+    const attic = (whole: boolean): DimAllInputs => ({ ...inputs([...gable(0, whole, 1), ...gable(11.7, whole, 2)], []), rooms: [] });
+    const old = planDimAll(attic(false)).add;
+    expect(old.map(length).sort()).toEqual(['1.00', '1.00', '3.29', '3.29', '3.29', '3.29', '7.58', '7.58']);
+    const { remove, add } = renewDimAll({ ...attic(true), placed: old });
+    const now = [...old.filter((d) => !remove.includes(d.id)), ...add];
+    expect(now.map(length).sort()).toEqual(['1.00', '1.00', '10.00', '10.00', '4.50', '4.50', '4.50', '4.50']);
+    expect(renewDimAll({ ...attic(true), placed: now })).toEqual({ remove: [], add: [] });
+    // The command run again adds what an attic had none of, the sides under the eaves, and repeats nothing.
+    expect(planDimAll({ ...attic(true), placed: now }).add.map(length)).toEqual(['12.00', '12.00']);
+  });
 });
