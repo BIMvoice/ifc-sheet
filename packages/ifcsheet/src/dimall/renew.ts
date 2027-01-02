@@ -13,10 +13,12 @@
 import { dimensionLayout } from '../dimension-figure.js';
 import type { AnnotationShape, DraftEntity, Pt } from '../draft-types.js';
 import { isDimAll } from './apply.js';
+import { cutOffAt } from './cut-short.js';
 import { planDimAll, type DimAllInputs } from './dimall.js';
 import { SAME_SPAN } from './done.js';
 import { figureBoxIn, type DraftReader } from './measure.js';
 import { pointInRing } from './outline.js';
+import { readPlan } from './read.js';
 import type { PlanPart } from './types.js';
 
 type Dimension = DraftEntity & { shape: Extract<AnnotationShape, { type: 'dimension' }> };
@@ -97,7 +99,10 @@ export function renewDimAll(inputs: DimAllInputs): DimAllRenewal {
   if (old.length === 0 || !inputs.parts.some((p) => p.kind === 'wall')) return none;
   const heights = !!(inputs.section || inputs.detail);
   const spans = new Map(old.map((d) => [d, spanOf(d)]));
-  const off = old.filter((d) => { const s = spans.get(d)!; return !onEdge(inputs.parts, s, s.u0, heights) || !onEdge(inputs.parts, s, s.u1, heights); });
+  // Nor is the end of a cut that the wall goes on past (a gable under its roof) what an outer string measures to.
+  const ends = heights ? [] : cutOffAt(inputs.parts, readPlan(inputs.parts).angle);
+  const atCut = (d: Dimension, s: Span) => !isRoom(keyOf(d)) && ends.some((p) => Math.abs(dot(p, s.across) - s.face) <= NEAR && (same(dot(p, s.along), s.u0) || same(dot(p, s.along), s.u1)));
+  const off = old.filter((d) => { const s = spans.get(d)!; return !onEdge(inputs.parts, s, s.u0, heights) || !onEdge(inputs.parts, s, s.u1, heights) || atCut(d, s); });
   // One that still reads right, in a room whose wall has come to stand on it, is placed again too.
   const covered = new Set(heights ? [] : old.filter((d) => underWall(inputs.parts, d, inputs.reader)));
   if (off.length === 0 && covered.size === 0) return none;

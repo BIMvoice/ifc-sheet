@@ -66,7 +66,13 @@ describe('DIMALL on the FZK-Haus (#632)', { skip: missing }, () => {
       const got = widthOf(plan, name);
       assert.ok(got.length > 0 && got.every((v) => Math.abs(v - 1) <= MM), `${name}: ${got.join()}`);
     }
-    const overall = plan.strings.filter((s) => s.kind === 'overall').map((s) => spans(s)[0]);
-    assert.ok(overall.length === 2 && overall.every((v) => Math.abs(v - 7.5751) <= MM), overall.join());
+  });
+
+  // The plan cuts the gables at 1.20, where the roof has come down to 7.58 between its two sides: the house is 10.00 deep there too.
+  it('reads 12.00 and 10.00 round the attic, though the cut meets the gables under the roof', async () => {
+    const plan = await planOf('Dachgeschoss');
+    const overall = plan.strings.filter((s) => s.kind === 'overall').map((s) => spans(s)[0]).sort((a, b) => a - b);
+    assert.equal(overall.length, 4, overall.join());
+    [10, 10, 12, 12].forEach((want, i) => assert.ok(Math.abs(overall[i] - want) <= MM, overall.join()));
   });
 });

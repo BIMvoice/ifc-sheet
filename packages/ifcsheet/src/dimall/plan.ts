@@ -19,6 +19,7 @@
 import type { Pt } from '../draft-types.js';
 import { breakEdges, contentOf, facadeEnds, facadesOf, inFacade, type Facade, type FacadeContent } from './facades.js';
 import { COATED, splitCoats } from './coats.js';
+import { shortCuts, sidesBetween, wholeFacade } from './cut-short.js';
 import { closingBoxes, closingTolerance, filledGaps } from './close.js';
 import { freeLine, repeats, type Lane } from './lanes.js';
 import { linesAhead, pastLines } from './past-lines.js';
@@ -74,7 +75,8 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
   // What the view carries, in the frame of the walls: a string never stands over a tag or a note.
   const clear = (settings.clear ?? []).map((r) => boxOf([{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }].map((p) => rotate(p, -angle))));
   const seen = (settings.lines ?? []).map((l) => ({ a: rotate(l.a, -angle), b: rotate(l.b, -angle) }));
-  const facades: { f: Facade; c: FacadeContent; base: number; strings: PlannedString[]; blocked: boolean }[] = [];
+  const cuts = shortCuts(parts, angle);
+  const facades: { f: Facade; c: FacadeContent | null; base: number; strings: PlannedString[]; blocked: boolean }[] = [];
   let skipped = 0, dropped = 0;
   for (const run of loops.flatMap((m) => facadesOf(m).map((f) => ({ ...f, mass: m })))) {
     if (loops.length > 1 && facesAnotherMass(run, run.mass, loops)) {
@@ -88,7 +90,7 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
       else skipped++;
       continue;
     }
-    const f: Facade = { ...run, ...ends };
+    const f = wholeFacade({ ...run, ...ends }, cuts);
     const c = contentOf(f, bare, bridged, coats);
     for (const o of inexact) if (Math.abs(inFacade(f, o.box).d1 - f.D) <= 0.03 && contentOf(f, bare, [{ ...o, exact: true }], coats).openings.length > 0) leftOut.add(o.part.id);
     if (c.openings.length === 0 && c.crossFaces.length === 0) {
@@ -107,6 +109,8 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
     }
     facades.push({ f, c, base, strings: [], blocked });
   }
+  // The sides between two walls cut short under a roof: nothing of them is cut, and only their whole length is known.
+  for (const f of sidesBetween(cuts)) if (!facades.some((o) => o.f.n.x === f.n.x && o.f.n.y === f.n.y && o.f.D >= f.D - SAME)) facades.push({ f, c: null, base: first, strings: [], blocked: false });
   // The facades of a side are placed from the one whose strings start furthest in, so a recess has its strings inside those of the front it opens in. One whose strings are sent far out, over tags away from its face, comes after those that stand where they belong.
   const maxPush = MAX_PUSH_MM * settings.paperUnit;
   const sentOut = (o: { base: number }) => (o.base > first + maxPush ? 1 : 0);
@@ -120,9 +124,9 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
     const recesses = !!f.breaks && facades.some((o) => o.f.n.x === f.n.x && o.f.n.y === f.n.y && o.f.D > f.D + SAME && o.f.s0 <= f.s0 && o.f.s1 >= f.s1);
     const corners = recesses ? breakEdges(f, wallBoxes) : [];
     // The bare face of a wall behind the coat a recess ends at is not a second corner.
-    const faces = c.crossFaces.filter((s) => !corners.some((e) => Math.abs(e - s) <= COATED));
-    const sets: [StringKind, number[]][] = [['inner', [f.s0, f.s1, ...c.endFaces, ...faces, ...c.openings, ...corners]]];
-    if (c.crossAxes.length && !recesses) sets.push(['middle', [f.s0, f.s1, ...c.crossAxes]]);
+    const faces = (c?.crossFaces ?? []).filter((s) => !corners.some((e) => Math.abs(e - s) <= COATED));
+    const sets: [StringKind, number[]][] = c ? [['inner', [f.s0, f.s1, ...c.endFaces, ...faces, ...c.openings, ...corners]]] : [];
+    if (c?.crossAxes.length && !recesses) sets.push(['middle', [f.s0, f.s1, ...c.crossAxes]]);
     if (!recesses) sets.push(['overall', [f.s0, f.s1]]);
     let inside = -Infinity;
     const ahead = linesAhead(seen, f, first + maxPush);
@@ -153,7 +157,7 @@ export function planDimensions(parts: readonly PlanPart[], settings: DimensionSe
         offset = clearFrom(line - f.D);
       }
       // A span between the two edges of a door or window measures that element.
-      const measures = along.slice(1).map((s1, k) => (kind === 'inner' ? c.openingParts.find((o) => Math.abs(o.s0 - along[k]) <= SAME && Math.abs(o.s1 - s1) <= SAME)?.id ?? null : null));
+      const measures = along.slice(1).map((s1, k) => (kind === 'inner' ? c?.openingParts.find((o) => Math.abs(o.s0 - along[k]) <= SAME && Math.abs(o.s1 - s1) <= SAME)?.id ?? null : null));
       // A repeat of a string beside it says nothing more; one that measures a door or window is that element's own.
       if (alone !== null && offset !== null && measures.every((id) => id === null) && repeats(taken, along, f.D + alone, f.D + offset, step)) return;
       if (offset === null || through(offset, [1])) {

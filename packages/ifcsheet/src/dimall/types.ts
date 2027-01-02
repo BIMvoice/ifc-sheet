@@ -19,7 +19,7 @@ export interface PlanPart {
   id: number;
   kind: PartKind;
   rings: Pt[][];
-  /** A door's or window's whole body seen from above, drawing space, when the model's mesh is at hand: what the plan's cut misses of a round or shaped window. */
+  /** A door's or window's whole body seen from above, drawing space, when the model's mesh is at hand: what the plan's cut misses of a round or shaped window. A wall's four corners, when it is longer than its cut (`cut-short.ts`). */
   body?: Pt[];
 }
 
