@@ -46,6 +46,8 @@ export interface DisciplineFacts {
   /** Upper-case class and PredefinedType of the element whose opening it fills (a window in a roof), '' for none. */
   hostClass: string;
   hostPredefinedType: string;
+  /** For a part of a wall or slab: what its own id lacks to its host's, the same in a joined set of models. Absent for any other element. */
+  hostOffset?: number;
 }
 
 /** The model as the filter sees it. */

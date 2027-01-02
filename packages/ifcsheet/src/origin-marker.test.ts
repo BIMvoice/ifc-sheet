@@ -23,7 +23,7 @@ const PLANTER = 67;
 
 describe('isOriginMarker', () => {
   it('takes the proxies the models we hold mark their zero point with', () => {
-    for (const name of ['ROOT nulpunt', '00_EAU_nulpunt marker EAU', 'Projektnullpunkt_LSBG:Projektnullpunkt_LSBG:3602633']) {
+    for (const name of ['ROOT nulpunt', '00_EAU_nulpunt marker EAU', 'Projektnullpunkt_LSBG:Projektnullpunkt_LSBG:3602633', 'origin', 'Origin', 'geo-reference']) {
       expect(isOriginMarker('IfcBuildingElementProxy', name)).toBe(true);
       expect(isOriginMarker('IFCBUILDINGELEMENTPROXY', name)).toBe(true);
     }
@@ -32,6 +32,9 @@ describe('isOriginMarker', () => {
   it('leaves a proxy named otherwise, another class named so, and an element with no name', () => {
     expect(isOriginMarker('IfcBuildingElementProxy', 'Planter')).toBe(false);
     expect(isOriginMarker('IfcColumn', 'nulpunt')).toBe(false);
+    expect(isOriginMarker('IfcColumn', 'origin')).toBe(false);
+    // The English words are a marker's only as the whole name.
+    for (const name of ['Original door', 'origin of supply', 'Georeferenced bench']) expect(isOriginMarker('IfcBuildingElementProxy', name)).toBe(false);
     expect(isOriginMarker('IfcBuildingElementProxy', null)).toBe(false);
   });
 });

@@ -47,7 +47,8 @@ export const DISCIPLINES: Record<DisciplineId, DisciplinePreset> = {
   structural: {
     cutHeight: DEFAULT_PLAN_CUT_HEIGHT_M,
     viewDepth: DEFAULT_PLAN_CUT_HEIGHT_M,
-    presetId: 'preset-structural',
+    // Black, as the other plans print: the coloured structural preset stays a choice in the view's graphics.
+    presetId: 'preset-monochrome',
     categories: {
       walls: { lineWeight: 'heavy' }, columns: { lineWeight: 'heavy' }, beams: { lineWeight: 'heavy' },
       slabs: { lineWeight: 'medium' }, other: { lineWeight: 'heavy' }, coverings: { lineWeight: 'heavy' }, foundation: { lineWeight: 'heavy' },

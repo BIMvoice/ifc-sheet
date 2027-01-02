@@ -4,6 +4,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { viewStyler } from '@bimvoice/ifcsheet';
 import {
   DISCIPLINES, DISCIPLINE_IDS, defaultDisciplineLevel, disciplineKeeps, disciplineViewFor,
   type DisciplineId, type DisciplineModel, type ElementFacts,
@@ -137,6 +138,15 @@ describe('the starters', () => {
     { name: 'Ground', elevation: 0, storeyGlobalIds: ['G'] },
     { name: 'Basement', elevation: -3, storeyGlobalIds: ['B'] },
   ];
+
+  it('print in black: no starter draws a cut line, a seen line or a hatch in a colour', () => {
+    for (const id of DISCIPLINE_IDS) {
+      const styler = viewStyler({ graphics: disciplineViewFor(id, levels[1], []).graphics });
+      for (const ifcType of ['IfcWall', 'IfcSlab', 'IfcBeam', 'IfcColumn', 'IfcFooting', 'IfcRoof']) {
+        assert.equal(styler.face({ entityId: 1, ifcType }).stroke, '#000000', `${id}: ${ifcType}`);
+      }
+    }
+  });
 
   it('are plans with a discipline, a cut, a depth and their own graphics, built on the view\'s settings', () => {
     for (const id of DISCIPLINE_IDS) {

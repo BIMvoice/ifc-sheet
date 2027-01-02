@@ -28,6 +28,7 @@ import { squareAcross, viewTurn, type SquareFrame } from './plan-orientation.js'
 import { facadeLength } from './square-elevation.js';
 import { groundedViewExtent, type GroundReach } from './ground-frame.js';
 import { GROUND_OVERHANG_M } from './ground.js';
+import { groupSheetName, regroupedName } from './group-sheet-name.js';
 import { GAP_MM, PLAN_MARK_ROOM_MM, TITLE_ROOM_MM, arrangementOf, fitsScale, rowFit, titleRoomOf } from './row-fit.js';
 import { SMALL_MODEL_SCALES, isSmallModel } from './small-model.js';
 import { titleRowWidth } from './view-title.js';
@@ -328,7 +329,6 @@ export function groupOfView(view: ProjectView): SetGroup | null {
   return null;
 }
 
-const GROUP_NAMES: Record<SetGroup, EngineNameKey> = { plans: 'names.sheet.plans', elevations: 'names.sheet.elevations', sections: 'names.sheet.sections', interiors: 'names.sheet.interiors', schedules: 'names.sheet.schedules' };
 /** Drawings a set sheet holds before a new one is started. */
 export const PER_SHEET = 2;
 
@@ -355,13 +355,13 @@ export function withViewHung(
   const last = inGroup.at(-1);
   if (last && (last.viewports?.length ?? 0) < PER_SHEET) {
     const members = [...(last.viewports ?? []).flatMap((vp) => views.find((v) => v.id === vp.viewId) ?? []), view];
-    return { sheets: sheets.map((s) => (s.id === last.id ? layOut(s, members) : s)), sheetId: last.id };
+    return { sheets: sheets.map((s) => (s.id === last.id ? { ...layOut(s, members), name: regroupedName(s, group, members.slice(0, -1), members) } : s)), sheetId: last.id };
   }
   // The new sheet starts from its series' template, else is made like the group's last sheet, else on the smallest paper that suits it.
   const start = templates[group] ? startOf(templates[group], SET_PAPER)
     : last ? { paper: last.paper ?? SET_PAPER, orientation: last.orientation ?? 'landscape', ...(last.frame ? { frame: last.frame } : {}), ...(last.templateId ? { templateId: last.templateId } : {}) }
       : startOf(undefined, choosePaper([[viewExtent(view, extent)]]).paper);
-  const sheet = layOut({ id: freshProjectId('sheet'), number: nextNumber(sheets, group, scheme), series: group, name: nameOf(GROUP_NAMES[group]), createdAt: now, ...start }, [view]);
+  const sheet = layOut({ id: freshProjectId('sheet'), number: nextNumber(sheets, group, scheme), series: group, name: groupSheetName(group, [view]), createdAt: now, ...start }, [view]);
   return { sheets: [...sheets, sheet], sheetId: sheet.id };
 }
 

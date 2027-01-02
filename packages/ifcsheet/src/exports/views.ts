@@ -43,6 +43,7 @@ export {
 } from '../container-filter.js';
 export { containerHiddenMeshIds, containerIndexOf, meshesOfView, type ContainerIndex } from '../container-index.js';
 // What a structural, foundation or roof plan draws: the one rule, and the one walk that reads what it asks of an element, for the app and the engine
+export { emptyDiscipline, emptyDisciplineWhy, type EmptyDiscipline } from '../empty-discipline.js';
 export { disciplineKeeps, type DisciplineFacts, type DisciplineModel } from '../discipline-rule.js';
 export { boundsKept, disciplineDrawn, disciplineMeasured, disciplineOmits, drawingWith, type DrawsElement, factsOf, hostOfFilling, leftOutIds, loadBearingOf, readDisciplineFacts, rememberedFacts, type FactsSource } from '../discipline-plan.js';
 export { hasStructuralPlan, wallBearingOf, type WallSource } from '../wall-bearing.js';

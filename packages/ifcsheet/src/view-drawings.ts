@@ -32,6 +32,7 @@ import type { IfcDataStore } from '@ifc-lite/parser';
 import { turnDrawing, turnedPlane, viewTurn } from './plan-orientation.js';
 import { roofTest } from './roof-overhead.js';
 import { disciplineOmits, drawingWithout, leftOutIds } from './discipline-plan.js';
+import { emptyDiscipline, type EmptyDiscipline } from './empty-discipline.js';
 import type { DisciplineFacts } from './discipline-rule.js';
 import { storeFactsReader, storeWallBearing } from './discipline-store-facts.js';
 import { drawingWithOverheadRoof } from './roof-framing.js';
@@ -156,7 +157,7 @@ export function siteMeshesOf(meshes: readonly MeshData[] | undefined): MeshData[
 export async function generateViewDrawings(
   views: readonly ProjectView[], meshes: MeshData[], levels: readonly ProjectLevel[], extent: ModelExtent,
   onError: (view: ProjectView, error: unknown) => void = () => {},
-  onEmpty: (view: ProjectView) => void = () => {},
+  onEmpty: (view: ProjectView, why: EmptyDiscipline | null) => void = () => {},
   floors: readonly number[] | null = null,
   terrain: readonly MeshData[] = [],
   dataStore: IfcDataStore | null = null,
@@ -231,7 +232,7 @@ export async function generateViewDrawings(
         // What the discipline leaves out is taken from the finished plan, as the app takes it (`viewOmits`).
         if (omits) onWhole?.(view, whole);
         const drawing = omits ? drawingWithout(whole, omits) : whole;
-        if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
+        if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view, emptyDiscipline(view, levels, cutFrom.map((m) => m.expressId), factsOf, silentWallsBear));
         out.set(view.id, drawing);
       } catch (err) {
         onError(view, err);
