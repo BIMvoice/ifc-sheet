@@ -17,6 +17,8 @@ import type { EntityStyleOf } from '@/project/model-styles';
 export interface ViewportContent {
   view: ProjectView | undefined;
   drawing: Drawing2D | null;
+  /** What the model's own linework is cropped to, drawing metres, when it reaches past the room the layout made for the plan (`model-room.ts`). */
+  room?: Pick<Drawing2D['bounds'], 'min' | 'max'>;
   drafts: DraftEntity[];
   /** The drawing's number on this sheet, printed in its title. */
   drawingNumber?: string;

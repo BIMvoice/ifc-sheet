@@ -4,7 +4,7 @@
 
 /**
  * The words the joinery schedule (door, window, all) is printed with (#581), English and Romanian, under the keys of the app's
- * catalogues (`schedule.row.*`, `joineryRow.varies`, `joinery.op.*`). The app says them through its own translation, `ifcsheet build`
+ * catalogues (`schedule.row.*`, `joineryRow.varies`, `joinery.op.*`, `joinery.hand.*`). The app says them through its own translation, `ifcsheet build`
  * through `joinerySayFor`; a test in the app compares the two, so a sheet and its PDF cannot word the table differently.
  * `joineryLabelsOf` builds the labels for both. Imports no parser, so a catalogue may load it.
  */
@@ -23,6 +23,10 @@ export const JOINERY_WORDS_EN = {
   'schedule.row.uValue': 'U (W/m²K)',
   'schedule.row.fire': 'Fire rating',
   'joineryRow.varies': 'varies',
+  'joinery.hand.right': 'right',
+  'joinery.hand.left': 'left',
+  'joinery.hand.other': 'other',
+  'joinery.hand.unknown': 'not known',
   'joinery.op.fixed': 'Fixed',
   'joinery.op.side-left': 'Side-hung, hinges left',
   'joinery.op.side-right': 'Side-hung, hinges right',
@@ -57,6 +61,10 @@ export const JOINERY_WORDS_RO: Record<JoineryWordKey, string> = {
   'schedule.row.uValue': 'U (W/m²K)',
   'schedule.row.fire': 'Rezistență la foc',
   'joineryRow.varies': 'diferă',
+  'joinery.hand.right': 'dreapta',
+  'joinery.hand.left': 'stânga',
+  'joinery.hand.other': 'alt tip',
+  'joinery.hand.unknown': 'necunoscut',
   'joinery.op.fixed': 'Fix',
   'joinery.op.side-left': 'Cu deschidere laterală, balamale pe stânga',
   'joinery.op.side-right': 'Cu deschidere laterală, balamale pe dreapta',
@@ -93,6 +101,6 @@ export function joineryLabelsOf(say: JoinerySay, locale: SheetLocale, title: str
   return {
     locale, title, mark: say('schedule.row.mark'), name: say('schedule.row.name'), size: say('schedule.row.size'), operation: say('schedule.row.operation'),
     sill: say('schedule.row.sill'), total: say('schedule.row.total'), uValue: say('schedule.row.uValue'), fire: say('schedule.row.fire'), varies: say('joineryRow.varies'),
-    op: (op: PanelOperation) => say(`joinery.op.${op}`),
+    op: (op: PanelOperation) => say(`joinery.op.${op}`), hand: (word) => say(`joinery.hand.${word}`),
   };
 }

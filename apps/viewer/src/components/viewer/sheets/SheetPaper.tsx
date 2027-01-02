@@ -69,6 +69,7 @@ import { ViewportMarks, viewportMarkShapes, viewportTitleBox } from './ViewportM
 import { keyPlanHighlight, viewportExtent, type Rect } from '@/siteplan/key-plan';
 import { KeyPlanHighlight, SiteOverlay } from '../siteplan/SiteGraphics';
 import { SiteBalance } from '../siteplan/SiteBalance';
+import { roomOnPaper } from './model-room';
 import type { ViewportContent } from './viewport-content';
 export type { ViewportContent } from './viewport-content';
 import { HeldPlans } from './HeldPlans';
@@ -169,6 +170,7 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
         return { x: vp.x - w / 2, y: vp.y - h / 2, width: w, height: h };
       })()
     : { x: left, y: top, width: box.width, height: box.height };
+  const room = content.room ? roomOnPaper(content.room, (p) => drawingToScreen(p, t, axis), clip) : null; // the model's own crop, past which only what is drafted prints
   const { book, groups } = useDraftingStandards();
   // A layer shows in a viewport by its own switch, its group's, its view's and the viewport's (`viewportHiddenLayers`).
   const layerColor = new Map(withReferenceLayer(layers).map((l) => [l.id, layerShows(l, groups, { view: viewportHiddenLayers(view, vp) }) ? l.color : null]));
@@ -221,8 +223,11 @@ const ViewportGraphic = memo(function ViewportGraphic({ sheetId, lookup, vp, con
         {underlays.map((u) => <image key={u.id} data-underlay-id={u.id} data-export-ignore-dxf="true" href={u.href} x={0} y={0} width={u.widthPx} height={u.heightPx} preserveAspectRatio="none" opacity={u.opacity} transform={matrixText(underlayMatrix(u, t, axis))} />)}
         {dxfUnderlays.map((u) => <g key={u.id} data-dxf-underlay-id={u.id} opacity={u.opacity}>{dxfUnderlayRuns(u).map((run, i) => <polyline key={i} data-dxf-layer={run.layer} fill="none" stroke={run.colour} strokeWidth={DXF_UNDERLAY_PEN_MM} points={run.points.map((p) => { const q = drawingToScreen(p, t, axis); return `${q.x},${q.y}`; }).join(' ')} />)}<DxfUnderlayTexts underlay={u} toScreen={(p) => drawingToScreen(p, t, axis)} /></g>)}
         {content.raster ? <image data-raster-px={`${content.raster.widthPx}x${content.raster.heightPx}`} href={content.raster.href} x={left} y={top} width={box.width} height={box.height} preserveAspectRatio="xMidYMid slice" /> : null}
-        {[...pens.filter(isFill).map(penPath), panes.length > 0 ? <OverlayPaths key="panes" overlays={panes} transform={t} axis={axis} /> : null, ...pens.filter((p) => !isFill(p)).map(penPath)]}
-        {overlays.length > whole.length + panes.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o) && o.fill === undefined)} transform={t} axis={axis} /> : null}
+        {room ? <clipPath id={`${clipId}-room`}><rect {...room} /></clipPath> : null}
+        <g clipPath={room ? `url(#${clipId}-room)` : undefined}>
+          {[...pens.filter(isFill).map(penPath), panes.length > 0 ? <OverlayPaths key="panes" overlays={panes} transform={t} axis={axis} /> : null, ...pens.filter((p) => !isFill(p)).map(penPath)]}
+          {overlays.length > whole.length + panes.length ? <OverlayPaths overlays={overlays.filter((o) => !whole.includes(o) && o.fill === undefined)} transform={t} axis={axis} /> : null}
+        </g>
         {content.site ? <SiteOverlay site={content.site} transform={t} axis={axis} scale={vp.scale} /> : null}<ChangeHighlightOf drawing={vp.keyPlanOf === undefined ? drawing : null} transform={t} axis={axis} />
         {highlight ? <KeyPlanHighlight rect={highlight} /> : null}{(keyPlan ? [] : drafts.filter((e) => !printsPastCrop(view, e))).map(draftNode)}
       </g>{keyPlan ? null : drafts.filter((e) => printsPastCrop(view, e)).map(draftNode) /* a detail's dimensions and level marks print past its crop */}
