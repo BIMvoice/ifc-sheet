@@ -34,6 +34,7 @@ import { readHandoverPattern } from '@bimvoice/ifcsheet/handover';
 import { assignDefaultTemplates, type GermanyLand, type PacIntervention, type PacMode, type ProjectViewTemplate } from '@bimvoice/ifcsheet';
 import { defaultViews, freshProjectId, levelsFromStoreys, syncDefaultViews, uniqueViewName, type StoreyInput } from './view-defaults';
 import { sameLevels } from './same-levels';
+import { noteDimensionsCameWith } from './unvouched-dimensions';
 import type { NewProjectView, ProjectViewPatch, ProjectDocument, ProjectLevel, ProjectModelRef, ProjectSheet, ProjectView, NumberGroup, NumberingScheme } from './types';
 import type { UrbanSettings } from '@/urban/indicators';
 import { readUnitsAndNumbers, type UnitsAndNumbers } from '@bimvoice/ifcsheet/names';
@@ -115,6 +116,7 @@ export function loadProjectDocument(saved: ProjectDocument, options: { dirty?: b
   const doc = carryIssueFingerprints(titled, liftTypedRevisions(titled, () => freshProjectId('revision')));
   const standard = knownGraphicStandard(doc.graphicStandard);
   resetWallView();
+  noteDimensionsCameWith(doc);
   useProjectStore.setState({
     ...doc,
     // Each field's own load step (`fields/index.ts`): its default when the file has none, and any lift of an older form.

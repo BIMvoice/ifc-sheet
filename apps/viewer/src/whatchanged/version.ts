@@ -9,12 +9,11 @@
  */
 
 import { beginModelVersionSwap, endModelVersionSwap } from '@/project/model-version';
-import { useProjectStore } from '@/project/project-store';
 import { currentDrawingRuntime, subscribeDrawingRuntime } from '@/lib/drawing/drawing-runtime';
 import { useViewerStore } from '@/store';
 import { useWhatChanged } from './baseline';
-import { currentSnapshot } from './current';
 import { loadedTaggedGuids, newElementsOf } from './new-elements';
+import { ensureReference } from './reference';
 import { runGuarded } from './run';
 
 /** Resolves when the models are read and drawn; rejects with the load's error, or when it takes longer than `timeoutMs`. */
@@ -42,15 +41,6 @@ function whenViewsGiven(before: unknown, waitMs = 5_000): Promise<void> {
     const timer = setTimeout(done, waitMs);
     const stop = subscribeDrawingRuntime(() => { if (currentDrawingRuntime().geometryResult !== before) done(); });
   });
-}
-
-/** The reference, recorded from the loaded model when the project has none. False when there is no model to record. */
-async function ensureReference(): Promise<boolean> {
-  if (useProjectStore.getState().modelState) return true;
-  const current = await currentSnapshot();
-  if (!current) return false;
-  useProjectStore.setState({ modelState: current, dirty: true });
-  return true;
 }
 
 export async function loadNewVersion(file: File, load: (file: File) => Promise<void>, say: (text: string) => void): Promise<void> {

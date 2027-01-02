@@ -8,7 +8,8 @@
  * one). The earlier project comes in front and is brought onto the new model the way Reload the IFC model does
  * (`reload.ts`, `version.ts`): the project now refers to the new model (`keepProjectForNewVersion`) and, when the
  * earlier project kept a model state, What changed compares the new model with it, so tags follow the elements that
- * moved and the annotations whose element is gone are counted. Without a kept state those are counted by GlobalId.
+ * moved and the annotations whose element is gone are counted. Without a kept state those are counted by GlobalId, and the
+ * automatic dimensions of every view are measured again (`renew-dimensions.ts`): what changed is not known, and a wall may have moved.
  * The earlier slot is read, never written: the project is autosaved under the new model's slot from here on.
  */
 
@@ -24,7 +25,10 @@ import { loadedModels } from '@/project/project-sync';
 import { isAutomaticCloud } from '@/project/revisions';
 import { setResult, useWhatChanged } from './baseline';
 import { annotationsWithoutElement } from './impact';
+import { measureAgain } from './measure-again';
+import type { RenewedDimensions } from './renew-dimensions';
 import { runGuarded } from './run';
+import { dimensionLines } from './say';
 
 const t = (key: string, params: Record<string, string | number> = {}) => resolve(`earlierProject.${key}` as TranslationKey, params);
 
@@ -33,6 +37,8 @@ export interface ContinueOutcome {
   changed: number | null;
   /** Annotations kept whose element is no longer in the model. */
   lost: number;
+  /** The automatic dimensions measured again, and those drawn by hand, which nobody checked; absent: the comparison did not come to them. */
+  dimensions?: RenewedDimensions;
 }
 
 /** Puts the offered project in front, on the model in front; null when nothing is on offer. */
@@ -51,7 +57,7 @@ export async function continueEarlierProject(): Promise<ContinueOutcome | null> 
     setResult(null);
     await runGuarded('compare', () => {});
     const { result } = useWhatChanged.getState();
-    if (result) return { changed: result.changed, lost: result.lost ?? 0 };
+    if (result) return { changed: result.changed, lost: result.lost ?? 0, ...(result.dimensions ? { dimensions: result.dimensions } : {}) };
   }
   // No state to compare with: an annotation has lost its element when the model has no element of its GlobalId. A level
   // mark may name its storey by name, which is no GlobalId: the level's, or the storeys' own when the level is named with its building.
@@ -59,11 +65,12 @@ export async function continueEarlierProject(): Promise<ContinueOutcome | null> 
   const levelNames = new Set(useProjectStore.getState().levels.flatMap((l) => (l.storeyName ? [l.name, l.storeyName] : [l.name])));
   const drafts = useProjectStore.getState().drafts.filter((d) => !isAutomaticCloud(d));
   const lost = annotationsWithoutElement(drafts, (g) => guids.has(g) || levelNames.has(g)).length;
-  return { changed: null, lost };
+  return { changed: null, lost, dimensions: await measureAgain() };
 }
 
 /** The notice a Continue ends with. */
 export function continueNotice(outcome: ContinueOutcome, projectName: string): string {
   const done = outcome.changed === null ? t('continued', { project: projectName }) : t('continuedChanged', { project: projectName, count: outcome.changed });
-  return outcome.lost > 0 ? `${done} ${t('lost', { count: outcome.lost })}` : done;
+  const unknown = outcome.changed === null && (outcome.dimensions?.removed ?? 0) > 0;
+  return [done, ...(unknown ? [resolve('renewedDimensions.noState')] : []), ...(outcome.lost > 0 ? [t('lost', { count: outcome.lost })] : []), ...(outcome.dimensions ? dimensionLines(outcome.dimensions) : [])].join(' ');
 }

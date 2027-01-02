@@ -13,4 +13,15 @@ export const renewedDimensionsRo = {
     other: '{count} de cote automate nu mai corespundeau modelului; măsurate acum pe el în locul lor: {added}, pe: {views}.',
   },
   'renewedDimensions.unread': 'Desenul pentru {views} nu a venit, așa că cotele lui nu au fost verificate cu modelul nou. Rulați din nou WHATCHANGED când apare desenul.',
+  'renewedDimensions.byHand': {
+    one: 'O cotă desenată, mutată sau rescrisă de mână nu a fost verificată cu modelul nou, pe: {views}.',
+    few: '{count} cote desenate, mutate sau rescrise de mână nu au fost verificate cu modelul nou, pe: {views}.',
+    other: '{count} de cote desenate, mutate sau rescrise de mână nu au fost verificate cu modelul nou, pe: {views}.',
+  },
+  'renewedDimensions.noState': 'Proiectul nu a păstrat modelul pe care au fost măsurate cotele; au fost măsurate din nou pe acesta.',
+  'renewedDimensions.opened': 'Proiectul a fost salvat pe altă versiune a modelului, așa că cotele au fost măsurate din nou.',
+  'renewedDimensions.failed': 'Cotele nu au putut fi măsurate din nou pe acest model: {reason}',
+  'renewedDimensions.measuring': 'Se măsoară cotele…',
+  'renewedDimensions.show': 'Arată în {view} ({count})',
+  'renewedDimensions.open': 'Vezi care',
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

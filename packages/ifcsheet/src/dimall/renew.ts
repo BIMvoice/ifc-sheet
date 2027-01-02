@@ -41,8 +41,8 @@ const isRoom = (key: string): boolean => key.startsWith('room:');
 const familyOf = (key: string): string => (isRoom(key) ? key : key.slice(0, key.indexOf('@')));
 const faceOf = (key: string): number => Number(key.slice(key.indexOf('@') + 1));
 
-/** Whether the dimension is as DIMALL placed it: between the points of its stamp, with its own figure and no anchor of a hand snap. */
-function untouched(d: DraftEntity): d is Dimension {
+/** Whether the dimension is as DIMALL placed it: between the points of its stamp, with its own figure and no anchor of a hand snap. Only these are measured again; any other is the person's. */
+export function asDimAllPlaced(d: DraftEntity): d is Dimension {
   if (d.shape.type !== 'dimension' || d.shape.text || 'anchorA' in d.params || 'anchorB' in d.params) return false;
   const [key, from, to] = String(d.params.dimAll).split('|');
   if (from === undefined || to === undefined) return false;
@@ -92,7 +92,7 @@ function inPlaceOf(d: Dimension, old: Dimension, by: Pt): DraftEntity {
 /** What DIMALL's dimensions on the view have to become for the model as it is now; nothing when each still measures between two edges. */
 export function renewDimAll(inputs: DimAllInputs): DimAllRenewal {
   const none: DimAllRenewal = { remove: [], add: [] };
-  const old = inputs.placed.filter((d): d is Dimension => isDimAll(d) && untouched(d));
+  const old = inputs.placed.filter((d): d is Dimension => isDimAll(d) && asDimAllPlaced(d));
   // A view that cuts no wall gives nothing to measure against: its dimensions are left as they are.
   if (old.length === 0 || !inputs.parts.some((p) => p.kind === 'wall')) return none;
   const heights = !!(inputs.section || inputs.detail);

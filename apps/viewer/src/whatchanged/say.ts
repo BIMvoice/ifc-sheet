@@ -36,8 +36,9 @@ export function sheetLines(sheets: readonly SheetChanges[], viewName: (viewId: s
   });
 }
 
-/** What happened to the automatic dimensions (`renew-dimensions.ts`): nothing to say when every one still matches the model. */
-export function dimensionLines({ removed, added, views, unread }: RenewedDimensions): string[] {
+/** What happened to the automatic dimensions (`renew-dimensions.ts`): nothing to say when every one still matches the model. Those drawn by hand are not checked, and counted. */
+export function dimensionLines({ removed, added, views, unread, byHand }: RenewedDimensions): string[] {
   const line = (key: string, params: Record<string, string | number>) => resolve(`renewedDimensions.${key}` as TranslationKey, params);
-  return [...(removed > 0 ? [line('done', { count: removed, added, views: views.join(', ') })] : []), ...(unread.length > 0 ? [line('unread', { views: unread.join(', ') })] : [])];
+  return [...(removed > 0 ? [line('done', { count: removed, added, views: views.join(', ') })] : []), ...(unread.length > 0 ? [line('unread', { views: unread.join(', ') })] : []),
+    ...(byHand.length > 0 ? [line('byHand', { count: byHand.reduce((n, v) => n + v.ids.length, 0), views: byHand.map((v) => v.name).join(', ') })] : [])];
 }
