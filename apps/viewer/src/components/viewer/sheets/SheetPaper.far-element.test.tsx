@@ -80,4 +80,20 @@ describe('a plan framed on the building, not on a far element (survey marker of 
     assert.ok(BUILDING.map(onPaper).every(inside), 'the building is inside its frame');
     assert.ok(MARKER.map(onPaper).every((p) => !inside(p)), 'the marker is outside the frame, so it is clipped');
   });
+
+  it('keeps the marker cropped when a drafted line widens the frame past it, and holds the line drafted there', () => {
+    const far = { x: -140, y: 119 };
+    useProjectStore.setState({ drafts: [{ id: 'd', viewId: 'p', layerId: 'general', params: {}, shape: { type: 'line', a: { x: 0, y: 125 }, b: far } }] as never });
+    const ui = render(<Sheet />);
+    const rect = (sel: string) => { const r = ui.querySelector(sel); assert.ok(r, sel); return ['x', 'y', 'width', 'height'].map((a) => Number(r.getAttribute(a))); };
+    const frame = rect('[id="vp-vp"] rect');
+    const onPaper = (p: { x: number; y: number }) => ({ x: 400 + (p.x - centre.x) * K, y: 400 + (p.y - centre.y) * K });
+    const inside = ([x, y, w, h]: number[], p: { x: number; y: number }) => p.x >= x - 1e-6 && p.x <= x + w + 1e-6 && p.y >= y - 1e-6 && p.y <= y + h + 1e-6;
+    assert.ok(inside(frame, onPaper(far)), 'the frame holds the line');
+    const room = rect('[id="vp-vp-room"] rect');
+    assert.ok(BUILDING.map(onPaper).every((p) => inside(room, p)), 'the building is inside the crop of the model');
+    assert.ok(MARKER.map(onPaper).every((p) => !inside(room, p)), 'the marker is not');
+    const model = ui.querySelector('[clip-path="url(#vp-vp-room)"]');
+    assert.ok(model?.querySelector('path'), 'the linework is under that crop');
+  });
 });
