@@ -10,6 +10,8 @@ import { scheduleWorkbooks } from '@/issue/handover-collect';
 import { useScheduleExportLabels } from '../wall/ScheduleExportButtons';
 import { takeStarReminder } from '@/lib/star';
 import { deliver, runIssue, type IssueFormat, type IssueProgress } from '@/issue/run';
+import { settleDimensions } from '@/issue/dimensions';
+import type { DimensionsQuestion } from './IssueDimensionsAsk';
 import { isAbort } from '@/issue/turns';
 
 export interface IssueState {
@@ -18,6 +20,8 @@ export interface IssueState {
   progress: IssueProgress | null;
   /** Stops the running issue, while its sheets are drawn or its PDF is written: nothing is saved and nothing is recorded. */
   cancel: () => void;
+  /** Dimensions that no longer match the model, and what to do with them: the issue waits for the answer. */
+  question: DimensionsQuestion | null;
   /** What was said, in words. */
   lines: string[];
   /** The one star reminder is due under the result: a first successful issue in this browser (#655). */
@@ -33,6 +37,7 @@ export function useIssue(): IssueState {
   const [lines, setLines] = useState<string[]>([]);
   const [star, setStar] = useState(false);
   const [progress, setProgress] = useState<IssueProgress | null>(null);
+  const [question, setQuestion] = useState<DimensionsQuestion | null>(null);
   const running = useRef<AbortController | null>(null);
   const issue: IssueState['issue'] = async (format, options) => {
     const control = new AbortController();
@@ -41,7 +46,9 @@ export function useIssue(): IssueState {
     setLines([]);
     setStar(false);
     try {
-      const result = await runIssue({ format, ...options, handoverSchedules: () => scheduleWorkbooks(labels), onProgress: setProgress, signal: control.signal });
+      const settled = await settleDimensions((off) => new Promise((answer) => setQuestion({ count: off.removed, views: off.views.join(', '), answer: (choice) => { setQuestion(null); answer(choice); } })));
+      if (!settled.go) { setLines([t('issue.msg.cancelled')]); return; }
+      const result = await runIssue({ format, ...options, dimensions: settled.dimensions, handoverSchedules: () => scheduleWorkbooks(labels), onProgress: setProgress, signal: control.signal });
       setLines([...result.lines.map((l) => t(l.key, l.params)), ...(result.files ? [t('handover.msg.done', { count: result.files.length, name: result.plan.name })] : [])]);
       if (result.lines.at(-1)?.key === 'issue.msg.done') {
         deliver(result, format);
@@ -56,5 +63,5 @@ export function useIssue(): IssueState {
       setBusy(false);
     }
   };
-  return { busy, progress, cancel: () => running.current?.abort(), lines, issue, star, closeStar: () => setStar(false) };
+  return { busy, progress, question, cancel: () => running.current?.abort(), lines, issue, star, closeStar: () => setStar(false) };
 }

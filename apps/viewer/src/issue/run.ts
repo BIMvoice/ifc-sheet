@@ -26,6 +26,7 @@ import type { ZipFile } from './issue-zip';
 import { titleBlockOf } from '@/project/title-block';
 import { effectiveTitleBlock } from '@/project/title-block-model';
 import { rasterViewNames } from '@/project/view-raster';
+import { dimensionsOffModel, type IssuedDimensions } from './dimensions';
 import { issueRecord, nextIssueName, planIssue, todayText, validDate, type IssuePlan, type IssueReason } from './plan';
 import { fingerprintSources } from '@/project/sheet-fingerprint';
 import { modelFindings, modelImpact, modelRecord, readModel, withIssuedModel, type ModelImpact } from './model-state';
@@ -51,6 +52,8 @@ export interface IssueOptions {
   currentCloudsOnly?: boolean;
   /** PDF: write the archival metadata (XMP, sRGB output intent; no PDF/A claim, see `pdf-archival.ts`). */
   archival?: boolean;
+  /** What the person chose for dimensions that no longer match the model (`dimensions.ts`). Absent: nobody was asked; they are looked at, said, and go out as they are. */
+  dimensions?: IssuedDimensions;
   /** The model as it is now, for the sheets it changed and for the record (`model-state.ts`); the viewer's models when absent. */
   readModel?: () => Promise<ModelSnapshot | null>;
   /** Told what is being done, for the person to follow a long issue: each sheet as it is drawn, then the files being written. */
@@ -130,6 +133,12 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
   const missing = currentFindings().length;
   if (missing > 0) lines.unshift({ key: 'check.msg.unfinished', params: { count: missing } });
   if (plan.sheets.length === 0) return { plan, pdf: null, csv, zip: null, lines: [...lines, { key: 'issue.msg.nothing', params: {} }] };
+  let dimensions = options.dimensions;
+  const off = dimensions ? null : await dimensionsOffModel();
+  if (off) {
+    dimensions = 'asIs';
+    lines.push({ key: 'renewedDimensions.issuedAsIs', params: { count: off.removed, views: off.views.join(', ') } });
+  }
   if (options.format === 'dxf' || options.format === 'handover') lines.push(...dxfRasterLines(plan.sheets.map((s) => s.sheet), useProjectStore.getState().views));
   // A book is drawn with the book's own page numbers and register: the sheets read the book while they are drawn.
   useBookPrint.setState({ sheetIds: options.book ? plan.sheets.map((s) => s.sheet.id) : null });
@@ -207,7 +216,7 @@ export async function runIssue(options: IssueOptions): Promise<IssueResult> {
     return { plan, pdf, csv, zip, files, lines };
   }
   const id = freshProjectId('issue');
-  const issues = [...(project.issues ?? []), issueRecord(plan, id, Date.now(), current ? modelRecord(current) : undefined)];
+  const issues = [...(project.issues ?? []), issueRecord(plan, id, Date.now(), current ? modelRecord(current) : undefined, dimensions)];
   // The model as issued rides with the model state, so the next issue is compared with it.
   useProjectStore.setState({ issues, dirty: true, ...(current ? { modelState: withIssuedModel(project.modelState, current, id) } : {}) });
   lines.push({ key: 'issue.msg.done', params: { name: plan.name, date: plan.date, count: plan.sheets.length, format: options.format.toUpperCase() } });

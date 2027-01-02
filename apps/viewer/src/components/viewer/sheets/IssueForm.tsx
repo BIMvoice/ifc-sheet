@@ -8,6 +8,7 @@
  * shows it; a surface supplies its look.
  */
 
+import { IssueDimensionsAsk } from './IssueDimensionsAsk';
 import { IssueProgressLine } from './IssueProgressLine';
 import { useState } from 'react';
 import { HANDOVER_DEFAULT_PATTERN, HANDOVER_PATTERN_MAX, HANDOVER_TOKENS, handoverFileName } from '@bimvoice/ifcsheet/handover';
@@ -49,7 +50,7 @@ export function IssueForm({ skin }: { skin: SetSkin }) {
   const [date, setDate] = useState(todayText);
   const [listFirst, setListFirst] = useState(true);
   const [archival, setArchival] = useState(false);
-  const { busy, progress, cancel, lines, issue, star, closeStar } = useIssue();
+  const { busy, progress, question, cancel, lines, issue, star, closeStar } = useIssue();
   const [currentOnly, setCurrentOnly] = useState(false);
   const [bookId, setBookId] = useState('');
   // An empty or half-typed date is today, as the issue itself reads it.
@@ -74,6 +75,7 @@ export function IssueForm({ skin }: { skin: SetSkin }) {
         <button type="button" className={skin.button} disabled={busy} onClick={() => void issue('dxf', options)}>{t('issue.dxfZip')}</button>
         <button type="button" className={skin.button} disabled={busy} onClick={() => void issue('handover', options)}>{t('handover.action')}</button>
       </div>
+      <IssueDimensionsAsk question={question} className={skin.note} buttonClassName={skin.button} />
       <IssueProgressLine progress={progress} onCancel={cancel} className={skin.note} buttonClassName={skin.button} />
       <p className={skin.note}>{t('handover.hint')}</p>
       <HandoverPattern skin={skin} date={issueDate} />

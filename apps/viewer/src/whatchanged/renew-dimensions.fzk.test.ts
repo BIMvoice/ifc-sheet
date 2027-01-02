@@ -18,7 +18,9 @@ import type { DraftEntity } from '@/drafting/types';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { startDrawingSet } from '@/project/drawing-set-actions';
 import { modelLevels } from '@/project/model-levels';
-import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
+import { loadProjectDocument, projectDocument, resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
+import { holdsUnvouchedDimensions } from '@/project/unvouched-dimensions';
+import { settleDimensions } from '@/issue/dimensions';
 import { patchViewDrawing, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
 import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
@@ -26,7 +28,10 @@ import { viewDrawing } from '@/test/view-drawing-harness';
 import { useWhatChanged } from './baseline.js';
 import { reloadModel } from './reload.js';
 import { renewDimensions } from './renew-dimensions.js';
+import { runWhatChanged } from './run.js';
 import { dimensionLines } from './say.js';
+import type { ModelSnapshot } from './snapshot.js';
+import { readSnapshot } from './snapshot-file.js';
 
 /**
  * A plan dimensioned on the FZK-Haus, then the model reloaded with the inner wall `Wand-Int-ERDG-1` 30 cm further along, through the
@@ -127,6 +132,43 @@ describe('automatic dimensions on a new version of the model', { skip: planModel
     assert.ok([...ours].every((id) => after.some((d) => d.id === id)), 'what the person made stays');
     assert.deepEqual(result.byHand, [{ viewId: planId, name: 'Erdgeschoss', ids: [typed.id, byHand.id] }]);
     assert.match(dimensionLines(result).join(' '), /2 dimensions drawn, moved or typed over by hand were not checked against the new model, on: Erdgeschoss\./);
+  });
+
+  /** The project as a file holds it that was carried to this model with the figures of the one before, and no state. */
+  const carriedOver = (modelState?: ModelSnapshot) => loadProjectDocument({ ...projectDocument(), drafts: before1, modelState });
+
+  it('the first What changed run of a project that came without a state measures before it is the reference', async () => {
+    carriedOver();
+    assert.ok(figures(useProjectStore.getState().drafts).includes('3.92'));
+    await runWhatChanged('compare', () => {});
+    assert.deepEqual(figures(useProjectStore.getState().drafts), fresh);
+    assert.ok(useProjectStore.getState().modelState);
+    assert.equal(holdsUnvouchedDimensions(useProjectStore.getState().drafts), false);
+  });
+
+  it('a state recorded before they were measured says so, and a comparison that finds no change measures them all the same', async () => {
+    const { unmeasured: _none, ...state } = useProjectStore.getState().modelState!;
+    carriedOver(readSnapshot(JSON.parse(JSON.stringify({ ...state, unmeasured: true })), '/modelState'));
+    await runWhatChanged('compare', () => {});
+    assert.equal(useWhatChanged.getState().result?.changed, 0);
+    assert.deepEqual(figures(useProjectStore.getState().drafts), fresh);
+  });
+
+  it('issuing changes no figure by itself: it asks, and measures only when that is the answer', async () => {
+    carriedOver();
+    const old = useProjectStore.getState().drafts;
+    let asked = 0;
+    const answer = (choice: 'asIs' | 'measuredAgain' | null) => settleDimensions(async (off) => { asked = off.removed; return choice; });
+    assert.deepEqual(await answer(null), { go: false });
+    assert.ok(asked > 0);
+    assert.deepEqual(await answer('asIs'), { go: true, dimensions: 'asIs' });
+    assert.equal(useProjectStore.getState().drafts, old);
+    assert.equal(holdsUnvouchedDimensions(old), true, 'issued as they were, and still nobody vouches for them');
+    assert.deepEqual(await answer('measuredAgain'), { go: true, dimensions: 'measuredAgain' });
+    assert.deepEqual(figures(useProjectStore.getState().drafts), fresh);
+    asked = 0;
+    assert.deepEqual(await answer(null), { go: true }, 'measured: nothing to ask');
+    assert.equal(asked, 0);
   });
 
   it('gives back the drawings it asked for', () => assert.deepEqual(useDrawingDemand.getState().counts, {}));

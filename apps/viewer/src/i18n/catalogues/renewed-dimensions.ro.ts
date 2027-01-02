@@ -24,4 +24,18 @@ export const renewedDimensionsRo = {
   'renewedDimensions.measuring': 'Se măsoară cotele…',
   'renewedDimensions.show': 'Arată în {view} ({count})',
   'renewedDimensions.open': 'Vezi care',
+  'renewedDimensions.unvouched': 'Proiectul nu spune pe ce model au fost măsurate cotele. Unele pot să nu corespundă cu acesta.',
+  'renewedDimensions.again': 'Măsoară din nou',
+  'renewedDimensions.allRight': 'Cotele corespund modelului.',
+  'renewedDimensions.beforeIssue': {
+    one: 'O cotă automată nu corespunde modelului, pe: {views}.',
+    few: '{count} cote automate nu corespund modelului, pe: {views}.',
+    other: '{count} de cote automate nu corespund modelului, pe: {views}.',
+  },
+  'renewedDimensions.asIs': 'Emite așa cum este',
+  'renewedDimensions.issuedAsIs': {
+    one: 'Atenție: o cotă automată nu corespunde modelului și este emisă așa cum este, pe: {views}.',
+    few: 'Atenție: {count} cote automate nu corespund modelului și sunt emise așa cum sunt, pe: {views}.',
+    other: 'Atenție: {count} de cote automate nu corespund modelului și sunt emise așa cum sunt, pe: {views}.',
+  },
 } as const satisfies Partial<Record<TranslationKey, TranslationValue>>;

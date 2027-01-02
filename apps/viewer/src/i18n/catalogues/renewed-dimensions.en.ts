@@ -21,4 +21,16 @@ export const renewedDimensionsEn = {
   'renewedDimensions.measuring': 'Measuring the dimensions…',
   'renewedDimensions.show': 'Show in {view} ({count})',
   'renewedDimensions.open': 'See which',
+  'renewedDimensions.unvouched': 'The project does not say which model its dimensions were measured on. Some may not match this one.',
+  'renewedDimensions.again': 'Measure again',
+  'renewedDimensions.allRight': 'The dimensions match the model.',
+  'renewedDimensions.beforeIssue': {
+    one: '{count} automatic dimension does not match the model, on: {views}.',
+    other: '{count} automatic dimensions do not match the model, on: {views}.',
+  },
+  'renewedDimensions.asIs': 'Issue as it is',
+  'renewedDimensions.issuedAsIs': {
+    one: 'Warning: {count} automatic dimension does not match the model and is issued as it is, on: {views}.',
+    other: 'Warning: {count} automatic dimensions do not match the model and are issued as they are, on: {views}.',
+  },
 } as const satisfies Record<string, TranslationValue>;

@@ -20,6 +20,7 @@ import { resolve } from '@/i18n/registry';
 import type { TranslationKey } from '@/i18n';
 import { mergedSectionBounds } from '@/lib/section/section-distance';
 import { paperUnitOf } from '@/project/drafting-standards';
+import { holdsUnvouchedDimensions } from '@/project/unvouched-dimensions';
 import { useProjectStore } from '@/project/project-store';
 import { ALL_CLOUDS, deleteClouds } from '@/project/revision-clouds';
 import { useViewerStore } from '@/store';
@@ -130,6 +131,12 @@ export async function runWhatChanged(mode: Mode, say: (text: string) => void, re
   if (!reference) {
     useProjectStore.setState({ modelState: current, dirty: true });
     say(t('noBaseline'));
+    // The dimensions the project came with were measured on a model nobody kept: on this one now, as the reference says from here on.
+    if (holdsUnvouchedDimensions(useProjectStore.getState().drafts)) {
+      const dimensions = await renew([], []);
+      useWhatChanged.setState({ continued: dimensions });
+      for (const line of dimensionLines(dimensions)) say(line);
+    }
     return;
   }
   const changes = compareInRenderFrame(reference, current);
