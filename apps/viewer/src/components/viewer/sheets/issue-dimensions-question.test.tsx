@@ -17,7 +17,7 @@ import type { DraftEntity } from '@/drafting/types';
 import { modelLevels } from '@/project/model-levels';
 import { loadProjectDocument, projectDocument, resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { loadedModels } from '@/project/project-sync';
-import type { ProjectDocument, ProjectSheet } from '@/project/types';
+import type { PlanProjectView, ProjectDocument, ProjectSheet } from '@/project/types';
 import { EMPTY_VIEW_DRAWING, patchViewDrawing, useViewDrawings } from '@/project/view-drawings';
 import { useViewerStore } from '@/store';
 import { clearDownloads, downloadedNames } from '@/test/download-capture';
@@ -60,7 +60,7 @@ describe('the question before an issue', { skip: planModelMissing(FZK_HAUS) }, (
     resetProject();
     syncProjectWithModels(loadedModels().refs, modelLevels('m'));
     const [model] = useViewerStore.getState().models.values();
-    const plan = useProjectStore.getState().views.find((v) => v.kind === 'plan' && v.name === 'Erdgeschoss')!;
+    const plan = useProjectStore.getState().views.find((v): v is PlanProjectView => v.kind === 'plan' && v.name === 'Erdgeschoss')!;
     planId = plan.id;
     publishDrawingRuntime({ geometryResult: model.geometryResult, sourceCoordinateInfo: undefined, generateDrawing: async () => {}, isRegenerating: false });
     const drawing = await viewDrawing(plan, model.geometryResult!, undefined, undefined, {}, model.ifcDataStore ?? undefined, useProjectStore.getState().levels);
