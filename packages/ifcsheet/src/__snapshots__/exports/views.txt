@@ -47,6 +47,7 @@ ElementStyle: type (type-only)
 ElevationDirection: type (type-only)
 ElevationProjectView: type (type-only)
 ElongatedPaper: type (type-only)
+EmptyDiscipline: type (type-only)
 FINE_UP_TO_SCALE: value
 FactsSource: type (type-only)
 GROUND_OVERHANG_M: value
@@ -145,6 +146,8 @@ drawingWith: value
 drawingWithGround: value
 elementProperties: value
 elementShown: value
+emptyDiscipline: value
+emptyDisciplineWhy: value
 factsOf: value
 fillColourOf: value
 fillLoopsOf: value

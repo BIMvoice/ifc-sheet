@@ -13,6 +13,7 @@ import { dimensionRunEn } from '../catalogues/dimension-run.en';
 import { doorHandsEn } from '../catalogues/door-hands.en';
 import { docsLinksEn } from '../catalogues/docs-links.en';
 import { addDrawingKindsEn } from '../catalogues/add-drawing-kinds.en';
+import { emptyDisciplineEn } from '../catalogues/empty-discipline.en';
 import { afterReloadEn } from '../catalogues/after-reload.en';
 import { autosaveFullEn } from '../catalogues/autosave-full.en';
 import { belowGroundEn } from '../catalogues/below-ground.en';
@@ -120,6 +121,7 @@ export const enAE = {
   ...analysisPanelEn,
   ...axisChoicesEn,
   ...addDrawingKindsEn,
+  ...emptyDisciplineEn,
   ...contoursEn,
   ...annotateAllEn,
   ...annotatePaletteEn,

@@ -13,6 +13,7 @@ import { dimensionRunRo } from '../catalogues/dimension-run.ro';
 import { doorHandsRo } from '../catalogues/door-hands.ro';
 import { docsLinksRo } from '../catalogues/docs-links.ro';
 import { addDrawingKindsRo } from '../catalogues/add-drawing-kinds.ro';
+import { emptyDisciplineRo } from '../catalogues/empty-discipline.ro';
 import { ifcsheetTourInviteRo } from '../catalogues/ifcsheet-tour-invite.ro';
 import { contoursRo } from '../catalogues/contours.ro';
 import { lengthUnitsFootRo } from '../catalogues/length-units-foot.ro';
@@ -121,6 +122,7 @@ import { listsPanelRo } from '../catalogues/lists-panel.ro';
 export const roAL = {
   ...lengthUnitsFootRo,
   ...addDrawingKindsRo,
+  ...emptyDisciplineRo,
   ...contoursRo,
   ...annotateAllRo,
   ...annotatePaletteRo,

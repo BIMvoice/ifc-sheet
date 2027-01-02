@@ -23,11 +23,14 @@ import { XREF } from './section-marks.js';
 
 /** Paper millimetres: the section letter's height, the line's overshoot past the building, and the length of each thick end. */
 export const SECTION_LETTER_MM = 3;
-const OVERSHOOT_MM = 6.5;
+export const SECTION_OVERSHOOT_MM = 6.5;
 /** Clear space kept round a head, paper millimetres, and how many of them a line may be lifted out to clear what is in its way. */
 const HEAD_MARGIN_MM = 2;
 const LIFT_STEPS = 12;
 const THICK_END_MM = 12;
+/** The least a thick end is shortened to before a door or window symbol, and the clear space it leaves, paper millimetres. */
+const THICK_END_MIN_MM = 4;
+const SYMBOL_GAP_MM = 0.5;
 /** Pen weights, paper millimetres: the thick ends of the cut line, and the poles and arrowheads. */
 const END_WEIGHT_MM = 0.7;
 const POLE_WEIGHT_MM = 0.35;
@@ -39,27 +42,37 @@ export function sectionPartPen(shape: { type: string }, i: number): Record<strin
   return shape.type === 'line' ? { 'o.lineWeight': POLE_WEIGHT_MM } : {};
 }
 
-/** The thick ends of a cut line `a`-`b`: a stretch of it from each end, never more than a third of it. */
-function thickEnds(a: Pt, b: Pt, paperUnit: number): { type: 'line'; a: Pt; b: Pt }[] {
+/**
+ * The thick ends of a cut line `a`-`b`: a stretch of it from each end, never more than a third of it, and stopping short of the first
+ * of `symbols` (a door leaf or its swing, a window) the line runs into, so the heavy stroke does not cover it. Never under `THICK_END_MIN_MM`.
+ */
+function thickEnds(a: Pt, b: Pt, paperUnit: number, symbols: readonly CrossRefBox[] = []): { type: 'line'; a: Pt; b: Pt }[] {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  const end = Math.min(THICK_END_MM * paperUnit, len / 3);
-  const u = { x: (b.x - a.x) / (len || 1), y: (b.y - a.y) / (len || 1) };
-  return [
-    { type: 'line', a, b: { x: a.x + u.x * end, y: a.y + u.y * end } },
-    { type: 'line', a: b, b: { x: b.x - u.x * end, y: b.y - u.y * end } },
-  ];
+  const full = Math.min(THICK_END_MM * paperUnit, len / 3);
+  const gap = SYMBOL_GAP_MM * paperUnit;
+  const from = (p: Pt, q: Pt): { type: 'line'; a: Pt; b: Pt } => {
+    const u = { x: (q.x - p.x) / (len || 1), y: (q.y - p.y) / (len || 1) };
+    let end = full;
+    for (const s of symbols) {
+      const hit = clipLine(p, u, { min: { x: s.x0 - gap, y: s.y0 - gap }, max: { x: s.x1 + gap, y: s.y1 + gap } });
+      if (hit && hit[1] > 0) end = Math.min(end, hit[0]);
+    }
+    end = Math.max(end, Math.min(THICK_END_MIN_MM * paperUnit, full));
+    return { type: 'line', a: p, b: { x: p.x + u.x * end, y: p.y + u.y * end } };
+  };
+  return [from(a, b), from(b, a)];
 }
 
 /**
  * The thick ends of the section symbols stored on plan `planViewId`: a stored symbol holds the cut line, its poles and its letters, and
  * the ends are drawn with it here, so a plan that carries the symbol prints the mark the other plans derive.
  */
-export function storedSectionEnds(planViewId: string, drafts: readonly DraftEntity[], views: readonly ProjectView[], paperUnit: number): DraftEntity[] {
+export function storedSectionEnds(planViewId: string, drafts: readonly DraftEntity[], views: readonly ProjectView[], paperUnit: number, symbols: readonly CrossRefBox[] = []): DraftEntity[] {
   return views.flatMap((view) => {
     const parts = view.kind === 'section' ? symbolParts(drafts, view.id) : [];
     const at = placementOf(parts);
     if (!at) return [];
-    return thickEnds(at.a, at.b, paperUnit).map((shape, i): DraftEntity => ({
+    return thickEnds(at.a, at.b, paperUnit, symbols).map((shape, i): DraftEntity => ({
       id: `${linePrefix(planViewId, view.id)}:${parts.length + i}${XREF}`, viewId: planViewId, layerId: parts[0]!.layerId, shape, params: { 'o.lineWeight': END_WEIGHT_MM },
     }));
   });
@@ -145,6 +158,8 @@ export interface SectionLineInput {
   paperUnit: number;
   factor: number;
   markStyle?: MarkStyle | undefined;
+  /** The plan's door and window symbols, which the thick ends stop short of. */
+  symbols?: readonly CrossRefBox[];
   /** What a head keeps clear of, however far out it stands: the plan's dimensions and its door and window symbols. The line is lifted out past them. */
   clearOf?: readonly CrossRefBox[];
   /** Whether the "1 / A-301" of section `id` finds a clear place beside its letters among `parts`, clear of `heads`; absent: always. The line is lifted out until it does too. */
@@ -187,13 +202,13 @@ export function sectionLineMarks(input: SectionLineInput): SectionLineMarks {
       return { ...ends, shapes: sectionSymbolShapes(ends.a, ends.b, side, sectionMarkOfName(view.name), height, input.markStyle ?? 'arrow', textBox) };
     };
     // The heads stand outside the building, clear of the plan's dimensions: the line is taken out a step at a time until they do.
-    const base = OVERSHOOT_MM * paperUnit;
+    const base = SECTION_OVERSHOOT_MM * paperUnit;
     const margin = HEAD_MARGIN_MM * paperUnit;
     const headBoxes = (shapes: ReturnType<typeof sectionSymbolShapes>): CrossRefBox[] =>
       obstacleBoxes(shapes.slice(1).map((shape, i) => ({ id: String(i), viewId: planViewId, layerId, shape, params: { [SECTION_LINK]: view.id } })), measure);
     const id = linePrefix(planViewId, view.id);
     const partsOf = ({ a, b, shapes }: ReturnType<typeof symbolAt>): DraftEntity[] => {
-      return [...shapes, ...thickEnds(a, b, paperUnit)].map((shape, i): DraftEntity => {
+      return [...shapes, ...thickEnds(a, b, paperUnit, input.symbols)].map((shape, i): DraftEntity => {
         const params = { [SECTION_LINK]: view.id, ...(i < shapes.length ? sectionPartPen(shape, i) : { 'o.lineWeight': END_WEIGHT_MM }) };
         // The letters print at the viewport's annotation factor, so they are made `factor` times smaller here.
         const sized = shape.type === 'text' ? { ...shape, height: shape.height / factor } : shape;

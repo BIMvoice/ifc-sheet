@@ -18,6 +18,7 @@ import { drawSet, scheduleCapacity } from './ifcsheet-draw.js';
 import { addSheetModel, addSheetSet, replaceSheetDocument } from './ifcsheet-store.js';
 
 const FZK = fileURLToPath(new URL('../../../../apps/viewer/src/test/__fixtures__/AC20-FZK-Haus.ifc', import.meta.url));
+const HOUSE = fileURLToPath(new URL('../../../../apps/viewer/public/samples/building-architecture.ifc', import.meta.url));
 const WASM = fileURLToPath(new URL('../../../wasm/pkg/ifc-lite_bg.wasm', import.meta.url));
 const missing = !existsSync(FZK) ? 'AC20-FZK-Haus.ifc not found' : !existsSync(WASM) ? 'wasm bundle not built: run `pnpm build:wasm:fetch`' : null;
 
@@ -71,5 +72,18 @@ describe.skipIf(missing !== null)('drawSet on AC20-FZK-Haus', () => {
     // What the tool returns keeps the plain numbers and the language alone: an agent reads them back.
     expect(drawn.schedules[0].table.rows.flat()).toContain('11.19');
     expect(drawn.schedules[1].table.rows.flat().some((c) => /^299\.9\d*$/.test(c))).toBe(true);
+  }, 120_000);
+
+  it('says why the structural plan of a house whose walls are all stated not load-bearing prints blank', async () => {
+    const ctx = { registry: new InMemoryModelRegistry() } as unknown as ToolContext;
+    const bytes = new Uint8Array(readFileSync(HOUSE));
+    const model = addSheetModel(ctx, 'house.ifc', await openModel(bytes), { bytes });
+    const entry = addSheetSet(ctx, model.id, generateDefaultSet(model.model)!);
+    const doc = entry.set.document;
+    const view = doc.views.find((v) => v.kind === 'plan')!;
+    replaceSheetDocument(entry, { ...doc, views: doc.views.map((v) => (v.id === view.id ? { ...v, name: 'Structure', discipline: 'structural' } : v)) as typeof doc.views });
+    const { notes } = await drawSet(entry, model);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/^A-101 Structure: the plan is blank on this sheet\. Nothing on this storey is marked as load-bearing \(LoadBearing is FALSE on all \d+ walls\)\.$/);
   }, 120_000);
 });

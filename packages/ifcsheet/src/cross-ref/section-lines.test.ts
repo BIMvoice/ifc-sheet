@@ -68,4 +68,17 @@ describe('the section lines of a plan', () => {
     expect(chain(made)).toEqual([]);
     expect(texts(made)).toEqual(['1 / A-301']);
   });
+
+  it('stops a thick end short of a door symbol on the line, and leaves the other end as it is', () => {
+    const thick = (symbols?: { x0: number; y0: number; x1: number; y1: number }[]) =>
+      crossReferenceMarks({ drafts: [], view: plan, views: [plan, sectionAt('Section A-A', 4)], sheets, groundPlanId: undefined, bounds, viewportScale: 100, measure: tableMeasure, symbols })
+        .flatMap((d) => (d.params['o.lineWeight'] === 0.7 && d.shape.type === 'line' ? [d.shape] : []));
+    const lengths = (ends: ReturnType<typeof thick>): number[] => ends.map((l) => Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y)).sort((x, y) => x - y);
+    expect(lengths(thick())).toEqual([expect.closeTo(1.2, 6), expect.closeTo(1.2, 6)]);
+    // A door opening into the house from the wall at y = 0.2; the line's end is 0.65 m outside.
+    const door = { x0: 3.5, y0: 0.2, x1: 4.5, y1: 1.1 };
+    const ends = thick([door]);
+    expect(lengths(ends)).toEqual([expect.closeTo(0.8, 6), expect.closeTo(1.2, 6)]);
+    expect(ends.every((l) => Math.max(l.a.y, l.b.y) < door.y0 || Math.min(l.a.y, l.b.y) > door.y1)).toBe(true);
+  });
 });

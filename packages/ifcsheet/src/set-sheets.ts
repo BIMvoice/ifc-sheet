@@ -7,6 +7,7 @@
  * `exportPdf` and `sheetGraphicToDxf`.
  */
 
+import type { EmptyDiscipline } from './empty-discipline.js';
 import { elementLayerKeyReader } from './dxf-element-name.js';
 import { curtainPanelTest } from './curtain-panel.js';
 import type { DefaultSet } from './default-set.js';
@@ -47,8 +48,8 @@ export interface SheetGraphicsOptions {
   drawings?: boolean;
   /** A view whose drawing could not be made; the sheet keeps its title. */
   onDrawingError?: (view: ProjectView, error: unknown) => void;
-  /** A plan whose drawing holds nothing at all, even as the app draws it; the sheet prints its frame and title only. */
-  onEmptyView?: (view: ProjectView) => void;
+  /** A plan whose drawing holds nothing at all, even as the app draws it; the sheet prints its frame and title only. `why`: what a discipline plan left out, when that is the reason. */
+  onEmptyView?: (view: ProjectView, why: EmptyDiscipline | null) => void;
   /** The pens the drawings are drawn with (a graphic standard's, #365); default: `PEN_TABLE`, the pens the sheets have always printed with. */
   pens?: PenTable;
   /** The language the scale bars' figures are written in (default `en`); the project's "Units and numbers" setting (`doc.unitsAndNumbers`) applies on top. */

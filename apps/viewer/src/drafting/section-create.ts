@@ -10,7 +10,7 @@
  */
 
 import type { SectionPlaneConfig } from '@ifc-lite/drawing-2d';
-import { graphicStandardOf, markStyleOf, REFERENCE_LAYER, SECTION_LETTER_MM, sectionPartPen, sectionPlaneThrough } from '@bimvoice/ifcsheet';
+import { CUT_OVERHANG_M, graphicStandardOf, markStyleOf, REFERENCE_LAYER, SECTION_LETTER_MM, SECTION_OVERSHOOT_MM, sectionPartPen, sectionPlaneThrough } from '@bimvoice/ifcsheet';
 import { addProjectView, useProjectStore } from '@/project/project-store';
 import { styledParams } from '@/project/drafting-standards';
 import { viewPlaneConfig } from '@/project/view-plane-config';
@@ -73,6 +73,19 @@ function makeSectionOnPlan(input: SectionOnPlan): string | null {
   return viewId;
 }
 
+/**
+ * The ends of a proposed cut as its symbol draws them. The proposal reaches `CUT_OVERHANG_M` past the building whatever the
+ * scale, 20 mm on a 1:50 plan; the engine's lines on the other plans stop `SECTION_OVERSHOOT_MM` past it, and the sheet keeps room
+ * for that (`PLAN_MARK_ROOM_MM`). So each end is drawn in to there, or the "1 / A-301" of two plans side by side meet. Never further out.
+ */
+function symbolEnds({ a, b }: SectionProposal, scale: number): { a: { x: number; z: number }; b: { x: number; z: number } } {
+  const inward = CUT_OVERHANG_M - (SECTION_OVERSHOOT_MM * scale) / 1000;
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  if (inward <= 0 || length <= 2 * CUT_OVERHANG_M) return { a, b };
+  const d = { x: ((b.x - a.x) / length) * inward, z: ((b.z - a.z) / length) * inward };
+  return { a: { x: a.x + d.x, z: a.z + d.z }, b: { x: b.x - d.x, z: b.z - d.z } };
+}
+
 /** Make a proposed section on `plan`: the same section the SECTION command would make along its line. */
 export function createProposedSection(plan: PlanProjectView, levels: readonly ProjectLevel[], proposal: SectionProposal): string | null {
   const config = viewPlaneConfig(plan, levels, null);
@@ -82,8 +95,10 @@ export function createProposedSection(plan: PlanProjectView, levels: readonly Pr
   // so it can be switched off and edited like any other.
   const s = useProjectStore.getState();
   if (!s.draftLayers.some((l) => l.id === REFERENCE_LAYER.id)) useProjectStore.setState({ draftLayers: [...s.draftLayers, { ...REFERENCE_LAYER }], dirty: true });
+  const scale = plan.scale ?? 100;
+  const ends = symbolEnds(proposal, scale);
   return createSectionOnPlan({
-    planViewId: plan.id, plan: config, a: at(proposal.a), b: at(proposal.b), side: at(proposal.side), layerId: REFERENCE_LAYER.id,
-    textHeight: (SECTION_LETTER_MM * (plan.scale ?? 100)) / 1000, through: proposal.label,
+    planViewId: plan.id, plan: config, a: at(ends.a), b: at(ends.b), side: at(proposal.side), layerId: REFERENCE_LAYER.id,
+    textHeight: (SECTION_LETTER_MM * scale) / 1000, through: proposal.label,
   });
 }

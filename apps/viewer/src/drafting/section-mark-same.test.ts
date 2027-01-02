@@ -73,4 +73,17 @@ describe('the mark of a proposed section', () => {
       assert.deepEqual(printed(ground, sheets, style, drawn), derived);
     });
   }
+
+  for (const [scale, past] of [[50, 0.325], [100, 0.65], [200, 1]] as const) {
+    it(`reaches ${past} m past the building at 1:${scale}: 6.5 mm on paper, as the engine's line, and never past the proposal's own 1 m`, () => {
+      const plan = state().views.find((v): v is PlanProjectView => v.kind === 'plan');
+      assert.ok(plan);
+      // The proposal runs 1 m past a building that stands from 0 to 10 along it.
+      const id = createProposedSection({ ...plan, scale }, state().levels, proposal);
+      const cut = state().drafts.find((d) => d.params[SECTION_LINK] === id)?.shape;
+      assert.ok(cut?.type === 'line');
+      const ends = [Math.abs(cut.a.y), Math.abs(cut.b.y)].sort((x, y) => x - y);
+      assert.ok(Math.abs(ends[0]! - past) < 1e-9 && Math.abs(ends[1]! - (10 + past)) < 1e-9, `the line ends at ${ends.join(' and ')}`);
+    });
+  }
 });
