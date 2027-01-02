@@ -11,6 +11,8 @@
  * the crash is never lost to a Restore, and restoring again brings it back.
  */
 
+import type { ModelSnapshot } from '@/whatchanged/snapshot';
+import { noteStateRestored } from './unvouched-dimensions';
 import { create } from 'zustand';
 import { deleteRasters, restoreRasters } from './autosave-rasters';
 import { deleteModelState, readModelState, withoutModelState, writeModelState } from './autosave-snapshots';
@@ -52,10 +54,16 @@ export function discardRecovery(storage?: Pick<Storage, 'removeItem'>): void {
   void deleteRasters(recoverableKey(offer.key), offer.doc);
 }
 
+/** A kept model state back into the project it was kept beside. */
+function putModelState(kept: ModelSnapshot): void {
+  noteStateRestored(kept);
+  useProjectStore.setState({ modelState: kept });
+}
+
 /** Puts the model state kept under `stateKey` into the project, if slot `key` is still the one in front and the project has none. */
 export async function restoreModelState(key: string, current: () => string | null, stateKey: string = key): Promise<void> {
   const kept = await readModelState(stateKey);
-  if (kept && current() === key && !useProjectStore.getState().modelState) useProjectStore.setState({ modelState: kept });
+  if (kept && current() === key && !useProjectStore.getState().modelState) putModelState(kept);
 }
 
 /**
@@ -85,6 +93,6 @@ export function restoreRecovery(storage: Pick<Storage, 'setItem'> | undefined = 
   void readModelState(stateKey).then(async (kept) => {
     if (replacedState) await writeModelState(stateKey, replacedState);
     else await deleteModelState(stateKey);
-    if (kept && !useProjectStore.getState().modelState) useProjectStore.setState({ modelState: kept });
+    if (kept && !useProjectStore.getState().modelState) putModelState(kept);
   });
 }

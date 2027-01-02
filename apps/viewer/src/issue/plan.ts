@@ -100,9 +100,9 @@ export function planIssue(
 }
 
 /** The record kept with the project. */
-export function issueRecord(plan: IssuePlan, id: string, createdAt: number, model?: IssuedModel): ProjectIssue {
+export function issueRecord(plan: IssuePlan, id: string, createdAt: number, model?: IssuedModel, dimensions?: ProjectIssue['dimensions']): ProjectIssue {
   const changes = changeRecord(plan.changes);
-  return { id, name: plan.name, date: plan.date, createdAt, sheets: plan.sheets.map((s) => s.row), ...(plan.status ? { status: plan.status } : {}), ...(changes ? { changes } : {}), ...(model ? { model } : {}) };
+  return { id, name: plan.name, date: plan.date, createdAt, sheets: plan.sheets.map((s) => s.row), ...(plan.status ? { status: plan.status } : {}), ...(changes ? { changes } : {}), ...(model ? { model } : {}), ...(dimensions ? { dimensions } : {}) };
 }
 
 /** The number in a default issue name (`Issue 3`, `Emitere 3`), read against the template of every language; null for a name typed by hand. */

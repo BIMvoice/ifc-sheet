@@ -14,6 +14,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useIfcLoader } from '@/hooks/useIfcLoader';
 import { useWhatChanged } from '@/whatchanged/baseline';
+import { holdsUnvouchedDimensions } from '@/project/unvouched-dimensions';
 import { useProjectStore } from '@/project/project-store';
 import { stepInto, useWallNav } from '../wall/wall-nav';
 import { WALL_PILL } from '../wall/wall-type';
@@ -29,6 +30,7 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
   const { loadFile } = useIfcLoader();
   const { result, continued, running, message } = useWhatChanged();
   const hasReference = useProjectStore((s) => s.modelState !== undefined);
+  const drafts = useProjectStore((s) => s.drafts);
   const [failure, setFailure] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -86,6 +88,12 @@ export function WhatChangedPanel({ onClose }: { onClose: () => void }) {
             </ul>
             {changed.length > 0 && result.sheets.length > changed.length ? <p className="m-0 mt-1.5 text-xs text-sky-200/70">{t('whatchanged.ui.sheetsUnchanged', { count: result.sheets.length - changed.length })}</p> : null}
           </>
+        ) : null}
+        {!busy && holdsUnvouchedDimensions(drafts) ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <p role="note" className="m-0 text-sm text-sky-100">{t('renewedDimensions.unvouched')}</p>
+            <button type="button" className={action} onClick={() => void import('@/whatchanged/measure-again').then(({ measureAsked }) => measureAsked(() => {}))}>{t('renewedDimensions.again')}</button>
+          </div>
         ) : null}
         <DimensionsAfter dimensions={result?.dimensions ?? continued} onClose={onClose} />
         <AfterReload busy={busy} />

@@ -15,7 +15,7 @@ export function IssueProgressLine({ progress, onCancel, className, buttonClassNa
   return (
     <div className="flex flex-wrap items-center gap-2" data-issue-progress>
       <output aria-live="polite" className={className}>
-        {progress.stage === 'sheet' ? t('issue.progress.sheet', { place: progress.place, total: progress.total, number: progress.number }) : t('issue.progress.files')}
+        {progress.stage === 'sheet' ? t('issue.progress.sheet', { place: progress.place, total: progress.total, number: progress.number }) : t(progress.stage === 'files' ? 'issue.progress.files' : 'renewedDimensions.looking')}
       </output>
       <button type="button" className={buttonClassName} onClick={onCancel}>{t('issue.cancel')}</button>
     </div>

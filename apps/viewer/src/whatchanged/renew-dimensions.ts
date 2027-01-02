@@ -19,6 +19,7 @@ import { anchorsOf } from '@/drafting/dimension-anchor';
 import type { DraftEntity } from '@/drafting/types';
 import { getLocale } from '@/i18n';
 import { useProjectStore } from '@/project/project-store';
+import { holdsUnvouchedDimensions, noteDimensionsMeasured } from '@/project/unvouched-dimensions';
 import { currentSheetLocale } from '@/project/units-and-numbers';
 import { freshProjectId } from '@/project/view-defaults';
 import { useWhatChanged } from './baseline';
@@ -87,12 +88,18 @@ function renewed(view: AnnotatableView, drawing: Drawing2D): { remove: string[];
   return appReaders.inFrame ? appReaders.inFrame(view, drawing, plan) : plan();
 }
 
-/** `changes` are what the comparison found; null when there is no model state to compare with, and every view is measured. */
-export async function renewDimensions(changes: KnownChanges, bands: readonly ViewBand[], drawingOf: (view: AnnotatableView) => Promise<DrawingResult> = drawnNow): Promise<RenewedDimensions> {
+/**
+ * `changes` are what the comparison found; null when there is no model state to compare with, and every view is measured. So it is
+ * while the project holds dimensions it came with and no state: a comparison says nothing of figures that were wrong before it.
+ * `look`: nothing is changed, the result is what measuring would do.
+ */
+export async function renewDimensions(changes: KnownChanges, bands: readonly ViewBand[], drawingOf: (view: AnnotatableView) => Promise<DrawingResult> = drawnNow, look = false): Promise<RenewedDimensions> {
   const result: RenewedDimensions = { removed: 0, added: 0, views: [], unread: [], byHand: [] };
-  if (changes?.length === 0) return result;
-  const shown = touched(changes, bands);
-  result.byHand = byHandOn(shown, changes !== null);
+  const every = changes === null || holdsUnvouchedDimensions(useProjectStore.getState().drafts);
+  if (!every && changes.length === 0) return result;
+  const shown = touched(every ? null : changes, bands);
+  result.byHand = byHandOn(shown, !every);
+  const unread = new Set<string>();
   const dimensioned = new Set(useProjectStore.getState().drafts.filter(isDimAll).map((d) => d.viewId));
   const views = shown.filter((v) => dimensioned.has(v.id));
   const span = openUndoSpan();
@@ -102,18 +109,21 @@ export async function renewDimensions(changes: KnownChanges, bands: readonly Vie
     for (const [i, view] of views.entries()) {
       const { drawing, timedOutMs } = await drawingOf(view);
       // Nothing is making drawings: the other views' will not come either, and each would be waited for as long.
-      if (timedOutMs !== undefined) { result.unread.push(...views.slice(i).map((v) => v.name)); break; }
+      if (timedOutMs !== undefined) { for (const v of views.slice(i)) { result.unread.push(v.name); unread.add(v.id); } break; }
       // A view deleted while its drawing was made has no dimensions left to measure.
       if (!useProjectStore.getState().views.some((v) => v.id === view.id)) continue;
-      if (!drawing) { result.unread.push(view.name); continue; }
+      if (!drawing) { result.unread.push(view.name); unread.add(view.id); continue; }
       const { remove, add } = renewed(view, drawing);
       if (remove.length === 0) continue;
       const gone = new Set(remove);
-      span.run(() => useProjectStore.setState((s) => ({ drafts: [...s.drafts.filter((d) => !gone.has(d.id)), ...add], dirty: true })));
+      if (!look) span.run(() => useProjectStore.setState((s) => ({ drafts: [...s.drafts.filter((d) => !gone.has(d.id)), ...add], dirty: true })));
       result.removed += remove.length;
       result.added += add.length;
       result.views.push(view.name);
     }
+    // Looked at and found right counts as measured, but for the ones made by hand: those were only listed, and not to the person yet.
+    const hand = new Set(look ? result.byHand.flatMap((v) => v.ids) : []);
+    if (every && (!look || result.removed === 0)) noteDimensionsMeasured(useProjectStore.getState().drafts.filter((d) => !hand.has(d.id)), unread);
   } finally {
     span.close();
     clearTimeout(slow);
