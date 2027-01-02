@@ -17,7 +17,7 @@ export {
 } from '../title-block-sources.js';
 export { readStoreFacts, SILENT_FACTS, type FactOverrides } from '../title-block-records.js';
 export { cloudRevisionId, currentRevisionOf, REVISION_ID_PARAM, sheetRevisions, type CurrentRevision, type ProjectRevision, type RevisionDraft, type RevisionSource } from '../revisions.js';
-export { DEFAULT_SHEET_TYPE, DEFAULT_SHEET_WEIGHTS, DEFAULT_TITLE_BLOCK_METRICS, standardTitleBlock, STANDARD_CAPTIONS_EN, STANDARD_CAPTIONS_RO, standardCaptionsFor, type StandardCaption, type TitleBlockMetrics } from '../title-block-standard.js';
+export { DEFAULT_SHEET_TYPE, DEFAULT_SHEET_WEIGHTS, DEFAULT_TITLE_BLOCK_METRICS, jobParamsOf, standardTitleBlock, STANDARD_CAPTIONS_EN, STANDARD_CAPTIONS_RO, standardCaptionsFor, type StandardCaption, type TitleBlockMetrics } from '../title-block-standard.js';
 export { BUILTIN_PARAMS, FIELD_PARAMS, fieldBuiltins, paramLookup, resolveParamText, SOFT_BUILTINS, TOKEN, type BuiltinParam, type TitleBlockParam } from '../title-block-params.js';
 export { fitCell, fitText, ITEM_KINDS, MAX_CELL_LINES, MAX_TEXT, TEXT_FIT_MIN, TITLE_BLOCK_MUTED_INK, type CellLine, type FittedCell, type TemplateItem, type TemplateLine, type TemplateLogo, type TemplateRect, type TemplateText, type TitleBlockTemplate } from '../title-block-template.js';
 export { textWidthEm, truncateToWidth } from '../text-width.js';

@@ -11,7 +11,6 @@
 
 import { holdsRegister, type RegisterInput } from './drawing-register.js';
 import type { ProjectSheet } from './document.js';
-import { DEFAULT_TITLE_BLOCK_METRICS, standardCaptionsFor, standardTitleBlock } from './title-block-standard.js';
 
 export interface SheetBook {
   id: string;
@@ -79,7 +78,7 @@ export function cutToBook<S extends Pick<ProjectSheet, 'id' | 'viewports'>>(
   return { ok: true, book, sheets: cut };
 }
 
-/** A book's sheets carry their page of the book ("Page 2/5") in the built-in title block; a layout of the project's own is left as it is. */
-export function withBookPages<D extends { titleBlockTemplate?: unknown }>(document: D, language: Parameters<typeof standardCaptionsFor>[0]): D {
-  return document.titleBlockTemplate ? document : { ...document, titleBlockTemplate: standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: true }) };
+/** A book's sheets carry their page of the book ("Page 2/5") in the built-in title block (`titleBlock`); a layout of the project's own is left as it is. */
+export function withBookPages<D extends object>(document: D): D & { bookPage: true } {
+  return { ...document, bookPage: true };
 }

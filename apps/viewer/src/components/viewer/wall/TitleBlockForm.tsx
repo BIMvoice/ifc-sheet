@@ -16,7 +16,7 @@ import { clearTitleBlockField, setProjectTitleBlockField, setTitleBlockField } f
 import { LOGO_FIELD, LOGO_MAX_BYTES, TITLE_BLOCK_FIELDS, titleBlockOf, type TitleBlockField } from '@/project/title-block';
 import { lacksProjectData, useEffectiveTitleBlock, useResolvedTitleBlock } from '@/project/title-block-model';
 import { fieldsWithoutSource } from '@/project/title-block-sources';
-import { titleBlockFieldShown } from '@/project/title-block-visible';
+import { titleBlockFieldPrinted, titleBlockFieldShown } from '@/project/title-block-visible';
 import { useViewerStore } from '@/store';
 import type { ProjectSheet } from '@/project/types';
 import { SourceBadge, SourcePicker } from './TitleBlockSource';
@@ -111,6 +111,7 @@ export function TitleBlockForm({ sheet }: { sheet?: ProjectSheet }) {
   const projectFields = useEffectiveTitleBlock();
   const resolved = useResolvedTitleBlock();
   const custom = useProjectStore((s) => s.titleBlockSources);
+  const typed = useProjectStore((s) => s.titleBlock);
   const projectName = useProjectStore((s) => s.name);
   const shown = sheet ? titleBlockOf(sheet, projectFields, projectName) : projectFields;
   const own = sheet?.titleBlock ?? {};
@@ -153,6 +154,7 @@ export function TitleBlockForm({ sheet }: { sheet?: ProjectSheet }) {
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
               />
             </label>
+            {value.trim() !== '' && (own[key] || typed?.[key] || custom?.[key]) && !titleBlockFieldPrinted(key, template, shown.documentNumber) ? <p role="note" className="m-0 mt-0.5 text-xs text-amber-300">{t('titleBlockPrinted.not')}</p> : null}
             {sheet ? null : <SourcePicker field={key} fieldLabel={t(LABELS[key])} custom={custom} resolved={resolved[key]} />}
             {sheet && isOwn ? (
               <button type="button" className={`${quiet} mt-1`} onClick={() => clearTitleBlockField(sheet.id, key)}>{t('wall.tb.useProject')}</button>

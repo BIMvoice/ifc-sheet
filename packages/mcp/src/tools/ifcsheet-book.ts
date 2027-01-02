@@ -8,7 +8,7 @@
  * drawing register first, the page of the book ("Page 2/5") in the built-in title block, the same two refusals.
  */
 
-import { cutToBook, readProjectLanguage, readProjectSet, readSchedule, withBookPages } from '@bimvoice/ifcsheet';
+import { cutToBook, readProjectSet, readSchedule, withBookPages } from '@bimvoice/ifcsheet';
 import { ToolErrorCode, ToolExecutionError } from '../errors.js';
 import type { SheetSetEntry } from './ifcsheet-store.js';
 
@@ -19,6 +19,5 @@ export function bookedEntry(entry: SheetSetEntry, query: string): SheetSetEntry 
   const schedules = (Array.isArray(raw.schedules) ? raw.schedules : []).flatMap((s) => readSchedule(s) ?? []);
   const cut = cutToBook(project.sheets, project.books ?? [], query, { registerFirst: schedules });
   if (!cut.ok) throw new ToolExecutionError({ code: cut.reason === 'unknown' ? ToolErrorCode.INVALID_INPUT : ToolErrorCode.UNSUPPORTED_OPERATION, message: `book: ${cut.message}` });
-  const language = readProjectLanguage(raw.language).language ?? 'en';
-  return { ...entry, set: { ...entry.set, document: withBookPages({ ...entry.set.document, sheets: cut.sheets }, language) } };
+  return { ...entry, set: { ...entry.set, document: withBookPages({ ...entry.set.document, sheets: cut.sheets }) } };
 }

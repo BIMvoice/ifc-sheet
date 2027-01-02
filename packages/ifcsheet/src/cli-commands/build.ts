@@ -187,7 +187,7 @@ async function build(args: BuildArgs, io: CliIo): Promise<number> {
   const { sheetStatus: _projects, ...unmarked } = set.document;
   const named = { ...unmarked, ...(typedTitleBlock ? { titleBlock: typedTitleBlock } : {}), ...(status ? { sheetStatus: status } : {}) };
   // A book's sheets carry their page of the book ("Page 2/5") in the built-in title block; a layout of the project's own is left as it is.
-  const booked = args.book !== undefined ? withBookPages(named, language) : named;
+  const booked = args.book !== undefined ? withBookPages(named) : named;
   const document = underlays.length > 0 ? { ...booked, underlays } : booked;
   const underlayWarnings = underlayNotes(document, { dxf: Boolean(args.dxf || args.handover) });
   for (const note of underlayWarnings) io.stderr(`${note}\n`);

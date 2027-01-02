@@ -14,7 +14,7 @@ import { freshProjectId } from '@/project/view-defaults';
 import type { ProjectDocument, ProjectRevision, ProjectSchedule, ProjectSheet, ProjectView } from '@/project/types';
 import { DOCUMENT_FIELDS } from '@/project/fields';
 import type { FieldKey } from '@/project/fields/define';
-import { diffById, isEmptyDelta, redoDelta, undoDelta, type Delta } from './step-delta';
+import { diffById, isEmptyDelta, joinDeltas, redoDelta, undoDelta, type Delta } from './step-delta';
 import { inDrawOrder, makeDraft } from '@bimvoice/ifcsheet';
 import type { DraftEntity, DraftLayer, DraftParamValue, EntityShape } from './types';
 import { withEditedTagsAsTheirType } from '@/labels/tag-first-edit';
@@ -155,6 +155,23 @@ export function runAsOneUndoStep(change: () => void): void {
     lists, orders, fields,
   };
   if (lists.length > 0 || !isEmptyDelta(group.drafts) || !isEmptyDelta(group.views) || !isEmptyDelta(group.sheets) || !isEmptyDelta(group.revisions) || fields.length > 0) pushStep({ group });
+}
+
+/**
+ * Run `change`, which hangs the view `viewId` on a sheet, as part of the step that made the view: one undo takes the view and its
+ * sheet back. On its own the sheet was in no step; it stayed, empty, and the next undo took back what was done before the view.
+ * A view the last step did not make is hung as before, in no step.
+ */
+export function intoStepOfView(viewId: string, change: () => void): void {
+  const last = past.at(-1);
+  const before = useProjectStore.getState().sheets;
+  runAsStartingState(change);
+  const after = useProjectStore.getState().sheets;
+  if (grouping || before === after || !last || !('group' in last) || !last.group.views.added.some((v) => v.id === viewId)) return;
+  const { group } = last;
+  const sheets = joinDeltas(group.sheets, diffById(before, after));
+  const orders = { ...group.orders, sheets: { before: group.orders.sheets?.before ?? idsOf(before), after: idsOf(after) } };
+  past = [...past.slice(0, -1), { group: { ...group, sheets, orders } }];
 }
 
 /**

@@ -124,6 +124,8 @@ export const TITLE_BLOCK_CAPTIONS_DE: Record<StandardCaption, string> = {
   'sheets.tb.number': 'Plan-Nr.',
   'sheets.tb.scale': 'Maßstab',
   'sheets.tb.page': 'Seite',
+  'tbro.phase': 'Phase',
+  'tbro.projectNumber': 'Projekt-Nr.',
 };
 
 /**

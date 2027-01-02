@@ -8,7 +8,7 @@ import { frameOf, titleBlockRect } from './sheet-frame.js';
 import type { SheetImage, SheetText } from './sheet-graphic.js';
 import { LOGO_FIELD } from './title-block-fields.js';
 import { printTitleBlock, sheetLookup } from './title-block-print.js';
-import { standardCaptionsFor, standardTitleBlock } from './title-block-standard.js';
+import { DEFAULT_TITLE_BLOCK_METRICS, jobParamsOf, standardCaptionsFor, standardTitleBlock } from './title-block-standard.js';
 
 type Polyline = readonly Point2D[];
 
@@ -22,9 +22,11 @@ export function printableLogo(src: string | undefined): string | undefined {
  * else the standard one, as the app does (`title-block-standard.ts`). `projectFields` are the project's fields
  * resolved from the model (`title-block-sources.ts`); without them the document's typed values are all there is.
  */
-export function titleBlock(sheet: ProjectSheet, doc: ProjectDocument, paper: { w: number; h: number }, scale: string, projectFields?: Record<string, string>, language?: string): { frame: Polyline[]; texts: SheetText[]; images: SheetImage[] } {
+export function titleBlock(sheet: ProjectSheet, doc: ProjectDocument & { bookPage?: boolean }, paper: { w: number; h: number }, scale: string, projectFields?: Record<string, string>, language?: string): { frame: Polyline[]; texts: SheetText[]; images: SheetImage[] } {
   const tb = titleBlockRect(paper, frameOf(sheet));
-  const template = doc.titleBlockTemplate ?? standardTitleBlock(standardCaptionsFor(language));
-  return printTitleBlock(template, sheetLookup(sheet, doc, scale, projectFields, language), tb, frameOf(sheet).titleBlock === 'right', printableLogo((projectFields ?? doc.titleBlock)?.[LOGO_FIELD]));
+  const lookup = sheetLookup(sheet, doc, scale, projectFields, language);
+  // `bookPage` is on the document only while a book is printed (`withBookPages`).
+  const template = doc.titleBlockTemplate ?? standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: doc.bookPage, job: jobParamsOf(sheet, doc, lookup) });
+  return printTitleBlock(template, lookup, tb, frameOf(sheet).titleBlock === 'right', printableLogo((projectFields ?? doc.titleBlock)?.[LOGO_FIELD]));
 }
 
