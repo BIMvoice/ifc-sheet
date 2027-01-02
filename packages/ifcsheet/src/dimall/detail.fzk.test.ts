@@ -231,7 +231,8 @@ describe.skipIf(missing !== null)('DIMALL on a 1:20 detail of AC20-FZK-Haus', ()
     // Erdgeschoss was 3b5ce47c64710f76 until a room's line stood 3.5 mm off the wall beside it where it can: compared draft by draft, three room dimensions stand elsewhere with the same figures, nothing else moved.
     // And 660377a78023a493 until a figure on a section's cut line got paper behind it (`over-lines.ts`): five did, nothing moved.
     // And f0078831d3d667f8 until a moved figure kept out of the column of its neighbours and its leader off theirs: only short figures on the outer strings stand elsewhere, 0.30 past the ends of its strings among them.
-    const before: Record<string, [number, string]> = { Dachgeschoss: [9, '0ac88c9f578dcbb0'], Erdgeschoss: [66, '7188a9f8e90e9dac'] };
+    // Dachgeschoss was 9 dimensions, 0ac88c9f578dcbb0, until an attic was measured to the ends of its gables and not to where the roof cuts them off (`cut-short.ts`): 7.58 became 10.00, and the sides under the eaves got their 12.00.
+    const before: Record<string, [number, string]> = { Dachgeschoss: [11, '1949893baf727491'], Erdgeschoss: [66, '7188a9f8e90e9dac'] };
     for (const v of set.document.views.filter((x): x is PlanProjectView => x.kind === 'plan')) {
       const result = await run(set.document.views, v.id);
       const dims = dimsOf(result, v.id).length;
