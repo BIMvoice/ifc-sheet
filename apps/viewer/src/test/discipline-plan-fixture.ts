@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { createSectionConfig, Drawing2DGenerator, type Drawing2D } from '@ifc-lite/drawing-2d';
 import { GeometryProcessor } from '@ifc-lite/geometry';
 import { IfcParser } from '@ifc-lite/parser';
+import { MutablePropertyView } from '@ifc-lite/mutations';
+import { PropertyValueType } from '@ifc-lite/data';
 import { useViewerStore } from '@/store';
 import { modelLevels } from '@/project/model-levels';
 import { useProjectStore } from '@/project/project-store';
@@ -139,6 +141,16 @@ export async function loadPlanModel(path: string, options: { geometryHashes?: bo
   const drawnNames = (drawing: Drawing2D) => new Set([...drawnIds(drawing)].map(nameOf).filter(Boolean));
   const drawnClasses = (drawing: Drawing2D) => new Set([...drawnIds(drawing)].map(classOf).filter(Boolean));
   return { levels, idsByName, nameOf, classOf, planOf, drawnNames, drawnClasses, drawnIds };
+}
+
+/** Every wall of the loaded model states LoadBearing FALSE, as an edit of the session: a structural plan draws none of them. Returns the way back. */
+export function wallsStatedNotBearing(model: LoadedPlanModel): () => void {
+  const { models, mutationViews } = useViewerStore.getState();
+  const edits = new MutablePropertyView(null, 'm');
+  const ids = new Set([...models.values()].flatMap((m) => (m.geometryResult?.meshes ?? []).map((mesh) => mesh.expressId)));
+  for (const id of ids) if (model.classOf(id).startsWith('IfcWall')) edits.setProperty(id, 'Pset_WallCommon', 'LoadBearing', false, PropertyValueType.Boolean);
+  useViewerStore.getState().registerMutationView('m', edits);
+  return () => useViewerStore.setState((s) => ({ mutationViews, mutationVersion: s.mutationVersion + 1 }));
 }
 
 /** The IfcOpenHouse sample, committed beside the FZK-Haus (the same file `pnpm fixtures` fetches to `tests/models/ara3d/`): one storey, a roof, no site. */

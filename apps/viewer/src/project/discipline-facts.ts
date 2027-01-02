@@ -17,6 +17,7 @@ import { storeyOfElement } from './effective-storey';
 import { modelLevels } from './model-levels';
 import type { ProjectView } from './types';
 import { drawnBySymbol } from './view-symbols';
+import { silentWallsBear } from './wall-bearing';
 
 export { factsOf, loadBearingOf } from '@bimvoice/ifcsheet';
 
@@ -66,7 +67,7 @@ const NONE: readonly number[] = [];
 
 /** The elements of `meshes` a discipline plan leaves out, by renderer id: they hide nothing in it (the generator's `seeThrough`). Empty for any other view. */
 export function disciplineLeftOut(view: ProjectView | undefined, meshes: readonly { expressId: number }[] | undefined): readonly number[] {
-  const omits = disciplineOmits(view, useProjectStore.getState().levels, factsReader());
+  const omits = disciplineOmits(view, useProjectStore.getState().levels, factsReader(), silentWallsBear);
   return omits && meshes ? leftOutIds(meshes, omits) : NONE;
 }
 
@@ -79,7 +80,7 @@ export function disciplineLeftOut(view: ProjectView | undefined, meshes: readonl
  */
 export function viewOmits(view: ProjectView | undefined): ((entityId: number, ifcType: string | undefined) => boolean) | undefined {
   if (view?.kind !== 'plan') return undefined;
-  const omits = disciplineOmits(view, useProjectStore.getState().levels, factsReader());
+  const omits = disciplineOmits(view, useProjectStore.getState().levels, factsReader(), silentWallsBear);
   if (!omits) return drawnBySymbol;
   if (view.discipline === 'roof') return omits;
   return (entityId, ifcType) => drawnBySymbol(entityId, ifcType) || omits(entityId);

@@ -6,7 +6,7 @@ import '@/test/setup-dom.js';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { FZK_HAUS, loadPlanModel, planModelMissing, wallsStatedNotBearing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 import { defaultDisciplineLevel, disciplineViewFor, type DisciplineId } from './discipline-views';
 import { planViewFor } from './view-defaults';
 import type { ProjectLevel, ProjectView } from './types';
@@ -76,11 +76,19 @@ describe('discipline plans on FZK-Haus', { skip: planModelMissing(FZK_HAUS) }, (
   let m: LoadedPlanModel;
   before(async () => { m = await loadPlanModel(FZK_HAUS); });
 
-  it('a structural plan draws no door, window, furniture or stair, and (no wall has LoadBearing here) no wall', async () => {
+  it('a structural plan draws the walls of a house that does not say which of them bear, and no door, window, furniture or stair', async () => {
+    const classes = m.drawnClasses(await m.planOf(view('structural', level(m, 'Erdgeschoss'))));
+    for (const cls of classes) assert.ok(['IfcWallStandardCase', 'IfcBeam', 'IfcMember', 'IfcSlab', 'IfcColumn'].includes(cls), cls);
+    assert.ok(classes.has('IfcWallStandardCase'));
+  });
+
+  it('a structural plan draws no wall stated FALSE', async () => {
+    const back = wallsStatedNotBearing(m);
     const drawing = await m.planOf(view('structural', level(m, 'Erdgeschoss')));
     const classes = m.drawnClasses(drawing);
     for (const cls of classes) assert.ok(['IfcBeam', 'IfcMember', 'IfcSlab', 'IfcColumn'].includes(cls), `${cls} is framing`);
     assert.ok(classes.size > 0, 'the plan is not empty');
+    back();
     // Not vacuous: the unfiltered view of the same floor does draw walls.
     assert.ok(m.drawnClasses(await m.planOf(view('structural', level(m, 'Erdgeschoss')), { omits: 'none' })).has('IfcWallStandardCase'));
   });

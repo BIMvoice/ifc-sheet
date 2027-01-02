@@ -5,7 +5,7 @@
 import '@/test/setup-dom.js';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { FZK_HAUS, loadPlanModel, planModelMissing, wallsStatedNotBearing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 import { disciplineViewFor, type DisciplineId } from './discipline-views';
 import { viewOmits } from './discipline-facts';
 import { drawingShownBy } from './view-shown';
@@ -53,7 +53,10 @@ describe('discipline plans are framed on what they draw (#257)', { skip: planMod
   // structural plan draws it at the default depth (before #628 the cut's float noise left it out and the plan framed
   // on the beams alone). 1.1 m puts it outside the band, where only the beams are left.
   it('the structural plan is much smaller than the model\'s drawing, with the slab outside the band (1.1 m)', async () => {
+    // The walls out, by what they state: the house states nothing, and its silent walls are drawn.
+    const back = wallsStatedNotBearing(m);
     const { bounds, ids } = await onSheet('structural', m.levels.length - 1, 1.1);
+    back();
     assert.ok(ids.size > 0, 'the plan draws something, or its extent is of nothing');
     assert.ok([...ids].every((id) => m.classOf(id) !== 'IfcSlab'), 'no slab is drawn');
     assert.ok(bounds.max.x - bounds.min.x < 6 && bounds.max.y - bounds.min.y < 1, JSON.stringify(bounds));

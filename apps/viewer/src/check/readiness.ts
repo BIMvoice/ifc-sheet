@@ -4,5 +4,5 @@
 
 /** Moved to the engine package (`packages/ifcsheet/src/readiness.ts`, #164): one implementation for the app, the command line and the MCP tool. Re-exported so the app's imports stay as they were. */
 
-export { modelReadiness } from '@bimvoice/ifcsheet/readiness';
+export { modelReadiness, structuralReadiness } from '@bimvoice/ifcsheet/readiness';
 export type { ModelFacts, ReadinessFinding, ReadinessKind } from '@bimvoice/ifcsheet/readiness';

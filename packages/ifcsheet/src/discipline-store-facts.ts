@@ -12,6 +12,8 @@ import { disciplineDrawn, disciplineMeasured, disciplineOmits, hostOfFilling, re
 import type { DisciplineFacts } from './discipline-rule.js';
 import type { PlanProjectView, ProjectLevel } from './document.js';
 import { createHeadlessListProvider } from './list-provider.js';
+import type { WallBearing } from './readiness.js';
+import { wallBearingOf } from './wall-bearing.js';
 
 /** `store` as the facts are read from it, by express id. */
 export function storeFactsSource(store: IfcDataStore): FactsSource {
@@ -38,12 +40,19 @@ export function storeFactsReader(store: IfcDataStore): (id: number) => Disciplin
   return rememberedFacts((id) => readDisciplineFacts(source, id));
 }
 
+/** What the walls of `stores` say of LoadBearing, counted together. */
+export function storeWallBearing(stores: readonly IfcDataStore[]): WallBearing {
+  return wallBearingOf(stores.map((store) => ({ store, element: storeFactsSource(store).element })));
+}
+
 /** What a discipline plan of `store` draws, and what DIMALL measures of it; undefined for a plan of no discipline, whose whole drawing is read. */
 export function disciplineReader(store: IfcDataStore, levels: readonly ProjectLevel[], guidOf: (id: number) => string | null): Record<'draws' | 'measures', (view: PlanProjectView) => DrawsElement | undefined> {
   const source = storeFactsSource(store);
   const facts = rememberedFacts((id) => readDisciplineFacts(source, id));
+  let silent: boolean | undefined;
+  const silentWallsBear = () => (silent ??= storeWallBearing([store]).bearing === 0);
   const draws = (view: PlanProjectView) => {
-    const omits = disciplineOmits(view, levels, facts);
+    const omits = disciplineOmits(view, levels, facts, silentWallsBear);
     return omits && disciplineDrawn(view, omits, guidOf);
   };
   return {

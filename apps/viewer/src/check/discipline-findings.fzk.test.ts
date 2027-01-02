@@ -19,7 +19,7 @@ import { planViewFor } from '@/project/view-defaults';
 import { EMPTY_VIEW_DRAWING, useViewDrawings } from '@/project/view-drawings';
 import { drawingShownBy } from '@/project/view-shown';
 import { useViewerStore } from '@/store';
-import { FZK_HAUS, loadPlanModel, planModelMissing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
+import { FZK_HAUS, loadPlanModel, planModelMissing, wallsStatedNotBearing, type LoadedPlanModel } from '@/test/discipline-plan-fixture';
 import type { ProjectView } from '@/project/types';
 import { currentFindings } from './collect.js';
 
@@ -58,8 +58,11 @@ describe('what is missing from a discipline plan of FZK-Haus', { skip: planModel
     }
   });
 
-  it('a structural plan, which shows no wall of a model that says of none that it is load-bearing, is not asked for dimensions', async () => {
+  it('a structural plan is asked for dimensions when it shows walls: those of a house that does not say which bear, none stated FALSE', async () => {
+    assert.equal((await asked(() => disciplineViewFor('structural', ground(), []))).dimensions, true);
+    const back = wallsStatedNotBearing(model);
     assert.equal((await asked(() => disciplineViewFor('structural', ground(), []))).dimensions, false);
+    back();
   });
 
   it('each is asked for as many doors and windows as it is painted with', async () => {
