@@ -36,7 +36,7 @@ import { AnnotationGraphics } from './AnnotationGraphics';
 import { entityPen, layerShows, lookOf, overrideKey } from '@/drafting/styles';
 import { graphicStandardOf } from '@/drafting/graphic-standard';
 import { useProjectStore } from '@/project/project-store';
-import { coverLinesOf, inDrawOrder, withoutHiddenOnShapes, withReferenceLayer, type LiveSymbolContext } from '@bimvoice/ifcsheet';
+import { coverLinesOf, falseTopMark, inDrawOrder, withoutHiddenOnShapes, withReferenceLayer, type LiveSymbolContext } from '@bimvoice/ifcsheet';
 import { currentEntityStyles } from '@/project/model-styles';
 import { liveGraphics } from '@/project/view-graphics-live';
 
@@ -85,7 +85,7 @@ export function ViewSvg({ view, drawing, axis, drafts, layers, extraPatterns, ov
         </Fragment>
       ))}
       <OverlayPaths overlays={symbolsOnce} transform={MM} axis={axis} />
-      {inDrawOrder(drafts, layers).map((e) => {
+      {inDrawOrder(drafts.filter((d) => !falseTopMark(view, d)), layers).map((e) => {
         const color = colour.get(e.layerId);
         if (color === null) return null;
         return isGeometry(e.shape)

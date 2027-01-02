@@ -69,3 +69,5 @@ export { EARTH_TONE, GROUND_OVERHANG_M, drawingWithGround, groundLevelY, leftOut
 export { BELOW_GROUND, atBelowGround, resolveBelowGround, type BelowGround } from '../below-ground.js';
 export { contourIntervalOf, withContours, withModelContours } from '../contour-drawing.js';
 export { CONTOUR_IFC_TYPE, CONTOUR_LABEL_MM, contourLabelsOf, layoutContourLabels, type ContourLabel, type ContourText } from '../contour-labels.js';
+// What a detail and an interior elevation show of their drawing: one crop for the app's views and the engine's sheets
+export { drawingInArea } from '../drawing-crop.js';

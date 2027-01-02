@@ -13,6 +13,7 @@
  * sheet components; that styling has not moved here yet.
  */
 
+import { drawingInArea } from './drawing-crop.js';
 import { containerIndexOf, meshesOfView, type ContainerIndex } from './container-index.js';
 import { createSectionConfig, Drawing2DGenerator, inElementOrder, isSiteType, type Drawing2D, type SectionConfig } from '@ifc-lite/drawing-2d';
 import type { MeshData } from '@ifc-lite/geometry';
@@ -165,7 +166,7 @@ export async function generateViewDrawings(
   site: readonly MeshData[] = [],
   /** For meshes of several models joined (`joined-models.ts`), whose ids no one store knows: the containers, the roofs and a discipline plan's facts read in each model, in place of `dataStore`'s. */
   reads?: { containers?: ContainerIndex; isRoof?: (mesh: MeshData) => boolean; factsOf?: (id: number) => DisciplineFacts | null; silentWallsBear?: () => boolean },
-  /** Given each discipline plan as it was before its elements were left out: a sheet's slot is sized to that, as the app's is, and DIMALL reads the openings of its walls there. */
+  /** Given each discipline plan as it was before its elements were left out, and each detail before its crop: a plan's slot is sized to that, as the app's is, and DIMALL reads the openings of its walls, and a wall the crop cuts short, there. */
   onWhole?: (view: ProjectView, whole: Drawing2D) => void,
 ): Promise<Map<string, Drawing2D>> {
   const out = new Map<string, Drawing2D>();
@@ -229,10 +230,11 @@ export async function generateViewDrawings(
         // ... and leaves out what it sees overhead far from anything it cuts (as the app: `drawingWithoutFarOverhead`).
         const whole = view.kind === 'plan' ? drawingWithoutFarOverhead(drawingWithoutLowerFloor(kept, view)) : kept;
         // What the discipline leaves out is taken from the finished plan, as the app takes it (`viewOmits`).
-        if (omits) onWhole?.(view, whole);
+        if (omits || view.detail) onWhole?.(view, whole);
         const drawing = omits ? drawingWithout(whole, omits) : whole;
         if (view.kind === 'plan' && isEmptyDrawing(drawing)) onEmpty(view);
-        out.set(view.id, drawing);
+        // A detail shows its area and an interior elevation its wall, as the app's do: the sheet centres the drawing on what is left, and the commands annotate that.
+        out.set(view.id, drawingInArea(drawing, view));
       } catch (err) {
         onError(view, err);
       }

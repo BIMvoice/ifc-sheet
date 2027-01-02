@@ -140,6 +140,7 @@ disciplineDrawn: value
 disciplineKeeps: value
 disciplineMeasured: value
 disciplineOmits: value
+drawingInArea: value
 drawingWith: value
 drawingWithGround: value
 elementProperties: value
