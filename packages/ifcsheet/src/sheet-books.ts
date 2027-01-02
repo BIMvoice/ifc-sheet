@@ -11,7 +11,6 @@
 
 import { holdsRegister, type RegisterInput } from './drawing-register.js';
 import type { ProjectSheet } from './document.js';
-import { DEFAULT_TITLE_BLOCK_METRICS, standardCaptionsFor, standardTitleBlock } from './title-block-standard.js';
 
 export interface SheetBook {
   id: string;

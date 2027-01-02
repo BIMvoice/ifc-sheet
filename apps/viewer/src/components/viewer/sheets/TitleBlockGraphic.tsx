@@ -49,11 +49,13 @@ export function TitleBlockGraphic({ sheet, projectName, w, h, issueDate }: { she
   const { t } = useTranslation();
   const logo = useEffectiveTitleBlock()?.[LOGO_FIELD];
   const edited = useProjectStore((s) => s.titleBlockTemplate);
+  const titleBlock = useProjectStore((s) => s.titleBlock);
+  const titleBlockSources = useProjectStore((s) => s.titleBlockSources);
   const lookup = useSheetParamLookup(sheet, projectName, issueDate);
   const standard = useGraphicStandard();
   // While a book is printed the built-in layout also carries the page of the book (a layout of the project's own is as it is).
   const inBook = useBookPrint((s) => s.sheetIds !== null);
-  const template = useMemo(() => edited ?? standardTitleBlock(t, standard, { bookPage: inBook, job: jobParamsOf(lookup) }), [edited, t, standard, inBook, lookup]);
+  const template = useMemo(() => edited ?? standardTitleBlock(t, standard, { bookPage: inBook, job: jobParamsOf(sheet, { titleBlock, titleBlockSources }, lookup) }), [edited, t, standard, inBook, sheet, titleBlock, titleBlockSources, lookup]);
   const frame = frameOf(sheet);
   const box = titleBlockRect({ w, h }, frame);
   // Drawn at its own origin, then set in place (turned a quarter when it is a strip).

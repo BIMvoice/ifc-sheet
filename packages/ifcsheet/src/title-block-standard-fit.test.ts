@@ -24,8 +24,8 @@ describe('the built-in title block, long values', () => {
   });
 
   it('gives the phase and the project number a cell in the title row when they hold a value, and is as it was without one', () => {
-    expect(standardTitleBlock(undefined, undefined, { job: jobParamsOf(() => ' ') })).toEqual(BLOCK);
-    const both = standardTitleBlock(undefined, undefined, { job: jobParamsOf((name) => ({ ProjectPhase: 'DE', ProjectNumber: '2027-014' })[name]) }).items.filter((i): i is TemplateText => i.kind === 'text');
+    expect(standardTitleBlock(undefined, undefined, { job: jobParamsOf({}, { titleBlock: { client: 'A' } }, () => 'from the model') })).toEqual(BLOCK);
+    const both = standardTitleBlock(undefined, undefined, { job: jobParamsOf({ titleBlock: { phase: 'DE' } }, { titleBlock: { projectNumber: '2027-014' } }, (name) => ({ ProjectPhase: 'DE', ProjectNumber: '2027-014' })[name]) }).items.filter((i): i is TemplateText => i.kind === 'text');
     const row = ['{SheetName}', '{ProjectPhase}', '{ProjectNumber}'].map((text) => both.find((i) => i.text === text)!);
     expect(new Set(row.map((i) => i.y)).size).toBe(1);
     for (const [i, cell] of row.entries()) expect(cell.x + cell.fit!).toBeLessThanOrEqual((row[i + 1]?.x ?? 130) - 2);

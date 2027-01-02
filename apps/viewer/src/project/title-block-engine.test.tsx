@@ -9,6 +9,7 @@ import { projectTitleFields, readStoreFacts, standardTitleBlock as engineStandar
 import { DEFAULT_GRAPHIC_STANDARD } from '@/drafting/graphic-standard';
 import { en } from '@/i18n/en';
 import { sheetsRo } from '@/i18n/catalogues/sheets.ro';
+import { titleBlockRoRo } from '@/i18n/catalogues/title-block-ro.ro';
 import { titleBlockSourcesRo } from '@/i18n/catalogues/title-block-sources.ro';
 import { parseStep, seedModel } from '@/test/properties-panel-harness.js';
 import { useViewerStore } from '@/store';
@@ -95,7 +96,7 @@ describe('the standard layout is one layout', () => {
   });
 
   it('the engine\'s Romanian captions (what ifcsheet build --locale ro prints) are the app\'s Romanian catalogue', () => {
-    const ro: Record<string, string> = { ...sheetsRo, ...titleBlockSourcesRo };
+    const ro: Record<string, string> = { ...sheetsRo, ...titleBlockSourcesRo, ...titleBlockRoRo };
     const rows = Object.entries(STANDARD_CAPTIONS_RO);
     assert.equal(rows.length, Object.keys(STANDARD_CAPTIONS_EN).length);
     for (const [key, caption] of rows) assert.equal(caption, ro[key], key);

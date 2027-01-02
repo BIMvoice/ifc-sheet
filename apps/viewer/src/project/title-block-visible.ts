@@ -27,7 +27,7 @@ export const ISO7200_ONLY_FIELDS: readonly TitleBlockField[] = [
 /** The id of the Romanian standards pack (`standards/standard-pack.ts`). */
 const ROMANIAN_PACK_ID = 'ro-stas';
 
-/** The fields the standard layout prints: its cells, and the phase and project number once they hold a value (`jobParamsOf`). */
+/** The fields the standard layout prints: its cells, and the phase and project number once somebody gives them (`jobParamsOf`). */
 const STANDARD_PRINTS: readonly TitleBlockField[] = ['project', 'address', 'client', 'organisation', 'phase', 'projectNumber', 'drawnBy', 'checkedBy', 'date'];
 
 /** Whether the layout in use prints the field `key` somewhere. The ISO 7200 identification number is made of the project number until one is typed. */

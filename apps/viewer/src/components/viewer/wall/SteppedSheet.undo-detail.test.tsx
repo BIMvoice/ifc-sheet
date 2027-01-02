@@ -33,6 +33,7 @@ describe('undo after a detail', () => {
   it('takes back the detail, its mark and its sheet in one, and leaves what was typed before', () => {
     const state = () => useProjectStore.getState();
     const plan = state().views.find((v) => v.kind === 'plan')!;
+    const drafts = state().drafts.length;
     const was = { sheets: state().sheets.map((s) => s.id), views: state().views.map((v) => v.id) };
     const now = () => ({ sheets: state().sheets.map((s) => s.id), views: state().views.map((v) => v.id) });
     setProjectTitleBlockField('client', 'A. Client');
@@ -44,7 +45,7 @@ describe('undo after a detail', () => {
 
     act(() => { undoDrafts(); });
     assert.deepEqual(now(), was);
-    assert.equal(state().drafts.length, 0);
+    assert.equal(state().drafts.length, drafts);
     assert.equal(state().titleBlock?.client, 'A. Client');
     act(() => { redoDrafts(); });
     assert.deepEqual(now(), made);

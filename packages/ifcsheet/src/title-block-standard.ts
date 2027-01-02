@@ -11,6 +11,8 @@
  */
 
 import { TITLE_BLOCK_MM } from './sheet-frame.js';
+import type { ProjectDocument, ProjectSheet } from './document.js';
+import type { TitleBlockField } from './title-block-fields.js';
 import type { BuiltinParam } from './title-block-params.js';
 import { MAX_CELL_LINES, type TemplateItem, type TitleBlockTemplate } from './title-block-template.js';
 
@@ -74,13 +76,18 @@ export function standardCaptionsFor(language: string | undefined): (key: Standar
 }
 
 /** The fields the standard layout has no cell for until one holds a value; then it takes one at the right of the sheet title's row. */
-const JOB_CELLS = [['tbro.phase', 'ProjectPhase'], ['tbro.projectNumber', 'ProjectNumber']] as const satisfies readonly (readonly [StandardCaption, BuiltinParam])[];
+const JOB_CELLS = [['tbro.phase', 'ProjectPhase', 'phase'], ['tbro.projectNumber', 'ProjectNumber', 'projectNumber']] as const satisfies readonly (readonly [StandardCaption, BuiltinParam, TitleBlockField])[];
 type JobParam = (typeof JOB_CELLS)[number][1];
 /** The width of such a cell, mm. */
 const JOB_W = 26;
 
-/** Which of them `lookup` has a value for, for {@link standardTitleBlock}: a phase or project number somebody typed is printed, and a sheet without one looks as it always did. */
-export const jobParamsOf = (lookup: (name: string) => string | undefined): JobParam[] => JOB_CELLS.flatMap(([, param]) => (lookup(param)?.trim() ? [param] : []));
+/**
+ * Which of them `sheet` prints, for {@link standardTitleBlock}: a phase or project number somebody typed, for the project or for this
+ * sheet, or chose a place in the model for. One the model merely has is not asked for, and the sheet looks as it always did.
+ */
+export function jobParamsOf(sheet: Pick<ProjectSheet, 'titleBlock'>, doc: Pick<ProjectDocument, 'titleBlock' | 'titleBlockSources'>, lookup: (name: string) => string | undefined): JobParam[] {
+  return JOB_CELLS.flatMap(([, param, field]) => ((sheet.titleBlock?.[field] || doc.titleBlock?.[field] || doc.titleBlockSources?.[field]) && lookup(param)?.trim() ? [param] : []));
+}
 
 /**
  * The standard layout: project and address, client and organisation in halves,

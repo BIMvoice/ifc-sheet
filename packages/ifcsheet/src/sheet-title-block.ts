@@ -26,7 +26,7 @@ export function titleBlock(sheet: ProjectSheet, doc: ProjectDocument & { bookPag
   const tb = titleBlockRect(paper, frameOf(sheet));
   const lookup = sheetLookup(sheet, doc, scale, projectFields, language);
   // `bookPage` is on the document only while a book is printed (`withBookPages`).
-  const template = doc.titleBlockTemplate ?? standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: doc.bookPage, job: jobParamsOf(lookup) });
+  const template = doc.titleBlockTemplate ?? standardTitleBlock(standardCaptionsFor(language), DEFAULT_TITLE_BLOCK_METRICS, { bookPage: doc.bookPage, job: jobParamsOf(sheet, doc, lookup) });
   return printTitleBlock(template, lookup, tb, frameOf(sheet).titleBlock === 'right', printableLogo((projectFields ?? doc.titleBlock)?.[LOGO_FIELD]));
 }
 
