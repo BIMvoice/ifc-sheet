@@ -5,12 +5,14 @@
 /**
  * The model state a project's dimensions were measured on, kept from the first dimension on: a newer version of the model is then
  * compared with it on every way in (Continue, Reload, a project file). Recorded once, a moment after the dimension, and only while
- * the project refers to the models that are loaded: on any other it would say the dimensions were measured where they were not.
+ * the project refers to the models that are loaded: on any other it would say the dimensions were measured where they were not. Nor
+ * while it holds dimensions it came with and no state (`unvouched-dimensions.ts`), until they are measured.
  */
 
 import { modelVersionSwapActive } from '@/project/model-version';
 import { useProjectStore } from '@/project/project-store';
 import { loadedModels } from '@/project/project-sync';
+import { holdsUnvouchedDimensions } from '@/project/unvouched-dimensions';
 import { useViewerStore } from '@/store';
 import { useWhatChanged } from './baseline';
 import { currentSnapshot } from './current';
@@ -28,6 +30,7 @@ export async function ensureReference(): Promise<boolean> {
 function due(): string | null {
   const project = useProjectStore.getState(), viewer = useViewerStore.getState();
   if (project.modelState || !project.drafts.some((d) => d.shape.type === 'dimension')) return null;
+  if (holdsUnvouchedDimensions(project.drafts)) return null;
   if (viewer.loading || viewer.geometryStreamingActive || modelVersionSwapActive() || useWhatChanged.getState().running) return null;
   const { refs } = loadedModels();
   return refs.length > 0 && refs.length === project.models.length && refs.every((r) => project.models.some((m) => m.key === r.key)) ? refs.map((r) => r.key).join('\n') : null;
@@ -50,6 +53,8 @@ export function watchForReference(settleMs = SETTLE_MS): () => void {
     if (timer === null && due()) timer = setTimeout(() => { record().catch((err: unknown) => console.warn('[whatchanged] the model the dimensions were measured on could not be recorded', err)); }, settleMs);
   };
   const unsubscribe = useProjectStore.subscribe((now, before) => { if (now.drafts !== before.drafts || now.models !== before.models) check(); });
+  // A measuring that found every figure right changes no dimension, and the state may be recorded from then on.
+  const unwatch = useWhatChanged.subscribe((now, before) => { if (before.running && !now.running) check(); });
   check();
-  return () => { unsubscribe(); if (timer !== null) clearTimeout(timer); };
+  return () => { unsubscribe(); unwatch(); if (timer !== null) clearTimeout(timer); };
 }

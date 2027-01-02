@@ -7,11 +7,12 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { editDrafts, newDraft } from '@/drafting/draft-store';
 import { modelLevels } from '@/project/model-levels';
-import { resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
+import { loadProjectDocument, projectDocument, resetProject, syncProjectWithModels, useProjectStore } from '@/project/project-store';
 import { loadedModels } from '@/project/project-sync';
+import { holdsUnvouchedDimensions, noteDimensionsCameWith, noteDimensionsMeasured } from '@/project/unvouched-dimensions';
 import { FZK_HAUS, loadPlanModel, planModelMissing } from '@/test/discipline-plan-fixture';
 import { useWhatChanged } from './baseline.js';
-import { measureOpenedProject, onAnotherVersion } from './measure-again.js';
+import { measureAgain, measureOpenedProject, onAnotherVersion } from './measure-again.js';
 import { watchForReference } from './reference.js';
 
 const settled = () => new Promise((r) => setTimeout(r, 1500));
@@ -48,6 +49,42 @@ describe('the model a project is measured on', { skip: planModelMissing(FZK_HAUS
     editDrafts({ add: [dimension()] });
     await settled();
     assert.equal(useProjectStore.getState().modelState, undefined);
+  });
+
+  it('is not recorded for dimensions the project came with and no state, until they are measured', async () => {
+    const old = dimension();
+    editDrafts({ add: [old] });
+    stop = watchForReference(10);
+    // As a project file and the autosave come in: it refers to this model, and its figures may be of the one before.
+    loadProjectDocument({ ...projectDocument(), modelState: undefined });
+    assert.equal(onAnotherVersion(), false);
+    await settled();
+    assert.equal(useProjectStore.getState().modelState, undefined, 'nobody knows what they were measured on');
+    editDrafts({ add: [dimension()] });
+    await settled();
+    assert.equal(useProjectStore.getState().modelState, undefined, 'one placed now does not vouch for the others');
+    await measureAgain();
+    await settled();
+    assert.ok(useProjectStore.getState().modelState, 'they were measured on this model');
+  });
+
+  it('an undo of the measuring, or a view whose drawing did not come, leaves the old figures unvouched', () => {
+    const [replaced, kept, unread] = [dimension(), dimension(), { ...dimension(), viewId: 'not drawn' }];
+    noteDimensionsCameWith({ drafts: [replaced, kept, unread] });
+    noteDimensionsMeasured([kept, unread, dimension()], new Set(['not drawn']));
+    assert.equal(holdsUnvouchedDimensions([kept, dimension()]), false);
+    assert.equal(holdsUnvouchedDimensions([kept, replaced]), true, 'undone: the old one is back');
+    assert.equal(holdsUnvouchedDimensions([kept, unread]), true);
+  });
+
+  it('is recorded for the dimensions placed after those the project came with are gone', async () => {
+    const old = dimension();
+    editDrafts({ add: [old] });
+    loadProjectDocument({ ...projectDocument(), modelState: undefined });
+    stop = watchForReference(10);
+    editDrafts({ remove: new Set([old.id]), add: [dimension()] });
+    await settled();
+    assert.ok(useProjectStore.getState().modelState);
   });
 
   it('a project file of another version of the model is measured again, one of this version or of another building is not', async () => {

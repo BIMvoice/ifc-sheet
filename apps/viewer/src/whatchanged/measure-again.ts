@@ -13,6 +13,7 @@ import { resolve } from '@/i18n/registry';
 import { keepProjectForNewVersion } from '@/project/model-version';
 import { useProjectStore } from '@/project/project-store';
 import { loadedModels } from '@/project/project-sync';
+import { noteDimensionsMeasured } from '@/project/unvouched-dimensions';
 import { setResult, useWhatChanged } from './baseline';
 import { renewDimensions, type RenewedDimensions } from './renew-dimensions';
 import { dimensionLines } from './say';
@@ -22,6 +23,8 @@ export async function measureAgain(): Promise<RenewedDimensions> {
   useWhatChanged.setState({ running: true });
   try {
     const dimensions = await renewDimensions(null, []);
+    const { drafts, views } = useProjectStore.getState();
+    noteDimensionsMeasured(drafts, new Set(views.filter((v) => dimensions.unread.includes(v.name)).map((v) => v.id)));
     useWhatChanged.setState({ continued: dimensions });
     return dimensions;
   } finally {
