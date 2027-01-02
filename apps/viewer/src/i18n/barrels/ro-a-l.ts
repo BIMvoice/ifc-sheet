@@ -46,6 +46,13 @@ import { colourSchemeRo } from '../catalogues/colour-scheme.ro';
 import { commandPaletteRo } from '../catalogues/command-palette.ro';
 import { creditsRo } from '../catalogues/credits.ro';
 import { cutawayAxoRo } from '../catalogues/cutaway-axo.ro';
+import { aiReportsRo } from '../catalogues/ai-reports.ro';
+import { documentBlocksRo } from '../catalogues/document-blocks.ro';
+import { documentPanelRo } from '../catalogues/document-panel.ro';
+import { drawingPanelRo } from '../catalogues/drawing-panel.ro';
+import { drawingUnderlayRo } from '../catalogues/drawing-underlay.ro';
+import { documentStartRo } from '../catalogues/document-start.ro';
+import { contentStorageRo } from '../catalogues/content-storage.ro';
 import { documentRo } from '../catalogues/document.ro';
 import { draftingRo } from '../catalogues/drafting.ro';
 import { drawOrderRo } from '../catalogues/draw-order.ro';
@@ -143,6 +150,13 @@ export const roAL = {
   ...commandPaletteRo,
   ...creditsRo,
   ...cutawayAxoRo,
+  ...aiReportsRo,
+  ...documentBlocksRo,
+  ...documentPanelRo,
+  ...drawingPanelRo,
+  ...drawingUnderlayRo,
+  ...documentStartRo,
+  ...contentStorageRo,
   ...documentRo,
   ...draftingRo,
   ...drawOrderRo,

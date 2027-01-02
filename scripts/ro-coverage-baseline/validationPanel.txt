@@ -11,8 +11,6 @@ validationPanel.entry.rulesTitle
 validationPanel.error.corruptRecent
 validationPanel.error.validationFailed
 validationPanel.exportIds
-validationPanel.history.documentSource
-validationPanel.history.embedded
 validationPanel.history.empty
 validationPanel.history.frozen
 validationPanel.history.name

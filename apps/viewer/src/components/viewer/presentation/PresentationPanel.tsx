@@ -209,8 +209,8 @@ export function PresentationPanel() {
       {/* Action row — counts + basket source / visibility / save / play-all.
           Title and Close are the strip header's (#5498); this only owns the
           controls that act on the basket. */}
-      <div className="flex items-center justify-between gap-3 border-b px-3 py-1.5 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b px-3 py-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border px-2 py-0.5 text-2xs text-muted-foreground">
             {t('presentationPanel.inBasketCount', { count: pinboardEntities.size })}
           </span>
@@ -219,7 +219,7 @@ export function PresentationPanel() {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex items-center gap-1 rounded-md border bg-background/70 p-1">
             <IconButton type="button" variant="outline" size="icon-sm" onClick={() => applySource('set')} label={t('presentationPanel.setFromContextTitle')}>
               <Equal className="h-4 w-4" />
@@ -305,7 +305,7 @@ export function PresentationPanel() {
         >
           <div className="flex h-full items-stretch gap-2 pr-1">
             {basketViews.length === 0 && (
-              <div className="h-full min-w-[340px] rounded-md border border-dashed text-xs text-muted-foreground px-3 py-2 flex items-center">
+              <div className="h-full w-full max-w-[420px] rounded-md border border-dashed text-xs text-muted-foreground px-3 py-2 flex items-center">
                 {t('presentationPanel.emptyStripHint')}
               </div>
             )}

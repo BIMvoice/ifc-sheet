@@ -87,6 +87,7 @@ import { curtainGridEn } from '../catalogues/curtain-grid.en';
 import { cutawayAxoEn } from '../catalogues/cutaway-axo.en';
 import { dataConnectorEn } from '../catalogues/data-connector.en';
 import { deviationStatsEn } from '../catalogues/deviation-stats.en';
+import { documentStartEn } from '../catalogues/document-start.en';
 import { documentMenuEn } from '../catalogues/document-menu.en';
 import { documentEn } from '../catalogues/document.en';
 import { creditsEn } from '../catalogues/credits.en';
@@ -187,6 +188,7 @@ export const enAE = {
   ...cutawayAxoEn,
   ...dataConnectorEn,
   ...deviationStatsEn,
+  ...documentStartEn,
   ...documentMenuEn,
   ...documentEn,
   ...creditsEn,
