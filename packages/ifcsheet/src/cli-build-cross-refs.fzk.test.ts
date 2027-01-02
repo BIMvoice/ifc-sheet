@@ -15,7 +15,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { EXIT, run } from './cli.js';
 import type { SheetGraphic } from './headless.js';
 
-const printed = vi.hoisted(() => ({ sheets: [] as SheetGraphic[], pdf: new Uint8Array() }));
+const printed = vi.hoisted(() => ({ sheets: [] as SheetGraphic[], pdf: new Uint8Array() as Uint8Array }));
 vi.mock('./headless.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('./headless.js')>();
   return { ...real, exportPdf: async (sheets: SheetGraphic[], options?: Parameters<typeof real.exportPdf>[1]) => { printed.sheets = sheets; return (printed.pdf = await real.exportPdf(sheets, options)); } };
