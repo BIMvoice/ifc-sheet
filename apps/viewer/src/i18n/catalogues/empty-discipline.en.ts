@@ -4,11 +4,9 @@
 
 import type { TranslationValue } from '../types';
 
-/** "Add a drawing" says why a structural, foundation or roof plan was not made: the model has nothing for it to draw. */
+/** "Add a drawing" says a structural, foundation or roof plan was not made; why follows, in the engine's words (`emptyDisciplineWhy`). */
 export const emptyDisciplineEn = {
-  'emptyDiscipline.structural.notBearing': 'No structural plan was made. The model marks none of the walls, slabs, columns or beams on {level} as load-bearing (LoadBearing).',
-  'emptyDiscipline.structural.none': 'No structural plan was made. The model has no walls, slabs, columns or beams on {level}.',
-  'emptyDiscipline.foundation.notBearing': 'No foundation plan was made. The model marks the walls of its lowest storey as not load-bearing (LoadBearing), and has no footings or ground slab.',
-  'emptyDiscipline.foundation.none': 'No foundation plan was made. The model has no footings, no ground slab and no walls below ground.',
-  'emptyDiscipline.roof.none': 'No roof plan was made. The model has no roof.',
+  'emptyDiscipline.structural': 'No structural plan was made.',
+  'emptyDiscipline.foundation': 'No foundation plan was made.',
+  'emptyDiscipline.roof': 'No roof plan was made.',
 } as const satisfies Record<string, TranslationValue>;

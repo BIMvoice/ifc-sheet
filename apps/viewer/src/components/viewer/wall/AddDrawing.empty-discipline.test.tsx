@@ -12,6 +12,7 @@ import { disciplineViewFor } from '@/project/discipline-views';
 import { nothingToDraw } from '@/project/discipline-empty';
 import { resetProject, useProjectStore } from '@/project/project-store';
 import type { ProjectView } from '@/project/types';
+import { useViewerStore } from '@/store';
 import { AddDrawing } from './AddDrawing.js';
 
 /**
@@ -44,12 +45,14 @@ describe('a structural plan of a house whose walls are all stated not load-beari
   it('would draw nothing, which is what is said of it', async () => {
     const drawing = await model.planOf({ ...disciplineViewFor('structural', ground(), []), id: 's', createdAt: 0 } as ProjectView);
     assert.equal(model.drawnIds(drawing).size, 0);
-    assert.equal(nothingToDraw('structural', ground(), model.levels), 'notBearing');
+    const walls = new Set(useViewerStore.getState().models.get('m')!.geometryResult!.meshes.map((m) => m.expressId).filter((id) => model.classOf(id).startsWith('IfcWall'))).size;
+    assert.ok(walls > 0);
+    assert.deepEqual(nothingToDraw('structural', ground(), model.levels), { discipline: 'structural', of: 'walls', total: walls, silent: 0 });
   });
 
   it('is not made, and the panel says why', () => {
     const { said, made } = ask('Structural plan', ground().name);
-    assert.match(said ?? '', /No structural plan was made\..*none of the walls, slabs, columns or beams on 00 groundfloor as load-bearing/);
+    assert.match(said ?? '', /^No structural plan was made\. Nothing on this storey is marked as load-bearing \(LoadBearing is FALSE on all \d+ walls\)\.$/);
     assert.deepEqual([made.length, plans().length], [0, 0]);
   });
 

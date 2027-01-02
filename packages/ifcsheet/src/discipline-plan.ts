@@ -93,7 +93,10 @@ export function readDisciplineFacts(source: FactsSource, id: number): Discipline
   const hostId = hostOfFilling(source, at);
   const host = hostId === undefined ? null : source.element(hostId);
   const aggregateEl = aggregate === undefined ? null : source.element(aggregate);
-  return factsOf(el, source.storeyElevationOf(at), aggregateEl?.className() ?? '', host && { className: host.className(), predefinedType: host.attribute('PredefinedType') });
+  const facts = factsOf(el, source.storeyElevationOf(at), aggregateEl?.className() ?? '', host && { className: host.className(), predefinedType: host.attribute('PredefinedType') });
+  // Set on the facts themselves: a copy would read LoadBearing off the model at once.
+  if (at !== id) facts.hostOffset = at - id;
+  return facts;
 }
 
 /** `read`, remembering what it read: a drawing asks about one element for every one of its lines. */

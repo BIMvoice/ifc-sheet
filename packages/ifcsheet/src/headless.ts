@@ -33,5 +33,6 @@ export { createHeadlessListProvider } from './list-provider.js';
 export { listScheduleCsv, listScheduleTableOn, listTableIsEmpty, runListScheduleOn, type HeadlessListOptions } from './list-headless.js';
 export { paperStepNote, type PaperStep, type TightSheet } from './annotation-layout.js';
 export { DEFAULT_DRAFT_LAYER, annotatableViews, annotateSetHeadless, annotationsOf, withDrafts, type HeadlessAnnotateInput, type HeadlessAnnotateResult } from './annotate/headless.js';
+export { emptyPlanNote, sheetNumbersOf } from './empty-plan-note.js';
 export { renewedNote, withDimensionsOf, type RenewedView } from './annotate/renew.js';
 export { DrawingSetRefusal, drawingSetFromIfc, type AnnotatedView, type DrawingSetFile, type DrawingSetFromIfc, type DrawingSetFromIfcOptions } from './drawing-set-from-ifc.js';

@@ -1,5 +1,7 @@
 ---
 "@ifc-lite/viewer": patch
+"@bimvoice/ifcsheet": patch
+"@ifc-lite/mcp": patch
 ---
 
-"Add a drawing" no longer makes an empty structural, foundation or roof plan. When the model has nothing for the plan to draw, for example because it marks every wall and slab as not load-bearing, no plan is made and the panel says why.
+A structural, foundation or roof plan with nothing to draw says why, with the number of walls: LoadBearing is FALSE on all of them, or missing. "Add a drawing" does not make such a plan; `ifcsheet build` and the drawing tools of the MCP server say it of the sheet that prints blank.

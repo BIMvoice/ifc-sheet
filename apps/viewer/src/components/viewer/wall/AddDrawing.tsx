@@ -15,7 +15,9 @@
  */
 
 import { useState, type ReactNode } from 'react';
+import { emptyDisciplineWhy } from '@bimvoice/ifcsheet';
 import { useTranslation } from '@/i18n';
+import { getLocale } from '@/i18n/registry';
 import { DEFAULT_PLAN_CUT_HEIGHT_M, ELEVATION_DIRECTIONS, elevationName, isPlanOf, planViewFor } from '@/project/view-defaults';
 import { defaultDisciplineLevel, disciplineViewFor, DISCIPLINE_IDS, type DisciplineId } from '@/project/discipline-views';
 import { nothingToDraw } from '@/project/discipline-empty';
@@ -103,7 +105,7 @@ export function AddDrawing({ onView, onSection, onDetail, onSheet, onClose }: Ad
     const { views } = useProjectStore.getState();
     const existing = views.find((v): v is PlanProjectView => v.kind === 'plan' && v.discipline === id && isPlanOf(v, level, levels));
     const why = existing ? null : nothingToDraw(id, level, levels);
-    setNotMade(why && t(id === 'roof' ? 'emptyDiscipline.roof.none' : `emptyDiscipline.${id}.${why}`, { level: level.name }));
+    setNotMade(why && `${t(`emptyDiscipline.${id}`)} ${emptyDisciplineWhy(why, getLocale())}`);
     if (!why) inOneStep(() => onView(existing?.id ?? addProjectView(disciplineViewFor(id, level, views))));
   };
   const pickDiscipline = (id: DisciplineId): void => {
