@@ -7,6 +7,7 @@ import type { TranslationValue } from '../types';
 
 /** Romanian for `empty-discipline.en.ts`. */
 export const emptyDisciplineRo = {
+  'emptyDiscipline.blank': 'Planul este gol.',
   'emptyDiscipline.structural': 'Planul de structură nu a fost creat.',
   'emptyDiscipline.foundation': 'Planul de fundații nu a fost creat.',
   'emptyDiscipline.roof': 'Planul de acoperiș nu a fost creat.',

@@ -4,8 +4,9 @@
 
 import type { TranslationValue } from '../types';
 
-/** "Add a drawing" says a structural, foundation or roof plan was not made; why follows, in the engine's words (`emptyDisciplineWhy`). */
+/** A blank structural, foundation or roof plan in a project says it is blank; "Add a drawing" says a structural, foundation or roof plan was not made; why follows, in the engine's words (`emptyDisciplineWhy`). */
 export const emptyDisciplineEn = {
+  'emptyDiscipline.blank': 'This plan is blank.',
   'emptyDiscipline.structural': 'No structural plan was made.',
   'emptyDiscipline.foundation': 'No foundation plan was made.',
   'emptyDiscipline.roof': 'No roof plan was made.',

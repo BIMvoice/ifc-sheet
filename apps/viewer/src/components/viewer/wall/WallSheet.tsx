@@ -79,6 +79,9 @@ export const WallSheet = forwardRef<SVGSVGElement, WallSheetProps>(function Wall
   );
 });
 
+/** How wide a viewport is on screen when the reason its plan is blank fits over it; on a smaller one (the overview of all sheets) a line points to it. */
+const WHY_FITS_PX = 280;
+
 /**
  * Each viewport's drawing state (generating, failed, empty, a discipline plan that draws nothing) over the paper. Screen only: laid over the paper's SVG, never
  * inside it, so no export reads it. Its own component, reading only this sheet's views: the sheet read every view's entry,
@@ -98,7 +101,7 @@ function ViewportStates({ sheet, content, boxOf, pxPerMm }: { sheet: ProjectShee
         const box = boxOf(vp);
         return (
           <div key={vp.id} data-viewport-overlay={vp.id} className="pointer-events-none absolute" style={{ left: (vp.x - box.width / 2) * pxPerMm, top: (vp.y - box.height / 2) * pxPerMm, width: box.width * pxPerMm, height: box.height * pxPerMm }}>
-            <DrawingStateNote entry={entry} view={view} symbols={content(vp).overlays?.length ?? 0} short />
+            <DrawingStateNote entry={entry} view={view} symbols={content(vp).overlays?.length ?? 0} short={box.width * pxPerMm < WHY_FITS_PX} />
           </div>
         );
       })}
