@@ -21,7 +21,7 @@ export function BlockTitleEditor<T extends BlockTitle>({ block, onChange, placeh
   // The heading prints at the block's size (and a chart's default at its text unit), so judge it there.
   const kinded = 'kind' in block && typeof block.kind === 'string' ? block as unknown as { kind: string; scale?: number; fontSize?: number } : null;
   const contrast = blockTitleContrast(block, kinded ? blockScale(kinded) : 1, kinded?.kind === 'chart' ? chartFontScale(kinded.fontSize) : 1);
-  return <div className="flex min-w-0 flex-1 flex-col gap-1" data-block-title-editor>
+  return <div className={`flex flex-col gap-1 ${table ? 'w-full' : 'min-w-0 flex-1'}`} data-block-title-editor>
     <input className={`${field} min-w-0 flex-1`} value={block.title ?? ''}
       placeholder={placeholder ?? t('document.block.titlePlaceholder')}
       onChange={(event) => onChange({ ...block, title: event.target.value || undefined })}

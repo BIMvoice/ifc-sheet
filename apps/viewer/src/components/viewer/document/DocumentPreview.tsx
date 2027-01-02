@@ -99,7 +99,7 @@ export function DocumentPreview(props: DocumentPreviewProps) {
     // Keep the fixed print surface while the shared font metrics load, also
     // during server rendering. No provisional body pagination is invented.
     const size = pageBox(props.document.page);
-    return <div data-document-preview aria-busy="true" className="flex flex-col items-center gap-4 p-3">
+    return <div data-document-preview aria-busy="true" className="flex w-max min-w-full flex-col items-center gap-4 p-3">
       <section data-document-preview-paper className={`${DOCUMENT_PREVIEW_PAPER_CLASS} relative shadow-md`}
         style={{ width, height: size.h * width / size.w }}>
         <span className={`${DOCUMENT_PREVIEW_MUTED_TEXT_CLASS} block p-3 text-xs`}>{labels('document.print.preparing')}</span>
@@ -109,7 +109,7 @@ export function DocumentPreview(props: DocumentPreviewProps) {
   const { layout, measure } = value;
   const scale = width / layout.size.w;
   const pendingImages = [...imageUrls].some(url => !imageSizes.has(url));
-  return <div className="flex flex-col items-center gap-4 p-3" data-document-preview aria-busy={pending || pendingImages} data-layout-pending={pending ? 'true' : undefined}>
+  return <div className="flex w-max min-w-full flex-col items-center gap-4 p-3" data-document-preview aria-busy={pending || pendingImages} data-layout-pending={pending ? 'true' : undefined}>
     {layout.pages.map(page => <section key={page.index} data-document-preview-paper data-preview-section={page.index + 1}
       aria-label={displayedLabels('document.preview.sectionLabel', { section: String(page.index + 1) })}
       className={`${DOCUMENT_PREVIEW_PAPER_CLASS} relative shadow-md`}

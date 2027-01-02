@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The panels of a phone, in Romanian: the model tree, Measurements, Properties, Changes, Lists and Presentation were in
+ * The panels of a phone, in Romanian: the model tree, Measurements, Properties, Changes, Lists, Presentation, Document and Drawing were in
  * English inside. The real panels are mounted on the committed FZK house, and nothing they show or name may be the English of a key that is in scope
  * (`ro-scope/phone-panels.ts`).
  */
@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { IfcParser, type IfcDataStore } from '@ifc-lite/parser';
 import { PropertyValueType } from '@ifc-lite/data';
-import { MutablePropertyView } from '@ifc-lite/mutations';
+import { CsvConnector, MutablePropertyView } from '@ifc-lite/mutations';
 import { ChangesPanel } from '@/components/viewer/ChangesPanel';
 import { HierarchyPanel } from '@/components/viewer/HierarchyPanel';
 import { ListPanel } from '@/components/viewer/lists/ListPanel';
@@ -26,9 +26,12 @@ import { MeasurementsPanel } from '@/components/viewer/MeasurementsPanel';
 import { PresentationPanel } from '@/components/viewer/presentation/PresentationPanel';
 import { PropertiesPanel } from '@/components/viewer/PropertiesPanel';
 import { Rule } from '@ifc-lite/rules';
+import { DocumentPanel } from '@/components/viewer/document/DocumentPanel';
+import { DrawingPanel } from '@/components/viewer/drawing/DrawingPanel';
 import { LIST_PRESETS } from '@/lib/lists';
 import { SourceHostProvider } from '@/services/sources/SourceHostProvider';
 import { useViewerStore } from '@/store';
+import { documentPreviewReady } from '@/test/document-preview';
 import { advance, cleanup, click, render } from '@/test/render';
 import { checkCatalogue } from './catalogue-problems';
 import { en } from './en';
@@ -46,8 +49,8 @@ const ENGLISH = new Set(Object.keys(english)
   .map((key) => words(english, key))
   .filter((text) => /[A-Za-z]{2}/.test(text) && !text.includes('{') && !SPOKEN.has(text)));
 
-/** The name of a quantity of the house's walls, shown as the file writes it. */
-ENGLISH.delete('Length');
+/** The names of quantities of the house's walls, shown as the file writes them. */
+for (const quantity of ['Length', 'Width']) ENGLISH.delete(quantity);
 /** Attributes an element has in the IFC, shown by their name there. */
 for (const attribute of ['Name', 'Description', 'Tag', 'GlobalId', 'ObjectType']) ENGLISH.delete(attribute);
 
@@ -66,6 +69,17 @@ const tab = (root: ParentNode, name: string): Element => {
   assert.ok(found, `no tab "${name}": ${[...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent).join(' | ')}`);
   return found;
 };
+
+const buttonOf = (root: ParentNode, text: string): HTMLElement => {
+  const found = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
+  assert.ok(found, `no button "${text}": ${[...root.querySelectorAll('button')].map((b) => b.textContent).join(' | ')}`);
+  return found;
+};
+
+function openMenu(trigger: HTMLElement): void {
+  act(() => trigger.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true })));
+  act(() => trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })));
+}
 
 const initial = useViewerStore.getState();
 let house: IfcDataStore;
@@ -182,5 +196,89 @@ describe('the panels of a phone in Romanian', () => {
     assert.match(ui.textContent ?? '', /2 obiecte/);
     assert.match(ui.textContent ?? '', /Activă/);
     assert.deepEqual(englishIn(ui), []);
+  });
+
+  it('Document: its menu of blocks and a table, with the lists of the app by their Romanian names', async () => {
+    const ui = render(<DocumentPanel />);
+    await documentPreviewReady();
+    assert.deepEqual(englishIn(ui), [], 'an empty page');
+    assert.equal(useViewerStore.getState().documents.at(-1)?.name, words(ro, 'documentStart.untitled'));
+    const fields = [...ui.querySelectorAll(`[aria-label="${words(ro, 'document.block.insertFieldLabel')}"] option`)].map((o) => o.textContent);
+    assert.ok(fields.includes(words(ro, 'documentStart.field.siteName')), fields.join(' | '));
+    openMenu(buttonOf(ui, words(ro, 'document.addBlock.button')));
+    assert.deepEqual(englishIn(document.body), [], 'the blocks');
+    const table = [...document.body.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === words(ro, 'document.addBlock.table'));
+    assert.ok(table, 'a table can be added');
+    click(table);
+    await documentPreviewReady();
+    const names = [...ui.querySelectorAll('[data-table-block-editor] option')].map((o) => o.textContent);
+    assert.ok(names.includes(words(ro, 'lists.preset.doorSchedule.name')), names.join(' | '));
+    for (let i = 0; i < 50 && !ui.textContent?.includes(words(ro, 'lists.column.class')); i++) await advance(20);
+    assert.ok(ui.textContent?.includes(words(ro, 'lists.column.class')), 'the table is filled');
+    assert.deepEqual(englishIn(ui), [], 'a table');
+  });
+
+  it('Drawing: its tools, before a drawing is made', () => {
+    act(() => useViewerStore.setState({ drawing2DPanelVisible: true, drawing2DStatus: 'idle', drawing2D: null, drawing2DError: null } as never));
+    const ui = render(<DrawingPanel />);
+    assert.ok(ui.querySelector(`[aria-label="${words(ro, 'section2d.zoom.fit')}"]`));
+    assert.deepEqual(englishIn(ui), []);
+  });
+
+  it('a list exports the column names it shows, and the data import reads the file as it reads the English one', async () => {
+    const files: Blob[] = [];
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = ((blob: Blob) => { files.push(blob); return 'blob:list'; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = () => {};
+    const exported = async (): Promise<string[][]> => {
+      const ui = render(<ListPanel />);
+      act(() => useViewerStore.getState().setPendingListDraft({
+        ...LIST_PRESETS.find((d) => d.name === 'Wall Schedule')!, id: 'pereti', name: 'Export', grouping: undefined,
+        columns: [
+          { id: 'g', source: 'attribute', propertyName: 'GlobalId' }, { id: 'c', source: 'attribute', propertyName: 'Class' },
+          { id: 's', source: 'spatial', propertyName: 'Storey' }, { id: 'x', source: 'property', psetName: 'Pset_WallCommon', propertyName: 'IsExternal' },
+        ],
+      } as never));
+      await advance(0);
+      const locale = ui.textContent?.includes(words(ro, 'lists.builder.run')) ? ro as Readonly<Record<string, TranslationValue>> : english;
+      click(buttonOf(ui, words(locale, 'lists.builder.run')));
+      for (let i = 0; i < 50 && !useViewerStore.getState().listResult; i++) await advance(20);
+      // The house has no geometry here, so nothing of it is visible in 3D: list every object.
+      const all = ui.querySelector(`[aria-label="${words(locale, 'lists.resultsTable.showingVisibleOnly')}"]`);
+      assert.ok(all, 'the switch between visible and all');
+      click(all);
+      const trigger = ui.querySelector<HTMLElement>(`[aria-label="${words(locale, 'lists.resultsTable.exportAriaLabel')}"]`);
+      assert.ok(trigger, 'the export button');
+      openMenu(trigger);
+      const csv = [...document.body.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes('CSV'));
+      assert.ok(csv, 'CSV');
+      files.length = 0;
+      click(csv);
+      await advance(0);
+      assert.equal(files.length, 1, 'one file');
+      const text = await files[0].text();
+      cleanup();
+      act(() => useViewerStore.setState({ listResult: null } as never));
+      const reader = new CsvConnector(house.entities, new MutablePropertyView(house.properties, 'm'), house.strings);
+      const rows = reader.parse(text);
+      // What the import finds by itself: the column that names the element, and the properties it knows.
+      const known = reader.autoDetectMappings(Object.keys(rows[0])).filter((m) => m.targetPset !== 'Pset_Custom').map((m) => `${m.targetPset}.${m.targetProperty}`);
+      return [Object.keys(rows[0]), known, rows.map((row) => row.GlobalId)];
+    };
+    try {
+      const [romanian, romanianKnown, romanianIds] = await exported();
+      act(() => setLocale('en'));
+      const [inEnglish, englishKnown, englishIds] = await exported();
+      assert.deepEqual(inEnglish, ['GlobalId', 'Class', 'Storey', 'IsExternal']);
+      assert.deepEqual(romanian, ['GlobalId', words(ro, 'lists.column.class'), words(ro, 'lists.builder.spatial.storey'), 'IsExternal']);
+      assert.deepEqual(englishKnown, ['Pset_WallCommon.IsExternal']);
+      assert.deepEqual(romanianKnown, englishKnown);
+      assert.ok(romanianIds.length > 1 && romanianIds.every(Boolean));
+      assert.deepEqual(romanianIds, englishIds);
+    } finally {
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+    }
   });
 });

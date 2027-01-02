@@ -11,8 +11,6 @@ chartEditor.measureAriaLabel
 chartEditor.measureLabel
 chartEditor.orderAriaLabel
 chartEditor.orderLabel
-chartEditor.orderLabelOption
-chartEditor.orderValueOption
 chartEditor.rulesMode
 chartEditor.saveButton
 chartEditor.selectorMode

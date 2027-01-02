@@ -236,7 +236,7 @@ export function ListResultsTable({ result, listName, grouping, onGroupingChange,
   const handleExport = useCallback((format: ExportFormat) => {
     const model = buildExportModel({
       title: listName?.trim() || t('lists.resultsTable.defaultTitle'),
-      columns,
+      columns: columns.map((c) => ({ ...c, label: listColumnLabel(c, t) })),
       rows: sortedRows,
       grouping,
       sort: sortCol === null ? null : { colIdx: sortCol, dir: sortDir },

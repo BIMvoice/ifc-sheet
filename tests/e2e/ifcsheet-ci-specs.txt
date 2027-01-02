@@ -18,6 +18,7 @@ info-dialog-fit-342.e2e.spec.ts
 issue-panel-scroll.e2e.spec.ts
 issue-pdf-text.e2e.spec.ts
 mobile-page-zoom.e2e.spec.ts
+phone-panels-fit.e2e.spec.ts
 privacy-notice-clear.e2e.spec.ts
 sheet-fit-card.e2e.spec.ts
 sheet-status.e2e.spec.ts

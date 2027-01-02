@@ -7,53 +7,63 @@
  * that shows what bindings do — every value on it comes from the model.
  */
 import { newChartSpec } from '../charts/presets.js';
+import type { TranslationKey, UseTranslationResult } from '@/i18n';
+import { resolveEnglish } from '@/i18n/registry';
 import { freshBlockId, freshDocumentId } from './persistence.js';
 import { DOCUMENT_VERSION, TABLE_ROWS_DEFAULT, type DocumentBlock, type DocumentSpec, type TableBlock, type TableColumnId, type ValidationRowsMode, type TextBlock } from './types.js';
 
+/** The words a new document starts with: of the language of the app, or English. */
+type Words = UseTranslationResult['t'];
+/** A field as a text holds it, read when the page is drawn. */
+const read = (path: string): string => `{${path}}`;
+
 const text = (style: TextBlock['style'], value: string): TextBlock => ({ kind: 'text', id: freshBlockId(), style, text: value });
 
-export function blankDocument(): DocumentSpec {
+export function blankDocument(t: Words = resolveEnglish): DocumentSpec {
   return {
     version: DOCUMENT_VERSION,
     id: freshDocumentId(),
-    name: 'Untitled document',
+    name: t('documentStart.untitled'),
     page: { size: 'A4', orientation: 'portrait' },
     blocks: [text('title', '{IfcProject.Name}'), text('body', '')],
   };
 }
 
-export function coverSheetDocument(): DocumentSpec {
+export function coverSheetDocument(t: Words = resolveEnglish): DocumentSpec {
   const blocks: DocumentBlock[] = [
     text('title', '{IfcProject.LongName}'),
-    text('body', 'Project {IfcProject.Name} · Model {Model.Name} ({Model.Schema}) · {Model.Elements} elements'),
-    text('heading', 'Site and building'),
-    text('body', 'Site: {IfcSite.Name}\nBuilding: {IfcBuilding.Name}\nStoreys: {Count[IfcBuildingStorey]} · Walls: {Count[IfcWall]} · Doors: {Count[IfcDoor]} · Windows: {Count[IfcWindow]}'),
-    text('heading', 'Elements by type'),
+    text('body', t('documentStart.cover.project', { project: read('IfcProject.Name'), model: read('Model.Name'), schema: read('Model.Schema'), elements: read('Model.Elements') })),
+    text('heading', t('documentStart.cover.place')),
+    text('body', t('documentStart.cover.placeLines', {
+      site: read('IfcSite.Name'), building: read('IfcBuilding.Name'), storeys: read('Count[IfcBuildingStorey]'),
+      walls: read('Count[IfcWall]'), doors: read('Count[IfcDoor]'), windows: read('Count[IfcWindow]'),
+    })),
+    text('heading', t('documentStart.cover.types')),
     { kind: 'chart', id: freshBlockId(), chart: newChartSpec(), snapshot: true },
-    text('body', 'Issued {Today}.'),
+    text('body', t('documentStart.cover.issued', { date: read('Today') })),
   ];
-  return { version: DOCUMENT_VERSION, id: freshDocumentId(), name: 'Cover sheet', page: { size: 'A4', orientation: 'portrait' }, blocks };
+  return { version: DOCUMENT_VERSION, id: freshDocumentId(), name: t('documentStart.cover'), page: { size: 'A4', orientation: 'portrait' }, blocks };
 }
 
-export const DOCUMENT_PRESETS: ReadonlyArray<{ name: string; create: () => DocumentSpec }> = [
-  { name: 'Blank page', create: blankDocument },
-  { name: 'Cover sheet', create: coverSheetDocument },
+export const DOCUMENT_PRESETS: ReadonlyArray<{ id: string; nameKey: TranslationKey; create: (t?: Words) => DocumentSpec }> = [
+  { id: 'Blank page', nameKey: 'documentStart.blank', create: blankDocument },
+  { id: 'Cover sheet', nameKey: 'documentStart.cover', create: coverSheetDocument },
 ];
 
 /** Binding paths offered by the "Insert field" picker, with what they read. */
-export const FIELD_SUGGESTIONS: ReadonlyArray<{ path: string; label: string }> = [
-  { path: 'IfcProject.Name', label: 'Project name' },
-  { path: 'IfcProject.LongName', label: 'Project long name' },
-  { path: 'IfcProject.Description', label: 'Project description' },
-  { path: 'IfcSite.Name', label: 'Site name' },
-  { path: 'IfcBuilding.Name', label: 'Building name' },
-  { path: 'IfcBuildingStorey[1].Name', label: 'First storey name' },
-  { path: 'Model.Name', label: 'Model file name' },
-  { path: 'Model.Schema', label: 'IFC schema' },
-  { path: 'Model.Elements', label: 'Element count' },
-  { path: 'Count[IfcWall]', label: 'Number of walls' },
-  { path: 'Count[IfcSpace]', label: 'Number of spaces' },
-  { path: 'Today', label: "Today's date" },
+export const FIELD_SUGGESTIONS: ReadonlyArray<{ path: string; labelKey: TranslationKey }> = [
+  { path: 'IfcProject.Name', labelKey: 'documentStart.field.projectName' },
+  { path: 'IfcProject.LongName', labelKey: 'documentStart.field.projectLongName' },
+  { path: 'IfcProject.Description', labelKey: 'documentStart.field.projectDescription' },
+  { path: 'IfcSite.Name', labelKey: 'documentStart.field.siteName' },
+  { path: 'IfcBuilding.Name', labelKey: 'documentStart.field.buildingName' },
+  { path: 'IfcBuildingStorey[1].Name', labelKey: 'documentStart.field.firstStoreyName' },
+  { path: 'Model.Name', labelKey: 'documentStart.field.modelName' },
+  { path: 'Model.Schema', labelKey: 'documentStart.field.schema' },
+  { path: 'Model.Elements', labelKey: 'documentStart.field.elements' },
+  { path: 'Count[IfcWall]', labelKey: 'documentStart.field.walls' },
+  { path: 'Count[IfcSpace]', labelKey: 'documentStart.field.spaces' },
+  { path: 'Today', labelKey: 'documentStart.field.today' },
 ];
 
 /** Default columns for a fresh validation-results table block, per rows mode (#5138): entity rows

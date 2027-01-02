@@ -417,7 +417,6 @@ appearance.referenceLibrary.showDrawing
 appearance.referenceLibrary.tooLarge
 appearance.referenceLibrary.unlockAriaLabel
 appearance.referenceLibrary.unlockDrawing
-appearance.referenceLibrary.wrongFrameNotice
 appearance.scan.alignedInstruction
 appearance.scan.calculateAlignment
 appearance.scan.cancel

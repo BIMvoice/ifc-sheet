@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { useTranslation } from '@/i18n';
 import { useViewerStore } from '@/store';
-import { LIST_PRESETS } from '@/lib/lists';
+import { useListPresets } from '../lists/useListPresets';
 import { freshListCopyId } from '@/lib/document/persistence';
 import { DEFAULT_VALIDATION_COLUMNS } from '@/lib/document/presets';
 import {
@@ -54,14 +54,15 @@ function ListSourceEditor({ block, source, onChange }: { block: TableBlock; sour
   const listDefinitions = useViewerStore((s) => s.listDefinitions);
   const setPendingListDraft = useViewerStore((s) => s.setPendingListDraft);
   const setListPanelVisible = useViewerStore((s) => s.setListPanelVisible);
+  const presets = useListPresets();
   const list = source.list;
 
   // The library or preset the copy came from, if it still exists here.
   const origin = useMemo<ListDefinition | null>(() => {
     const id = source.fromListId;
     if (!id) return null;
-    return listDefinitions.find((d) => d.id === id) ?? LIST_PRESETS.find((p) => p.id === id) ?? null;
-  }, [source.fromListId, listDefinitions]);
+    return listDefinitions.find((d) => d.id === id) ?? presets.find((p) => p.id === id) ?? null;
+  }, [source.fromListId, listDefinitions, presets]);
   const originNewer = origin !== null && origin.updatedAt > list.updatedAt;
 
   const replaceWith = (picked: ListDefinition): void => {
@@ -101,13 +102,13 @@ function ListSourceEditor({ block, source, onChange }: { block: TableBlock; sour
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex min-w-0 flex-1 items-center gap-1 text-muted-foreground">{t('document.block.kindTable')}
+        <label className="inline-flex min-w-0 basis-48 grow items-center gap-1 text-muted-foreground">{t('document.block.kindTable')}
           <select
             className={`${field} min-w-0 flex-1`}
             value=""
             onChange={(e) => {
               const [kind, id] = e.target.value.split(':', 2);
-              const picked = kind === 'saved' ? listDefinitions.find((d) => d.id === id) : LIST_PRESETS.find((p) => p.id === id);
+              const picked = kind === 'saved' ? listDefinitions.find((d) => d.id === id) : presets.find((p) => p.id === id);
               if (picked) replaceWith(picked);
             }}
             aria-label={t('document.block.tableReplaceAriaLabel')}
@@ -119,7 +120,7 @@ function ListSourceEditor({ block, source, onChange }: { block: TableBlock; sour
               </optgroup>
             )}
             <optgroup label={t('document.block.tablePresetGroup')}>
-              {LIST_PRESETS.map((p) => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}
+              {presets.map((p) => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}
             </optgroup>
           </select>
         </label>
@@ -191,12 +192,13 @@ export function TableBlockEditor({ block, onChange }: TableBlockEditorProps) {
   const listDefinitions = useViewerStore((s) => s.listDefinitions);
   const source = block.source;
   const savedComparisons = useViewerStore((s) => s.savedComparisons);
+  const presets = useListPresets();
 
   const switchSourceKind = (kind: TableSource['kind']): void => {
     if (kind === source.kind) return;
     if (kind === 'comparison' && savedComparisons.length === 0) return;
     const nextSource: TableSource = kind === 'comparison' ? { kind, comparison: structuredClone(savedComparisons[0]) } : kind === 'list'
-      ? { kind: 'list', list: listCopyForDocument(listDefinitions[0] ?? LIST_PRESETS[0], freshListCopyId()), fromListId: (listDefinitions[0] ?? LIST_PRESETS[0]).id }
+      ? { kind: 'list', list: listCopyForDocument(listDefinitions[0] ?? presets[0], freshListCopyId()), fromListId: (listDefinitions[0] ?? presets[0]).id }
       : blankValidationSource();
     onChange({ ...block, source: nextSource });
   };
